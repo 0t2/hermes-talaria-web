@@ -20,7 +20,7 @@ Aucun serveur supplémentaire : elle s’exécute dans le tableau de bord que vo
 <a href="README.de.md"><kbd>&nbsp;Deutsch&nbsp;</kbd></a>
 <a href="README.it.md"><kbd>&nbsp;Italiano&nbsp;</kbd></a>
 
-[Installation](#installation) · [Journal des modifications](../CHANGELOG.md) · [Talaria pour Android](https://github.com/0t2/hermes-talaria)
+[Installation](#installation) · [Journal des modifications](../CHANGELOG.md) · [Talaria pour Android](https://github.com/0t2/hermes-talaria-android)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](../LICENSE)
 
@@ -30,7 +30,7 @@ Aucun serveur supplémentaire : elle s’exécute dans le tableau de bord que vo
 
 **En bref**
 
-- Les discussions, bots, discussions de groupe, fichiers, tâches planifiées et tableaux de l’app Android [Talaria](https://github.com/0t2/hermes-talaria), dans votre navigateur.
+- Les discussions, bots, discussions de groupe, fichiers, tâches planifiées et tableaux de l’app Android [Talaria](https://github.com/0t2/hermes-talaria-android), dans votre navigateur.
 - C’est une extension du tableau de bord : elle utilise la connexion du tableau de bord et ne communique qu’avec votre propre Hermes.
 - Elle n’ajoute ni outil ni hook à l’agent.
 
@@ -147,11 +147,11 @@ npm run typecheck
 
 ## État du projet
 
-Talaria pour le web suit l’app Android : elle reprend les mêmes fonctionnalités et les mêmes règles de communication avec Hermes, décrites dans les [notes sur les fonctionnalités](https://github.com/0t2/hermes-talaria/tree/main/docs/features) et les [notes sur l’API](https://github.com/0t2/hermes-talaria/tree/main/docs/api) du dépôt Android.
+Talaria pour le web suit l’app Android : elle reprend les mêmes fonctionnalités et les mêmes règles de communication avec Hermes, décrites dans les [notes sur les fonctionnalités](https://github.com/0t2/hermes-talaria-android/tree/main/docs/features) et les [notes sur l’API](https://github.com/0t2/hermes-talaria-android/tree/main/docs/api) du dépôt Android.
 
 ## Remerciements
 
-Talaria est un portage de [hermes-conduit](https://github.com/kaishi00/hermes-conduit), le client iOS de kaishi00, et doit son nom aux sandales ailées d’Hermes. [Hermes Agent](https://github.com/NousResearch/hermes-agent) est développé par Nous Research. Les icônes sont des [Phosphor Icons](https://phosphoricons.com).
+Talaria s’inspire de [hermes-conduit](https://github.com/kaishi00/hermes-conduit), le client iOS de kaishi00 : il est écrit de zéro sur l’API native de Hermes, et non porté depuis son code. Il doit son nom aux sandales ailées d’Hermes. [Hermes Agent](https://github.com/NousResearch/hermes-agent) est développé par Nous Research. Les icônes sont des [Phosphor Icons](https://phosphoricons.com).
 
 ## Licence
 

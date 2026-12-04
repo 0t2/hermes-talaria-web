@@ -20,7 +20,7 @@ No extra server: it runs inside the dashboard you already have.
 <a href="docs/README.de.md"><kbd>&nbsp;Deutsch&nbsp;</kbd></a>
 <a href="docs/README.it.md"><kbd>&nbsp;Italiano&nbsp;</kbd></a>
 
-[Install](#install) · [Changelog](CHANGELOG.md) · [Talaria for Android](https://github.com/0t2/hermes-talaria)
+[Install](#install) · [Changelog](CHANGELOG.md) · [Talaria for Android](https://github.com/0t2/hermes-talaria-android)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -30,7 +30,7 @@ No extra server: it runs inside the dashboard you already have.
 
 **TL;DR**
 
-- The chats, bots, group chats, files, schedules and boards of the [Talaria](https://github.com/0t2/hermes-talaria) Android app, in your browser.
+- The chats, bots, group chats, files, schedules and boards of the [Talaria](https://github.com/0t2/hermes-talaria-android) Android app, in your browser.
 - It is a dashboard plugin: it uses the dashboard's sign-in and talks only to your own Hermes.
 - It adds no tools or hooks to the agent.
 
@@ -147,11 +147,11 @@ npm run typecheck
 
 ## Status
 
-Talaria for the web follows the Android app: it ports the same features and the same rules for talking to Hermes, which the Android repository's [feature notes](https://github.com/0t2/hermes-talaria/tree/main/docs/features) and [API notes](https://github.com/0t2/hermes-talaria/tree/main/docs/api) describe.
+Talaria for the web follows the Android app: it ports the same features and the same rules for talking to Hermes, which the Android repository's [feature notes](https://github.com/0t2/hermes-talaria-android/tree/main/docs/features) and [API notes](https://github.com/0t2/hermes-talaria-android/tree/main/docs/api) describe.
 
 ## Acknowledgements
 
-Talaria is ported from [hermes-conduit](https://github.com/kaishi00/hermes-conduit), the iOS client by kaishi00, and is named after the winged sandals of Hermes. [Hermes Agent](https://github.com/NousResearch/hermes-agent) is by Nous Research. Icons are [Phosphor Icons](https://phosphoricons.com).
+Talaria is inspired by [hermes-conduit](https://github.com/kaishi00/hermes-conduit), the iOS client by kaishi00: it is built from scratch against the Hermes native API, not ported from its code. It is named after the winged sandals of Hermes. [Hermes Agent](https://github.com/NousResearch/hermes-agent) is by Nous Research. Icons are [Phosphor Icons](https://phosphoricons.com).
 
 ## License
 

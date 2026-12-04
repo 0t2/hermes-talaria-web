@@ -20,7 +20,7 @@
 <a href="README.de.md"><kbd>&nbsp;Deutsch&nbsp;</kbd></a>
 <a href="README.it.md"><kbd>&nbsp;Italiano&nbsp;</kbd></a>
 
-[インストール](#インストール) · [変更履歴](../CHANGELOG.md) · [Talaria Android 版](https://github.com/0t2/hermes-talaria)
+[インストール](#インストール) · [変更履歴](../CHANGELOG.md) · [Talaria Android 版](https://github.com/0t2/hermes-talaria-android)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](../LICENSE)
 
@@ -30,7 +30,7 @@
 
 **概要**
 
-- [Talaria](https://github.com/0t2/hermes-talaria) Android アプリのチャット、ボット、グループチャット、ファイル、定期タスク、ボードを、ブラウザで。
+- [Talaria](https://github.com/0t2/hermes-talaria-android) Android アプリのチャット、ボット、グループチャット、ファイル、定期タスク、ボードを、ブラウザで。
 - ダッシュボードのプラグインなので、ダッシュボードのログインをそのまま使い、通信先はあなた自身の Hermes だけです。
 - エージェントにツールやフックを追加することはありません。
 
@@ -147,11 +147,11 @@ npm run typecheck
 
 ## 開発状況
 
-Talaria ウェブ版は Android アプリに追従しています。同じ機能と、Hermes との通信に関する同じルールを移植しており、その内容は Android リポジトリの[機能メモ](https://github.com/0t2/hermes-talaria/tree/main/docs/features)と [API メモ](https://github.com/0t2/hermes-talaria/tree/main/docs/api)に記載されています。
+Talaria ウェブ版は Android アプリに追従しています。同じ機能と、Hermes との通信に関する同じルールを移植しており、その内容は Android リポジトリの[機能メモ](https://github.com/0t2/hermes-talaria-android/tree/main/docs/features)と [API メモ](https://github.com/0t2/hermes-talaria-android/tree/main/docs/api)に記載されています。
 
 ## 謝辞
 
-Talaria は kaishi00 による iOS クライアント [hermes-conduit](https://github.com/kaishi00/hermes-conduit) から移植したもので、名前は Hermes の翼のついたサンダルに由来します。[Hermes Agent](https://github.com/NousResearch/hermes-agent) は Nous Research によるものです。アイコンは [Phosphor Icons](https://phosphoricons.com) を使用しています。
+Talaria は kaishi00 による iOS クライアント [hermes-conduit](https://github.com/kaishi00/hermes-conduit) に着想を得て、Hermes のネイティブ API に沿ってゼロから作り直したものです（コードの移植ではありません）。名前は Hermes の翼のついたサンダルに由来します。[Hermes Agent](https://github.com/NousResearch/hermes-agent) は Nous Research によるものです。アイコンは [Phosphor Icons](https://phosphoricons.com) を使用しています。
 
 ## ライセンス
 

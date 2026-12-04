@@ -20,7 +20,7 @@
 <a href="README.de.md"><kbd>&nbsp;Deutsch&nbsp;</kbd></a>
 <a href="README.it.md"><kbd>&nbsp;Italiano&nbsp;</kbd></a>
 
-[安装](#安装) · [更新日志](../CHANGELOG.md) · [Talaria Android 版](https://github.com/0t2/hermes-talaria)
+[安装](#安装) · [更新日志](../CHANGELOG.md) · [Talaria Android 版](https://github.com/0t2/hermes-talaria-android)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](../LICENSE)
 
@@ -30,7 +30,7 @@
 
 **一句话概括**
 
-- 把 [Talaria](https://github.com/0t2/hermes-talaria) Android 应用的对话、机器人、群聊、文件、定时任务和看板搬进浏览器。
+- 把 [Talaria](https://github.com/0t2/hermes-talaria-android) Android 应用的对话、机器人、群聊、文件、定时任务和看板搬进浏览器。
 - 它是控制台的插件：沿用控制台的登录，只和你自己的 Hermes 通信。
 - 不会给 agent 添加任何工具或 hook。
 
@@ -147,11 +147,11 @@ npm run typecheck
 
 ## 项目状态
 
-Talaria 网页版跟随 Android 应用：移植相同的功能，也遵循相同的 Hermes 通信规则，这些都写在 Android 仓库的[功能说明](https://github.com/0t2/hermes-talaria/tree/main/docs/features)和 [API 笔记](https://github.com/0t2/hermes-talaria/tree/main/docs/api)中。
+Talaria 网页版跟随 Android 应用：移植相同的功能，也遵循相同的 Hermes 通信规则，这些都写在 Android 仓库的[功能说明](https://github.com/0t2/hermes-talaria-android/tree/main/docs/features)和 [API 笔记](https://github.com/0t2/hermes-talaria-android/tree/main/docs/api)中。
 
 ## 致谢
 
-Talaria 移植自 kaishi00 开发的 iOS 客户端 [hermes-conduit](https://github.com/kaishi00/hermes-conduit)，名字取自 Hermes 脚上那双带翅膀的凉鞋。[Hermes Agent](https://github.com/NousResearch/hermes-agent) 由 Nous Research 开发。图标来自 [Phosphor Icons](https://phosphoricons.com)。
+Talaria 参考了 kaishi00 开发的 iOS 客户端 [hermes-conduit](https://github.com/kaishi00/hermes-conduit) 的设计，对照 Hermes 原生 API 从零重新实现，并非移植其代码。名字取自 Hermes 脚上那双带翅膀的凉鞋。[Hermes Agent](https://github.com/NousResearch/hermes-agent) 由 Nous Research 开发。图标来自 [Phosphor Icons](https://phosphoricons.com)。
 
 ## 许可证
 

@@ -20,7 +20,7 @@
 <a href="README.de.md"><kbd>&nbsp;Deutsch&nbsp;</kbd></a>
 <a href="README.it.md"><kbd>&nbsp;Italiano&nbsp;</kbd></a>
 
-[설치](#설치) · [변경 내역](../CHANGELOG.md) · [Talaria Android 버전](https://github.com/0t2/hermes-talaria)
+[설치](#설치) · [변경 내역](../CHANGELOG.md) · [Talaria Android 버전](https://github.com/0t2/hermes-talaria-android)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](../LICENSE)
 
@@ -30,7 +30,7 @@
 
 **한눈에 보기**
 
-- [Talaria](https://github.com/0t2/hermes-talaria) Android 앱의 채팅, 봇, 그룹 채팅, 파일, 일정, 보드를 브라우저에서 그대로 사용하세요.
+- [Talaria](https://github.com/0t2/hermes-talaria-android) Android 앱의 채팅, 봇, 그룹 채팅, 파일, 일정, 보드를 브라우저에서 그대로 사용하세요.
 - 대시보드 플러그인이라 대시보드의 로그인을 그대로 쓰고, 내 Hermes하고만 통신합니다.
 - 에이전트에 도구나 훅을 추가하지 않습니다.
 
@@ -147,11 +147,11 @@ npm run typecheck
 
 ## 현재 상태
 
-Talaria 웹 버전은 Android 앱을 따라갑니다. 같은 기능과, Hermes와 통신하는 같은 규칙을 옮겨 오며, 이는 Android 저장소의 [기능 노트](https://github.com/0t2/hermes-talaria/tree/main/docs/features)와 [API 노트](https://github.com/0t2/hermes-talaria/tree/main/docs/api)에 설명되어 있습니다.
+Talaria 웹 버전은 Android 앱을 따라갑니다. 같은 기능과, Hermes와 통신하는 같은 규칙을 옮겨 오며, 이는 Android 저장소의 [기능 노트](https://github.com/0t2/hermes-talaria-android/tree/main/docs/features)와 [API 노트](https://github.com/0t2/hermes-talaria-android/tree/main/docs/api)에 설명되어 있습니다.
 
 ## 감사의 말
 
-Talaria는 kaishi00이 만든 iOS 클라이언트 [hermes-conduit](https://github.com/kaishi00/hermes-conduit)을 포팅한 앱이며, 이름은 Hermes의 날개 달린 샌들에서 따왔습니다. [Hermes Agent](https://github.com/NousResearch/hermes-agent)는 Nous Research가 만들었습니다. 아이콘은 [Phosphor Icons](https://phosphoricons.com)입니다.
+Talaria는 kaishi00이 만든 iOS 클라이언트 [hermes-conduit](https://github.com/kaishi00/hermes-conduit)에서 영감을 받아, 코드를 포팅하지 않고 Hermes 네이티브 API를 기준으로 처음부터 새로 만든 앱입니다. 이름은 Hermes의 날개 달린 샌들에서 따왔습니다. [Hermes Agent](https://github.com/NousResearch/hermes-agent)는 Nous Research가 만들었습니다. 아이콘은 [Phosphor Icons](https://phosphoricons.com)입니다.
 
 ## 라이선스
 
