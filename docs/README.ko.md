@@ -151,7 +151,7 @@ Talaria 웹 버전은 Android 앱을 따라갑니다. 같은 기능과, Hermes�
 
 ## 감사의 말
 
-Talaria는 kaishi00이 만든 iOS 클라이언트 [hermes-conduit](https://github.com/kaishi00/hermes-conduit)에서 영감을 받아, 코드를 포팅하지 않고 Hermes 네이티브 API를 기준으로 처음부터 새로 만든 앱입니다. 이름은 Hermes의 날개 달린 샌들에서 따왔습니다. [Hermes Agent](https://github.com/NousResearch/hermes-agent)는 Nous Research가 만들었습니다. 아이콘은 [Phosphor Icons](https://phosphoricons.com)입니다.
+Talaria는 kaishi00이 만든 iOS 클라이언트 [hermes-conduit](https://github.com/kaishi00/hermes-conduit)에서 영감을 받아, Hermes 네이티브 API를 기준으로 처음부터 만든 앱입니다. 이름은 Hermes의 날개 달린 샌들에서 따왔습니다. [Hermes Agent](https://github.com/NousResearch/hermes-agent)는 Nous Research가 만들었습니다. 아이콘은 [Phosphor Icons](https://phosphoricons.com)입니다.
 
 ## 라이선스
 

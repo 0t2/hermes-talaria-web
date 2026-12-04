@@ -151,7 +151,7 @@ Talaria für das Web folgt der Android-App: Es übernimmt dieselben Funktionen u
 
 ## Danksagung
 
-Talaria ist von [hermes-conduit](https://github.com/kaishi00/hermes-conduit) inspiriert, dem iOS-Client von kaishi00: Es wurde von Grund auf auf Basis der nativen Hermes-API neu geschrieben, nicht aus dessen Code portiert. Benannt ist es nach den geflügelten Sandalen des Hermes benannt. [Hermes Agent](https://github.com/NousResearch/hermes-agent) stammt von Nous Research. Die Icons sind [Phosphor Icons](https://phosphoricons.com).
+Talaria ist von [hermes-conduit](https://github.com/kaishi00/hermes-conduit) inspiriert, dem iOS-Client von kaishi00, und wurde von Grund auf auf Basis der nativen Hermes-API geschrieben. Benannt ist es nach den geflügelten Sandalen des Hermes benannt. [Hermes Agent](https://github.com/NousResearch/hermes-agent) stammt von Nous Research. Die Icons sind [Phosphor Icons](https://phosphoricons.com).
 
 ## Lizenz
 
