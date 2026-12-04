@@ -206,12 +206,15 @@ export function FocusSide({
   onChats,
   onBoards,
   onSettings,
+  bottom,
 }: {
   open: boolean;
   onClose: () => void;
   onChats: () => void;
   onBoards: () => void;
   onSettings: () => void;
+  /** Pinned to the panel's foot (the bot switcher). */
+  bottom?: React.ReactNode;
 }) {
   const item = (label: string, icon: IconName, act: () => void) => (
     <button
@@ -237,6 +240,7 @@ export function FocusSide({
         {item(t.allChats, "chats", onChats)}
         {item(t.viewBoards, "kanban", onBoards)}
         {item(t.system, "gear-six", onSettings)}
+        {bottom && <div className="tl-focus-side-foot">{bottom}</div>}
       </nav>
     </>
   );

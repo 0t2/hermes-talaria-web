@@ -2537,6 +2537,80 @@
   justify-content: space-between;
   gap: 8px;
 }
+/* Bot (profile) switcher, at the list's foot */
+.tl-profile-switch {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.tl-profile-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  margin-left: -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tl-fg) !important;
+  font-size: 13px !important;
+  cursor: pointer;
+}
+.tl-profile-button:hover {
+  background: var(--tl-hover);
+}
+.tl-profile-button .tl-icon {
+  flex: none;
+  color: var(--tl-muted);
+  font-size: 12px;
+}
+.tl-profile-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tl-profile-menu {
+  top: auto;
+  bottom: calc(100% + 6px);
+  left: -6px;
+  right: auto;
+  min-width: 220px;
+  max-height: min(420px, 70vh);
+  overflow-y: auto;
+}
+.tl-profile-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tl-profile-menu button .tl-profile-name {
+  flex: 1;
+}
+.tl-menu-sep {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--tl-border);
+}
+.tl-profile-dashboard {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  color: var(--tl-muted);
+  font-size: 13.5px;
+  text-decoration: none;
+}
+.tl-profile-dashboard:hover {
+  background: var(--tl-hover);
+  color: var(--tl-fg);
+}
+.tl-focus-side-foot {
+  margin-top: auto;
+  padding: 8px 8px 0;
+}
 .tl-foot-actions {
   display: flex;
   gap: 12px;

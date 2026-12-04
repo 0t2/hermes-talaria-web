@@ -31,6 +31,7 @@ const en = {
   replying: "Replying",
   needsYou: "Waiting for you",
   dashboard: "Hermes dashboard",
+  switchBot: "Switch bot",
   now: "now",
 
   // Conversation

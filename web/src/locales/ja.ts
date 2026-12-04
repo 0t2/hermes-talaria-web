@@ -32,6 +32,7 @@ const strings: Strings = {
   replying: "返信中",
   needsYou: "対応が必要",
   dashboard: "Hermes ダッシュボード",
+  switchBot: "ボットを切り替え",
   now: "たった今",
 
   // Conversation

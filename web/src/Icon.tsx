@@ -21,6 +21,7 @@ import check from "@phosphor-icons/core/assets/regular/check.svg";
 import paperclip from "@phosphor-icons/core/assets/regular/paperclip.svg";
 import downloadSimple from "@phosphor-icons/core/assets/regular/download-simple.svg";
 import folder from "@phosphor-icons/core/assets/regular/folder.svg";
+import caretUpDown from "@phosphor-icons/core/assets/regular/caret-up-down.svg";
 import folderPlus from "@phosphor-icons/core/assets/regular/folder-plus.svg";
 import folderOpen from "@phosphor-icons/core/assets/regular/folder-open.svg";
 import pencilSimple from "@phosphor-icons/core/assets/regular/pencil-simple.svg";
@@ -51,6 +52,7 @@ const ICONS = {
   "paperclip": paperclip,
   "download-simple": downloadSimple,
   "folder": folder,
+  "caret-up-down": caretUpDown,
   "folder-plus": folderPlus,
   "folder-open": folderOpen,
   "pencil-simple": pencilSimple,

@@ -31,6 +31,7 @@ const strings: Strings = {
   replying: "回覆中",
   needsYou: "等你回應",
   dashboard: "Hermes 控制台",
+  switchBot: "切換 Bot",
   now: "剛剛",
 
   pickChat: "選一個對話，或開始新對話。",

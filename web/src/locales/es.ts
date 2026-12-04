@@ -32,6 +32,7 @@ const strings: Strings = {
   replying: "Respondiendo",
   needsYou: "Esperándote",
   dashboard: "Panel de Hermes",
+  switchBot: "Cambiar de bot",
   now: "ahora",
 
   // Conversation

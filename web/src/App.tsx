@@ -20,6 +20,7 @@ import { gateway, useChat } from "./useChat";
 import { readFocusTarget, saveFocusTarget, useFocusMode, type FocusTarget } from "./focus";
 import { FocusMore, FocusSide, FocusSwitcher, useSideCollapsed, useSidePeek } from "./FocusChrome";
 import { Skeleton } from "./Skeleton";
+import { ProfileSwitch } from "./ProfileSwitch";
 import { StartFolderMenu, useDefaultProject } from "./startFolder";
 import { lazyScreen, ScreenBoundary } from "./lazyScreen";
 
@@ -258,9 +259,7 @@ export function App() {
   );
   const footer = (
     <div className="tl-foot-links">
-      <a className="tl-link" href={dashboardHref()}>
-        <Icon name="arrow-left" /> {t.dashboard}
-      </a>
+      <ProfileSwitch roster={roster} dashboardHref={dashboardHref()} />
       <span className="tl-foot-actions">
         <button
           className="tl-link tl-theme-toggle"
@@ -489,6 +488,7 @@ export function App() {
           onChats={() => setAway("chats")}
           onBoards={() => setAway("boards")}
           onSettings={() => setSettings({ tab: "general" })}
+          bottom={<ProfileSwitch roster={roster} dashboardHref={dashboardHref()} />}
         />
         {conversation(lead)}
         {dialogs}

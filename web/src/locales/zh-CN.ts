@@ -32,6 +32,7 @@ const strings: Strings = {
   replying: "回复中",
   needsYou: "需要你处理",
   dashboard: "Hermes 控制台",
+  switchBot: "切换 Bot",
   now: "刚刚",
 
   // Conversation
