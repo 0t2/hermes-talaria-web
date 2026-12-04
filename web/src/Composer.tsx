@@ -1,0 +1,246 @@
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "./react";
+import { Icon } from "./Icon";
+import { LONG_PASTE, pasteAsFile, prepare } from "./attachments";
+import { matchCommands } from "./commands";
+import { t } from "./strings";
+import type { Chat } from "./useChat";
+
+/** Adds picked, pasted or dropped files to the message being written. */
+export function useAddFiles(chat: Chat) {
+  return useCallback(
+    async (files: File[]) => {
+      if (files.length === 0) return;
+      const { added, refused } = await prepare(files, chat.pending);
+      if (added.length) chat.setPending((current) => [...current, ...added]);
+      if (refused.length) chat.setNotice(t.attachRefused.replace("{names}", refused.join(", ")));
+    },
+    [chat],
+  );
+}
+
+export function Composer({ chat }: { chat: Chat }) {
+  const input = useRef<HTMLTextAreaElement | null>(null);
+  const picker = useRef<HTMLInputElement | null>(null);
+  const [menuIndex, setMenuIndex] = useState(0);
+  const [menuClosed, setMenuClosed] = useState(false);
+  const [todosOpen, setTodosOpen] = useState(false);
+  const addFiles = useAddFiles(chat);
+  const { draft, setDraft, running } = chat;
+
+  const matches = menuClosed ? [] : matchCommands(chat.catalog, draft);
+  useEffect(() => setMenuIndex(0), [draft]);
+  useEffect(() => setMenuClosed(false), [draft === ""]);
+
+  // Grow with the text up to a third of the window.
+  useLayoutEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, window.innerHeight / 3)}px`;
+  }, [draft]);
+
+  useEffect(() => {
+    input.current?.focus();
+  }, [chat.selected]);
+
+  // Focus the box when something else (a quote, /undo) puts text in it.
+  const focus = () => window.requestAnimationFrame(() => input.current?.focus());
+
+  const pickCommand = (name: string) => {
+    setDraft(`${name} `);
+    focus();
+  };
+
+  const hasContent = draft.trim().length > 0 || chat.pending.length > 0;
+  const done = chat.todos.filter((todo) => todo.status === "completed").length;
+  const activeTodo = chat.todos.find((todo) => todo.status === "in_progress");
+
+  return (
+    <div className="tl-composer-wrap">
+      {chat.todos.length > 0 && (
+        <div className="tl-todos">
+          <button className="tl-todos-head" onClick={() => setTodosOpen(!todosOpen)}>
+            <span>
+              {t.tasks} {done}/{chat.todos.length}
+            </span>
+            {activeTodo && !todosOpen && <span className="tl-todos-active">{activeTodo.content}</span>}
+            <span className="tl-chevron"><Icon name={todosOpen ? "caret-down" : "caret-right"} /></span>
+          </button>
+          {todosOpen && (
+            <ul className="tl-todos-list">
+              {chat.todos.map((todo) => (
+                <li key={todo.id} className={`tl-todo-${todo.status}`}>
+                  {todo.content}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {chat.waiting.length > 0 && (
+        <div className="tl-waiting">
+          <div className="tl-waiting-head">
+            <span>{chat.waitingHeld ? t.waitingHeld : t.waitingNext}</span>
+            {chat.waitingHeld && !running && (
+              <button className="tl-inline-action" onClick={chat.releaseWaiting}>
+                {t.sendNow}
+              </button>
+            )}
+          </div>
+          {chat.waiting.map((item) => (
+            <div key={item.id} className="tl-waiting-item">
+              <span className="tl-waiting-text">
+                {item.text || t.attachmentsOnly}
+                {item.attachments.length > 0 && (
+                  <>
+                    {" · "}
+                    {item.attachments.length} <Icon name="paperclip" />
+                  </>
+                )}
+              </span>
+              <button className="tl-action" onClick={() => (chat.editWaiting(item.id), focus())}>
+                {t.edit}
+              </button>
+              <button className="tl-action" onClick={() => chat.removeWaiting(item.id)}>
+                {t.remove}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="tl-composer">
+        {matches.length > 0 && (
+          <div className="tl-slash" role="listbox">
+            {matches.map((entry, index) => (
+              <button
+                key={entry.name}
+                role="option"
+                aria-selected={index === menuIndex}
+                className={index === menuIndex ? "tl-slash-on" : ""}
+                onMouseEnter={() => setMenuIndex(index)}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  pickCommand(entry.name);
+                }}
+              >
+                <span className="tl-slash-name">{entry.name}</span>
+                {entry.skill && <span className="tl-source">{t.skill}</span>}
+                <span className="tl-slash-desc">{entry.description}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {chat.pending.length > 0 && (
+          <div className="tl-pending">
+            {chat.pending.map((file) => (
+              <div key={file.id} className="tl-pending-item">
+                {file.kind === "image" ? (
+                  <img src={file.dataUrl} alt={file.name} />
+                ) : (
+                  <span className="tl-file-chip">{file.name}</span>
+                )}
+                <button
+                  className="tl-pending-remove"
+                  aria-label={t.remove}
+                  onClick={() => chat.setPending((list) => list.filter((p) => p.id !== file.id))}
+                >
+                  <Icon name="x" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="tl-input-row">
+          <button className="tl-icon-button" aria-label={t.attach} title={t.attach} onClick={() => picker.current?.click()}>
+            <Icon name="plus" />
+          </button>
+          <input
+            ref={picker}
+            type="file"
+            multiple
+            hidden
+            onChange={(e) => {
+              addFiles(Array.from(e.currentTarget.files ?? []));
+              e.currentTarget.value = "";
+            }}
+          />
+          <textarea
+            ref={input}
+            className="tl-input"
+            rows={1}
+            placeholder={running ? t.placeholderRunning : t.placeholder}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onPaste={(e) => {
+              const files = Array.from(e.clipboardData.files);
+              if (files.length) {
+                e.preventDefault();
+                addFiles(files);
+                return;
+              }
+              const text = e.clipboardData.getData("text/plain");
+              if (text.length > LONG_PASTE) {
+                e.preventDefault();
+                addFiles([pasteAsFile(text)]);
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
+              if (matches.length > 0) {
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setMenuIndex((menuIndex + 1) % matches.length);
+                  return;
+                }
+                if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setMenuIndex((menuIndex - 1 + matches.length) % matches.length);
+                  return;
+                }
+                if (e.key === "Tab" || (e.key === "Enter" && draft !== matches[menuIndex].name)) {
+                  e.preventDefault();
+                  pickCommand(matches[menuIndex].name);
+                  return;
+                }
+                if (e.key === "Escape") {
+                  setMenuClosed(true);
+                  return;
+                }
+              }
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                // Cmd/Ctrl+Enter steers the running reply; Enter holds the message until it ends.
+                if (running && (e.metaKey || e.ctrlKey)) chat.steer(draft);
+                else chat.send();
+              }
+            }}
+          />
+          {running && hasContent && chat.pending.length === 0 && (
+            <button className="tl-button" title={t.steerHint} onClick={() => chat.steer(draft)}>
+              {t.steer}
+            </button>
+          )}
+          {(!running || hasContent) && (
+            <button
+              className="tl-button tl-primary"
+              onClick={() => chat.send()}
+              disabled={!hasContent}
+              title={running ? t.queueHint : undefined}
+            >
+              {running ? t.queue : t.send}
+            </button>
+          )}
+          {running && (
+            <button className="tl-button" onClick={chat.stop} disabled={chat.stopping}>
+              {chat.stopping ? t.stopping : t.stop}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

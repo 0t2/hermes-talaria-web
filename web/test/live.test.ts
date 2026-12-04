@@ -1,0 +1,72 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { applyEvent, applyEvents, BATCHED_EVENTS, emptyLive } from "../src/live";
+
+const delta = (text: string, offset?: number, segment = 0) => ({
+  type: "message.delta",
+  payload: { text, turn_id: "t1", segment, ...(offset === undefined ? {} : { offset }) },
+});
+
+test("deltas append to one streaming bubble", () => {
+  let s = emptyLive();
+  s = applyEvent(s, delta("Hel") as any);
+  s = applyEvent(s, delta("lo") as any);
+  assert.equal(s.items.length, 1);
+  assert.equal((s.items[0] as any).text, "Hello");
+});
+
+test("a replayed delta after reconnect is not shown twice", () => {
+  let s = emptyLive();
+  s = applyEvent(s, delta("Hello", 0) as any);
+  s = applyEvent(s, delta("Hello wor", 0) as any);
+  s = applyEvent(s, delta("ld", 9) as any);
+  assert.equal((s.items[0] as any).text, "Hello world");
+});
+
+test("a sealed segment ignores late deltas", () => {
+  let s = emptyLive();
+  s = applyEvent(s, delta("Hi") as any);
+  s = applyEvent(s, { type: "message.interim", payload: { text: "Hi", turn_id: "t1", segment: 0, already_streamed: true } } as any);
+  s = applyEvent(s, delta(" again") as any);
+  assert.equal(s.items.length, 1);
+  assert.equal((s.items[0] as any).text, "Hi");
+});
+
+test("batched events applied together equal the same events one by one", () => {
+  const events = [
+    { type: "message.start", payload: {} },
+    { type: "reasoning.delta", payload: { text: "Let me " } },
+    { type: "reasoning.delta", payload: { text: "think" } },
+    { type: "thinking.delta", payload: { text: "pondering" } },
+    delta("Hel", 0),
+    delta("lo", 3),
+    delta("lo", 3),
+    { type: "tool.start", payload: { tool_id: "a", name: "read" } },
+    delta(" again", 0, 1),
+  ] as any[];
+  const oneByOne = events.reduce((s, e) => applyEvent(s, e), emptyLive());
+  const batched = applyEvents(emptyLive(), events);
+  assert.deepEqual(stripKeys(batched), stripKeys(oneByOne));
+  assert.equal((batched.items[0] as any).reasoning, "Let me think");
+  assert.equal((batched.items[0] as any).text, "Hello");
+});
+
+test("only pure-append events are batched", () => {
+  for (const type of ["message.delta", "reasoning.delta", "thinking.delta"]) assert.ok(BATCHED_EVENTS.has(type));
+  for (const type of ["message.start", "message.complete", "message.interim", "error", "tool.start", "tool.complete", "reasoning.available"]) {
+    assert.ok(!BATCHED_EVENTS.has(type));
+  }
+});
+
+test("an unchanged item keeps its identity when a delta lands", () => {
+  let s = applyEvent(emptyLive(), { type: "tool.start", payload: { tool_id: "a", name: "read" } } as any);
+  s = applyEvent(s, delta("Hi") as any);
+  const tool = s.items[0];
+  s = applyEvents(s, [delta(" there", 2)] as any);
+  assert.equal(s.items[0], tool);
+});
+
+// Keys come from a module counter, so two runs of the same events differ only there.
+function stripKeys(state: any) {
+  return { ...state, items: state.items.map(({ key: _key, ...rest }: any) => rest) };
+}

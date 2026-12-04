@@ -1,0 +1,300 @@
+import React, { useEffect, useRef, useState } from "./react";
+import { Icon } from "./Icon";
+import { getSession, modelOptions, type ModelOptions, type SessionRow } from "./api";
+import { Skeleton } from "./Skeleton";
+import { t } from "./strings";
+import { speedWord, type Chat } from "./useChat";
+import type { AgentDefaults } from "./mgmt";
+import { chatProfile, selectedProfile } from "./sdk";
+import { formatTokens, message } from "./util";
+
+const LEVELS = ["none", "minimal", "low", "medium", "high", "xhigh"];
+
+/** Closes a popover on a click outside it or Escape. */
+function useDismiss(open: boolean, close: () => void, ref: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: MouseEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) close();
+    };
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && close();
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, close, ref]);
+}
+
+/** How long the model chip keeps the previous chat's settings while the next chat's load. */
+const CHIP_HOLD_MS = 3000;
+
+export function ModelMenu({ chat }: { chat: Chat }) {
+  const [open, setOpen] = useState(false);
+  const [options, setOptions] = useState<ModelOptions | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const ref = useRef<HTMLDivElement | null>(null);
+  useDismiss(open, () => setOpen(false), ref);
+
+  const load = (refresh = false) => {
+    setError(null);
+    modelOptions(refresh)
+      .then((reply) => setOptions(reply))
+      .catch((e) => setError(message(e)));
+  };
+
+  // Load once for the default shown before the chat has a session; `/model` opens the menu.
+  useEffect(() => load(), []);
+  useEffect(() => {
+    chat.openModelPicker.current = () => setOpen(true);
+  }, [chat.openModelPicker]);
+
+  const model = chat.info.model ?? options?.model;
+  const providerSlug = chat.info.provider ?? options?.provider;
+  const matchesProvider = (slug: string, aliases?: string[]) =>
+    !!providerSlug &&
+    (slug === providerSlug ||
+      (aliases ?? []).includes(providerSlug) ||
+      slug.replace(/^custom:/, "") === providerSlug.replace(/^custom:/, ""));
+  const current = options?.providers.find((p) => matchesProvider(p.slug, p.aliases));
+  const capabilities = current?.capabilities?.[model ?? ""];
+  // A chat not made yet shows the bot's defaults, which it will start with.
+  const [defaults, setDefaults] = useState<AgentDefaults | null>(null);
+  const [defaultsFor, setDefaultsFor] = useState<string | null>(null);
+  const fresh = !chat.selected;
+  // Read as soon as a new chat shows, so the chip names them before the menu opens; again on opening,
+  // in case they changed in the bot's settings.
+  const defaultsProfile = chatProfile() ?? selectedProfile() ?? "default";
+  useEffect(() => {
+    if (!fresh) return;
+    let live = true;
+    // mgmt.ts (the settings screens' API) is a chunk of its own, kept out of the first load.
+    import("./mgmt")
+      .then((m) => m.agentDefaults(defaultsProfile))
+      .then((value) => live && (setDefaults(value), setDefaultsFor(defaultsProfile)))
+      .catch(() => live && (setDefaults(null), setDefaultsFor(defaultsProfile)));
+    return () => {
+      live = false;
+    };
+  }, [open, fresh, defaultsProfile]);
+  const effort = chat.info.reasoning_effort ?? (fresh ? defaults?.reasoning : undefined);
+  const speed = speedWord(chat.info.service_tier ?? (fresh ? defaults?.speed : undefined));
+  const showThinking = capabilities?.reasoning !== false;
+  const showSpeed = capabilities?.fast === true || speed !== "normal";
+  const speeds = ["normal", "fast", ...(capabilities?.ultrafast || speed === "ultrafast" ? ["ultrafast"] : [])];
+
+  useEffect(() => {
+    if (open && current && expanded === null) setExpanded(current.slug);
+  }, [open, current, expanded]);
+
+  // Switching chats clears the settings until the new chat's arrive, which made the chip change twice
+  // (model, then effort and speed). Keep showing the last settled chip until then, at most a few seconds.
+  const settled = fresh ? defaultsFor === defaultsProfile : chat.infoComplete;
+  const [gaveUp, setGaveUp] = useState(false);
+  useEffect(() => {
+    setGaveUp(false);
+    if (settled) return;
+    const timer = window.setTimeout(() => setGaveUp(true), CHIP_HOLD_MS);
+    return () => window.clearTimeout(timer);
+  }, [settled, chat.selected]);
+  const chipNow = {
+    label: model ? shortModel(model) : t.model,
+    effort: effort && effort !== "none" ? String(t[`level_${effort}` as keyof typeof t] ?? effort) : null,
+    speed,
+  };
+  const chipShown = useRef(chipNow);
+  if (settled || gaveUp || !options) chipShown.current = chipNow;
+  const chip = chipShown.current;
+
+  return (
+    <div className="tl-popover-wrap" ref={ref}>
+      <button className="tl-chip" onClick={() => setOpen(!open)} title={t.model}>
+        <span className="tl-chip-label">{chip.label}</span>
+        {chip.effort && <span className="tl-chip-sub">{chip.effort}</span>}
+        {chip.speed !== "normal" && <span className="tl-chip-sub" title={speedLabel(chip.speed)}>⚡</span>}
+        <span className="tl-chevron"><Icon name="caret-down" /></span>
+      </button>
+      {open && (
+        <div className="tl-popover tl-model-menu">
+          {showThinking && (
+            <div className="tl-popover-section">
+              <div className="tl-popover-label">{t.thinkingLevel}</div>
+              <div className="tl-segments">
+                {LEVELS.filter((level) => level !== "none" || capabilities?.can_disable_reasoning !== false).map((level) => (
+                  <button
+                    key={level}
+                    className={(effort || "") === level ? "tl-segment-on" : ""}
+                    onClick={() => chat.setReasoning(level)}
+                  >
+                    {t[`level_${level}` as keyof typeof t] ?? level}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {showSpeed && (
+            <div className="tl-popover-section">
+              <div className="tl-popover-label">{t.replySpeed}</div>
+              <div className="tl-segments">
+                {speeds.map((choice) => (
+                  <button key={choice} className={speed === choice ? "tl-segment-on" : ""} onClick={() => chat.setSpeed(choice)}>
+                    {speedLabel(choice)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {(showThinking || showSpeed) && <div className="tl-popover-hint">{t.modelPrefsHint}</div>}
+          <div className="tl-popover-section tl-model-list">
+            <div className="tl-popover-label">
+              {t.model}
+              <button className="tl-inline-action" onClick={() => load(true)}>
+                {t.refresh}
+              </button>
+            </div>
+            {error && <div className="tl-note tl-error">{error}</div>}
+            {!options && !error && <Skeleton />}
+            {options?.providers.map((provider) => (
+              <div key={provider.slug} className="tl-provider">
+                <button
+                  className="tl-provider-head"
+                  onClick={() => setExpanded(expanded === provider.slug ? null : provider.slug)}
+                >
+                  <span>{provider.name || provider.slug}</span>
+                  <span className="tl-chevron"><Icon name={expanded === provider.slug ? "caret-down" : "caret-right"} /></span>
+                </button>
+                {expanded === provider.slug &&
+                  provider.models.map((name) => {
+                    const on = name === model && matchesProvider(provider.slug, provider.aliases);
+                    return (
+                      <button
+                        key={name}
+                        className={`tl-model ${on ? "tl-model-on" : ""}`}
+                        onClick={() => {
+                          setOpen(false);
+                          if (!on) chat.setModel(provider.slug, name);
+                        }}
+                      >
+                        {name}
+                        {on && <Icon name="check" className="tl-check" />}
+                      </button>
+                    );
+                  })}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function speedLabel(speed: string): string {
+  return speed === "fast" ? t.speedFast : speed === "ultrafast" ? t.speedUltrafast : speed === "normal" ? t.speedNormal : speed;
+}
+
+function shortModel(model: string): string {
+  return model.split("/").pop() ?? model;
+}
+
+export function UsageMenu({ chat }: { chat: Chat }) {
+  const [open, setOpen] = useState(false);
+  const [row, setRow] = useState<SessionRow | null>(null);
+  const [focus, setFocus] = useState("");
+  const ref = useRef<HTMLDivElement | null>(null);
+  useDismiss(open, () => setOpen(false), ref);
+  const usage = chat.usage;
+
+  useEffect(() => {
+    if (!open || !chat.storedId.current) return;
+    getSession(chat.storedId.current)
+      .then(setRow)
+      .catch(() => setRow(null));
+  }, [open, chat.storedId]);
+
+  if (!chat.selected) return null;
+  const percent = usage?.context_percent;
+  const label =
+    percent !== undefined && percent !== null ? `${usage?.context_estimated ? "~" : ""}${Math.round(percent)}%` : t.usage;
+  const cost = row?.actual_cost_usd ?? row?.estimated_cost_usd;
+
+  return (
+    <div className="tl-popover-wrap tl-usage-menu" ref={ref}>
+      <button className="tl-chip" onClick={() => setOpen(!open)} title={t.contextUsed}>
+        {percent !== undefined && <span className="tl-meter" style={{ ["--tl-fill" as string]: `${Math.min(100, percent)}%` }} />}
+        <span className="tl-chip-label">{label}</span>
+      </button>
+      {open && (
+        <div className="tl-popover tl-usage">
+          <div className="tl-popover-section">
+            <div className="tl-popover-label">{t.contextUsed}</div>
+            <div className="tl-usage-big">
+              {usage?.context_used !== undefined
+                ? `${formatTokens(usage.context_used)} / ${formatTokens(usage.context_max)}`
+                : t.unknownYet}
+            </div>
+          </div>
+          <dl className="tl-usage-grid">
+            <dt>{t.usageInput}</dt>
+            <dd>{formatTokens(usage?.input)}</dd>
+            <dt>{t.usageOutput}</dt>
+            <dd>{formatTokens(usage?.output)}</dd>
+            {usage?.reasoning ? (
+              <>
+                <dt>{t.usageReasoning}</dt>
+                <dd>{formatTokens(usage.reasoning)}</dd>
+              </>
+            ) : null}
+            <dt>{t.usageCalls}</dt>
+            <dd>{usage?.calls ?? "–"}</dd>
+            {usage?.cache_hit_pct !== undefined && (
+              <>
+                <dt>{t.usageCache}</dt>
+                <dd>{Math.round(usage.cache_hit_pct)}%</dd>
+              </>
+            )}
+            {usage?.avg_tps !== undefined && (
+              <>
+                <dt>{t.usageSpeed}</dt>
+                <dd>{usage.avg_tps.toFixed(1)} tok/s</dd>
+              </>
+            )}
+            {usage?.compressions ? (
+              <>
+                <dt>{t.usageCompressions}</dt>
+                <dd>{usage.compressions}</dd>
+              </>
+            ) : null}
+            {row && (
+              <>
+                <dt>{t.usageCost}</dt>
+                <dd>{cost && row.cost_status !== "unknown" ? `$${cost.toFixed(4)}` : "–"}</dd>
+              </>
+            )}
+          </dl>
+          <form
+            className="tl-popover-section tl-compress"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setOpen(false);
+              chat.compress(focus);
+              setFocus("");
+            }}
+          >
+            <input
+              className="tl-field"
+              placeholder={t.compressFocus}
+              value={focus}
+              onChange={(e) => setFocus(e.target.value)}
+            />
+            <button className="tl-button" type="submit" disabled={chat.running || chat.compressing}>
+              {t.compressNow}
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

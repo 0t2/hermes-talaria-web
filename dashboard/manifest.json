@@ -1,0 +1,13 @@
+{
+  "name": "talaria",
+  "label": "Talaria",
+  "description": "A chat tab built for reading and writing conversations, alongside the built-in chat",
+  "icon": "MessageSquare",
+  "version": "0.1.0",
+  "tab": {
+    "path": "/talaria",
+    "position": "after:chat"
+  },
+  "entry": "dist/index.js",
+  "css": "dist/style.css"
+}

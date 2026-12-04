@@ -1,0 +1,288 @@
+// Files the agent names in a reply (`::preview{file=…}`, `MEDIA:/path`), drawn into the
+// placeholders markdown.ts leaves. They are read from the agent's host through the dashboard's
+// file routes; the server decides what may be read (403 outside a locked root).
+//
+// Agent-written HTML is untrusted: it runs in an iframe sandboxed to scripts only, which gives it
+// an opaque origin (no dashboard cookies, no storage, no way to reach the parent page), and a
+// policy placed before its own content refuses every network request.
+import { Lru } from "./markdown";
+import { chatProfile, sdk } from "./sdk";
+import { t } from "./strings";
+
+const IMAGE = /\.(png|jpe?g|gif|webp|bmp|ico|avif)$/i;
+const PREVIEW_MAX_BYTES = 4 * 1024 * 1024;
+const CARD_MAX_HEIGHT = 900;
+
+/**
+ * Data URLs already read, by profile and path. Whole images as base64 add up, so the most recently
+ * used are kept, up to 50 files and 30 MB of text.
+ */
+const cache = new Lru<Promise<string>>(50, 30_000_000);
+
+function query(path: string) {
+  const params = new URLSearchParams({ path });
+  const profile = chatProfile();
+  if (profile) params.set("profile", profile);
+  return params.toString();
+}
+
+export function readDataUrl(path: string, fresh = false): Promise<string> {
+  // A relative path names a different file under each bot's profile.
+  const key = `${chatProfile() ?? ""}\0${path}`;
+  const cached = fresh ? undefined : cache.get(key);
+  if (cached) return cached;
+  const promise = sdk.fetchJSON<{ dataUrl: string }>(`/api/fs/read-data-url?${query(path)}`).then((r) => r.dataUrl);
+  if (fresh) {
+    // A fresh read is of a file being rewritten: keep it out of the cache, and drop the old copy.
+    cache.delete(key);
+    return promise;
+  }
+  cache.set(key, promise);
+  promise.then(
+    // Weighed once its size is known, if it has not been replaced meanwhile.
+    (dataUrl) => {
+      if (cache.peek(key) === promise) cache.set(key, promise, dataUrl.length);
+    },
+    () => {
+      if (cache.peek(key) === promise) cache.delete(key);
+    },
+  );
+  return promise;
+}
+
+function decodeText(dataUrl: string): string {
+  const comma = dataUrl.indexOf(",");
+  const binary = atob(dataUrl.slice(comma + 1));
+  if (binary.length > PREVIEW_MAX_BYTES) throw new Error("too large");
+  const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
+/** Draws every file placeholder under `root` that has not been drawn yet. */
+export function drawAgentFiles(root: HTMLElement) {
+  forgetDetached();
+  for (const node of Array.from(root.querySelectorAll<HTMLElement>(".tl-file:not([data-drawn])"))) {
+    node.dataset.drawn = "1";
+    const path = node.dataset.path ?? "";
+    if (node.dataset.preview === "1") drawPreview(node, path);
+    else if (IMAGE.test(path)) drawImage(node, path);
+    else drawDownload(node, path);
+  }
+}
+
+function chip(node: HTMLElement): HTMLElement {
+  return node.querySelector<HTMLElement>(".tl-file-chip") ?? node;
+}
+
+function markUnavailable(node: HTMLElement) {
+  const label = chip(node);
+  label.classList.add("tl-file-missing");
+  label.title = t.fileUnavailable;
+}
+
+function drawImage(node: HTMLElement, path: string) {
+  readDataUrl(path)
+    .then((dataUrl) => {
+      if (!dataUrl.startsWith("data:image/")) throw new Error("not an image");
+      const image = document.createElement("img");
+      image.className = "tl-file-image";
+      image.alt = path.split("/").pop() ?? "";
+      image.src = dataUrl;
+      image.addEventListener("click", () => openFullScreen(node, image.alt, (frame) => {
+        const big = document.createElement("img");
+        big.src = dataUrl;
+        big.alt = image.alt;
+        big.className = "tl-viewer-image";
+        frame.appendChild(big);
+      }));
+      node.replaceChildren(image);
+    })
+    .catch(() => markUnavailable(node));
+}
+
+function drawDownload(node: HTMLElement, path: string) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "tl-file-chip tl-file-download";
+  button.textContent = path.split("/").pop() || path;
+  button.title = `${t.download} ${path}`;
+  button.addEventListener("click", async () => {
+    try {
+      const response = await sdk.authedFetch(`/api/fs/download?${query(path)}`);
+      if (!response.ok) throw new Error(String(response.status));
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = button.textContent ?? "file";
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch {
+      markUnavailable(node);
+    }
+  });
+  node.replaceChildren(button);
+}
+
+function drawPreview(node: HTMLElement, path: string) {
+  // The agent rewrites the same file in later replies: always read it afresh when drawing.
+  readDataUrl(path, true)
+    .then((dataUrl) => {
+      const page = decodeText(dataUrl);
+      const name = path.split("/").pop() ?? path;
+      const card = document.createElement("div");
+      card.className = "tl-preview";
+      const head = document.createElement("div");
+      head.className = "tl-preview-head";
+      const title = document.createElement("span");
+      title.textContent = name;
+      title.title = path;
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "tl-copy";
+      open.textContent = t.openFull;
+      head.append(title, open);
+      const body = document.createElement("div");
+      body.className = "tl-preview-body";
+      const frame = sandboxedFrame(page, (height) => {
+        const clamped = Math.min(Math.max(height, 60), CARD_MAX_HEIGHT);
+        frame.style.height = `${clamped}px`;
+        body.classList.toggle("tl-preview-cut", height > CARD_MAX_HEIGHT);
+      });
+      frame.style.height = "160px";
+      body.appendChild(frame);
+      card.append(head, body);
+      open.addEventListener("click", () =>
+        openFullScreen(node, name, (container) => {
+          const full = sandboxedFrame(page);
+          full.className = "tl-viewer-frame";
+          container.appendChild(full);
+        }),
+      );
+      node.replaceChildren(card);
+    })
+    .catch(() => markUnavailable(node));
+}
+
+function themeStyle(): string {
+  const style = getComputedStyle(document.querySelector(".tl-root") ?? document.documentElement);
+  const value = (name: string) => style.getPropertyValue(name).trim();
+  return (
+    `:root{--foreground:${value("--tl-fg")};--muted-foreground:${value("--tl-muted")};` +
+    `--accent:${value("--tl-primary")};--border:${value("--tl-border")};--card:${value("--tl-bubble")};` +
+    `color-scheme:light dark}` +
+    `html,body{margin:0;background:transparent;color:var(--foreground);` +
+    `font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}`
+  );
+}
+
+const POLICY =
+  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; " +
+  "img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'";
+
+// Reports the page's height to the card. The only message the page can send that we read.
+const MEASURE =
+  "<script>(function(){function s(){parent.postMessage({talariaPreviewHeight:" +
+  "Math.ceil(document.documentElement.scrollHeight)},'*')}" +
+  "addEventListener('load',s);if(window.ResizeObserver)new ResizeObserver(s).observe(document.documentElement);s()})()</script>";
+
+// Preview frames that report their height, and what to do with it. One window listener serves
+// them all; a frame leaves the map once it is out of the page (see forgetDetached).
+const measured = new Map<HTMLIFrameElement, (height: number) => void>();
+
+function onFrameMessage(event: MessageEvent) {
+  for (const [frame, onHeight] of measured) {
+    if (event.source !== frame.contentWindow || !frame.contentWindow) continue;
+    const height = Number(event.data?.talariaPreviewHeight);
+    if (Number.isFinite(height)) onHeight(height);
+    return;
+  }
+}
+
+// Each frame's page, so a theme change can write it again with the new colours.
+const pages = new WeakMap<HTMLIFrameElement, { page: string; measure: boolean }>();
+
+function frameDocument(page: string, measure: boolean): string {
+  const head = `<meta http-equiv="Content-Security-Policy" content="${POLICY}"><style>${themeStyle()}</style>`;
+  // The policy goes right after the page's doctype so it precedes everything of the page's.
+  const doctype = /^\s*<!doctype[^>]*>/i.exec(page);
+  const rest = doctype ? page.slice(doctype[0].length) : page;
+  return `<!doctype html>${head}${rest}${measure ? MEASURE : ""}`;
+}
+
+function sandboxedFrame(page: string, onHeight?: (height: number) => void): HTMLIFrameElement {
+  const frame = document.createElement("iframe");
+  // Scripts only: no same-origin, forms, pop-ups, top navigation or downloads.
+  frame.setAttribute("sandbox", "allow-scripts");
+  frame.setAttribute("referrerpolicy", "no-referrer");
+  frame.className = "tl-preview-frame";
+  frame.srcdoc = frameDocument(page, Boolean(onHeight));
+  pages.set(frame, { page, measure: Boolean(onHeight) });
+  if (onHeight) {
+    if (measured.size === 0) window.addEventListener("message", onFrameMessage);
+    measured.set(frame, onHeight);
+  }
+  return frame;
+}
+
+/** Writes the previews under `root` again so they take the current theme's colours. */
+export function rethemePreviews(root: HTMLElement) {
+  for (const frame of Array.from(root.querySelectorAll<HTMLIFrameElement>("iframe.tl-preview-frame"))) {
+    const saved = pages.get(frame);
+    if (saved) frame.srcdoc = frameDocument(saved.page, saved.measure);
+  }
+}
+
+// Full-screen viewers that are open, so one left behind by an unmounted .tl-root is closed.
+const viewers = new Map<HTMLElement, () => void>();
+
+/**
+ * Lets go of preview frames and viewers no longer in the page: their listeners would otherwise
+ * stay on window and document, holding the frame and its page. Frames are created and attached in
+ * the same task, so a new frame is never swept before it is shown.
+ */
+export function forgetDetached() {
+  for (const frame of Array.from(measured.keys())) {
+    if (!frame.isConnected) measured.delete(frame);
+  }
+  if (measured.size === 0) window.removeEventListener("message", onFrameMessage);
+  for (const [overlay, dismiss] of Array.from(viewers)) {
+    if (!overlay.isConnected) dismiss();
+  }
+}
+
+function openFullScreen(from: HTMLElement, title: string, fill: (container: HTMLElement) => void) {
+  const host = from.closest(".tl-root") ?? document.body;
+  const overlay = document.createElement("div");
+  overlay.className = "tl-viewer";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  const bar = document.createElement("div");
+  bar.className = "tl-viewer-bar";
+  const name = document.createElement("span");
+  name.textContent = title;
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "tl-viewer-close";
+  close.textContent = t.close;
+  bar.append(name, close);
+  const content = document.createElement("div");
+  content.className = "tl-viewer-content";
+  fill(content);
+  overlay.append(bar, content);
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === "Escape" || !overlay.isConnected) dismiss();
+  };
+  const dismiss = () => {
+    overlay.remove();
+    document.removeEventListener("keydown", onKey);
+    viewers.delete(overlay);
+  };
+  close.addEventListener("click", dismiss);
+  overlay.addEventListener("click", (event) => {
+    if (event.target === content) dismiss();
+  });
+  document.addEventListener("keydown", onKey);
+  viewers.set(overlay, dismiss);
+  host.appendChild(overlay);
+  close.focus();
+}

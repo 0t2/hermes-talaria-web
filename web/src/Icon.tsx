@@ -1,0 +1,70 @@
+// Icons from Phosphor (MIT, @phosphor-icons/core), regular weight. Each SVG is bundled as text
+// (build.mjs: loader ".svg": "text"), so only the icons named here are shipped, and the open-source
+// licences page lists the package. They draw in currentColor at 1em: size them with font-size.
+import React from "./react";
+import list from "@phosphor-icons/core/assets/regular/list.svg";
+import gearSix from "@phosphor-icons/core/assets/regular/gear-six.svg";
+import dotsThree from "@phosphor-icons/core/assets/regular/dots-three.svg";
+import moon from "@phosphor-icons/core/assets/regular/moon.svg";
+import sun from "@phosphor-icons/core/assets/regular/sun.svg";
+import kanban from "@phosphor-icons/core/assets/regular/kanban.svg";
+import hash from "@phosphor-icons/core/assets/regular/hash.svg";
+import caretLeft from "@phosphor-icons/core/assets/regular/caret-left.svg";
+import caretDown from "@phosphor-icons/core/assets/regular/caret-down.svg";
+import caretRight from "@phosphor-icons/core/assets/regular/caret-right.svg";
+import x from "@phosphor-icons/core/assets/regular/x.svg";
+import arrowSquareOut from "@phosphor-icons/core/assets/regular/arrow-square-out.svg";
+import image from "@phosphor-icons/core/assets/regular/image.svg";
+import fileText from "@phosphor-icons/core/assets/regular/file-text.svg";
+import arrowLeft from "@phosphor-icons/core/assets/regular/arrow-left.svg";
+import check from "@phosphor-icons/core/assets/regular/check.svg";
+import paperclip from "@phosphor-icons/core/assets/regular/paperclip.svg";
+import downloadSimple from "@phosphor-icons/core/assets/regular/download-simple.svg";
+import folder from "@phosphor-icons/core/assets/regular/folder.svg";
+import circleDashed from "@phosphor-icons/core/assets/regular/circle-dashed.svg";
+import plus from "@phosphor-icons/core/assets/regular/plus.svg";
+import chats from "@phosphor-icons/core/assets/regular/chats.svg";
+import file from "@phosphor-icons/core/assets/regular/file.svg";
+import files from "@phosphor-icons/core/assets/regular/files.svg";
+
+const ICONS = {
+  "list": list,
+  "gear-six": gearSix,
+  "dots-three": dotsThree,
+  "moon": moon,
+  "sun": sun,
+  "kanban": kanban,
+  "hash": hash,
+  "caret-left": caretLeft,
+  "caret-down": caretDown,
+  "caret-right": caretRight,
+  "x": x,
+  "arrow-square-out": arrowSquareOut,
+  "image": image,
+  "file-text": fileText,
+  "arrow-left": arrowLeft,
+  "check": check,
+  "paperclip": paperclip,
+  "download-simple": downloadSimple,
+  "folder": folder,
+  "circle-dashed": circleDashed,
+  "plus": plus,
+  "chats": chats,
+  "file": file,
+  "files": files,
+} as const;
+
+export type IconName = keyof typeof ICONS;
+
+export function Icon({ name, className, label }: { name: IconName; className?: string; label?: string }) {
+  return (
+    <span
+      className={`tl-icon ${className ?? ""}`}
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+      // Safe: the markup is one of the bundled Phosphor files above, never text from elsewhere.
+      dangerouslySetInnerHTML={{ __html: ICONS[name] }}
+    />
+  );
+}

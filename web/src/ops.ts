@@ -1,0 +1,338 @@
+// Files, scheduled jobs and the Kanban board: REST routes a stock `hermes dashboard` serves.
+// Shapes: hermes-talaria docs/api/03-sessions-files.md (Files) and 05-tasks-ops.md (cron, Kanban).
+import { sdk, selectedProfile } from "./sdk";
+
+function query(params: Record<string, string | number | boolean | undefined | null>) {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") search.set(key, String(value));
+  }
+  const text = search.toString();
+  return text ? `?${text}` : "";
+}
+
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+// ---- Files ------------------------------------------------------------------------------------
+// `/api/files/*` manages the dashboard host's disk (no profile); `/api/fs/*` follows the profile
+// and is used here only to read and save text and to download.
+
+export interface FileEntry {
+  name: string;
+  path: string;
+  is_directory: boolean;
+  size: number | null;
+  mtime: number | null;
+  mime_type: string | null;
+  broken_link?: boolean;
+}
+
+export interface Folder {
+  path: string;
+  parent: string | null;
+  entries: FileEntry[];
+  root: string | null;
+  locked_root: string | null;
+  can_change_path: boolean;
+}
+
+export const listFolder = (path?: string) => sdk.fetchJSON<Folder>(`/api/files${query({ path })}`);
+
+/** A folder the Files tab opens once, the next time it shows ("Show in folder"). */
+export const FILES_OPEN = "talaria:files-open";
+
+/** Where new chats and the Files tab start: the bot's `terminal.cwd`, else the host's home folder. */
+export const defaultFolder = (profile?: string | null) =>
+  sdk.fetchJSON<{ cwd: string }>(`/api/fs/default-cwd${query({ profile: profile ?? undefined })}`).then((r) => r.cwd);
+
+export interface TextFile {
+  binary: boolean;
+  byteSize: number;
+  language: string;
+  mimeType: string;
+  path: string;
+  text: string;
+  truncated: boolean;
+}
+
+export const readText = (path: string) =>
+  sdk.fetchJSON<TextFile>(`/api/fs/read-text${query({ path, profile: selectedProfile() })}`);
+
+/** Overwrites without asking: the caller checks the file did not change since it was read. */
+export const writeText = (path: string, content: string) =>
+  sdk.fetchJSON<{ ok: boolean; byteSize: number }>(
+    `/api/fs/write-text${query({ profile: selectedProfile() })}`,
+    json("POST", { path, content }),
+  );
+
+export const readDataUrl = (path: string) =>
+  sdk
+    .fetchJSON<{ dataUrl: string }>(`/api/fs/read-data-url${query({ path, profile: selectedProfile() })}`)
+    .then((r) => r.dataUrl);
+
+export const MAX_UPLOAD = 100 * 1024 * 1024;
+
+/** `overwrite` defaults to true on the server; this sends false unless asked. 409 when it exists. */
+export async function uploadFile(folder: string, file: File, overwrite = false) {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("path", `${folder.replace(/\/$/, "")}/${file.name}`);
+  form.append("overwrite", overwrite ? "true" : "false");
+  const response = await sdk.authedFetch("/api/files/upload-stream", { method: "POST", body: form });
+  if (!response.ok) throw await httpError(response);
+  return response.json();
+}
+
+export const createEmptyFile = (path: string) =>
+  sdk.fetchJSON("/api/files/upload", json("POST", { path, data_url: "data:text/plain;base64,", overwrite: false }));
+
+export const makeFolder = (path: string) => sdk.fetchJSON("/api/files/mkdir", json("POST", { path }));
+
+/** Follows links: deleting a link deletes what it points at. There is no trash. */
+export const deletePath = (path: string, recursive: boolean) =>
+  sdk.fetchJSON("/api/files", json("DELETE", { path, recursive }));
+
+/** `sessionId` resolves `/workspace` and relative paths inside that chat's own folder. */
+export async function downloadFile(path: string, opts: { sessionId?: string; profile?: string } = {}) {
+  const response = await sdk.authedFetch(
+    `/api/fs/download${query({ path, profile: opts.profile ?? selectedProfile(), session_id: opts.sessionId })}`,
+  );
+  if (!response.ok) throw await httpError(response);
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = path.split("/").pop() || "download";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+async function httpError(response: Response): Promise<Error> {
+  let detail = response.statusText;
+  try {
+    const body = await response.json();
+    if (typeof body?.detail === "string") detail = body.detail;
+  } catch {
+    // keep the status text
+  }
+  return Object.assign(new Error(detail || `HTTP ${response.status}`), { status: response.status });
+}
+
+// ---- Scheduled jobs ------------------------------------------------------------------------------
+
+export interface Execution {
+  id: string;
+  status: string;
+  started_at?: string | number | null;
+}
+
+export interface CronJob {
+  id: string;
+  name: string;
+  prompt: string;
+  skills?: string[];
+  model?: string | null;
+  provider?: string | null;
+  reasoning_effort?: string | null;
+  script?: string | null;
+  no_agent?: boolean;
+  schedule: { kind: string; expr?: string; minutes?: number; run_at?: string; display?: string };
+  schedule_display: string;
+  repeat?: { times: number | null; completed: number };
+  enabled: boolean;
+  state: "scheduled" | "paused" | "completed" | "error" | string;
+  paused_reason?: string | null;
+  created_at?: string;
+  next_run_at?: string | null;
+  last_run_at?: string | null;
+  last_status?: string | null;
+  last_error?: string | null;
+  last_delivery_error?: string | null;
+  failure_streak?: number;
+  deliver: string;
+  profile?: string;
+  live_execution?: Execution | null;
+  latest_execution?: Execution | null;
+}
+
+export interface CronRun {
+  id: string;
+  title?: string | null;
+  preview?: string | null;
+  source: string;
+  started_at: number;
+  last_active?: number;
+  ended_at?: number | null;
+  is_active?: boolean;
+  message_count?: number;
+  profile?: string;
+}
+
+const job = (id: string) => `/api/cron/jobs/${encodeURIComponent(id)}`;
+const hint = (j?: { profile?: string }) => query({ profile: j?.profile ?? selectedProfile() });
+
+export const listJobs = () => sdk.fetchJSON<CronJob[]>(`/api/cron/jobs${query({ profile: selectedProfile() ?? "all" })}`);
+export const jobRuns = (j: CronJob) =>
+  sdk.fetchJSON<{ runs: CronRun[] }>(`${job(j.id)}/runs${query({ profile: j.profile ?? selectedProfile(), limit: 30 })}`);
+export const deliveryTargets = () =>
+  sdk.fetchJSON<{ targets: { id: string; name: string; home_target_set: boolean }[] }>(
+    `/api/cron/delivery-targets${query({ profile: selectedProfile() })}`,
+  );
+
+export interface JobFields {
+  name: string;
+  schedule: string;
+  prompt: string;
+  deliver: string;
+  repeat: string;
+}
+
+export const createJob = (fields: JobFields) =>
+  sdk.fetchJSON<CronJob>(
+    `/api/cron/jobs${query({ profile: selectedProfile() })}`,
+    json("POST", { ...fields, repeat: fields.repeat || null }),
+  );
+export const updateJob = (j: CronJob, updates: Partial<JobFields> & Record<string, unknown>) =>
+  sdk.fetchJSON<CronJob>(`${job(j.id)}${hint(j)}`, json("PUT", { updates }));
+export const jobAction = (j: CronJob, action: "pause" | "resume" | "trigger" | "cancel") =>
+  sdk.fetchJSON<CronJob & { cancelled?: boolean; detail?: string }>(`${job(j.id)}/${action}${hint(j)}`, { method: "POST" });
+export const deleteJob = (j: CronJob) => sdk.fetchJSON(`${job(j.id)}${hint(j)}`, { method: "DELETE" });
+
+// ---- Kanban ---------------------------------------------------------------------------------------
+
+const KB = "/api/plugins/kanban";
+
+export interface Task {
+  id: string;
+  title: string;
+  body: string | null;
+  assignee: string | null;
+  status: string;
+  priority: number;
+  created_at: number;
+  started_at?: number | null;
+  completed_at?: number | null;
+  result?: string | null;
+  latest_summary?: string | null;
+  last_failure_error?: string | null;
+  comment_count?: number;
+  progress?: { done: number; total: number } | null;
+  link_counts?: { parents: number; children: number };
+  current_run_id?: number | null;
+  warnings?: { count: number; highest_severity: string } | null;
+}
+
+export interface BoardMeta {
+  slug: string;
+  name: string;
+  description?: string;
+  icon?: string;
+  color?: string;
+  archived: boolean;
+  total: number;
+  counts: Record<string, number>;
+}
+
+export interface BoardData {
+  columns: { name: string; tasks: Task[] }[];
+  assignees: string[];
+  latest_event_id: number;
+}
+
+export interface Workflow {
+  columns: { key: string; label: string; icon?: string; drag_target: boolean }[];
+  manual: Record<string, string[]>;
+}
+
+export interface TaskDetail {
+  task: Task;
+  comments: { id: number; author: string; body: string; created_at: number }[];
+  events: { id: number; kind: string; payload: Record<string, unknown> | null; created_at: number }[];
+  links: { parents: string[]; children: string[] };
+  link_tasks: { id: string; title: string; status: string }[];
+  runs: { id: number; profile: string; status: string; started_at: number; ended_at: number | null; outcome: string | null; summary: string | null; error: string | null }[];
+}
+
+export const listBoards = () => sdk.fetchJSON<{ boards: BoardMeta[]; current: string }>(`${KB}/boards`);
+export const getWorkflow = () => sdk.fetchJSON<Workflow>(`${KB}/workflow`);
+export const getBoard = (board: string, includeArchived: boolean) =>
+  sdk.fetchJSON<BoardData>(`${KB}/board${query({ board, include_archived: includeArchived || undefined })}`);
+export const getTask = (board: string, id: string) =>
+  sdk.fetchJSON<TaskDetail>(`${KB}/tasks/${encodeURIComponent(id)}${query({ board })}`);
+
+export interface NewTask {
+  title: string;
+  body?: string;
+  assignee?: string | null;
+  priority?: number;
+}
+
+export const createTask = (board: string, task: NewTask) =>
+  sdk.fetchJSON<{ task: Task | null; warning?: string }>(`${KB}/tasks${query({ board })}`, json("POST", task));
+
+export interface TaskPatch {
+  status?: string;
+  assignee?: string;
+  priority?: number;
+  title?: string;
+  body?: string;
+  summary?: string;
+  result?: string;
+  block_reason?: string;
+}
+
+export const updateTask = (board: string, id: string, patch: TaskPatch) =>
+  sdk.fetchJSON<{ task: Task | null }>(`${KB}/tasks/${encodeURIComponent(id)}${query({ board })}`, json("PATCH", patch));
+export const deleteTask = (board: string, id: string) =>
+  sdk.fetchJSON(`${KB}/tasks/${encodeURIComponent(id)}${query({ board })}`, { method: "DELETE" });
+export const addComment = (board: string, id: string, body: string) =>
+  sdk.fetchJSON(`${KB}/tasks/${encodeURIComponent(id)}/comments${query({ board })}`, json("POST", { body, author: "dashboard" }));
+export const reclaimTask = (board: string, id: string) =>
+  sdk.fetchJSON(`${KB}/tasks/${encodeURIComponent(id)}/reclaim${query({ board })}`, json("POST", {}));
+export const taskLog = (board: string, id: string) =>
+  sdk.fetchJSON<{ exists: boolean; content: string; truncated: boolean }>(
+    `${KB}/tasks/${encodeURIComponent(id)}/log${query({ board, tail: 200_000 })}`,
+  );
+
+/** Whether a path exists for a chat, and its size: `HEAD /api/fs/download`. 404 is "gone". */
+export async function probeFile(path: string, opts: { sessionId?: string; profile?: string } = {}) {
+  const response = await sdk.authedFetch(
+    `/api/fs/download${query({ path, profile: opts.profile ?? selectedProfile(), session_id: opts.sessionId })}`,
+    { method: "HEAD" },
+  );
+  if (response.status === 404) return { exists: false as const };
+  if (!response.ok) return { exists: null };
+  const size = Number(response.headers.get("Content-Length"));
+  return { exists: true as const, size: Number.isFinite(size) ? size : undefined };
+}
+
+// No route renames, moves or copies. For one file up to 100 MiB the browser can: read it, write
+// it under the new path without overwriting, check the size, and only then delete the original.
+// The file's mode, owner and date are not kept.
+
+const split = (path: string) => {
+  const at = path.lastIndexOf("/");
+  return { folder: path.slice(0, at) || "/", name: path.slice(at + 1) };
+};
+
+export async function copyFileTo(from: FileEntry, to: string) {
+  if ((from.size ?? 0) > MAX_UPLOAD) throw new Error("too large");
+  const response = await sdk.authedFetch(`/api/fs/download${query({ path: from.path, profile: selectedProfile() })}`);
+  if (!response.ok) throw await httpError(response);
+  const blob = await response.blob();
+  const target = split(to);
+  await uploadFile(target.folder, new File([blob], target.name, { type: blob.type }), false);
+  const listing = await listFolder(target.folder);
+  const copy = listing.entries.find((e) => e.name === target.name);
+  if (!copy || (from.size !== null && copy.size !== from.size)) throw new Error("copy check failed");
+}
+
+export async function moveFileTo(from: FileEntry, to: string) {
+  await copyFileTo(from, to);
+  await deletePath(from.path, false);
+}

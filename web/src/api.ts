@@ -1,0 +1,238 @@
+// REST calls. History from REST is authoritative; the socket only supplies the live part of a reply.
+// Shapes: hermes-talaria docs/api/03-sessions-files.md.
+import { chatProfile, sdk, selectedProfile } from "./sdk";
+import { uuid } from "./util";
+
+export interface SessionRow {
+  id: string;
+  title: string | null;
+  preview: string;
+  source: string;
+  model: string | null;
+  last_active: number | null;
+  started_at: number;
+  message_count: number;
+  pinned: boolean;
+  archived?: boolean;
+  unread?: boolean;
+  /** The read watermark; null until a client marks the chat read, and only then can it turn unread. */
+  last_read_at?: number | null;
+  /** Every id in the row's compression lineage; a live session may run under any of them. */
+  _lineage_ids?: string[];
+  profile?: string;
+  input_tokens?: number;
+  output_tokens?: number;
+  reasoning_tokens?: number;
+  cache_read_tokens?: number;
+  cache_write_tokens?: number;
+  api_call_count?: number;
+  estimated_cost_usd?: number | null;
+  actual_cost_usd?: number | null;
+  cost_status?: string | null;
+}
+
+export interface SearchHit {
+  session_id: string;
+  id?: string;
+  title?: string | null;
+  snippet?: string;
+  preview?: string;
+  source?: string;
+  last_active?: number | null;
+  started_at?: number;
+  archived?: boolean;
+}
+
+export interface ToolCall {
+  id: string;
+  function?: { name?: string; arguments?: string };
+}
+
+export interface Reaction {
+  emoji: string;
+  author: string;
+  at?: number;
+}
+
+export interface MessageRow {
+  id: number;
+  role: "user" | "assistant" | "tool" | "system";
+  content: unknown;
+  timestamp: number;
+  tool_calls?: ToolCall[] | null;
+  tool_call_id?: string | null;
+  tool_name?: string | null;
+  reasoning?: string | null;
+  reasoning_content?: string | null;
+  display_reasoning?: string | null;
+  display_commentary?: string[] | null;
+  finish_reason?: string | null;
+  display_kind?: string | null;
+  display_content?: string | null;
+  display_metadata?: { reactions?: Reaction[] } | null;
+  tool_call_labels?: Record<string, { text?: string }[]> | null;
+}
+
+/** Sources of chats made in a Hermes client; everything else came in from a messaging platform. */
+export const OWN_SOURCES = ["tui", "desktop", "cli", "local", "acp", "codex", "gateway"];
+const HIDDEN_SOURCES = ["cron", "kanban", "oneshot", "tool"];
+
+export type ListView = { kind: "own" } | { kind: "platforms"; source?: string } | { kind: "archived" };
+
+function query(params: Record<string, string | number | boolean | undefined>) {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") search.set(key, String(value));
+  }
+  return search.toString();
+}
+
+const sessionPath = (id: string) => `/api/sessions/${encodeURIComponent(id)}`;
+
+export interface SessionPage {
+  sessions: SessionRow[];
+  total: number;
+}
+
+export async function listSessions(view: ListView, offset = 0): Promise<SessionPage> {
+  const params: Record<string, string | number | undefined> = {
+    limit: 100,
+    offset,
+    min_messages: 1,
+    archived: view.kind === "archived" ? "only" : "exclude",
+    order: "recent",
+    exclude_sources: HIDDEN_SOURCES.join(","),
+    profile: selectedProfile(),
+  };
+  if (view.kind === "own") params.sources = OWN_SOURCES.join(",");
+  if (view.kind === "platforms") {
+    if (view.source) params.source = view.source;
+    else params.exclude_sources = [...HIDDEN_SOURCES, ...OWN_SOURCES].join(",");
+  }
+  const reply = await sdk.fetchJSON<{ sessions: SessionRow[]; total: number }>(`/api/sessions?${query(params)}`);
+  return { sessions: reply.sessions, total: reply.total ?? reply.sessions.length };
+}
+
+export async function searchSessions(words: string): Promise<SearchHit[]> {
+  const reply = await sdk.fetchJSON<{ results?: SearchHit[]; sessions?: SearchHit[] }>(
+    `/api/sessions/search?${query({
+      q: words,
+      limit: 100,
+      exclude_sources: "kanban,oneshot,tool",
+      profile: selectedProfile(),
+    })}`,
+  );
+  return reply.results ?? reply.sessions ?? [];
+}
+
+export async function getSession(id: string, profile?: string): Promise<SessionRow> {
+  return sdk.fetchJSON<SessionRow>(`${sessionPath(id)}?${query({ profile: profile ?? chatProfile() })}`);
+}
+
+export const PAGE_SIZE = 120;
+
+/** One page counted back from the newest row; the page itself is oldest first. */
+export async function loadMessages(
+  sessionId: string,
+  offset = 0,
+): Promise<{ sessionId: string; messages: MessageRow[] }> {
+  const reply = await sdk.fetchJSON<{ session_id: string; messages: MessageRow[] }>(
+    `${sessionPath(sessionId)}/messages?${query({
+      limit: PAGE_SIZE,
+      offset,
+      order: "latest",
+      include_compacted: true,
+      inline_images: false,
+      profile: chatProfile(),
+    })}`,
+  );
+  return { sessionId: reply.session_id || sessionId, messages: reply.messages };
+}
+
+// ---- Fenced writes --------------------------------------------------------------------------
+
+interface Snapshot {
+  runtime_revision: number;
+  runtime_generation: number | null;
+}
+
+async function snapshot(id: string): Promise<Snapshot> {
+  return sdk.fetchJSON<Snapshot>(`${sessionPath(id)}/mutation-snapshot?${query({ profile: selectedProfile() })}`);
+}
+
+const RETRYABLE = /(revision_conflict|stale_generation|mutation_identity_required)/;
+
+/** Runs a fenced write, once more with a fresh snapshot if the fence moved meanwhile. */
+async function fenced<T>(id: string, write: (snap: Snapshot) => Promise<T>): Promise<T> {
+  try {
+    return await write(await snapshot(id));
+  } catch (e) {
+    const error = e as { status?: number; message?: string };
+    if (error?.status === 409 && RETRYABLE.test(String(error.message ?? ""))) {
+      return write(await snapshot(id));
+    }
+    throw e;
+  }
+}
+
+export type SessionChange = { title: string } | { pinned: boolean } | { archived: boolean } | { unread: boolean };
+
+export function updateSession(id: string, change: SessionChange) {
+  return fenced(id, (snap) =>
+    sdk.fetchJSON(sessionPath(id), {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        request_id: uuid(),
+        expected_revision: snap.runtime_revision,
+        ...(snap.runtime_generation !== null ? { expected_generation: snap.runtime_generation } : {}),
+        ...(selectedProfile() ? { profile: selectedProfile() } : {}),
+        ...change,
+      }),
+    }),
+  );
+}
+
+export function deleteSession(id: string) {
+  return fenced(id, (snap) =>
+    sdk.fetchJSON(
+      `${sessionPath(id)}?${query({
+        request_id: uuid(),
+        expected_revision: snap.runtime_revision,
+        expected_generation: snap.runtime_generation ?? 0,
+        profile: selectedProfile(),
+      })}`,
+      { method: "DELETE" },
+    ),
+  );
+}
+
+// ---- Models ---------------------------------------------------------------------------------
+
+export interface ModelCapabilities {
+  reasoning?: boolean;
+  can_disable_reasoning?: boolean;
+  fast?: boolean;
+  ultrafast?: boolean;
+}
+
+export interface ProviderOption {
+  slug: string;
+  name: string;
+  models: string[];
+  capabilities?: Record<string, ModelCapabilities>;
+  is_current?: boolean;
+  aliases?: string[];
+}
+
+export interface ModelOptions {
+  providers: ProviderOption[];
+  model?: string;
+  provider?: string;
+}
+
+export function modelOptions(refresh = false): Promise<ModelOptions> {
+  return sdk.fetchJSON<ModelOptions>(
+    `/api/model/options?${query({ profile: chatProfile(), explicit_only: true, refresh: refresh || undefined })}`,
+  );
+}

@@ -1,0 +1,606 @@
+import { setThemeChoice, themeLabel, useTheme } from "./theme";
+import React, { useEffect, useRef, useState } from "./react";
+import { Icon } from "./Icon";
+import { Brand, setBrandHome } from "./BrandMark";
+import { BotAvatar, BotList } from "./BotList";
+import { FILES_OPEN } from "./ops";
+import { botName, useRoster, type Bot } from "./bots";
+import { ChatList, useChatList } from "./ChatList";
+import { useRooms } from "./groups";
+import { readLastChat, saveLastChat } from "./lastChat";
+import { NewRoomDialog, RoomsSection } from "./RoomsList";
+import { ModelMenu, UsageMenu } from "./ChatHeader";
+import { Composer, useAddFiles } from "./Composer";
+import { Conversation } from "./Conversation";
+import { ArtifactsPanel } from "./Artifacts";
+import type { SettingsTab } from "./SystemDialog";
+import { selectedProfile } from "./sdk";
+import { t } from "./strings";
+import { gateway, useChat } from "./useChat";
+import { readFocusTarget, saveFocusTarget, useFocusMode, type FocusTarget } from "./focus";
+import { FocusMore, FocusSide, FocusSwitcher } from "./FocusChrome";
+import { Skeleton } from "./Skeleton";
+import { lazyScreen, ScreenBoundary } from "./lazyScreen";
+
+// Screens opened now and then load when first opened (separate chunks, see build.mjs).
+const SystemDialog = lazyScreen(() => import("./SystemDialog").then((m) => m.SystemDialog));
+const FilesView = lazyScreen(() => import("./FilesView").then((m) => m.FilesView));
+const JobsView = lazyScreen(() => import("./JobsView").then((m) => m.JobsView));
+const BoardView = lazyScreen(() => import("./BoardView").then((m) => m.BoardView));
+const RoomView = lazyScreen(() => import("./RoomView").then((m) => m.RoomView));
+const NewBotDialog = lazyScreen(() => import("./BotAdmin").then((m) => m.NewBotDialog));
+const FolderPicker = lazyScreen(() => import("./Projects").then((m) => m.FolderPicker));
+
+const MODES = ["chats", "bots", "files", "jobs", "boards"] as const;
+type Mode = (typeof MODES)[number];
+const TOOLS: Mode[] = ["files", "jobs", "boards"];
+
+const UNREAD_PREFIX = /^\(\d+\) /;
+
+function usePageVisible(): boolean {
+  const [visible, setVisible] = useState(() => document.visibilityState === "visible");
+  useEffect(() => {
+    const update = () => setVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+  return visible;
+}
+
+export function App() {
+  const root = useRef<HTMLDivElement | null>(null);
+  const theme = useTheme();
+  const list = useChatList();
+  const chat = useChat(list.refresh);
+  const addFiles = useAddFiles(chat);
+  const [dragging, setDragging] = useState(false);
+  const [mode, setMode] = useState<Mode>(() => {
+    const saved = readMode();
+    return (MODES as readonly string[]).includes(saved ?? "") ? (saved as Mode) : "chats";
+  });
+  const [toolDetail, setToolDetail] = useState(false);
+  const [roomId, setRoomId] = useState<string | null>(() => {
+    const last = readLastChat();
+    return last?.room ? last.id : null;
+  });
+  const [creatingRoom, setCreatingRoom] = useState(false);
+  const [settings, setSettings] = useState<{ tab: SettingsTab; bot?: string | null } | null>(null);
+  const setManaging = (bot: string | null) => setSettings(bot ? { tab: "bot", bot } : null);
+  const [creatingBot, setCreatingBot] = useState(false);
+  const [pickingFolder, setPickingFolder] = useState(false);
+  const [showingFiles, setShowingFiles] = useState(false);
+  const focus = useFocusMode();
+  // A tab opened from focus mode's side panel; null shows the focused conversation.
+  const [away, setAway] = useState<Mode | null>(null);
+  const inFocus = focus && !away;
+  const [sideOpen, setSideOpen] = useState(false);
+  const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(readFocusTarget);
+  const roster = useRoster(gateway, focus || mode === "bots" || !!chat.bot || !!roomId || !!settings);
+  const rooms = useRooms(focus || mode === "bots" || !!roomId);
+  const shown: Mode = focus ? away ?? "chats" : mode;
+  const showTool = TOOLS.includes(shown);
+
+  // The conversation focus mode shows: the last one chosen, or the bot in use when that one is gone.
+  const fallbackBot: FocusTarget = { kind: "bot", profile: selectedProfile() ?? "default" };
+  const target: FocusTarget = (() => {
+    const want = focusTarget ?? fallbackBot;
+    if (want.kind === "bot" && roster.bots && !roster.bots.some((b) => b.name === want.profile)) return fallbackBot;
+    if (want.kind === "room" && rooms.rooms && !rooms.rooms.some((r) => r.room_id === want.id && !r.disbanded_at)) return fallbackBot;
+    return want;
+  })();
+  const targetBot = target.kind === "bot" ? roster.bots?.find((b) => b.name === target.profile) : undefined;
+  const targetKey = target.kind === "bot" ? `bot:${target.profile}` : `room:${target.id}`;
+  const botHasChat = !!targetBot?.canonical_session;
+  const rosterReady = !!roster.bots;
+
+  useEffect(() => {
+    if (!inFocus) return;
+    if (target.kind === "room") {
+      chat.closeChat();
+      setRoomId(target.id);
+      return;
+    }
+    setRoomId(null);
+    if (!targetBot) return;
+    // Never makes a bot's chat by looking at it: a bot without one shows "Start chatting".
+    if (!botHasChat) {
+      if (chat.bot !== targetBot.name) chat.closeChat();
+      return;
+    }
+    if (chat.bot !== targetBot.name) chat.openBot(targetBot);
+    // Reopen only when what is focused changes, not on every roster poll.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inFocus, targetKey, rosterReady, botHasChat]);
+
+  const pickFocus = (next: FocusTarget) => {
+    saveFocusTarget(next);
+    setFocusTarget(next);
+  };
+
+  const openRoom = (id: string) => {
+    chat.closeChat();
+    setRoomId(id);
+    saveLastChat({ id, room: true });
+  };
+
+  const changeMode = (next: Mode) => {
+    setMode(next);
+    setToolDetail(false);
+    try {
+      window.localStorage.setItem("talaria:mode", next);
+    } catch {
+      // Not remembered.
+    }
+  };
+
+  // The tab covers the whole window, but the dashboard renders it inside a positioned wrapper
+  // with a small z-index, below its own sidebar and banners. Lift those wrappers while the tab
+  // is open and put them back when the user leaves.
+  useEffect(() => {
+    const lifted: [HTMLElement, string][] = [];
+    for (let el = root.current?.parentElement; el && el !== document.body; el = el.parentElement) {
+      const style = getComputedStyle(el);
+      if (style.zIndex !== "auto" && style.position !== "static") {
+        lifted.push([el, el.style.zIndex]);
+        el.style.zIndex = "1000";
+      }
+    }
+    return () => lifted.forEach(([el, zIndex]) => (el.style.zIndex = zIndex));
+  }, []);
+
+  // Keyboard shortcuts. Ctrl on Windows and Linux, ⌘ on a Mac.
+  //   ⌘⇧O new chat · ⌘K search · Alt+1…5 switch tabs · Esc leaves the search field.
+  const keys = useRef({ newChat: () => {}, changeMode });
+  keys.current = {
+    newChat: () => {
+      if (focus) setAway("chats");
+      changeMode("chats");
+      setRoomId(null);
+      chat.newChat();
+      window.setTimeout(() => root.current?.querySelector<HTMLTextAreaElement>(".tl-composer textarea")?.focus(), 50);
+    },
+    changeMode: (next: Mode) => (focus ? setAway(next) : changeMode(next)),
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector(".tl-modal-back")) return;
+      const mod = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+      if (mod && e.shiftKey && !e.altKey && key === "o") {
+        e.preventDefault();
+        keys.current.newChat();
+      } else if (mod && !e.shiftKey && !e.altKey && key === "k") {
+        const field = root.current?.querySelector<HTMLInputElement>(".tl-search input");
+        if (!field) return;
+        e.preventDefault();
+        e.stopPropagation();
+        field.focus();
+        field.select();
+      } else if (e.altKey && !mod && !e.shiftKey && /^Digit[1-5]$/.test(e.code)) {
+        e.preventDefault();
+        keys.current.changeMode(MODES[Number(e.code.slice(5)) - 1] as Mode);
+      } else if (key === "escape" && (e.target as HTMLElement)?.closest?.(".tl-search")) {
+        (e.target as HTMLElement).blur();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
+  // A notice is a one-line message that goes away by itself.
+  useEffect(() => {
+    if (!chat.notice) return;
+    const timer = window.setTimeout(() => chat.setNotice(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [chat.notice, chat.setNotice]);
+
+  const row = list.rows?.find((r) => r.id === chat.selected);
+
+  // A chat on screen is read, including a reply that lands while it is open. Not while the tab is hidden.
+  const pageVisible = usePageVisible();
+  const chatOnScreen = !!row && !roomId && !showTool;
+  // A chat no client has marked read has no watermark, so later replies could never show as unread: set one.
+  const needsRead = !!row && (row.unread || row.last_read_at == null);
+  useEffect(() => {
+    if (row && needsRead && pageVisible && chatOnScreen) list.markRead(row.id);
+  }, [row?.id, needsRead, pageVisible, chatOnScreen, list.markRead]);
+
+  // Unread chats in the browser tab's title, like "(2) Hermes".
+  useEffect(() => {
+    const base = document.title.replace(UNREAD_PREFIX, "");
+    document.title = list.unreadCount > 0 ? `(${list.unreadCount}) ${base}` : base;
+  }, [list.unreadCount]);
+  useEffect(() => () => void (document.title = document.title.replace(UNREAD_PREFIX, "")), []);
+  const bot = chat.bot ? roster.bots?.find((b) => b.name === chat.bot) : undefined;
+  const title = chat.bot
+    ? bot ? botName(bot) : chat.bot
+    : chat.title || row?.title || row?.preview || (chat.selected ? "" : t.newChat);
+
+  const switcher = (
+    <>
+    {focus && away && (
+      <button className="tl-focus-return" onClick={() => setAway(null)}>
+        <Icon name="caret-left" /> {t.backToFocus}
+      </button>
+    )}
+    <div className="tl-mode" role="tablist">
+      {(
+        [
+          ["chats", t.viewChats],
+          ["bots", t.viewBots],
+          ["files", t.viewFiles],
+          ["jobs", t.viewJobs],
+          ["boards", t.viewBoards],
+        ] as const
+      ).map(([kind, label]) => (
+        <button
+          key={kind}
+          role="tab"
+          aria-selected={shown === kind}
+          className={shown === kind ? "tl-mode-on" : ""}
+          title={label}
+          onClick={() => (focus ? setAway(kind) : changeMode(kind))}
+        >
+          <span className="tl-tab-label">{label}</span>
+          {kind === "chats" && list.unreadCount > 0 && (
+            <span className="tl-count" aria-label={`${list.unreadCount} ${t.unread}`}>
+              {list.unreadCount}
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
+    </>
+  );
+  const footer = (
+    <div className="tl-foot-links">
+      <a className="tl-link" href={dashboardHref()}>
+        <Icon name="arrow-left" /> {t.dashboard}
+      </a>
+      <span className="tl-foot-actions">
+        <button
+          className="tl-link tl-theme-toggle"
+          title={`${t.appearance}: ${themeLabel(theme.choice)}`}
+          aria-label={`${t.appearance}: ${themeLabel(theme.choice)}`}
+          onClick={() => setThemeChoice(theme.choice === "system" ? (theme.dark ? "light" : "dark") : theme.choice === "dark" ? "light" : "dark")}
+        >
+          <Icon name={theme.dark ? "moon" : "sun"} />
+        </button>
+        <button className="tl-link" onClick={() => setSettings({ tab: "general" })}>
+          {t.system}
+        </button>
+      </span>
+    </div>
+  );
+  const dialogs = (
+    <>
+      {creatingBot && (
+        <ScreenBoundary>
+        <React.Suspense fallback={null}>
+        <NewBotDialog
+          roster={roster}
+          onClose={() => setCreatingBot(false)}
+          onCreated={(id) => {
+            setCreatingBot(false);
+            roster.refresh();
+            setRoomId(null);
+            chat.openBot({ name: id });
+          }}
+        />
+        </React.Suspense>
+        </ScreenBoundary>
+      )}
+      {settings && (
+        <ScreenBoundary>
+        <React.Suspense fallback={null}>
+        <SystemDialog
+          roster={roster}
+          initialTab={settings.tab}
+          initialBot={settings.bot}
+          onClose={() => setSettings(null)}
+          onDeleted={(name) => {
+            if (chat.bot === name) chat.newChat();
+            roster.refresh();
+          }}
+        />
+        </React.Suspense>
+        </ScreenBoundary>
+      )}
+      {showingFiles && chat.selected && (
+        <ArtifactsPanel
+          sessionId={chat.selected}
+          onClose={() => setShowingFiles(false)}
+          onShowInFolder={(folder) => {
+            setShowingFiles(false);
+            try {
+              window.localStorage.setItem(FILES_OPEN, folder);
+            } catch {
+              // Opens where it last was.
+            }
+            changeMode("files");
+          }}
+        />
+      )}
+      {pickingFolder && (
+        <ScreenBoundary>
+        <React.Suspense fallback={null}>
+        <FolderPicker
+          current={chat.startFolder?.cwd ?? null}
+          onClose={() => setPickingFolder(false)}
+          onPick={(cwd, label) => {
+            setPickingFolder(false);
+            chat.chooseStartFolder(cwd ? { cwd, label } : null);
+          }}
+        />
+        </React.Suspense>
+        </ScreenBoundary>
+      )}
+    </>
+  );
+  // The name in each header goes back to the chats: in focus mode, to the focused conversation.
+  setBrandHome(() => {
+    setSideOpen(false);
+    if (focus) setAway(null);
+    else changeMode("chats");
+  });
+  const toolHead = (
+    <>
+      <div className="tl-list-head">
+        <Brand />
+      </div>
+      {switcher}
+    </>
+  );
+
+  /** The open conversation. `lead` replaces the way back and the title (focus mode's switcher). */
+  const conversation = (lead: React.ReactNode | null) => (
+    <>
+      {roomId ? (
+        <ScreenBoundary resetKey={roomId}>
+        <React.Suspense fallback={<RoomLoading />}>
+        <RoomView
+          // One per room: notification marks, the composer and late uploads stay with their room.
+          key={roomId}
+          roomId={roomId}
+          caps={rooms.caps}
+          roster={roster}
+          onBack={() => (setRoomId(null), changeMode("bots"))}
+          onGone={() => rooms.refresh()}
+          lead={lead ?? undefined}
+        />
+        </React.Suspense>
+        </ScreenBoundary>
+      ) : (
+      <section
+        className={`tl-chat ${dragging ? "tl-dragging" : ""}`}
+        onDragOver={(e) => {
+          if (Array.from(e.dataTransfer.types).includes("Files")) {
+            e.preventDefault();
+            setDragging(true);
+          }
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          addFiles(Array.from(e.dataTransfer.files));
+        }}
+      >
+        <div className="tl-chat-head">
+          {lead ?? (
+            <>
+              <button className="tl-back" onClick={chat.closeChat}>
+                <Icon name="caret-left" /> {t.back}
+              </button>
+              {bot && chat.bot ? (
+                // The bot's avatar and name open its settings, like the gear.
+                <button className="tl-chat-who" title={t.manage} onClick={() => setManaging(chat.bot)}>
+                  <BotAvatar bot={bot} avatars={roster.avatars} size={24} />
+                  <span className="tl-chat-title">{title}</span>
+                </button>
+              ) : (
+                <span className="tl-chat-title">{title}</span>
+              )}
+            </>
+          )}
+          <div className="tl-head-controls">
+            {chat.selected && (
+              <button className="tl-head-icon" title={t.chatFiles} aria-label={t.chatFiles} onClick={() => setShowingFiles(true)}>
+                <Icon name="files" />
+              </button>
+            )}
+            {lead && target.kind === "bot" && <FocusMore onNewTopic={() => chat.newTopic(target.profile)} />}
+            {chat.bot && (
+              <button className="tl-head-icon" title={t.manage} aria-label={t.manage} onClick={() => setManaging(chat.bot)}>
+                <Icon name="gear-six" />
+              </button>
+            )}
+            <UsageMenu chat={chat} />
+            <ModelMenu chat={chat} />
+          </div>
+        </div>
+        {chat.connection === "reconnecting" && <div className="tl-banner">{t.reconnecting}</div>}
+        {chat.notice && (
+          <div className="tl-toast" onClick={() => chat.setNotice(null)}>
+            {chat.notice}
+          </div>
+        )}
+        {lead && !rosterReady ? (
+          <Skeleton kind="chat" />
+        ) : lead && target.kind === "bot" && targetBot && !botHasChat && !chat.bot && !chat.selected && chat.items.length === 0 ? (
+          <div className="tl-focus-start">
+            <BotAvatar bot={targetBot} avatars={roster.avatars} size={56} />
+            <div className="tl-focus-start-name">{botName(targetBot)}</div>
+            <button className="tl-button tl-primary" onClick={() => chat.openBot(targetBot)}>
+              {t.startChatting}
+            </button>
+          </div>
+        ) : (
+          <Conversation chat={chat} />
+        )}
+        {!lead && !chat.selected && !chat.bot && chat.items.length === 0 && (
+          <div className="tl-start-folder">
+            {t.startsIn}{" "}
+            <button className="tl-inline-action" title={chat.startFolder?.cwd} onClick={() => setPickingFolder(true)}>
+              {chat.startFolder?.label ?? t.defaultFolder} <Icon name="caret-down" />
+            </button>
+          </div>
+        )}
+        {!(lead && target.kind === "bot" && targetBot && !botHasChat && !chat.bot && !chat.selected && chat.items.length === 0) && <Composer chat={chat} />}
+        {dragging && <div className="tl-drop">{t.dropHere}</div>}
+      </section>
+      )}
+    </>
+  );
+
+  if (inFocus) {
+    const lead = (
+      <FocusSwitcher target={target} roster={roster} rooms={rooms} onPick={pickFocus} onMenu={() => setSideOpen(true)} />
+    );
+    return (
+      <div ref={root} className={`tl-root tl-focus ${theme.dark ? "tl-dark" : ""} tl-has-chat`}>
+        <FocusSide
+          open={sideOpen}
+          onClose={() => setSideOpen(false)}
+          onChats={() => setAway("chats")}
+          onBoards={() => setAway("boards")}
+          onSettings={() => setSettings({ tab: "general" })}
+        />
+        {conversation(lead)}
+        {dialogs}
+      </div>
+    );
+  }
+
+  if (showTool && !inFocus) {
+    return (
+      <div ref={root} className={`tl-root ${theme.dark ? "tl-dark" : ""} tl-tool-${shown} ${toolDetail ? "tl-has-chat" : ""}`}>
+        <ScreenBoundary resetKey={shown}>
+        <React.Suspense fallback={<ToolLoading head={toolHead} footer={footer} />}>
+        {shown === "files" && <FilesView head={toolHead} footer={footer} onDetail={setToolDetail} />}
+        {shown === "jobs" && (
+          <JobsView
+            head={toolHead}
+            footer={footer}
+            onDetail={setToolDetail}
+            onOpenRun={(id, profile) => {
+              if (focus) setAway("chats");
+              changeMode("chats");
+              setRoomId(null);
+              chat.openChat(id, profile && profile !== (selectedProfile() ?? "default") ? profile : undefined);
+            }}
+          />
+        )}
+        {shown === "boards" && <BoardView head={toolHead} footer={footer} onDetail={setToolDetail} />}
+        </React.Suspense>
+        </ScreenBoundary>
+        {dialogs}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={root}
+      className={`tl-root ${theme.dark ? "tl-dark" : ""} ${roomId || chat.selected || chat.bot || chat.items.length ? "tl-has-chat" : ""}`}
+    >
+      {shown === "chats" ? (
+        <ChatList
+          list={list}
+          selected={chat.bot ? null : chat.selected}
+          onOpen={(id) => (setRoomId(null), chat.openChat(id))}
+          onNew={() => (setRoomId(null), chat.newChat())}
+          onNewIn={(cwd, label) => (setRoomId(null), chat.newChat({ cwd, label }))}
+          onDeleted={(id) => id === chat.selected && chat.newChat()}
+          switcher={switcher}
+          footer={footer}
+        />
+      ) : (
+        <BotList
+          roster={roster}
+          selectedBot={chat.bot}
+          onOpenBot={(bot) => (setRoomId(null), chat.openBot(bot))}
+          onManage={(bot) => setManaging(bot.name)}
+          rooms={(query) => (
+            <RoomsSection
+              rooms={rooms}
+              roster={roster}
+              query={query}
+              selected={roomId}
+              onOpen={(room) => openRoom(room.room_id)}
+              onNew={() => setCreatingRoom(true)}
+            />
+          )}
+          head={
+            <>
+              <div className="tl-list-head">
+                <Brand />
+                <button className="tl-button" onClick={() => setCreatingBot(true)}>
+                  {t.newBot}
+                </button>
+              </div>
+              {switcher}
+            </>
+          }
+          footer={footer}
+        />
+      )}
+
+      {conversation(null)}
+      {creatingRoom && rooms.caps && (
+        <NewRoomDialog
+          caps={rooms.caps}
+          roster={roster}
+          onClose={() => setCreatingRoom(false)}
+          onCreated={(room) => {
+            setCreatingRoom(false);
+            rooms.refresh();
+            openRoom(room.room_id);
+          }}
+        />
+      )}
+      {dialogs}
+    </div>
+  );
+}
+
+/** A tool screen's list column while its code loads. */
+function ToolLoading({ head, footer }: { head: React.ReactNode; footer: React.ReactNode }) {
+  return (
+    <>
+      <aside className="tl-list">
+        {head}
+        <div className="tl-list-body">
+          <Skeleton />
+        </div>
+        <div className="tl-list-foot">{footer}</div>
+      </aside>
+      <section className="tl-chat" />
+    </>
+  );
+}
+
+function readMode(): string | null {
+  try {
+    return window.localStorage.getItem("talaria:mode");
+  } catch {
+    return null;
+  }
+}
+
+/** The dashboard's home under the same base path (a reverse proxy may mount it below `/`). */
+function dashboardHref(): string {
+  const base = window.location.pathname.replace(/\/talaria\/?$/, "");
+  return `${base || ""}/sessions${window.location.search}`;
+}
+
+/** While RoomView's chunk arrives: the empty conversation, as RoomView shows it while loading. */
+function RoomLoading() {
+  return (
+    <section className="tl-chat tl-room">
+      <Skeleton kind="chat" />
+    </section>
+  );
+}

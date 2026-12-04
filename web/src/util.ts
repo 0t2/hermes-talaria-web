@@ -1,0 +1,143 @@
+import { currentLanguage } from "./languages";
+import { t } from "./strings";
+
+/** The UI language, also used for dates and times so they read like the rest of the text. */
+export const language = currentLanguage();
+
+export function message(e: unknown): string {
+  if (e instanceof Error) return e.message;
+  return String(e);
+}
+
+/** HTTP status of a dashboard SDK error: `.status` on current hosts, "404: ..." text on older ones. */
+export function httpStatus(e: unknown): number | null {
+  const status = (e as { status?: unknown } | null)?.status;
+  if (typeof status === "number") return status;
+  const match = /^(\d{3}):/.exec(message(e));
+  return match ? Number(match[1]) : null;
+}
+
+export function uuid(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  // Plain-HTTP dashboards on a LAN address are not a secure context: no randomUUID there.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+export function relativeTime(seconds: number | null | undefined): string {
+  if (!seconds) return "";
+  const diff = Date.now() / 1000 - seconds;
+  if (diff < 60) return t.now;
+  if (diff < 3600) return `${Math.floor(diff / 60)}m`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
+  if (diff < 86400 * 7) return `${Math.floor(diff / 86400)}d`;
+  return new Date(seconds * 1000).toLocaleDateString(language);
+}
+
+// Made once: toLocale*String with options builds a new formatter on every call, and the
+// transcript asks for a time on every row. Same locale and options, so the same words.
+const clockFormat = new Intl.DateTimeFormat(language, { hour: "2-digit", minute: "2-digit" });
+const dayFormat = new Intl.DateTimeFormat(language, { month: "long", day: "numeric", weekday: "short" });
+const dayYearFormat = new Intl.DateTimeFormat(language, { year: "numeric", month: "long", day: "numeric", weekday: "short" });
+const shortFormat = new Intl.DateTimeFormat(language, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+
+export function clockTime(seconds: number): string {
+  return clockFormat.format(new Date(seconds * 1000));
+}
+
+export function fullTime(seconds: number): string {
+  return new Date(seconds * 1000).toLocaleString(language);
+}
+
+export function dayKey(seconds: number): string {
+  const date = new Date(seconds * 1000);
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+}
+
+export function dayLabel(seconds: number): string {
+  const date = new Date(seconds * 1000);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return t.today;
+  if (date.toDateString() === yesterday.toDateString()) return t.yesterday;
+  return (date.getFullYear() === today.getFullYear() ? dayFormat : dayYearFormat).format(date);
+}
+
+export function formatTokens(value: number | undefined | null): string {
+  if (value === undefined || value === null) return "–";
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
+  if (value >= 10_000) return `${Math.round(value / 1000)}k`;
+  if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
+  return String(value);
+}
+
+export function prettyJson(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if ((trimmed.startsWith("{") && trimmed.endsWith("}")) || (trimmed.startsWith("[") && trimmed.endsWith("]"))) {
+      try {
+        return JSON.stringify(JSON.parse(trimmed), null, 2);
+      } catch {
+        return value;
+      }
+    }
+    return value;
+  }
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
+}
+
+export function clip(text: string, max = 8000): string {
+  return text.length > max ? `${text.slice(0, max)}\n…` : text;
+}
+
+/** An SDK error as words: "409: {\"detail\": \"…\"}" and similar become the detail itself. */
+export function errorText(e: unknown): string {
+  const text = message(e);
+  const match = /^\d{3}:\s*([\s\S]*)$/.exec(text);
+  const body = match ? match[1] : text;
+  try {
+    const parsed = JSON.parse(body);
+    if (typeof parsed?.detail === "string") return parsed.detail;
+    if (parsed?.detail) return JSON.stringify(parsed.detail);
+  } catch {
+    // not JSON
+  }
+  return body.slice(0, 400);
+}
+
+export function formatSize(bytes: number | null | undefined): string {
+  if (bytes === null || bytes === undefined) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
+}
+
+/** An ISO time or epoch seconds as epoch seconds. */
+export function toSeconds(value: string | number | null | undefined): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value === "number") return value > 1e12 ? value / 1000 : value;
+  const ms = Date.parse(value);
+  return Number.isNaN(ms) ? null : ms / 1000;
+}
+
+export function shortDateTime(seconds: number | null | undefined): string {
+  if (!seconds) return "";
+  const date = new Date(seconds * 1000);
+  const sameDay = new Date().toDateString() === date.toDateString();
+  return sameDay ? clockFormat.format(date) : shortFormat.format(date);
+}

@@ -1,0 +1,32 @@
+# Changelog
+
+Every change a user would notice is listed here, newest first. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-04
+
+The first public release: a Talaria tab for the Hermes dashboard.
+
+### Added
+
+- Install with `hermes plugins install 0t2/hermes-talaria-web` and update with `hermes plugins update talaria`. Hermes's security scan finds the plugin safe.
+- Chats with streaming replies, thinking, tool calls, approvals, questions from the agent, and requests for a key.
+- Requests Talaria does not answer show as a card you can skip. Talaria never asks for your administrator password: the card shows the command so you can run it in a terminal yourself, and the README explains how to give Hermes the password with `SUDO_PASSWORD` instead.
+- Messages sent while a reply runs: queued, steered or redirected.
+- Pictures and files in both directions, dropped or pasted, slash commands, reactions, branching, usage and context compression.
+- Markdown with syntax colours, KaTeX formulas, and previews of files the agent points to. Mermaid diagrams show as their source.
+- The model, thinking level and speed for each chat.
+- A chat list that shows which chats are replying, waiting for you or unread, with search, pins, archive and projects.
+- New chats in a project or any folder on the Hermes host.
+- Bots, group chats of two to six bots, and focus mode for one bot or room at a time.
+- Files on the Hermes host, scheduled tasks with an inbox for their reports, and Kanban boards.
+- Skills, the skill hub, tools, MCP servers, providers and models for each profile, and new bots.
+- The gateway's state, recent usage and the dashboard's plugins.
+- Light and dark themes that meet WCAG AA contrast, browser notifications and keyboard shortcuts.
+- Ten languages, the same as the Android app, picked from the browser's languages or in Settings.
+
+[Unreleased]: https://github.com/0t2/hermes-talaria-web/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/0t2/hermes-talaria-web/releases/tag/v0.1.0

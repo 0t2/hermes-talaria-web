@@ -1,0 +1,508 @@
+import React, { useCallback, useEffect, useRef, useState } from "./react";
+import { Icon, type IconName } from "./Icon";
+import { Markdown } from "./MarkdownView";
+import { highlighter } from "./lazy";
+import {
+  MAX_UPLOAD,
+  copyFileTo,
+  createEmptyFile,
+  FILES_OPEN,
+  defaultFolder,
+  moveFileTo,
+  deletePath,
+  downloadFile,
+  listFolder,
+  makeFolder,
+  readDataUrl,
+  readText,
+  uploadFile,
+  writeText,
+  type FileEntry,
+  type Folder,
+  type TextFile,
+} from "./ops";
+import { selectedProfile } from "./sdk";
+import { Skeleton } from "./Skeleton";
+import { t } from "./strings";
+import { errorText, formatSize, httpStatus, relativeTime, language } from "./util";
+
+const IMAGE = /\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i;
+const MARKDOWN = /\.(md|markdown|mdx)$/i;
+const PREVIEW_IMAGE_MAX = 16 * 1024 * 1024;
+
+interface Props {
+  head: React.ReactNode;
+  footer: React.ReactNode;
+  onDetail: (open: boolean) => void;
+}
+
+/** The last folder shown, with the default folder it was reached from. */
+const FILES_PLACE = "talaria:files-place";
+
+export function FilesView({ head, footer, onDetail }: Props) {
+  const [folder, setFolder] = useState<Folder | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<FileEntry | null>(null);
+  const [menu, setMenu] = useState<string | null>(null);
+  const [filter, setFilter] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const picker = useRef<HTMLInputElement | null>(null);
+
+  const home = useRef<string | null>(null);
+  const open = useCallback(async (path?: string) => {
+    try {
+      const next = await listFolder(path);
+      setFolder(next);
+      setError(null);
+      setFilter("");
+      try {
+        window.localStorage.setItem(FILES_PLACE, JSON.stringify({ path: next.path, home: home.current }));
+      } catch {
+        // not remembered
+      }
+    } catch (e) {
+      setError(errorText(e));
+      if (path && httpStatus(e) === 404) open();
+    }
+  }, []);
+
+  // Reopen the last folder, unless the default folder moved since (a changed terminal.cwd): then start there.
+  useEffect(() => {
+    let saved: { path?: string; home?: string } | null = null;
+    let asked: string | null = null;
+    try {
+      saved = JSON.parse(window.localStorage.getItem(FILES_PLACE) ?? "null");
+      asked = window.localStorage.getItem(FILES_OPEN);
+      window.localStorage.removeItem(FILES_OPEN);
+    } catch {
+      saved = null;
+    }
+    defaultFolder(selectedProfile())
+      .then((cwd) => {
+        home.current = cwd;
+        open(asked ?? (saved?.path && saved.home === cwd ? saved.path : cwd));
+      })
+      .catch(() => open(asked ?? saved?.path));
+  }, [open]);
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = (event: MouseEvent) => {
+      if (!(event.target as HTMLElement).closest(".tl-menu, .tl-row-more")) setMenu(null);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [menu]);
+
+  const select = (entry: FileEntry | null) => {
+    setSelected(entry);
+    onDetail(!!entry);
+  };
+
+  const run = async (label: string, action: () => Promise<unknown>) => {
+    setBusy(label);
+    setError(null);
+    try {
+      await action();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(null);
+      if (folder) open(folder.path);
+    }
+  };
+
+  const upload = (files: File[]) =>
+    run(t.uploading, async () => {
+      const refused: string[] = [];
+      for (const file of files) {
+        if (file.size > MAX_UPLOAD) {
+          refused.push(file.name);
+          continue;
+        }
+        try {
+          await uploadFile(folder!.path, file);
+        } catch (e) {
+          if (httpStatus(e) === 409 && window.confirm(t.overwriteConfirm.replace("{name}", file.name))) {
+            await uploadFile(folder!.path, file, true);
+          } else if (httpStatus(e) !== 409) {
+            throw e;
+          }
+        }
+      }
+      if (refused.length) setError(t.uploadTooLarge.replace("{names}", refused.join(", ")));
+    });
+
+  const newFolder = () => {
+    const name = window.prompt(t.newFolderName)?.trim();
+    if (!name || !folder) return;
+    if (name.includes("/")) return setError(t.badName);
+    run(t.newFolder, () => makeFolder(`${folder.path}/${name}`));
+  };
+
+  const newFile = () => {
+    const name = window.prompt(t.newFileName)?.trim();
+    if (!name || !folder) return;
+    if (name.includes("/")) return setError(t.badName);
+    const path = `${folder.path}/${name}`;
+    run(t.newFile, async () => {
+      await createEmptyFile(path);
+      select({ name, path, is_directory: false, size: 0, mtime: Date.now() / 1000, mime_type: "text/plain" });
+    });
+  };
+
+  /** Copy, rename or move one file through this browser; refuses to overwrite. */
+  const transfer = (entry: FileEntry, how: "copy" | "rename" | "move") => {
+    setMenu(null);
+    if ((entry.size ?? 0) > MAX_UPLOAD) return setError(t.transferTooLarge);
+    const folderPath = entry.path.slice(0, entry.path.lastIndexOf("/")) || "/";
+    let to: string | null = null;
+    if (how === "rename") {
+      const name = window.prompt(t.renameTo, entry.name)?.trim();
+      if (!name || name === entry.name) return;
+      if (name.includes("/")) return setError(t.badName);
+      to = `${folderPath}/${name}`;
+    } else {
+      const dot = entry.name.lastIndexOf(".");
+      const suggestion =
+        how === "copy"
+          ? `${folderPath}/${dot > 0 ? `${entry.name.slice(0, dot)} copy${entry.name.slice(dot)}` : `${entry.name} copy`}`
+          : entry.path;
+      to = window.prompt(how === "copy" ? t.copyTo : t.moveTo, suggestion)?.trim() ?? null;
+      if (!to || to === entry.path) return;
+      if (!to.startsWith("/")) return setError(t.absolutePath);
+    }
+    const target = to;
+    run(how === "copy" ? t.copyFile : how === "rename" ? t.rename : t.moveFile, async () => {
+      try {
+        if (how === "copy") await copyFileTo(entry, target);
+        else await moveFileTo(entry, target);
+      } catch (e) {
+        if (httpStatus(e) === 409) throw new Error(t.targetExists);
+        throw e;
+      }
+      if (how !== "copy" && selected?.path === entry.path) select(null);
+    });
+  };
+
+  const remove = (entry: FileEntry) => {
+    setMenu(null);
+    const words = entry.is_directory ? t.deleteFolderConfirm : t.deleteFileConfirm;
+    if (!window.confirm(words.replace("{name}", entry.name))) return;
+    run(t.delete, async () => {
+      await deletePath(entry.path, entry.is_directory);
+      if (selected?.path === entry.path) select(null);
+    });
+  };
+
+  const entries = (folder?.entries ?? []).filter(
+    (entry) => !filter || entry.name.toLowerCase().includes(filter.toLowerCase()),
+  );
+  const crumbs = folder ? breadcrumbs(folder) : [];
+
+  return (
+    <>
+      <aside className="tl-list">
+        {head}
+        <div className="tl-files-bar">
+          <div className="tl-crumbs">
+            {crumbs.map((crumb, index) => (
+              <React.Fragment key={crumb.path}>
+                {index > 0 && <span className="tl-crumb-sep">/</span>}
+                <button className="tl-crumb" onClick={() => open(crumb.path)}>
+                  {crumb.name}
+                </button>
+              </React.Fragment>
+            ))}
+          </div>
+          <div className="tl-files-actions">
+            <button className="tl-inline-action" onClick={() => picker.current?.click()} disabled={!!busy}>
+              {t.upload}
+            </button>
+            <button className="tl-inline-action" onClick={newFile} disabled={!!busy}>
+              {t.newFile}
+            </button>
+            <button className="tl-inline-action" onClick={newFolder} disabled={!!busy}>
+              {t.newFolder}
+            </button>
+            <input
+              ref={picker}
+              type="file"
+              multiple
+              hidden
+              onChange={(e) => {
+                upload(Array.from(e.currentTarget.files ?? []));
+                e.currentTarget.value = "";
+              }}
+            />
+          </div>
+        </div>
+        <div className="tl-search">
+          <input
+            className="tl-field"
+            type="search"
+            placeholder={t.filterFiles}
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          />
+        </div>
+        <div
+          className="tl-list-body"
+          onDragOver={(e) => {
+            if (Array.from(e.dataTransfer.types).includes("Files")) e.preventDefault();
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            if (e.dataTransfer.files.length) upload(Array.from(e.dataTransfer.files));
+          }}
+        >
+          {busy && <div className="tl-note">{busy}</div>}
+          {error && (
+            <div className="tl-note tl-error" onClick={() => setError(null)}>
+              {error}
+            </div>
+          )}
+          {!folder && !error && <Skeleton />}
+          {folder?.parent && (
+            <button className="tl-row tl-file-row" onClick={() => open(folder.parent!)}>
+              <span className="tl-file-icon">↰</span>
+              <span className="tl-file-name">..</span>
+            </button>
+          )}
+          {folder && entries.length === 0 && <div className="tl-note">{t.emptyFolder}</div>}
+          {entries.map((entry) => (
+            <div key={entry.path} className={`tl-row-wrap ${selected?.path === entry.path ? "tl-row-selected" : ""}`}>
+              <button
+                className="tl-row tl-file-row"
+                onClick={() => (entry.is_directory ? open(entry.path) : select(entry))}
+                title={entry.path}
+              >
+                <span className="tl-file-icon"><Icon name={entry.is_directory ? "folder" : fileGlyph(entry.name)} /></span>
+                <span className="tl-file-name">{entry.name}</span>
+                <span className="tl-row-meta">
+                  {entry.is_directory ? "" : formatSize(entry.size)} {relativeTime(entry.mtime)}
+                </span>
+              </button>
+              <button
+                className="tl-row-more"
+                aria-label={t.more}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenu(menu === entry.path ? null : entry.path);
+                }}
+              >
+                <Icon name="dots-three" />
+              </button>
+              {menu === entry.path && (
+                <div className="tl-menu" role="menu">
+                  {!entry.is_directory && (
+                    <>
+                      <button role="menuitem" onClick={() => (setMenu(null), run(t.download, () => downloadFile(entry.path)))}>
+                        {t.download}
+                      </button>
+                      <button role="menuitem" onClick={() => transfer(entry, "rename")}>
+                        {t.rename}
+                      </button>
+                      <button role="menuitem" onClick={() => transfer(entry, "copy")}>
+                        {t.copyFile}
+                      </button>
+                      <button role="menuitem" onClick={() => transfer(entry, "move")}>
+                        {t.moveFile}
+                      </button>
+                    </>
+                  )}
+                  <button role="menuitem" className="tl-danger" onClick={() => remove(entry)}>
+                    {t.delete}
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="tl-list-foot">{footer}</div>
+      </aside>
+      <section className="tl-chat">
+        <div className="tl-chat-head">
+          <button className="tl-back" onClick={() => select(null)}>
+            <Icon name="caret-left" /> {t.files}
+          </button>
+          <span className="tl-chat-title">{selected?.name ?? t.files}</span>
+          {selected && (
+            <div className="tl-head-controls">
+              <button className="tl-chip" onClick={() => run(t.download, () => downloadFile(selected.path))}>
+                <span className="tl-chip-label">{t.download}</span>
+              </button>
+            </div>
+          )}
+        </div>
+        {selected ? (
+          <FilePreview key={selected.path} entry={selected} onSaved={() => folder && open(folder.path)} />
+        ) : (
+          <div className="tl-scroll">
+            <div className="tl-hint">{t.pickFile}</div>
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
+function breadcrumbs(folder: Folder): { name: string; path: string }[] {
+  const root = folder.locked_root ?? folder.root ?? "/";
+  const rest = folder.path.startsWith(root) ? folder.path.slice(root.length) : folder.path;
+  const crumbs = [{ name: root === "/" ? "/" : root.split("/").pop() || root, path: root }];
+  let path = root.replace(/\/$/, "");
+  for (const part of rest.split("/").filter(Boolean)) {
+    path = `${path}/${part}`;
+    crumbs.push({ name: part, path });
+  }
+  return crumbs;
+}
+
+function fileGlyph(name: string): IconName {
+  if (IMAGE.test(name)) return "image";
+  if (MARKDOWN.test(name)) return "file-text";
+  return "file";
+}
+
+function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void }) {
+  const [image, setImage] = useState<string | null>(null);
+  const [text, setText] = useState<TextFile | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [raw, setRaw] = useState(false);
+  const isImage = IMAGE.test(entry.name);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (isImage) {
+      if ((entry.size ?? 0) > PREVIEW_IMAGE_MAX) {
+        setError(t.tooLargeToPreview);
+        return;
+      }
+      readDataUrl(entry.path)
+        .then((url) => !cancelled && setImage(url))
+        .catch((e) => !cancelled && setError(errorText(e)));
+    } else {
+      readText(entry.path)
+        .then((file) => !cancelled && setText(file))
+        .catch((e) => !cancelled && setError(errorText(e)));
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [entry.path, isImage, entry.size]);
+
+  const save = async () => {
+    if (!text) return;
+    setSaving(true);
+    setError(null);
+    try {
+      // The server overwrites without asking: check that nobody changed the file meanwhile.
+      const current = await readText(entry.path);
+      if (current.text !== text.text && !window.confirm(t.changedOnDisk)) return;
+      await writeText(entry.path, draft);
+      const fresh = await readText(entry.path);
+      setText(fresh);
+      setEditing(false);
+      setNotice(t.saved);
+      onSaved();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const meta = [formatSize(entry.size ?? text?.byteSize), entry.mime_type ?? text?.mimeType, entry.mtime ? new Date(entry.mtime * 1000).toLocaleString(language) : ""]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <div className="tl-scroll">
+      <div className="tl-file-view">
+        <div className="tl-file-meta">
+          <span>{meta}</span>
+          <span className="tl-file-path">{entry.path}</span>
+        </div>
+        {error && <div className="tl-note tl-error">{error}</div>}
+        {notice && (
+          <div className="tl-note" onClick={() => setNotice(null)}>
+            {notice}
+          </div>
+        )}
+        {isImage && image && <img className="tl-file-image" src={image} alt={entry.name} />}
+        {text && text.binary && <div className="tl-note">{t.binaryFile}</div>}
+        {text && !text.binary && (
+          <>
+            <div className="tl-file-tools">
+              {MARKDOWN.test(entry.name) && !editing && (
+                <button className="tl-inline-action" onClick={() => setRaw(!raw)}>
+                  {raw ? t.rendered : t.source}
+                </button>
+              )}
+              {!editing && !text.truncated && (
+                <button className="tl-inline-action" onClick={() => (setDraft(text.text), setEditing(true), setNotice(null))}>
+                  {t.edit}
+                </button>
+              )}
+              {text.truncated && <span className="tl-file-sub">{t.truncatedFile}</span>}
+            </div>
+            {editing ? (
+              <div className="tl-editor">
+                <textarea
+                  className="tl-editor-area"
+                  value={draft}
+                  spellCheck={false}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if ((e.metaKey || e.ctrlKey) && e.key === "s") {
+                      e.preventDefault();
+                      save();
+                    }
+                  }}
+                />
+                <div className="tl-modal-actions">
+                  <button className="tl-button" onClick={() => setEditing(false)} disabled={saving}>
+                    {t.cancel}
+                  </button>
+                  <button className="tl-button tl-primary" onClick={save} disabled={saving || draft === text.text}>
+                    {saving ? t.saving : t.save}
+                  </button>
+                </div>
+              </div>
+            ) : MARKDOWN.test(entry.name) && !raw ? (
+              <Markdown text={text.text} className="tl-file-md" />
+            ) : (
+              <CodeView text={text.text} language={text.language} />
+            )}
+          </>
+        )}
+        {!error && !image && !text && <Skeleton kind="text" />}
+      </div>
+    </div>
+  );
+}
+
+function CodeView({ text, language }: { text: string; language: string }) {
+  const [html, setHtml] = useState<string | null>(null);
+  useEffect(() => {
+    setHtml(null);
+    if (!language || text.length > 300_000) return;
+    let live = true;
+    highlighter()
+      .then((h) => live && setHtml(h.highlight(text, language)))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [text, language]);
+  return (
+    <pre className="tl-file-code">
+      {html ? <code className="hljs" dangerouslySetInnerHTML={{ __html: html }} /> : <code>{text}</code>}
+    </pre>
+  );
+}

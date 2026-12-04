@@ -1,0 +1,86 @@
+// Making a bot: a new profile cloned from the default one, with the name people see.
+import React, { useState } from "./react";
+import type { Roster } from "./bots";
+import { botIdFrom, createProfile, isValidBotId } from "./mgmt";
+import { t } from "./strings";
+import { errorText } from "./util";
+
+export function NewBotDialog({ roster, onClose, onCreated }: { roster: Roster; onClose: () => void; onCreated: (id: string) => void }) {
+  const [title, setTitle] = useState("");
+  const [id, setId] = useState("");
+  const [idTouched, setIdTouched] = useState(false);
+  const [soul, setSoul] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const taken = !!roster.bots?.some((b) => b.name === id);
+  const valid = title.trim().length > 0 && isValidBotId(id) && !taken;
+
+  const submit = async () => {
+    if (!valid || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await createProfile(id, soul);
+      try {
+        await roster.patchMeta({ name: id }, { title: title.trim() });
+      } catch {
+        // The bot exists; its name can be set again from its page.
+      }
+      onCreated(id);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="tl-modal-back" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
+      <div className="tl-modal" role="dialog" aria-label={t.newBot}>
+        <div className="tl-modal-title">{t.newBot}</div>
+        <label className="tl-popover-label">{t.displayName}</label>
+        <input
+          className="tl-field"
+          autoFocus
+          maxLength={80}
+          value={title}
+          placeholder="Research Bot"
+          onChange={(e) => {
+            setTitle(e.target.value);
+            if (!idTouched) setId(e.target.value.trim() ? botIdFrom(e.target.value) : "");
+          }}
+        />
+        <label className="tl-popover-label">{t.botId}</label>
+        <input
+          className="tl-field"
+          value={id}
+          spellCheck={false}
+          onChange={(e) => {
+            setId(e.target.value.toLowerCase());
+            setIdTouched(true);
+          }}
+        />
+        <div className="tl-mgmt-hint">{taken ? t.botIdTaken : id && !isValidBotId(id) ? t.botIdInvalid : t.botIdHint}</div>
+        <label className="tl-popover-label">SOUL.md</label>
+        <textarea
+          className="tl-field tl-form-area"
+          rows={4}
+          value={soul}
+          placeholder={t.newBotSoulHint}
+          onChange={(e) => setSoul(e.target.value)}
+        />
+        <div className="tl-mgmt-hint">{t.newBotHint}</div>
+        {error && <div className="tl-note tl-error">{error}</div>}
+        <div className="tl-modal-actions">
+          <button className="tl-button" onClick={onClose} disabled={busy}>
+            {t.cancel}
+          </button>
+          <button className="tl-button tl-primary" onClick={submit} disabled={!valid || busy}>
+            {busy ? t.creating : t.create}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

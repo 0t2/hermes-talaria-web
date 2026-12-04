@@ -1,0 +1,648 @@
+import React, { useCallback, useEffect, useState } from "./react";
+import { Icon } from "./Icon";
+import { modelChoices, type ProviderModels } from "./mgmt";
+import { selectedProfile } from "./sdk";
+import { gateway } from "./useChat";
+import {
+  createJob,
+  deleteJob,
+  deliveryTargets,
+  jobAction,
+  jobRuns,
+  listJobs,
+  updateJob,
+  type CronJob,
+  type CronRun,
+  type JobFields,
+} from "./ops";
+import { Skeleton } from "./Skeleton";
+import { INBOX_MAX, listInbox, markInbox, readReport, type InboxEntry, type InboxPage } from "./inbox";
+import { Markdown } from "./MarkdownView";
+import { t } from "./strings";
+import { errorText, relativeTime, shortDateTime, toSeconds, language } from "./util";
+
+interface Props {
+  head: React.ReactNode;
+  footer: React.ReactNode;
+  onDetail: (open: boolean) => void;
+  /** Opens an agent run as a chat. */
+  onOpenRun: (sessionId: string, profile?: string) => void;
+}
+
+type Selection = { kind: "job"; id: string; note?: string } | { kind: "new" } | { kind: "report"; id: string } | null;
+type Pane = "jobs" | "inbox";
+
+function readPane(): Pane {
+  try {
+    return localStorage.getItem("talaria:jobs-pane") === "inbox" ? "inbox" : "jobs";
+  } catch {
+    return "jobs";
+  }
+}
+
+export function JobsView({ head, footer, onDetail, onOpenRun }: Props) {
+  const [jobs, setJobs] = useState<CronJob[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [selection, setSelection] = useState<Selection>(null);
+  const [pane, setPaneState] = useState<Pane>(readPane);
+  const [inbox, setInbox] = useState<InboxPage | null>(null);
+  const [inboxError, setInboxError] = useState<string | null>(null);
+  const [limit, setLimit] = useState(50);
+  const [marking, setMarking] = useState(false);
+
+  const setPane = (next: Pane) => {
+    setPaneState(next);
+    select(null);
+    try {
+      localStorage.setItem("talaria:jobs-pane", next);
+    } catch {
+      // Opens on the schedules next time.
+    }
+  };
+
+  const refreshInbox = useCallback(async () => {
+    try {
+      setInbox(await listInbox(limit));
+      setInboxError(null);
+    } catch (e) {
+      setInboxError(errorText(e));
+    }
+  }, [limit]);
+
+  useEffect(() => {
+    refreshInbox();
+    const off = gateway.onEvent((event) => event.type === "cron.changed" && refreshInbox());
+    const timer = window.setInterval(() => document.visibilityState === "visible" && refreshInbox(), 30_000);
+    return () => {
+      off();
+      window.clearInterval(timer);
+    };
+  }, [refreshInbox]);
+
+  const mark = async (entry: InboxEntry, read: boolean) => {
+    if (!inbox || marking) return;
+    setMarking(true);
+    try {
+      await markInbox(entry, read, inbox.fallback);
+      await refreshInbox();
+    } catch (e) {
+      setInboxError(errorText(e));
+    } finally {
+      setMarking(false);
+    }
+  };
+
+  const refresh = useCallback(async () => {
+    try {
+      setJobs(await listJobs());
+      setError(null);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    // `cron.changed` is pushed on the chat socket when the job store changes; the slow timer only
+    // covers a missed push (a socket that was down) and next-run times moving on.
+    const off = gateway.onEvent((event) => event.type === "cron.changed" && refresh());
+    const offState = gateway.onState((state, reconnected) => state === "open" && reconnected && refresh());
+    const timer = window.setInterval(() => document.visibilityState === "visible" && refresh(), 60_000);
+    return () => {
+      off();
+      offState();
+      window.clearInterval(timer);
+    };
+  }, [refresh]);
+
+  const select = (next: Selection) => {
+    setSelection(next);
+    onDetail(!!next);
+  };
+
+  const job = selection?.kind === "job" ? jobs?.find((j) => j.id === selection.id) : undefined;
+  const report = selection?.kind === "report" ? inbox?.items.find((i) => i.sessionId === selection.id) : undefined;
+  const unread = inbox ? inbox.unreadCount ?? inbox.items.filter((i) => i.unread).length : 0;
+  const sorted = [...(jobs ?? [])].sort(
+    (a, b) => (toSeconds(a.next_run_at) ?? Infinity) - (toSeconds(b.next_run_at) ?? Infinity) || a.name.localeCompare(b.name),
+  );
+
+  return (
+    <>
+      <aside className="tl-list">
+        {head}
+        <div className="tl-section-bar">
+          <span className="tl-segments tl-pane-switch">
+            <button className={pane === "jobs" ? "tl-segment-on" : ""} onClick={() => setPane("jobs")}>
+              {t.schedules}
+            </button>
+            <button className={pane === "inbox" ? "tl-segment-on" : ""} onClick={() => setPane("inbox")}>
+              {t.inbox}
+              {unread > 0 && <span className="tl-count">{unread}</span>}
+            </button>
+          </span>
+          {pane === "jobs" && (
+            <button className="tl-inline-action" onClick={() => select({ kind: "new" })}>
+              <Icon name="plus" /> {t.newJob}
+            </button>
+          )}
+        </div>
+        {pane === "inbox" ? (
+          <div className="tl-list-body">
+            {inboxError && <div className="tl-note tl-error">{inboxError}</div>}
+            {inbox === null && !inboxError && <Skeleton />}
+            {inbox?.items.length === 0 && <div className="tl-note">{t.inboxEmpty}</div>}
+            {inbox?.items.map((entry) => (
+              <div
+                key={entry.sessionId}
+                className={`tl-row-wrap ${selection?.kind === "report" && selection.id === entry.sessionId ? "tl-row-selected" : ""}`}
+              >
+                <button className="tl-row tl-bot-row" onClick={() => select({ kind: "report", id: entry.sessionId })}>
+                  <span className="tl-bot-text">
+                    <span className="tl-row-title">
+                      <span className="tl-bot-name">
+                        {entry.unread && <span className="tl-dot" aria-label={t.unread} />}
+                        {entry.title}
+                      </span>
+                      {entry.running && <span className="tl-badge tl-badge-live">{t.jobRunning}</span>}
+                      <span className="tl-row-meta">{relativeTime(entry.deliveredAt)}</span>
+                    </span>
+                    {entry.preview && <span className="tl-snippet">{entry.preview}</span>}
+                  </span>
+                </button>
+              </div>
+            ))}
+            {inbox && inbox.items.length >= limit && limit < INBOX_MAX && (
+              <button className="tl-inline-action tl-more" onClick={() => setLimit((n) => Math.min(INBOX_MAX, n + 50))}>
+                {t.inboxMore}
+              </button>
+            )}
+          </div>
+        ) : (
+        <div className="tl-list-body">
+          {error && <div className="tl-note tl-error">{error}</div>}
+          {jobs === null && !error && <Skeleton />}
+          {jobs?.length === 0 && <div className="tl-note">{t.noJobs}</div>}
+          {sorted.map((j) => (
+            <div key={j.id} className={`tl-row-wrap ${selection?.kind === "job" && selection.id === j.id ? "tl-row-selected" : ""}`}>
+              <button className="tl-row tl-bot-row" onClick={() => select({ kind: "job", id: j.id })}>
+                <span className="tl-bot-text">
+                  <span className="tl-row-title">
+                    <span className="tl-bot-name">{j.name}</span>
+                    <JobState job={j} />
+                  </span>
+                  <span className="tl-snippet">
+                    {j.schedule_display}
+                    {j.next_run_at && j.enabled ? ` · ${t.nextRun} ${shortDateTime(toSeconds(j.next_run_at))}` : ""}
+                  </span>
+                </span>
+              </button>
+            </div>
+          ))}
+        </div>
+        )}
+        <div className="tl-list-foot">{footer}</div>
+      </aside>
+      <section className="tl-chat">
+        <div className="tl-chat-head">
+          <button className="tl-back" onClick={() => select(null)}>
+            <Icon name="caret-left" /> {pane === "inbox" ? t.inbox : t.schedules}
+          </button>
+          <span className="tl-chat-title">
+            {selection?.kind === "new" ? t.newJob : selection?.kind === "report" ? report?.title ?? t.inbox : job?.name ?? (pane === "inbox" ? t.inbox : t.schedules)}
+          </span>
+        </div>
+        <div className="tl-scroll">
+          {selection?.kind === "new" ? (
+            <JobEditor
+              onCancel={() => select(null)}
+              onSaved={(saved, note) => {
+                refresh();
+                select({ kind: "job", id: saved.id, note });
+              }}
+            />
+          ) : report ? (
+            <ReportDetail
+              key={report.sessionId}
+              entry={report}
+              busy={marking}
+              onMark={(read) => mark(report, read)}
+              onOpen={() => onOpenRun(report.sessionId)}
+            />
+          ) : pane === "inbox" ? (
+            <div className="tl-hint">{t.pickReport}</div>
+          ) : job ? (
+            <JobDetail
+              key={job.id}
+              job={job}
+              note={selection?.kind === "job" ? selection.note : undefined}
+              onChanged={refresh}
+              onDeleted={() => (select(null), refresh())}
+              onOpenRun={onOpenRun}
+            />
+          ) : (
+            <div className="tl-hint">{t.pickJob}</div>
+          )}
+        </div>
+      </section>
+    </>
+  );
+}
+
+function ReportDetail({ entry, busy, onMark, onOpen }: { entry: InboxEntry; busy: boolean; onMark: (read: boolean) => void; onOpen: () => void }) {
+  const [body, setBody] = useState<string | null | undefined>(undefined);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    setError(null);
+    readReport(entry.sessionId)
+      .then((text) => live && setBody(text))
+      .catch((e) => live && setError(errorText(e)));
+    return () => {
+      live = false;
+    };
+  }, [entry.sessionId, entry.deliveredAt, entry.running, attempt]);
+
+  const shown = body ?? (body === null ? entry.preview : null);
+  return (
+    <div className="tl-detail tl-report">
+      <div className="tl-detail-actions">
+        <span className="tl-mgmt-sub">
+          {entry.deliveredAt ? shortDateTime(entry.deliveredAt) : ""}
+          {entry.running === true ? ` · ${t.jobRunning}` : entry.running === false ? ` · ${t.inboxFinished}` : ""}
+        </span>
+        <button className="tl-button" disabled={busy} onClick={() => onMark(entry.unread)}>
+          {entry.unread ? t.markRead : t.markUnread}
+        </button>
+        <button className="tl-button" onClick={onOpen}>
+          {t.openAsChat}
+        </button>
+      </div>
+      {error && (
+        <div className="tl-note tl-error">
+          {error}{" "}
+          <button className="tl-inline-action" onClick={() => setAttempt((n) => n + 1)}>
+            {t.retry}
+          </button>
+        </div>
+      )}
+      {body === undefined && !error && <Skeleton kind="text" />}
+      {body !== undefined && (shown ? <Markdown text={shown} className="tl-report-body" /> : <div className="tl-note">{t.reportEmpty}</div>)}
+    </div>
+  );
+}
+
+function JobState({ job }: { job: CronJob }) {
+  if (job.live_execution) return <span className="tl-badge tl-badge-live">{t.jobRunning}</span>;
+  const label =
+    job.state === "paused" ? t.jobPaused : job.state === "completed" ? t.jobDone : job.state === "error" ? t.jobError : t.jobScheduled;
+  return <span className={`tl-badge tl-badge-${job.state}`}>{label}</span>;
+}
+
+function JobDetail({
+  job,
+  note,
+  onChanged,
+  onDeleted,
+  onOpenRun,
+}: {
+  job: CronJob;
+  /** A problem from creating the job, shown until the next action. */
+  note?: string;
+  onChanged: () => void;
+  onDeleted: () => void;
+  onOpenRun: (sessionId: string, profile?: string) => void;
+}) {
+  const [runs, setRuns] = useState<CronRun[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(note ?? null);
+  const [editing, setEditing] = useState(false);
+
+  const loadRuns = useCallback(() => {
+    jobRuns(job)
+      .then((reply) => setRuns(reply.runs))
+      .catch(() => setRuns([]));
+  }, [job]);
+
+  useEffect(loadRuns, [job.id, job.last_run_at, !!job.live_execution]);
+
+  const act = async (label: string, action: () => Promise<unknown>) => {
+    setBusy(label);
+    setError(null);
+    try {
+      await action();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(null);
+      onChanged();
+      loadRuns();
+    }
+  };
+
+  if (editing) {
+    return <JobEditor job={job} onCancel={() => setEditing(false)} onSaved={() => (setEditing(false), onChanged())} />;
+  }
+
+  const lastRun = toSeconds(job.last_run_at);
+  const nextRun = toSeconds(job.next_run_at);
+  return (
+    <div className="tl-detail">
+      <div className="tl-detail-actions">
+        <button
+          className="tl-button tl-primary"
+          disabled={!!busy || !!job.live_execution}
+          // Runs inside the request: the answer comes when the run ends.
+          onClick={() => act(t.runningNow, () => jobAction(job, "trigger"))}
+        >
+          {busy === t.runningNow ? t.runningNow : t.runNow}
+        </button>
+        {job.live_execution && (
+          <button className="tl-button" disabled={!!busy} onClick={() => act(t.stop, () => jobAction(job, "cancel"))}>
+            {t.stop}
+          </button>
+        )}
+        {job.state !== "completed" && (
+          <button
+            className="tl-button"
+            disabled={!!busy}
+            onClick={() => act(t.pause, () => jobAction(job, job.enabled ? "pause" : "resume"))}
+          >
+            {job.enabled ? t.pause : t.resume}
+          </button>
+        )}
+        <button className="tl-button" disabled={!!busy} onClick={() => setEditing(true)}>
+          {t.edit}
+        </button>
+        <button
+          className="tl-button tl-danger-button"
+          disabled={!!busy}
+          onClick={() => {
+            if (!window.confirm(t.deleteJobConfirm.replace("{name}", job.name))) return;
+            act(t.delete, async () => {
+              await deleteJob(job);
+              onDeleted();
+            });
+          }}
+        >
+          {t.delete}
+        </button>
+      </div>
+      {busy && <div className="tl-note">{busy}</div>}
+      {error && <div className="tl-note tl-error">{error}</div>}
+
+      <dl className="tl-fields">
+        <dt>{t.state}</dt>
+        <dd>
+          <JobState job={job} />
+          {job.paused_reason ? ` ${job.paused_reason}` : ""}
+        </dd>
+        <dt>{t.schedule}</dt>
+        <dd>{job.schedule_display}</dd>
+        {nextRun && job.enabled && (
+          <>
+            <dt>{t.nextRun}</dt>
+            <dd>{new Date(nextRun * 1000).toLocaleString(language)}</dd>
+          </>
+        )}
+        {lastRun && (
+          <>
+            <dt>{t.lastRun}</dt>
+            <dd>
+              {new Date(lastRun * 1000).toLocaleString(language)}
+              {job.last_status ? ` · ${job.last_status}` : ""}
+            </dd>
+          </>
+        )}
+        <dt>{t.deliverTo}</dt>
+        <dd>{job.deliver}</dd>
+        {job.repeat && (
+          <>
+            <dt>{t.repeat}</dt>
+            <dd>
+              {job.repeat.times === null ? t.forever : `${job.repeat.completed} / ${job.repeat.times}`}
+            </dd>
+          </>
+        )}
+        {(job.model || job.provider) && (
+          <>
+            <dt>{t.model}</dt>
+            <dd>{[job.provider, job.model].filter(Boolean).join(" / ")}</dd>
+          </>
+        )}
+        {job.reasoning_effort && (
+          <>
+            <dt>{t.thinkingLevel}</dt>
+            <dd>{job.reasoning_effort}</dd>
+          </>
+        )}
+        {job.skills && job.skills.length > 0 && (
+          <>
+            <dt>{t.skill}</dt>
+            <dd>{job.skills.join(", ")}</dd>
+          </>
+        )}
+        {job.script && (
+          <>
+            <dt>{t.script}</dt>
+            <dd>{job.script}</dd>
+          </>
+        )}
+        {job.profile && (
+          <>
+            <dt>Profile</dt>
+            <dd>{job.profile}</dd>
+          </>
+        )}
+      </dl>
+      {(job.last_error || job.last_delivery_error) && (
+        <div className="tl-note tl-error">{job.last_error || job.last_delivery_error}</div>
+      )}
+      {job.prompt && (
+        <>
+          <div className="tl-popover-label">{t.prompt}</div>
+          <pre className="tl-prompt">{job.prompt}</pre>
+        </>
+      )}
+
+      <div className="tl-popover-label">{t.runs}</div>
+      {runs === null && <Skeleton />}
+      {runs?.length === 0 && <div className="tl-note">{t.noRuns}</div>}
+      <div className="tl-runs">
+        {runs?.map((run) => {
+          const openable = run.source !== "cron_output";
+          return (
+            <button
+              key={run.id}
+              className={`tl-run ${openable ? "" : "tl-run-plain"}`}
+              disabled={!openable}
+              onClick={() => openable && onOpenRun(run.id, run.profile ?? job.profile)}
+            >
+              <span className="tl-run-title">
+                {run.is_active && <span className="tl-spinner" />} {run.title || shortDateTime(run.started_at)}
+              </span>
+              <span className="tl-run-meta">{relativeTime(run.last_active ?? run.started_at)}</span>
+              {run.preview && <span className="tl-snippet">{run.preview}</span>}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function JobEditor({
+  job,
+  onCancel,
+  onSaved,
+}: {
+  job?: CronJob;
+  onCancel: () => void;
+  /** A note says the job was saved but something after it failed. */
+  onSaved: (job: CronJob, note?: string) => void;
+}) {
+  const [fields, setFields] = useState<JobFields>({
+    name: job?.name ?? "",
+    schedule: job ? job.schedule.expr ?? job.schedule_display : "",
+    prompt: job?.prompt ?? "",
+    deliver: job?.deliver ?? "local",
+    repeat: job?.repeat?.times ? String(job.repeat.times) : "",
+  });
+  const [targets, setTargets] = useState<{ id: string; name: string }[]>([{ id: "local", name: "Local" }]);
+  // The model pin: empty provider and model run the job on the bot's own model.
+  const [provider, setProvider] = useState(job?.model ? job.provider ?? "" : "");
+  const [model, setModel] = useState(job?.model ?? "");
+  const [effort, setEffort] = useState(job?.reasoning_effort ?? "");
+  const [choices, setChoices] = useState<ProviderModels[]>([]);
+  const pinProfile = job?.profile ?? selectedProfile() ?? "default";
+  useEffect(() => {
+    modelChoices(pinProfile)
+      .then((r) => setChoices(r.providers ?? []))
+      .catch(() => {});
+  }, [pinProfile]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    deliveryTargets()
+      .then((reply) => setTargets(reply.targets))
+      .catch(() => {});
+  }, []);
+
+  const set = (key: keyof JobFields) => (e: { target: { value: string } }) => setFields({ ...fields, [key]: e.target.value });
+
+  const save = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      if (job) {
+        const updates: Partial<JobFields> = {};
+        for (const key of ["name", "prompt", "deliver"] as const) if (fields[key] !== (job[key] ?? "")) updates[key] = fields[key];
+        if (fields.schedule !== (job.schedule.expr ?? job.schedule_display)) updates.schedule = fields.schedule;
+        if (fields.repeat !== (job.repeat?.times ? String(job.repeat.times) : "")) updates.repeat = fields.repeat || "forever";
+        const pin: Record<string, unknown> = {};
+        if (model.trim() !== (job.model ?? "") || (model.trim() && provider !== (job.provider ?? ""))) {
+          Object.assign(pin, { model: model.trim(), provider: model.trim() ? provider : "", base_url: "" });
+        }
+        if (effort !== (job.reasoning_effort ?? "")) pin.reasoning_effort = effort;
+        const all = { ...updates, ...pin };
+        onSaved(Object.keys(all).length ? await updateJob(job, all) : job);
+      } else {
+        const created = await createJob(fields);
+        // A new job takes its model and thinking level in a second step: create does not accept them all.
+        const pin: Record<string, unknown> = {};
+        if (model.trim()) Object.assign(pin, { model: model.trim(), provider, base_url: "" });
+        if (effort) pin.reasoning_effort = effort;
+        // The job exists now, so leave the new-job form whatever the pin does; Create again would make a twin.
+        let pinned = created;
+        let note: string | undefined;
+        if (Object.keys(pin).length) {
+          try {
+            pinned = await updateJob(created, pin);
+          } catch (e) {
+            note = `${t.jobPinFailed} ${errorText(e)}`;
+          }
+        }
+        onSaved(pinned, note);
+      }
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const valid = (!provider || model.trim()) && fields.schedule.trim() && (fields.prompt.trim() || job?.script || job?.skills?.length);
+  return (
+    <div className="tl-detail tl-form">
+      <label className="tl-popover-label">{t.jobName}</label>
+      <input className="tl-field" value={fields.name} onChange={set("name")} placeholder={t.jobNameHint} />
+      <label className="tl-popover-label">{t.schedule}</label>
+      <input className="tl-field" value={fields.schedule} onChange={set("schedule")} placeholder="0 9 * * *" />
+      <div className="tl-form-hint">{t.scheduleHint}</div>
+      <label className="tl-popover-label">{t.prompt}</label>
+      <textarea className="tl-field tl-form-area" value={fields.prompt} onChange={set("prompt")} rows={6} />
+      <label className="tl-popover-label">{t.deliverTo}</label>
+      <select className="tl-field" value={fields.deliver} onChange={set("deliver")}>
+        {!targets.some((target) => target.id === fields.deliver) && <option value={fields.deliver}>{fields.deliver}</option>}
+        {targets.map((target) => (
+          <option key={target.id} value={target.id}>
+            {target.name}
+          </option>
+        ))}
+      </select>
+      <label className="tl-popover-label">{t.repeat}</label>
+      <input className="tl-field" value={fields.repeat} onChange={set("repeat")} placeholder={t.repeatHint} />
+      <label className="tl-popover-label">{t.model}</label>
+      <select
+        className="tl-field"
+        value={provider}
+        onChange={(e) => {
+          setProvider(e.target.value);
+          setModel(e.target.value ? choices.find((c) => c.slug === e.target.value)?.models?.[0] ?? "" : "");
+        }}
+      >
+        <option value="">{t.botsOwnModel}</option>
+        {choices.map((c) => (
+          <option key={c.slug} value={c.slug}>
+            {c.name || c.slug}
+          </option>
+        ))}
+        {provider && !choices.some((c) => c.slug === provider) && <option value={provider}>{provider}</option>}
+      </select>
+      {provider && (
+        <>
+          <input className="tl-field" value={model} spellCheck={false} list="tl-job-models" onChange={(e) => setModel(e.target.value)} placeholder={t.model} />
+          <datalist id="tl-job-models">
+            {(choices.find((c) => c.slug === provider)?.models ?? []).map((id) => (
+              <option key={id} value={id} />
+            ))}
+          </datalist>
+        </>
+      )}
+      <label className="tl-popover-label">{t.thinkingLevel}</label>
+      <select className="tl-field" value={effort} onChange={(e) => setEffort(e.target.value)}>
+        <option value="">{t.thinkingDefault}</option>
+        {EFFORTS.map((level) => (
+          <option key={level} value={level}>
+            {level}
+          </option>
+        ))}
+        {effort && !EFFORTS.includes(effort) && <option value={effort}>{effort}</option>}
+      </select>
+      {error && <div className="tl-note tl-error">{error}</div>}
+      <div className="tl-modal-actions">
+        <button className="tl-button" onClick={onCancel} disabled={saving}>
+          {t.cancel}
+        </button>
+        <button className="tl-button tl-primary" onClick={save} disabled={saving || !valid}>
+          {saving ? t.saving : job ? t.save : t.create}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];

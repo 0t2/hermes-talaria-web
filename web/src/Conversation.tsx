@@ -1,0 +1,638 @@
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "./react";
+import { Icon } from "./Icon";
+import { reportPreview } from "./reports";
+import { readDataUrl } from "./agentFiles";
+import type { ServerRequest } from "./gateway";
+import { copyText, Markdown } from "./MarkdownView";
+import { Skeleton } from "./Skeleton";
+import { t } from "./strings";
+import type { AssistantItem, Attachment, Item, OutputItem, ReportItem, SubagentItem, ToolItem, UserItem } from "./transcript";
+import type { Chat } from "./useChat";
+import { clockTime, dayKey, dayLabel, fullTime } from "./util";
+
+const REACTIONS = ["👍", "👎", "❤️", "😂", "🎉", "🤔"];
+
+export function Conversation({ chat }: { chat: Chat }) {
+  const scroller = useRef<HTMLDivElement | null>(null);
+  const stickToBottom = useRef(true);
+  const olderAnchor = useRef<{ height: number; top: number } | null>(null);
+  const thread = useRef<HTMLDivElement | null>(null);
+  const { items } = chat;
+
+  // Keep the newest text in view unless the user scrolled up to read; keep the reading place
+  // when older messages are put above it. Runs only when something at the bottom changed:
+  // items keeps its identity across renders that did not touch the transcript.
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    if (olderAnchor.current) {
+      el.scrollTop = el.scrollHeight - olderAnchor.current.height + olderAnchor.current.top;
+      olderAnchor.current = null;
+      return;
+    }
+    if (stickToBottom.current) el.scrollTop = el.scrollHeight;
+  }, [items, chat.requests, chat.status, chat.running, chat.compressing, chat.unsent, chat.error]);
+
+  // Rows drawn late (off-screen rows skipped by content-visibility, pictures loading) change the
+  // height after the effect above ran: stay at the bottom if the reader was there.
+  useEffect(() => {
+    const el = scroller.current;
+    const inner = thread.current;
+    if (!el || !inner || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (stickToBottom.current && !olderAnchor.current) el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(inner);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    stickToBottom.current = true;
+  }, [chat.selected]);
+
+  const loadOlder = () => {
+    const el = scroller.current;
+    if (el) olderAnchor.current = { height: el.scrollHeight, top: el.scrollTop };
+    chat.loadOlder();
+  };
+
+  const liveText = items.some((item) => item.kind === "assistant" && item.streaming && item.text);
+  const runningTool = items.some((item) => item.kind === "tool" && item.running);
+
+  // Day headings, worked out again only when the transcript changes.
+  const rows = useMemo(() => {
+    let lastDay = "";
+    return items.map((item, index) => {
+      const time = "time" in item ? item.time : undefined;
+      let day: { key: string; label: string } | null = null;
+      if (time) {
+        const key = dayKey(time);
+        if (key !== lastDay) {
+          day = { key, label: dayLabel(time) };
+          lastDay = key;
+        }
+      }
+      // The newest row and anything still changing are always drawn; older ones may be skipped
+      // by the browser while off-screen.
+      const changing = (item.kind === "assistant" && item.streaming) || (item.kind === "tool" && item.running);
+      return { item, day, skippable: index < items.length - 1 && !changing };
+    });
+  }, [items]);
+
+  return (
+    <div
+      className="tl-scroll"
+      ref={scroller}
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        if (el.scrollTop < 120 && chat.hasOlder && !chat.loadingOlder) loadOlder();
+      }}
+    >
+      <div className="tl-thread" ref={thread}>
+        {chat.hasOlder && (
+          <button className="tl-more" onClick={loadOlder} disabled={chat.loadingOlder}>
+            {chat.loadingOlder ? t.loading : t.loadOlder}
+          </button>
+        )}
+        {chat.loading && <Skeleton kind="chat" />}
+        {!chat.loading && !chat.selected && items.length === 0 && <div className="tl-hint">{t.pickChat}</div>}
+        {rows.map(({ item, day, skippable }) => (
+          <React.Fragment key={item.key}>
+            {day && (
+              <div className="tl-day" key={`d${day.key}`}>
+                <span>{day.label}</span>
+              </div>
+            )}
+            <ItemView
+              item={item}
+              running={chat.running}
+              skippable={skippable}
+              branch={chat.branch}
+              quote={chat.quote}
+              react={chat.react}
+            />
+          </React.Fragment>
+        ))}
+        {chat.running && (chat.status || (!liveText && !runningTool)) && (
+          <div className="tl-status tl-pulse">{chat.status || t.thinking}</div>
+        )}
+        {chat.compressing && <div className="tl-status tl-pulse">{t.compressing}</div>}
+        {chat.requests.map((request) => (
+          <RequestCard key={request.id} request={request} chat={chat} />
+        ))}
+        {chat.unsent && (
+          <div className="tl-note">
+            {t.unsent}
+            <button
+              className="tl-inline-action"
+              onClick={chat.resendUnsent}
+            >
+              {t.resend}
+            </button>
+          </div>
+        )}
+        {chat.error && (
+          <div className="tl-note tl-error" onClick={() => chat.setError(null)}>
+            {chat.error}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** What a row needs from the chat: stable callbacks, so a row is redrawn only when its item changes. */
+interface RowActions {
+  running: boolean;
+  branch: Chat["branch"];
+  quote: Chat["quote"];
+  react: Chat["react"];
+}
+
+interface ItemProps extends RowActions {
+  item: Item;
+  skippable: boolean;
+}
+
+// Memoised: while a reply streams only its own row gets a new item, so only it is drawn again.
+const ItemView = React.memo(function ItemView({ item, skippable, ...actions }: ItemProps) {
+  const cls = skippable ? " tl-item" : "";
+  switch (item.kind) {
+    case "user":
+      return <UserView item={item} cls={cls} {...actions} />;
+    case "assistant":
+      return <AssistantView item={item} cls={cls} {...actions} />;
+    case "tool":
+      return <ToolView item={item} cls={cls} />;
+    case "notice":
+      return <div className={`tl-notice${cls}`} title={item.time ? fullTime(item.time) : undefined}>{item.text}</div>;
+    case "output":
+      return <OutputView item={item} cls={cls} />;
+    case "subagent":
+      return <SubagentView item={item} cls={cls} />;
+    case "report":
+      return <ReportCard item={item} cls={cls} />;
+  }
+});
+
+/** A scheduled job's report delivered into the chat: a few lines, the rest on demand. */
+function ReportCard({ item, cls }: { item: ReportItem; cls: string }) {
+  const [open, setOpen] = useState(false);
+  const preview = useMemo(() => reportPreview(item.body), [item.body]);
+  return (
+    <div className={`tl-report-card${cls}`}>
+      <div className="tl-report-card-head">
+        <span className="tl-report-card-label">{t.scheduledReport}</span>
+        <span className="tl-report-card-job">{item.job}</span>
+        {item.time && (
+          <span className="tl-row-meta" title={fullTime(item.time)}>
+            {clockTime(item.time)}
+          </span>
+        )}
+      </div>
+      {open ? (
+        <Markdown text={item.body} className="tl-report-body" />
+      ) : (
+        <div className="tl-report-card-preview">{preview || t.reportEmpty}</div>
+      )}
+      <Actions>
+        {item.body && preview !== item.body.trim() && (
+          <button className="tl-action" onClick={() => setOpen(!open)}>
+            {open ? t.reportLess : t.reportMore}
+          </button>
+        )}
+        <CopyButton text={item.body} />
+      </Actions>
+    </div>
+  );
+}
+
+function Actions({ children }: { children: React.ReactNode }) {
+  return <div className="tl-actions">{children}</div>;
+}
+
+function CopyButton({ text }: { text: string }) {
+  const [state, setState] = useState<"idle" | "done" | "failed">("idle");
+  return (
+    <button
+      className="tl-action"
+      onClick={() =>
+        copyText(text).then((ok) => {
+          setState(ok ? "done" : "failed");
+          window.setTimeout(() => setState("idle"), 1500);
+        })
+      }
+    >
+      {state === "done" ? t.copied : state === "failed" ? t.copyFailed : t.copy}
+    </button>
+  );
+}
+
+function UserView({ item, cls, running, branch }: { item: UserItem; cls: string } & RowActions) {
+  return (
+    <div className={`tl-turn tl-turn-user ${item.tag ? `tl-tag-${item.tag}` : ""}${cls}`}>
+      {item.attachments.length > 0 && (
+        <div className="tl-attachments">
+          {item.attachments.map((attachment, index) => (
+            <AttachmentView key={index} attachment={attachment} />
+          ))}
+        </div>
+      )}
+      {item.text && (
+        <div className="tl-bubble tl-user" title={item.time ? fullTime(item.time) : undefined}>
+          {item.text}
+        </div>
+      )}
+      {item.tag && <div className="tl-tag">{t[`tag_${item.tag}`]}</div>}
+      <Actions>
+        {item.text && <CopyButton text={item.text} />}
+        {item.rowId !== undefined && !running && (
+          <button className="tl-action" onClick={() => branch(item.rowId!)}>
+            {t.branch}
+          </button>
+        )}
+        {item.time && <span className="tl-time">{clockTime(item.time)}</span>}
+      </Actions>
+    </div>
+  );
+}
+
+function AttachmentView({ attachment }: { attachment: Attachment }) {
+  const [src, setSrc] = useState<string | null>(attachment.ref.startsWith("data:") ? attachment.ref : null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (attachment.kind !== "image" || src) return;
+    let cancelled = false;
+    readDataUrl(attachment.ref)
+      .then((url) => !cancelled && url.startsWith("data:image/") && setSrc(url))
+      .catch(() => !cancelled && setFailed(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [attachment, src]);
+  if (attachment.kind === "image" && src) return <img className="tl-thumb" src={src} alt="" />;
+  const name =
+    attachment.kind === "marker"
+      ? t.imageMarker
+      : attachment.ref.replace(/^attachments\//, "").split("/").pop() || attachment.ref;
+  return <span className={`tl-file-chip ${failed ? "tl-file-missing" : ""}`}>{name}</span>;
+}
+
+function AssistantView({ item, cls, running, branch, quote, react }: { item: AssistantItem; cls: string } & RowActions) {
+  const [picking, setPicking] = useState(false);
+  if (!item.text && !item.reasoning && !item.failed) return null;
+  const mine = item.reactions?.find((r) => r.author === "user")?.emoji;
+  return (
+    // The emoji picker pops out above the row: content-visibility would clip it.
+    <div className={`tl-turn tl-turn-assistant${picking ? "" : cls}`}>
+      {item.reasoning && (
+        <details className="tl-reasoning" open={item.streaming && !item.text}>
+          <summary>{item.streaming && !item.text ? t.reasoningLive : t.reasoning}</summary>
+          <div className="tl-reasoning-body">{item.reasoning}</div>
+        </details>
+      )}
+      {item.text &&
+        (item.failed ? (
+          <div className="tl-bubble tl-assistant tl-error">{item.text}</div>
+        ) : (
+          <Markdown
+            text={item.text}
+            className={`tl-bubble tl-assistant ${item.streaming ? "tl-streaming" : ""}`}
+            live={item.streaming}
+          />
+        ))}
+      {item.reactions && item.reactions.length > 0 && (
+        <div className="tl-reactions">
+          {item.reactions.map((reaction, index) => (
+            <span key={index} className={`tl-reaction ${reaction.author === "user" ? "tl-reaction-mine" : ""}`}>
+              {reaction.emoji}
+            </span>
+          ))}
+        </div>
+      )}
+      {!item.streaming && item.text && (
+        <Actions>
+          <CopyButton text={item.text} />
+          <button className="tl-action" onClick={() => quote(item.text)}>
+            {t.quote}
+          </button>
+          {item.rowId !== undefined && (
+            <>
+              <span className="tl-react-wrap">
+                <button className="tl-action" onClick={() => setPicking(!picking)}>
+                  {t.react}
+                </button>
+                {picking && (
+                  <span className="tl-react-picker" onMouseLeave={() => setPicking(false)}>
+                    {REACTIONS.map((emoji) => (
+                      <button
+                        key={emoji}
+                        className={emoji === mine ? "tl-reaction-mine" : ""}
+                        onClick={() => {
+                          setPicking(false);
+                          react(item.rowId!, emoji);
+                        }}
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                  </span>
+                )}
+              </span>
+              {!running && (
+                <button className="tl-action" onClick={() => branch(item.rowId!)}>
+                  {t.branch}
+                </button>
+              )}
+            </>
+          )}
+          {item.time && <span className="tl-time">{clockTime(item.time)}</span>}
+        </Actions>
+      )}
+    </div>
+  );
+}
+
+function ToolView({ item, cls }: { item: ToolItem; cls: string }) {
+  const [open, setOpen] = useState(false);
+  const title = item.label || item.name;
+  return (
+    <div className={`tl-toolcard ${item.running ? "tl-toolcard-running" : ""} ${item.failed ? "tl-toolcard-failed" : ""}${cls}`}>
+      <button className="tl-toolcard-head" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span className={`tl-tool-state ${item.running ? "tl-pulse" : ""}`} />
+        <span className="tl-tool-name">{title}</span>
+        {item.summary && <span className="tl-tool-summary">{item.summary}</span>}
+        {item.progress && <span className="tl-tool-progress">{item.progress}</span>}
+        {item.duration !== undefined && <span className="tl-tool-duration">{item.duration.toFixed(1)}s</span>}
+        <span className="tl-chevron"><Icon name={open ? "caret-down" : "caret-right"} /></span>
+      </button>
+      {open && (
+        <div className="tl-toolcard-body">
+          {item.args && (
+            <>
+              <div className="tl-toolcard-label">{t.toolInput}</div>
+              <pre>{item.args}</pre>
+            </>
+          )}
+          {item.diff && (
+            <>
+              <div className="tl-toolcard-label">{t.toolDiff}</div>
+              <pre className="tl-diff">{item.diff}</pre>
+            </>
+          )}
+          {item.result !== undefined && (
+            <>
+              <div className="tl-toolcard-label">
+                {t.toolOutput}
+                <CopyButton text={item.result} />
+              </div>
+              <pre>{item.result || "—"}</pre>
+            </>
+          )}
+          {item.running && item.result === undefined && <div className="tl-note">{t.running}…</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function OutputView({ item, cls }: { item: OutputItem; cls: string }) {
+  return (
+    <div className={`tl-output${cls}`}>
+      <div className="tl-output-head">
+        <span>{item.command}</span>
+        <CopyButton text={item.text} />
+      </div>
+      <pre>{item.text}</pre>
+      {item.warning && <div className="tl-output-warning">{item.warning}</div>}
+    </div>
+  );
+}
+
+function SubagentView({ item, cls }: { item: SubagentItem; cls: string }) {
+  const done = item.status === "completed" || item.status === "failed";
+  return (
+    <div className={`tl-subagent ${done ? "" : "tl-subagent-running"}${cls}`}>
+      <div className="tl-subagent-head">
+        <span className={`tl-tool-state ${done ? "" : "tl-pulse"}`} />
+        <span className="tl-tool-name">{t.subagent}</span>
+        <span className="tl-tool-summary">{item.goal}</span>
+        <span className="tl-tool-duration">{t[`agent_${item.status}` as keyof typeof t] ?? item.status}</span>
+      </div>
+      {(item.lastTool || item.summary) && (
+        <div className="tl-subagent-body">{item.summary || `${t.running} ${item.lastTool}`}</div>
+      )}
+    </div>
+  );
+}
+
+// ---- Prompts the server asks a person to answer -------------------------------------------
+
+function RequestCard({ request, chat }: { request: ServerRequest; chat: Chat }) {
+  if (request.method === "approval") return <ApprovalCard request={request} chat={chat} />;
+  if (request.method === "clarify") return <ClarifyCard request={request} chat={chat} />;
+  if (request.method === "secret") return <SecretCard request={request} chat={chat} />;
+  return <ElsewhereCard request={request} chat={chat} />;
+}
+
+function ApprovalCard({ request, chat }: { request: ServerRequest; chat: Chat }) {
+  const p = request.params;
+  let choices: string[] = Array.isArray(p.choices) && p.choices.length ? p.choices : ["once", "deny"];
+  if (p.allow_session === false) choices = choices.filter((c) => c !== "session");
+  if (p.allow_permanent === false) choices = choices.filter((c) => c !== "always");
+  if (!choices.includes("deny")) choices = [...choices, "deny"];
+  const order = ["once", "session", "always", "deny"];
+  choices = choices.filter((c) => order.includes(c)).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  const subject =
+    p.kind === "access"
+      ? `${p.access === "read" ? t.accessRead : t.accessWrite} ${p.path ?? ""}`
+      : p.kind === "network"
+        ? `${t.accessNetwork} ${p.label ?? p.host ?? ""}`
+        : String(p.command ?? "");
+  const labels: Record<string, string> = {
+    once: t.allowOnce,
+    session: t.allowSession,
+    always: t.allowAlways,
+    deny: t.deny,
+  };
+  return (
+    <div className="tl-approval">
+      <div className="tl-approval-title">{p.kind === "access" || p.kind === "network" ? t.approvalAccess : t.approvalTitle}</div>
+      {p.description && <div className="tl-approval-desc">{String(p.description)}</div>}
+      <pre className="tl-approval-command">{subject}</pre>
+      <div className="tl-approval-actions">
+        {choices.map((choice) => (
+          <button
+            key={choice}
+            className={`tl-button ${choice === "once" ? "tl-primary" : ""}`}
+            onClick={() => chat.answerApproval(request, choice)}
+          >
+            {labels[choice]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+interface Question {
+  qid: string;
+  question: string;
+  choices: string[] | null;
+  multi_select?: boolean;
+}
+
+function ClarifyCard({ request, chat }: { request: ServerRequest; chat: Chat }) {
+  const questions: Question[] = Array.isArray(request.params.questions) ? request.params.questions : [];
+  const locked: Record<string, string | null> = request.params.answers ?? {};
+  const [answers, setAnswers] = useState<Record<string, string[]>>({});
+  const [typed, setTyped] = useState<Record<string, string>>({});
+
+  const valueOf = (q: Question): string | null => {
+    const text = typed[q.qid]?.trim();
+    const picked = answers[q.qid] ?? [];
+    if (q.multi_select) {
+      const all = [...picked, ...(text ? [text] : [])];
+      return all.length ? JSON.stringify(all) : null;
+    }
+    return text || picked[0] || null;
+  };
+  const ready = questions.every((q) => q.qid in locked || valueOf(q) !== null);
+
+  return (
+    <div className="tl-approval tl-clarify">
+      <div className="tl-approval-title">{t.clarifyTitle}</div>
+      {questions.map((q) => (
+        <div key={q.qid} className="tl-question">
+          <div className="tl-question-text">{q.question}</div>
+          {q.qid in locked ? (
+            <div className="tl-note">{locked[q.qid] ?? "—"}</div>
+          ) : (
+            <>
+              {q.choices && q.choices.length > 0 && (
+                <div className="tl-choices">
+                  {q.choices.map((choice) => {
+                    const on = (answers[q.qid] ?? []).includes(choice);
+                    return (
+                      <button
+                        key={choice}
+                        className={`tl-choice ${on ? "tl-choice-on" : ""}`}
+                        onClick={() =>
+                          setAnswers((prev) => {
+                            const current = prev[q.qid] ?? [];
+                            const next = q.multi_select
+                              ? on
+                                ? current.filter((c) => c !== choice)
+                                : [...current, choice]
+                              : on
+                                ? []
+                                : [choice];
+                            return { ...prev, [q.qid]: next };
+                          })
+                        }
+                      >
+                        {choice}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <input
+                className="tl-field"
+                placeholder={q.choices?.length ? t.clarifyOther : t.clarifyAnswer}
+                value={typed[q.qid] ?? ""}
+                onChange={(e) => setTyped((prev) => ({ ...prev, [q.qid]: e.target.value }))}
+              />
+            </>
+          )}
+        </div>
+      ))}
+      <div className="tl-approval-actions">
+        <button
+          className="tl-button tl-primary"
+          disabled={!ready}
+          onClick={() =>
+            chat.answerClarify(
+              request,
+              Object.fromEntries(questions.filter((q) => !(q.qid in locked)).map((q) => [q.qid, valueOf(q)])),
+            )
+          }
+        >
+          {t.submit}
+        </button>
+        <button className="tl-button" onClick={() => chat.answerClarify(request, null)}>
+          {t.skip}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** A key the agent asked for. The value lives only in this field until it is sent, and is never logged. */
+function SecretCard({ request, chat }: { request: ServerRequest; chat: Chat }) {
+  const field = useRef<HTMLInputElement | null>(null);
+  const p = request.params;
+  const submit = (value: string) => {
+    if (field.current) field.current.value = "";
+    chat.answerSecret(request, value);
+  };
+  return (
+    <form
+      className="tl-approval"
+      autoComplete="off"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit(field.current?.value ?? "");
+      }}
+    >
+      <div className="tl-approval-title">{t.secretTitle}</div>
+      <div className="tl-approval-desc">
+        {p.prompt ? String(p.prompt) : ""} {p.env_var && <code>{String(p.env_var)}</code>}
+      </div>
+      <input
+        ref={field}
+        className="tl-field"
+        type="password"
+        autoComplete="new-password"
+        autoFocus
+        spellCheck={false}
+        placeholder={t.secretPlaceholder}
+      />
+      <div className="tl-approval-actions">
+        <button type="submit" className="tl-button tl-primary">
+          {t.submit}
+        </button>
+        <button type="button" className="tl-button" onClick={() => submit("")}>
+          {t.decline}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * A request Talaria does not answer, such as an administrator password for a command: Talaria never
+ * asks for one. It names the request and the command, so the user can run it in a terminal of their
+ * own, and Skip tells the agent at once instead of leaving it to wait until the request times out.
+ */
+function ElsewhereCard({ request, chat }: { request: ServerRequest; chat: Chat }) {
+  const command = typeof request.params.command === "string" ? request.params.command : "";
+  return (
+    <div className="tl-approval">
+      <div className="tl-approval-title">{t.elsewhereTitle}</div>
+      <div className="tl-approval-desc">{t.elsewhereDesc.replace("{request}", request.method)}</div>
+      {command && (
+        <>
+          <pre className="tl-approval-command">{command}</pre>
+          <div className="tl-approval-desc">{t.elsewhereCommand}</div>
+        </>
+      )}
+      <div className="tl-approval-actions">
+        <button className="tl-button" onClick={() => chat.skipRequest(request)}>
+          {t.skip}
+        </button>
+      </div>
+    </div>
+  );
+}

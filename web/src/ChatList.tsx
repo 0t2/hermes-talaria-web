@@ -1,0 +1,494 @@
+import React, { useCallback, useEffect, useRef, useState } from "./react";
+import { Icon } from "./Icon";
+import { Brand } from "./BrandMark";
+import {
+  deleteSession,
+  listSessions,
+  searchSessions,
+  updateSession,
+  type ListView,
+  type SearchHit,
+  type SessionRow,
+} from "./api";
+import { readActiveList, RUNNING_STATUSES } from "./activeList";
+import { sameMap } from "./poll";
+import { Skeleton } from "./Skeleton";
+import { lazyScreen, ScreenBoundary } from "./lazyScreen";
+import { t } from "./strings";
+import { gateway } from "./useChat";
+import { message, relativeTime } from "./util";
+
+export type LiveState = "running" | "waiting";
+/** How often to look again while a reply runs, so its mark clears when it ends. */
+const LIVE_RECHECK_MS = 4000;
+/** A list read older than this is taken as stuck: the next refresh starts its own instead of waiting. */
+const STUCK_READ_MS = 8000;
+/** A list read that has not answered by now fails, so the error shows and later reads go ahead. */
+const READ_TIMEOUT_MS = 20_000;
+/** After a failed mark-as-read, wait this long before trying the same chat again. */
+const READ_RETRY_MS = 10_000;
+
+// Only the Projects tab needs it: kept out of the startup bundle.
+const ProjectsPanel = lazyScreen(() => import("./Projects").then((m) => m.ProjectsPanel));
+
+/** Live sessions in the gateway, by session key: replying, or waiting on the user (approval, question). */
+async function readLive(fresh = false): Promise<Map<string, LiveState>> {
+  await gateway.connect();
+  const live = new Map<string, LiveState>();
+  for (const s of await readActiveList(gateway, { fresh })) {
+    if (!s.session_key) continue;
+    if (RUNNING_STATUSES.has(String(s.status))) live.set(s.session_key, "running");
+    else if (s.status === "waiting") live.set(s.session_key, "waiting");
+  }
+  return live;
+}
+
+/** A chat-list read on its way, and the one queued behind it. */
+interface ListRead {
+  view: ListView;
+  /** When it started (Date.now). */
+  at: number;
+  done: Promise<void>;
+  next: Promise<void> | null;
+}
+
+/** `promise`, or a failure once `ms` pass without an answer. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer = 0;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(() => reject(new Error(t.listTimedOut)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => window.clearTimeout(timer));
+}
+
+export const liveStateOf = (live: Map<string, LiveState>, row: SessionRow): LiveState | undefined =>
+  live.get(row.id) ?? row._lineage_ids?.map((id) => live.get(id)).find(Boolean);
+
+const SOURCE_NAMES: Record<string, string> = {
+  bluebubbles: "iMessage",
+  photon: "iMessage",
+  imessage: "iMessage",
+  api_server: "API",
+  telegram: "Telegram",
+  discord: "Discord",
+  slack: "Slack",
+  whatsapp: "WhatsApp",
+  signal: "Signal",
+  email: "Email",
+  matrix: "Matrix",
+  sms: "SMS",
+  webhook: "Webhook",
+};
+
+export const sourceName = (source: string) =>
+  SOURCE_NAMES[source] ?? (source ? source.charAt(0).toUpperCase() + source.slice(1) : "");
+
+export function useChatList() {
+  const [view, setView] = useState<ListView>({ kind: "own" });
+  const [rows, setRows] = useState<SessionRow[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [platforms, setPlatforms] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const generation = useRef(0);
+  // Activity comes from the gateway, not the stored rows: `sessions.changed` (which calls refresh) moves
+  // while a reply is written, and a short recheck clears the mark once nothing runs.
+  const [live, setLive] = useState<Map<string, LiveState>>(new Map());
+  const [unreadCount, setUnreadCount] = useState(0);
+  const readFailedAt = useRef(new Map<string, number>());
+
+  // `fresh` after something changed (a reply ended, say): a reply cached or asked for before the
+  // change could still show the chat running. Timed rechecks share the cache with the roster.
+  const refreshLive = useCallback((fresh = false) => {
+    readLive(fresh)
+      .then((next) => setLive((prev) => (sameMap(prev, next) ? prev : next)))
+      .catch(() => {
+        // Unknown: keep the marks on screen until the next look.
+      });
+  }, []);
+
+  // A hidden tab does not look; it looks again when shown.
+  const [shown, setShown] = useState(() => document.visibilityState === "visible");
+  useEffect(() => {
+    const update = () => setShown(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+
+  useEffect(() => {
+    if (!shown || ![...live.values()].includes("running")) return;
+    const timer = window.setTimeout(() => refreshLive(), LIVE_RECHECK_MS);
+    return () => window.clearTimeout(timer);
+  }, [live, shown, refreshLive]);
+
+  // At most one list read on its way and one queued: a burst of calls costs two reads, and the
+  // queued one still sees everything the burst changed. Another view does not wait: its read starts
+  // at once and the old one's reply is dropped. Neither does a read behind one that seems stuck
+  // (fetchJSON has no timeout of its own), or the list would never update again.
+  const reading = useRef<ListRead | null>(null);
+  const refresh = useCallback((): Promise<void> => {
+    const current = viewRef.current;
+    const busy = reading.current;
+    if (busy && busy.view === current && Date.now() - busy.at < STUCK_READ_MS) {
+      busy.next ??= busy.done.then(() => {
+        if (reading.current === busy) reading.current = null;
+        return refresh();
+      });
+      return busy.next;
+    }
+    const run = ++generation.current;
+    refreshLive(true);
+    const entry: ListRead = { view: current, at: Date.now(), done: Promise.resolve(), next: null };
+    reading.current = entry;
+    entry.done = (async () => {
+      try {
+        const page = await withTimeout(listSessions(current), READ_TIMEOUT_MS);
+        if (run !== generation.current) return;
+        // Pinned rows are appended past the page window and can repeat: keep the first.
+        const seen = new Set<string>();
+        setRows(page.sessions.filter((row) => !seen.has(row.id) && seen.add(row.id)));
+        setTotal(page.total);
+        setError(null);
+        if (current.kind === "platforms" && !current.source) {
+          setPlatforms([...new Set(page.sessions.map((row) => row.source).filter(Boolean))].sort());
+        }
+      } catch (e) {
+        // Keep what is on screen; a store that is briefly unavailable is not "no chats".
+        if (run === generation.current) setError(message(e));
+      } finally {
+        if (reading.current === entry && !entry.next) reading.current = null;
+      }
+    })();
+    return entry.done;
+  }, []);
+
+  const loadMore = useCallback(async () => {
+    if (!rows) return;
+    const run = generation.current;
+    try {
+      const page = await listSessions(viewRef.current, rows.length);
+      if (run !== generation.current) return;
+      setRows((prev) => {
+        const list = prev ?? [];
+        const seen = new Set(list.map((row) => row.id));
+        return [...list, ...page.sessions.filter((row) => !seen.has(row.id) && seen.add(row.id))];
+      });
+      setTotal(page.total);
+    } catch (e) {
+      setError(message(e));
+    }
+  }, [rows]);
+
+  useEffect(() => {
+    setRows(null);
+    refresh();
+  }, [view, refresh]);
+
+  // The count covers the chats list (not archived or other apps); other views keep the last count.
+  useEffect(() => {
+    if (view.kind === "own" && rows) setUnreadCount(rows.filter((row) => row.unread).length);
+  }, [view, rows]);
+
+  /** Mark a chat read (also starts the server tracking it): on screen at once, then on the server. */
+  const markRead = useCallback((id: string) => {
+    const failed = readFailedAt.current.get(id);
+    if (failed && Date.now() - failed < READ_RETRY_MS) return;
+    const now = Date.now() / 1000;
+    setRows((prev) => prev?.map((row) => (row.id === id ? { ...row, unread: false, last_read_at: now } : row)) ?? prev);
+    updateSession(id, { unread: false }).catch(() => {
+      // A busy or gone chat: leave it; the next refresh shows the server's state.
+      readFailedAt.current.set(id, Date.now());
+    });
+  }, []);
+
+  return { view, setView, rows, setRows, total, platforms, error, refresh, loadMore, live, unreadCount, markRead };
+}
+
+export type ChatListState = ReturnType<typeof useChatList>;
+
+interface Props {
+  list: ChatListState;
+  selected: string | null;
+  onOpen: (id: string) => void;
+  onNew: () => void;
+  onNewIn: (cwd: string, label: string) => void;
+  onDeleted: (id: string) => void;
+  switcher: React.ReactNode;
+  footer: React.ReactNode;
+}
+
+export function ChatList({ list, selected, onOpen, onNew, onNewIn, onDeleted, switcher, footer }: Props) {
+  const [projects, setProjects] = useState(false);
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<SearchHit[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [menu, setMenu] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  // Search after a short pause, from two characters on.
+  useEffect(() => {
+    const words = query.trim();
+    if (words.length < 2) {
+      setHits(null);
+      setSearching(false);
+      return;
+    }
+    setSearching(true);
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      searchSessions(words)
+        .then((result) => !cancelled && setHits(result))
+        .catch((e) => !cancelled && setActionError(message(e)))
+        .finally(() => !cancelled && setSearching(false));
+    }, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [query]);
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = (event: MouseEvent) => {
+      if (!(event.target as HTMLElement).closest(".tl-menu, .tl-row-more")) setMenu(null);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [menu]);
+
+  const act = async (row: SessionRow, action: "pin" | "archive" | "delete") => {
+    setMenu(null);
+    setActionError(null);
+    try {
+      if (action === "pin") await updateSession(row.id, { pinned: !row.pinned });
+      if (action === "archive") await updateSession(row.id, { archived: !row.archived });
+      if (action === "delete") {
+        if (!window.confirm(t.deleteConfirm.replace("{title}", row.title || row.preview || t.untitled))) return;
+        await deleteSession(row.id);
+        onDeleted(row.id);
+      }
+      list.refresh();
+    } catch (e) {
+      const status = (e as { status?: number }).status;
+      setActionError(status === 409 ? t.busyChat : message(e));
+    }
+  };
+
+  const rename = async (row: SessionRow, title: string) => {
+    setRenaming(null);
+    const value = title.trim();
+    if (!value || value === row.title) return;
+    try {
+      list.setRows((prev) => prev?.map((r) => (r.id === row.id ? { ...r, title: value } : r)) ?? prev);
+      await updateSession(row.id, { title: value });
+    } catch (e) {
+      setActionError(message(e));
+    }
+    list.refresh();
+  };
+
+  const { view } = list;
+  const rows = list.rows ?? [];
+  const pinned = view.kind === "own" ? rows.filter((row) => row.pinned) : [];
+  const others = view.kind === "own" ? rows.filter((row) => !row.pinned) : rows;
+
+  const renderRow = (row: SessionRow) => {
+    const state = liveStateOf(list.live, row);
+    return (
+    <div key={row.id} className={`tl-row-wrap ${row.id === selected ? "tl-row-selected" : ""}`}>
+      {renaming === row.id ? (
+        <form
+          className="tl-rename"
+          onSubmit={(e) => {
+            e.preventDefault();
+            rename(row, (e.currentTarget.elements.namedItem("title") as HTMLInputElement).value);
+          }}
+        >
+          <input
+            name="title"
+            className="tl-field"
+            defaultValue={row.title ?? ""}
+            autoFocus
+            onBlur={(e) => rename(row, e.currentTarget.value)}
+            onKeyDown={(e) => e.key === "Escape" && setRenaming(null)}
+          />
+        </form>
+      ) : (
+        <button className="tl-row" onClick={() => onOpen(row.id)}>
+          <span className="tl-row-title">
+            {state === "waiting" ? (
+              <span className="tl-dot tl-dot-waiting" aria-label={t.needsYou} title={t.needsYou} />
+            ) : (
+              row.unread && state !== "running" && <span className="tl-dot" aria-label={t.unread} />
+            )}
+            {row.title || row.preview || t.untitled}
+          </span>
+          <span className="tl-row-meta">
+            {view.kind !== "own" && row.source && !["tui", "desktop", "cli", "local"].includes(row.source) && (
+              <span className="tl-source">{sourceName(row.source)}</span>
+            )}
+            {state === "running" ? (
+              <span className="tl-running">
+                <span className="tl-spinner" aria-hidden />
+                {t.replying}
+              </span>
+            ) : state === "waiting" ? (
+              <span className="tl-waiting">{t.needsYou}</span>
+            ) : (
+              relativeTime(row.last_active ?? row.started_at)
+            )}
+          </span>
+        </button>
+      )}
+      <button
+        className="tl-row-more"
+        aria-label={t.more}
+        onClick={(e) => {
+          e.stopPropagation();
+          setMenu(menu === row.id ? null : row.id);
+        }}
+      >
+        <Icon name="dots-three" />
+      </button>
+      {menu === row.id && (
+        <div className="tl-menu" role="menu">
+          <button role="menuitem" onClick={() => (setMenu(null), setRenaming(row.id))}>
+            {t.rename}
+          </button>
+          {!row.archived && (
+            <button role="menuitem" onClick={() => act(row, "pin")}>
+              {row.pinned ? t.unpin : t.pin}
+            </button>
+          )}
+          <button role="menuitem" onClick={() => act(row, "archive")}>
+            {row.archived ? t.unarchive : t.archive}
+          </button>
+          <button role="menuitem" className="tl-danger" onClick={() => act(row, "delete")}>
+            {t.delete}
+          </button>
+        </div>
+      )}
+    </div>
+    );
+  };
+
+  return (
+    <aside className="tl-list">
+      <div className="tl-list-head">
+        <Brand />
+        <button className="tl-button" onClick={onNew}>
+          {t.newChat}
+        </button>
+      </div>
+      {switcher}
+      <div className="tl-search">
+        <input
+          className="tl-field"
+          type="search"
+          placeholder={t.search}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+        />
+      </div>
+      {hits === null && (
+        <div className="tl-tabs" role="tablist">
+          {(
+            [
+              ["own", t.viewChats],
+              ["platforms", t.viewPlatforms],
+              ["archived", t.viewArchived],
+            ] as const
+          ).map(([kind, label]) => (
+            <button
+              key={kind}
+              role="tab"
+              aria-selected={!projects && view.kind === kind}
+              className={!projects && view.kind === kind ? "tl-tab-on" : ""}
+              title={label}
+              onClick={() => (setProjects(false), list.setView({ kind } as ListView))}
+            >
+              {label}
+            </button>
+          ))}
+          <button role="tab" aria-selected={projects} className={projects ? "tl-tab-on" : ""} title={t.projects} onClick={() => setProjects(true)}>
+            {t.projects}
+          </button>
+        </div>
+      )}
+      {hits === null && !projects && view.kind === "platforms" && list.platforms.length > 1 && (
+        <div className="tl-chips">
+          <button className={!view.source ? "tl-chip-on" : ""} onClick={() => list.setView({ kind: "platforms" })}>
+            {t.all}
+          </button>
+          {list.platforms.map((source) => (
+            <button
+              key={source}
+              className={view.source === source ? "tl-chip-on" : ""}
+              onClick={() => list.setView({ kind: "platforms", source })}
+            >
+              {sourceName(source)}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="tl-list-body">
+        {actionError && (
+          <div className="tl-note tl-error" onClick={() => setActionError(null)}>
+            {actionError}
+          </div>
+        )}
+        {hits === null && projects ? (
+          <ScreenBoundary>
+            <React.Suspense fallback={<Skeleton kind="text" />}>
+              <ProjectsPanel selected={selected} onOpen={onOpen} onNewIn={onNewIn} />
+            </React.Suspense>
+          </ScreenBoundary>
+        ) : hits !== null ? (
+          <>
+            {searching && <div className="tl-note">{t.searching}</div>}
+            {!searching && hits.length === 0 && <div className="tl-note">{t.noResults}</div>}
+            {hits.map((hit) => (
+              <button
+                key={hit.session_id}
+                className={`tl-row tl-hit ${hit.session_id === selected ? "tl-row-selected" : ""}`}
+                onClick={() => onOpen(hit.session_id)}
+              >
+                <span className="tl-row-title">
+                  {hit.title || hit.preview || t.untitled}
+                  {hit.archived && <span className="tl-source">{t.archivedTag}</span>}
+                </span>
+                {hit.snippet && <span className="tl-snippet">{cleanSnippet(hit.snippet)}</span>}
+              </button>
+            ))}
+          </>
+        ) : (
+          <>
+            {list.error && rows.length === 0 && <div className="tl-note tl-error">{list.error}</div>}
+            {list.rows === null && !list.error && <Skeleton />}
+            {list.rows?.length === 0 && (
+              <div className="tl-note">{view.kind === "archived" ? t.noArchived : view.kind === "platforms" ? t.noPlatforms : t.empty}</div>
+            )}
+            {pinned.length > 0 && <div className="tl-group">{t.pinned}</div>}
+            {pinned.map(renderRow)}
+            {pinned.length > 0 && others.length > 0 && <div className="tl-group">{t.recent}</div>}
+            {others.map(renderRow)}
+            {rows.length > 0 && rows.length < list.total && (
+              <button className="tl-more" onClick={list.loadMore}>
+                {t.loadMore}
+              </button>
+            )}
+          </>
+        )}
+      </div>
+      <div className="tl-list-foot">{footer}</div>
+    </aside>
+  );
+}
+
+/** Search snippets mark matches with `>>>`/`<<<` or similar; show plain text. */
+function cleanSnippet(snippet: string): string {
+  return snippet.replace(/<\/?mark>|>>>|<<</g, "").replace(/\s+/g, " ").trim();
+}
