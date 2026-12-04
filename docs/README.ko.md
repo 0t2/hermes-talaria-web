@@ -37,6 +37,18 @@
 > [!NOTE]
 > Talaria는 비공식 클라이언트입니다. Nous Research가 만들거나 보증하거나 지원하는 앱이 아닙니다.
 
+<p align="center">
+  <img src="images/screenshots/chat.png" width="100%" alt="The Talaria tab in the Hermes dashboard, with a reply that has a table">
+</p>
+<p align="center">
+  <img src="images/screenshots/group.png" width="49%" alt="A group chat with three bots">
+  <img src="images/screenshots/boards.png" width="49%" alt="A Kanban board">
+</p>
+<p align="center">
+  <img src="images/screenshots/spending.png" width="49%" alt="A reply with a formula and a tool call">
+  <img src="images/screenshots/dark.png" width="49%" alt="A chat in the dark theme">
+</p>
+
 ## 기능
 
 ### 채팅

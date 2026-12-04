@@ -37,6 +37,18 @@ Nessun server aggiuntivo: funziona all’interno della dashboard che usi già.
 > [!NOTE]
 > Talaria è un client non ufficiale. Non è realizzato, approvato né supportato da Nous Research.
 
+<p align="center">
+  <img src="images/screenshots/chat.png" width="100%" alt="The Talaria tab in the Hermes dashboard, with a reply that has a table">
+</p>
+<p align="center">
+  <img src="images/screenshots/group.png" width="49%" alt="A group chat with three bots">
+  <img src="images/screenshots/boards.png" width="49%" alt="A Kanban board">
+</p>
+<p align="center">
+  <img src="images/screenshots/spending.png" width="49%" alt="A reply with a formula and a tool call">
+  <img src="images/screenshots/dark.png" width="49%" alt="A chat in the dark theme">
+</p>
+
 ## Funzionalità
 
 ### Chat

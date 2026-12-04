@@ -37,6 +37,18 @@
 > [!NOTE]
 > Talaria は非公式のクライアントです。Nous Research が開発、推奨、サポートしているものではありません。
 
+<p align="center">
+  <img src="images/screenshots/chat.png" width="100%" alt="The Talaria tab in the Hermes dashboard, with a reply that has a table">
+</p>
+<p align="center">
+  <img src="images/screenshots/group.png" width="49%" alt="A group chat with three bots">
+  <img src="images/screenshots/boards.png" width="49%" alt="A Kanban board">
+</p>
+<p align="center">
+  <img src="images/screenshots/spending.png" width="49%" alt="A reply with a formula and a tool call">
+  <img src="images/screenshots/dark.png" width="49%" alt="A chat in the dark theme">
+</p>
+
 ## 機能
 
 ### チャット
