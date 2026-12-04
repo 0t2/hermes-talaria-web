@@ -452,7 +452,8 @@ const strings: Strings = {
   // Projects, start folder, files in a chat, file transfers
   projects: "專案",
   noProjects: "還沒有專案",
-  noProject: "沒有專案",
+  noProject: "未歸入專案",
+  noProjectHint: "不在任何專案資料夾裡的對話",
   chatCount: "{n} 個對話",
   newChatHere: "在這裡開新對話",
   chooseFolder: "對話要在哪裡開始",
@@ -489,6 +490,21 @@ const strings: Strings = {
   // New project
   newProject: "新專案",
   projectName: "專案名稱",
+  pickProjectFolder: "選擇資料夾…",
+  projectFolderTitle: "專案的資料夾",
+  projectFolderHint: "選一個資料夾，這個專案的對話都會在這裡工作。",
+  defaultProject: "預設專案",
+  setAsDefaultProject: "設為預設專案",
+  clearDefaultProject: "取消預設",
+  otherFolder: "其他資料夾…",
+  defaultProjectHint: "新對話會從預設專案開始；沒有預設專案就用預設資料夾。Hermes 桌面版和 CLI 也共用這個設定。",
+  editProject: "編輯專案",
+  deleteProject: "刪除專案",
+  deleteProjectConfirm: "要刪除專案「{name}」嗎？資料夾和對話都會保留，只是不再歸在這個專案底下。",
+  showAllChats: "顯示全部 {n} 個",
+  defaultShort: "預設",
+  defaultProjectSettingHint: "新對話會從這裡開始。只列出已建立的專案；Hermes 桌面版和 CLI 也共用這個設定。",
+  noDefaultProject: "無（使用預設資料夾）",
 
   // Providers: keys, accounts, custom endpoints, helper models
   tabProviders: "供應商",

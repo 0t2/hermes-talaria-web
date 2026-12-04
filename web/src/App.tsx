@@ -20,6 +20,7 @@ import { gateway, useChat } from "./useChat";
 import { readFocusTarget, saveFocusTarget, useFocusMode, type FocusTarget } from "./focus";
 import { FocusMore, FocusSide, FocusSwitcher } from "./FocusChrome";
 import { Skeleton } from "./Skeleton";
+import { StartFolderMenu, useDefaultProject } from "./startFolder";
 import { lazyScreen, ScreenBoundary } from "./lazyScreen";
 
 // Screens opened now and then load when first opened (separate chunks, see build.mjs).
@@ -52,6 +53,7 @@ export function App() {
   const theme = useTheme();
   const list = useChatList();
   const chat = useChat(list.refresh);
+  useDefaultProject(chat.setDefaultStart);
   const addFiles = useAddFiles(chat);
   const [dragging, setDragging] = useState(false);
   const [mode, setMode] = useState<Mode>(() => {
@@ -443,9 +445,12 @@ export function App() {
         {!lead && !chat.selected && !chat.bot && chat.items.length === 0 && (
           <div className="tl-start-folder">
             {t.startsIn}{" "}
-            <button className="tl-inline-action" title={chat.startFolder?.cwd} onClick={() => setPickingFolder(true)}>
-              {chat.startFolder?.label ?? t.defaultFolder} <Icon name="caret-down" />
-            </button>
+            <StartFolderMenu
+              current={chat.startFolder}
+              fallback={chat.defaultStart}
+              onPick={chat.chooseStartFolder}
+              onBrowse={() => setPickingFolder(true)}
+            />
           </div>
         )}
         {!(lead && target.kind === "bot" && targetBot && !botHasChat && !chat.bot && !chat.selected && chat.items.length === 0) && <Composer chat={chat} />}

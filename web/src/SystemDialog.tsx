@@ -16,6 +16,7 @@ import { BrandMark } from "./BrandMark";
 import { setFocusOn, useFocusMode } from "./focus";
 import { t } from "./strings";
 import { errorText, formatTokens } from "./util";
+import { DefaultProjectRow } from "./startFolder";
 
 const RANGES = [7, 30, 90];
 
@@ -150,6 +151,9 @@ export function SystemDialog({
                   <>
                     <AppearancePanel />
                     <InterfacePanel />
+                    <section className="tl-panel">
+                      <DefaultProjectRow />
+                    </section>
                     <NotificationsPanel />
                     <AboutPanel onLicences={() => setLicences(true)} />
                   </>

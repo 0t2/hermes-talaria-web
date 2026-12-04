@@ -441,6 +441,14 @@ export function useChat(onListChanged: () => void) {
     setStartFolder(folder);
   }, []);
 
+  /** The default project's folder: where a new chat starts when none was picked. */
+  const [defaultStart, setDefaultStartState] = useState<{ cwd: string; label: string } | null>(null);
+  const defaultRef = useRef<{ cwd: string; label: string } | null>(null);
+  const setDefaultStart = useCallback((folder: { cwd: string; label: string } | null) => {
+    defaultRef.current = folder;
+    setDefaultStartState(folder);
+  }, []);
+
   const resetChat = useCallback(() => {
     openToken.current++;
     startRef.current = null;
@@ -596,7 +604,7 @@ export function useChat(onListChanged: () => void) {
     }
     const token = openToken.current;
     infoSeen.current = false;
-    const folder = startRef.current;
+    const folder = startRef.current ?? defaultRef.current;
     const params = {
       cols: 96,
       idempotency_key: uuid(),
@@ -1430,6 +1438,8 @@ export function useChat(onListChanged: () => void) {
     newTopic,
     newChat,
     startFolder,
+    defaultStart,
+    setDefaultStart,
     chooseStartFolder,
     closeChat,
     send,

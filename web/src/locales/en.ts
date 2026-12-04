@@ -460,7 +460,8 @@ const en = {
   // Projects, start folder, files in a chat, file transfers
   projects: "Projects",
   noProjects: "No projects yet",
-  noProject: "No project",
+  noProject: "Not in a project",
+  noProjectHint: "Chats outside every project folder",
   chatCount: "{n} chats",
   newChatHere: "New chat here",
   chooseFolder: "Where the chat starts",
@@ -497,6 +498,21 @@ const en = {
   // New project
   newProject: "New project",
   projectName: "Project name",
+  pickProjectFolder: "Choose a folder…",
+  projectFolderTitle: "Project folder",
+  projectFolderHint: "Pick the folder this project works in.",
+  defaultProject: "Default project",
+  setAsDefaultProject: "Make default project",
+  clearDefaultProject: "Stop using as default",
+  otherFolder: "Other folder…",
+  defaultProjectHint: "New chats start in the default project; with none, in the default folder. Hermes's desktop app and CLI share this setting.",
+  editProject: "Edit project",
+  deleteProject: "Delete project",
+  deleteProjectConfirm: "Delete the project “{name}”? Its folder and chats stay; they just stop being grouped under it.",
+  showAllChats: "Show all {n}",
+  defaultShort: "Default",
+  defaultProjectSettingHint: "New chats start here. Only made projects are listed; Hermes's desktop app and CLI share this setting.",
+  noDefaultProject: "None (use the default folder)",
 
   // Providers: keys, accounts, custom endpoints, helper models
   tabProviders: "Providers",

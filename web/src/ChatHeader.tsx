@@ -11,7 +11,7 @@ import { formatTokens, message } from "./util";
 const LEVELS = ["none", "minimal", "low", "medium", "high", "xhigh"];
 
 /** Closes a popover on a click outside it or Escape. */
-function useDismiss(open: boolean, close: () => void, ref: React.RefObject<HTMLElement | null>) {
+export function useDismiss(open: boolean, close: () => void, ref: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     if (!open) return;
     const onDown = (event: MouseEvent) => {

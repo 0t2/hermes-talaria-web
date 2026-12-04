@@ -1,15 +1,18 @@
-// Projects: Hermes groups chats by the folder they ran in. Browse them, and start a chat in a
-// project or any folder on the host. Shapes: hermes-talaria ui/chats/ChatProjectsViewModel.kt
-// (`projects.tree`, `projects.project_sessions`) and docs/api/02 (`GET /api/chat/workspaces`).
-import React, { useCallback, useEffect, useState } from "./react";
+// Projects: Hermes groups chats by the folder they ran in, so a project is a named folder on the host.
+// The chats list is grouped by project: each group shows its latest chats and opens to all of them.
+// Shapes: tui_gateway/methods_config.py (`projects.tree`: per project its previewSessions,
+// sessionIds and lastActive; `projects.project_sessions`: every chat of one) and docs/api/02
+// (`GET /api/chat/workspaces`).
+import React, { useCallback, useEffect, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import type { SessionRow } from "./api";
-import { listFolder, type Folder } from "./ops";
+import { listFolder, makeFolder, type Folder } from "./ops";
 import { sdk, selectedProfile } from "./sdk";
 import { Skeleton } from "./Skeleton";
+import { DEFAULT_PROJECT_CHANGED, profileArg, setDefaultProject, shortPath } from "./startFolder";
 import { t } from "./strings";
 import { gateway } from "./useChat";
-import { errorText, relativeTime } from "./util";
+import { errorText } from "./util";
 
 interface Lane {
   sessions?: SessionRow[];
@@ -20,14 +23,23 @@ export interface Project {
   label: string;
   path?: string | null;
   isNoProject?: boolean;
+  /** A repo Hermes found from past chats, not a made project (not in projects.db). */
+  isAuto?: boolean;
   sessionCount?: number;
   lastActive?: number | null;
+  previewSessions?: SessionRow[];
+  sessionIds?: string[];
   repos?: { path?: string | null; groups?: Lane[] }[];
 }
+
+/** How many chats a group shows before "Show all". */
+const PREVIEW = 3;
 
 /** Where a new chat in this project starts; none for the "no project" bucket. */
 export const projectFolder = (p: Project): string | null =>
   p.isNoProject ? null : p.path?.trim() || p.repos?.find((r) => r.path?.trim())?.path || null;
+
+const timeOf = (row: SessionRow) => row.last_active ?? row.started_at ?? 0;
 
 function chatsOf(p: Project): SessionRow[] {
   const seen = new Set<string>();
@@ -35,161 +47,348 @@ function chatsOf(p: Project): SessionRow[] {
   for (const repo of p.repos ?? [])
     for (const lane of repo.groups ?? [])
       for (const row of lane.sessions ?? []) if (row?.id && !seen.has(row.id) && seen.add(row.id)) rows.push(row);
-  return rows.sort((a, b) => (b.last_active ?? b.started_at) - (a.last_active ?? a.started_at));
+  return rows.sort((a, b) => timeOf(b) - timeOf(a));
 }
 
-const profileArg = () => {
-  const profile = selectedProfile();
-  return profile ? { profile } : {};
-};
+// ---- The tree -------------------------------------------------------------------------------------------
 
-export function ProjectsPanel({
-  selected,
-  onOpen,
-  onNewIn,
-}: {
-  selected: string | null;
-  onOpen: (id: string) => void;
-  onNewIn: (cwd: string, label: string) => void;
-}) {
-  const [projects, setProjects] = useState<Project[] | null>(null);
-  const [opened, setOpened] = useState<Project | null>(null);
-  const [openedId, setOpenedId] = useState<string | null>(null);
+/**
+ * `projects.tree`, read again whenever `stamp` changes (each chats-list refresh). One read at a time:
+ * changes during a read cost one more read after it, not one each.
+ */
+export function useProjectTree(stamp: unknown) {
+  const [tree, setTree] = useState<Project[] | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [newName, setNewName] = useState("");
-  const [newPath, setNewPath] = useState("");
-  const [saving, setSaving] = useState(false);
+  const busy = useRef(false);
+  const again = useRef(false);
 
-  const create = async () => {
-    if (!newName.trim() || !newPath.trim().startsWith("/") || saving) return;
-    setSaving(true);
-    setError(null);
+  const load = useCallback(async () => {
+    if (busy.current) {
+      again.current = true;
+      return;
+    }
+    busy.current = true;
     try {
-      const path = newPath.trim();
-      await gateway.call("projects.create", { name: newName.trim(), folders: [path], primary_path: path, ...profileArg() }, 60_000);
-      setAdding(false);
-      setNewName("");
-      setNewPath("");
-      await load();
+      do {
+        again.current = false;
+        try {
+          await gateway.connect();
+          const reply = await gateway.call("projects.tree", { preview_limit: PREVIEW + 2, ...profileArg() }, 60_000);
+          setTree((reply?.projects ?? []) as Project[]);
+          setActiveId((reply?.active_id as string | null) ?? null);
+          setError(null);
+        } catch (e) {
+          setError(errorText(e));
+        }
+      } while (again.current);
+    } finally {
+      busy.current = false;
+    }
+  }, []);
+
+  useEffect(() => void load(), [stamp, load]);
+  useEffect(() => {
+    const again = () => void load();
+    window.addEventListener(DEFAULT_PROJECT_CHANGED, again);
+    return () => window.removeEventListener(DEFAULT_PROJECT_CHANGED, again);
+  }, [load]);
+  return { tree, activeId, error, reload: load };
+}
+
+// Which groups are folded, per profile: a view preference only, so it lives in this browser.
+const foldKey = () => `talaria:folded-projects:${selectedProfile() || "default"}`;
+
+function readFolded(): Set<string> {
+  try {
+    const raw = window.localStorage.getItem(foldKey());
+    return new Set(raw ? (JSON.parse(raw) as string[]) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveFolded(folded: Set<string>) {
+  try {
+    window.localStorage.setItem(foldKey(), JSON.stringify([...folded]));
+  } catch {
+    // Storage blocked: folds last until reload.
+  }
+}
+
+// ---- The grouped chats list -----------------------------------------------------------------------------
+
+export function ProjectGroups({
+  tree,
+  activeId,
+  rows,
+  hiddenIds,
+  renderRow,
+  onNewIn,
+  onChanged,
+}: {
+  tree: Project[];
+  /** The default project (Hermes's active one): first, under the pinned chats. */
+  activeId: string | null;
+  /** The chats list's own rows: fresher titles, unread and live marks for chats it holds. */
+  rows: SessionRow[];
+  /** Chats shown elsewhere (pinned) and left out of the groups. */
+  hiddenIds: Set<string>;
+  renderRow: (row: SessionRow) => React.ReactNode;
+  onNewIn: (cwd: string, label: string) => void;
+  onChanged: () => void;
+}) {
+  const [folded, setFolded] = useState<Set<string>>(readFolded);
+  const [all, setAll] = useState<Record<string, SessionRow[] | "loading">>({});
+  const [editing, setEditing] = useState<Project | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const claimed = new Set<string>();
+  for (const p of tree) for (const id of p.sessionIds ?? []) claimed.add(id);
+  // A chat newer than the last tree read belongs nowhere yet: show it under "No project" until it does.
+  const unplaced = rows.filter((row) => !claimed.has(row.id) && !row.archived);
+
+  const groups = tree
+    .map((p) => {
+      const ids = new Set(p.sessionIds ?? []);
+      const seen = new Set<string>();
+      const chats: SessionRow[] = [];
+      const add = (row: SessionRow) => {
+        if (hiddenIds.has(row.id) || seen.has(row.id)) return;
+        seen.add(row.id);
+        chats.push(byId.get(row.id) ?? row);
+      };
+      for (const row of rows) if (ids.has(row.id)) add(row);
+      for (const row of p.previewSessions ?? []) add(row);
+      if (p.isNoProject) unplaced.forEach(add);
+      chats.sort((a, b) => timeOf(b) - timeOf(a));
+      const last = Math.max(p.lastActive ?? 0, chats[0] ? timeOf(chats[0]) : 0);
+      return { p, chats, last };
+    })
+    .filter((g) => g.chats.length > 0 || (!g.p.isNoProject && !g.p.isAuto))
+    .sort((a, b) => Number(b.p.id === activeId) - Number(a.p.id === activeId) || b.last - a.last);
+
+  const fold = (id: string) => {
+    const next = new Set(folded);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setFolded(next);
+    saveFolded(next);
+  };
+
+  const showAll = async (p: Project) => {
+    if (all[p.id]) {
+      const next = { ...all };
+      delete next[p.id];
+      return setAll(next);
+    }
+    setAll({ ...all, [p.id]: "loading" });
+    try {
+      const reply = await gateway.call("projects.project_sessions", { project_id: p.id, ...profileArg() }, 60_000);
+      const full = reply?.project ? chatsOf(reply.project as Project) : [];
+      setAll((prev) => ({ ...prev, [p.id]: full.map((row) => byId.get(row.id) ?? row).filter((row) => !hiddenIds.has(row.id)) }));
     } catch (e) {
       setError(errorText(e));
-    } finally {
-      setSaving(false);
+      setAll((prev) => {
+        const next = { ...prev };
+        delete next[p.id];
+        return next;
+      });
     }
   };
 
-  const load = useCallback(async () => {
-    setError(null);
-    try {
-      await gateway.connect();
-      const reply = await gateway.call("projects.tree", profileArg(), 60_000);
-      setProjects((reply?.projects ?? []) as Project[]);
-    } catch (e) {
-      setError(errorText(e));
-    }
-  }, []);
-  useEffect(() => void load(), [load]);
-
-  useEffect(() => {
-    if (!openedId) return setOpened(null);
-    let live = true;
-    setOpened(null);
-    gateway
-      .call("projects.project_sessions", { project_id: openedId, ...profileArg() }, 60_000)
-      .then((reply) => live && setOpened((reply?.project ?? null) as Project | null))
-      .catch((e) => live && setError(errorText(e)));
-    return () => {
-      live = false;
-    };
-  }, [openedId]);
-
-  if (openedId) {
-    const summary = projects?.find((p) => p.id === openedId);
-    const project = opened ?? summary ?? null;
-    const folder = project ? projectFolder(project) : null;
-    const rows = opened ? chatsOf(opened) : null;
-    return (
-      <>
-        <div className="tl-project-bar">
-          <button className="tl-back" onClick={() => setOpenedId(null)}>
-            <Icon name="caret-left" /> {t.projects}
-          </button>
-          <span className="tl-project-name">{project?.label ?? ""}</span>
-        </div>
-        {folder && (
-          <div className="tl-project-folder">
-            <span className="tl-mgmt-sub">{folder}</span>
-            <button className="tl-inline-action" onClick={() => onNewIn(folder, project?.label ?? folder)}>
-              <Icon name="plus" /> {t.newChatHere}
-            </button>
-          </div>
-        )}
-        {error && <div className="tl-note tl-error">{error}</div>}
-        {rows === null && !error && <Skeleton />}
-        {rows?.length === 0 && <div className="tl-note">{t.empty}</div>}
-        {rows?.map((row) => (
-          <div key={row.id} className={`tl-row-wrap ${row.id === selected ? "tl-row-selected" : ""}`}>
-            <button className="tl-row" onClick={() => onOpen(row.id)}>
-              <span className="tl-row-title">{row.title || row.preview || t.untitled}</span>
-              <span className="tl-row-meta">{relativeTime(row.last_active ?? row.started_at)}</span>
-            </button>
-          </div>
-        ))}
-      </>
-    );
-  }
-
   return (
     <>
-      {adding ? (
-        <div className="tl-project-form">
-          <input className="tl-field" placeholder={t.projectName} value={newName} autoFocus onChange={(e) => setNewName(e.target.value)} />
-          <input
-            className="tl-field"
-            placeholder="/path/on/host"
-            spellCheck={false}
-            value={newPath}
-            onChange={(e) => setNewPath(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && create()}
-          />
-          <div className="tl-modal-actions">
-            <button className="tl-button" onClick={() => setAdding(false)} disabled={saving}>
-              {t.cancel}
-            </button>
-            <button className="tl-button tl-primary" onClick={create} disabled={saving || !newName.trim() || !newPath.trim().startsWith("/")}>
-              {t.create}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="tl-group">
-          {t.projects}
-          <button className="tl-inline-action" onClick={() => setAdding(true)}>
-            <Icon name="plus" /> {t.newProject}
-          </button>
+      {error && (
+        <div className="tl-note tl-error" onClick={() => setError(null)}>
+          {error}
         </div>
       )}
-      {error && <div className="tl-note tl-error">{error}</div>}
-      {projects === null && !error && <Skeleton />}
-      {projects?.length === 0 && <div className="tl-note">{t.noProjects}</div>}
-      {projects?.map((p) => (
-        <div key={p.id} className="tl-row-wrap">
-          <button className="tl-row tl-project-row" onClick={() => setOpenedId(p.id)}>
-            <span className="tl-row-title">
-              <span className="tl-project-icon" aria-hidden>
-                <Icon name={p.isNoProject ? "circle-dashed" : "folder"} />
-              </span>
-              {p.isNoProject ? t.noProject : p.label}
-            </span>
-            <span className="tl-row-meta">
-              {p.sessionCount ? t.chatCount.replace("{n}", String(p.sessionCount)) : ""}
-              {p.lastActive ? ` · ${relativeTime(p.lastActive)}` : ""}
-            </span>
+      {groups.map(({ p, chats }) => {
+        const folder = projectFolder(p);
+        const isFolded = folded.has(p.id);
+        const full = all[p.id];
+        const shown = Array.isArray(full) ? full : chats.slice(0, PREVIEW);
+        const total = Math.max(p.sessionCount ?? 0, chats.length);
+        const label = p.isNoProject ? t.noProject : p.label;
+        return (
+          <div key={p.id} className="tl-group-block">
+            <div className="tl-project-group">
+              <button className="tl-project-group-toggle" aria-expanded={!isFolded} title={folder ?? t.noProjectHint} onClick={() => fold(p.id)}>
+                <Icon name="caret-down" className={isFolded ? "tl-caret-folded" : ""} />
+                <span className="tl-project-group-name">{label}</span>
+                {p.id === activeId && <span className="tl-start-tag">{t.defaultShort}</span>}
+                {isFolded && total > 0 && <span className="tl-project-group-count">{total}</span>}
+              </button>
+              {folder && (
+                <button className="tl-project-group-action" title={t.newChatHere} aria-label={t.newChatHere} onClick={() => onNewIn(folder, p.label)}>
+                  <Icon name="plus" />
+                </button>
+              )}
+              {!p.isNoProject && (
+                <button className="tl-project-group-action" title={t.editProject} aria-label={t.editProject} onClick={() => setEditing(p)}>
+                  <Icon name="pencil-simple" />
+                </button>
+              )}
+            </div>
+            {!isFolded && (
+              <>
+                {shown.length === 0 && <div className="tl-note tl-project-group-empty">{t.empty}</div>}
+                {shown.map(renderRow)}
+                {full === "loading" && <Skeleton />}
+                {(total > PREVIEW || Array.isArray(full)) && full !== "loading" && (
+                  <button className="tl-more tl-project-group-more" onClick={() => showAll(p)}>
+                    {Array.isArray(full) ? t.less : t.showAllChats.replace("{n}", String(total))}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        );
+      })}
+      {editing && (
+        <ProjectDialog
+          project={editing}
+          isDefault={editing.id === activeId}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            setAll({});
+            onChanged();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+// ---- Making a project -----------------------------------------------------------------------------------
+
+/** Making a project or changing one, in the same dialog: name, folder (picked in the folder dialog),
+ *  default or not. Saving a found repo makes it a project (`projects.create`). */
+export function ProjectDialog({
+  project,
+  isDefault = false,
+  onClose,
+  onSaved,
+}: {
+  /** The project to change; none makes a new one. */
+  project?: Project;
+  isDefault?: boolean;
+  onClose: () => void;
+  onSaved: (id: string | null) => void;
+}) {
+  const creating = !project || project.isAuto;
+  const oldPath = project ? projectFolder(project) ?? "" : "";
+  const [name, setName] = useState(project?.label ?? "");
+  const [path, setPath] = useState(oldPath);
+  const [asDefault, setAsDefault] = useState(isDefault);
+  const [picking, setPicking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const changed = !project || name.trim() !== project.label || path !== oldPath || asDefault !== isDefault;
+  const ready = !!name.trim() && path.startsWith("/") && !busy;
+
+  const save = async () => {
+    if (!ready) return;
+    if (!changed) return onClose();
+    setBusy(true);
+    setError(null);
+    try {
+      if (creating) {
+        const reply = await gateway.call(
+          "projects.create",
+          { name: name.trim(), folders: [path], primary_path: path, use: asDefault, ...profileArg() },
+          60_000,
+        );
+        if (asDefault) window.dispatchEvent(new Event(DEFAULT_PROJECT_CHANGED));
+        return onSaved((reply?.project as { id: string } | null)?.id ?? null);
+      }
+      if (name.trim() !== project.label) await gateway.call("projects.update", { id: project.id, name: name.trim(), ...profileArg() }, 30_000);
+      if (path !== oldPath) {
+        await gateway.call("projects.add_folder", { id: project.id, path, is_primary: true, ...profileArg() }, 30_000);
+        if (oldPath) await gateway.call("projects.remove_folder", { id: project.id, path: oldPath, ...profileArg() }, 30_000);
+      }
+      if (asDefault !== isDefault) await setDefaultProject(asDefault ? { id: project.id, name: name.trim(), path } : null);
+      onSaved(project.id);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!project || !window.confirm(t.deleteProjectConfirm.replace("{name}", project.label))) return;
+    setBusy(true);
+    try {
+      await gateway.call("projects.delete", { id: project.id, ...profileArg() }, 30_000);
+      onSaved(null);
+    } catch (e) {
+      setError(errorText(e));
+      setBusy(false);
+    }
+  };
+
+  const title = project ? t.editProject : t.newProject;
+  return (
+    <div className="tl-modal-back" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
+      <div className="tl-modal tl-project-editor" role="dialog" aria-label={title}>
+        <div className="tl-modal-title">{title}</div>
+        <label className="tl-project-label">
+          <span>{t.projectName}</span>
+          <input className="tl-field" value={name} autoFocus onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} />
+        </label>
+        <label className="tl-project-label">
+          <span>{t.projectFolderTitle}</span>
+          <button
+            type="button"
+            className={`tl-field tl-project-pick ${path ? "" : "tl-project-pick-empty"}`}
+            onClick={() => setPicking(true)}
+            disabled={busy}
+            title={path || undefined}
+          >
+            <Icon name="folder" />
+            <span className="tl-project-pick-path">{path ? shortPath(path) : t.pickProjectFolder}</span>
+          </button>
+        </label>
+        <label className="tl-project-default">
+          <input type="checkbox" checked={asDefault} disabled={busy} onChange={(e) => setAsDefault(e.target.checked)} />
+          <span>{t.setAsDefaultProject}</span>
+        </label>
+        {error && <div className="tl-note tl-error">{error}</div>}
+        <div className="tl-modal-actions">
+          {project && !project.isAuto && (
+            <button className="tl-button tl-project-delete" onClick={remove} disabled={busy}>
+              {t.deleteProject}
+            </button>
+          )}
+          <button className="tl-button" onClick={onClose} disabled={busy}>
+            {t.cancel}
+          </button>
+          <button className="tl-button tl-primary" onClick={save} disabled={!ready}>
+            {project ? t.save : t.create}
           </button>
         </div>
-      ))}
-    </>
+        {picking && (
+          <FolderPicker
+            current={path || null}
+            browseOnly
+            title={t.projectFolderTitle}
+            hint={t.projectFolderHint}
+            onClose={() => setPicking(false)}
+            onPick={(cwd, label) => {
+              setPicking(false);
+              if (!cwd) return;
+              setPath(cwd);
+              // A new project takes the folder's name until one is typed.
+              if (!project && !name.trim()) setName(label);
+            }}
+          />
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -202,37 +401,33 @@ interface Workspaces {
   home: string;
 }
 
-export function FolderPicker({ current, onPick, onClose }: { current: string | null; onPick: (cwd: string | null, label: string) => void; onClose: () => void }) {
+export function FolderPicker({
+  current,
+  onPick,
+  onClose,
+  browseOnly = false,
+  title = t.chooseFolder,
+  hint = t.chooseFolderHint,
+}: {
+  current: string | null;
+  onPick: (cwd: string | null, label: string) => void;
+  onClose: () => void;
+  /** Only browse the host: no default-folder or existing-project shortcuts (used for a project's folder). */
+  browseOnly?: boolean;
+  title?: string;
+  hint?: string;
+}) {
   const [spaces, setSpaces] = useState<Workspaces | null>(null);
-  const [folder, setFolder] = useState<Folder | null>(null);
-  const [path, setPath] = useState(current ?? "");
-  const [error, setError] = useState<string | null>(null);
+  const [folder, setFolder] = useState<string | null>(null);
 
   useEffect(() => {
+    if (browseOnly) return;
     const profile = selectedProfile();
     sdk
       .fetchJSON<Workspaces>(`/api/chat/workspaces${profile ? `?profile=${encodeURIComponent(profile)}` : ""}`)
-      .then((w) => {
-        setSpaces(w);
-        browse(current || w.default_cwd);
-      })
-      .catch((e) => {
-        setError(errorText(e));
-        browse(current ?? undefined);
-      });
-    // Once.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const browse = (to?: string) => {
-    listFolder(to)
-      .then((f) => {
-        setFolder(f);
-        setPath(f.path);
-        setError(null);
-      })
-      .catch((e) => setError(errorText(e)));
-  };
+      .then(setSpaces)
+      .catch(() => {});
+  }, [browseOnly]);
 
   const choices: { label: string; path: string }[] = [];
   for (const p of spaces?.projects ?? []) {
@@ -243,14 +438,16 @@ export function FolderPicker({ current, onPick, onClose }: { current: string | n
 
   return (
     <div className="tl-modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="tl-modal tl-folder-picker" role="dialog" aria-label={t.chooseFolder}>
-        <div className="tl-modal-title">{t.chooseFolder}</div>
-        <div className="tl-mgmt-hint">{t.chooseFolderHint}</div>
-        <button className="tl-pick" onClick={() => onPick(null, t.defaultFolder)}>
-          <span className="tl-pick-name">{t.defaultFolder}</span>
-          {spaces?.default_cwd && <span className="tl-pick-sub">{spaces.default_cwd}</span>}
-        </button>
-        {choices.length > 0 && (
+      <div className="tl-modal tl-folder-picker" role="dialog" aria-label={title}>
+        <div className="tl-modal-title">{title}</div>
+        <div className="tl-mgmt-hint">{hint}</div>
+        {!browseOnly && (
+          <button className="tl-pick" onClick={() => onPick(null, t.defaultFolder)}>
+            <span className="tl-pick-name">{t.defaultFolder}</span>
+            {spaces?.default_cwd && <span className="tl-pick-sub">{spaces.default_cwd}</span>}
+          </button>
+        )}
+        {!browseOnly && choices.length > 0 && (
           <>
             <div className="tl-popover-label">{t.projects}</div>
             <div className="tl-pick-list">
@@ -263,7 +460,77 @@ export function FolderPicker({ current, onPick, onClose }: { current: string | n
             </div>
           </>
         )}
-        <div className="tl-popover-label">{t.browseFolders}</div>
+        {!browseOnly && <div className="tl-popover-label">{t.browseFolders}</div>}
+        <FolderBrowser start={current} onFolder={setFolder} />
+        <div className="tl-modal-actions">
+          <button className="tl-button" onClick={onClose}>
+            {t.cancel}
+          </button>
+          <button
+            className="tl-button tl-primary"
+            disabled={!folder}
+            onClick={() => folder && onPick(folder, folder.split("/").filter(Boolean).pop() || folder)}
+          >
+            {t.useThisFolder}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Walks the host's folders: a path box, a new-folder button and the subfolders. Starts at `start`, or
+ *  the bot's default folder; reports each folder it opens. */
+function FolderBrowser({ start, onFolder }: { start: string | null; onFolder: (path: string) => void }) {
+  const [folder, setFolder] = useState<Folder | null>(null);
+  const [path, setPath] = useState(start ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [newFolder, setNewFolder] = useState<string | null>(null);
+  const [makingFolder, setMakingFolder] = useState(false);
+  const report = useRef(onFolder);
+  report.current = onFolder;
+
+  const browse = (to?: string) => {
+    listFolder(to)
+      .then((f) => {
+        setFolder(f);
+        setPath(f.path);
+        setError(null);
+        report.current(f.path);
+      })
+      .catch((e) => setError(errorText(e)));
+  };
+
+  useEffect(() => {
+    if (start) return browse(start);
+    const profile = selectedProfile();
+    sdk
+      .fetchJSON<Workspaces>(`/api/chat/workspaces${profile ? `?profile=${encodeURIComponent(profile)}` : ""}`)
+      .then((w) => browse(w.default_cwd))
+      .catch(() => browse());
+    // Once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const createFolder = async () => {
+    const name = newFolder?.trim();
+    if (!name || !folder || makingFolder) return;
+    if (name.includes("/")) return setError(t.badName);
+    setMakingFolder(true);
+    try {
+      const target = `${folder.path.replace(/\/+$/, "")}/${name}`;
+      await makeFolder(target);
+      setNewFolder(null);
+      browse(target);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setMakingFolder(false);
+    }
+  };
+
+  return (
+    <>
         <div className="tl-folder-path">
           <input
             className="tl-field"
@@ -276,6 +543,37 @@ export function FolderPicker({ current, onPick, onClose }: { current: string | n
             {t.go}
           </button>
         </div>
+        {folder &&
+          (newFolder === null ? (
+            <button className="tl-button tl-new-folder" onClick={() => setNewFolder("")}>
+              <Icon name="folder-plus" /> {t.newFolder}
+            </button>
+          ) : (
+            <div className="tl-folder-path">
+              <input
+                className="tl-field"
+                placeholder={t.newFolderName}
+                value={newFolder}
+                autoFocus
+                spellCheck={false}
+                disabled={makingFolder}
+                onChange={(e) => setNewFolder(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") createFolder();
+                  if (e.key === "Escape") {
+                    e.stopPropagation();
+                    setNewFolder(null);
+                  }
+                }}
+              />
+              <button className="tl-button" onClick={() => setNewFolder(null)} disabled={makingFolder}>
+                {t.cancel}
+              </button>
+              <button className="tl-button tl-primary" onClick={createFolder} disabled={makingFolder || !newFolder.trim()}>
+                {t.create}
+              </button>
+            </div>
+          ))}
         {error && <div className="tl-note tl-error">{error}</div>}
         {folder && (
           <div className="tl-pick-list">
@@ -293,19 +591,6 @@ export function FolderPicker({ current, onPick, onClose }: { current: string | n
               ))}
           </div>
         )}
-        <div className="tl-modal-actions">
-          <button className="tl-button" onClick={onClose}>
-            {t.cancel}
-          </button>
-          <button
-            className="tl-button tl-primary"
-            disabled={!folder}
-            onClick={() => folder && onPick(folder.path, folder.path.split("/").filter(Boolean).pop() || folder.path)}
-          >
-            {t.useThisFolder}
-          </button>
-        </div>
-      </div>
-    </div>
+    </>
   );
 }

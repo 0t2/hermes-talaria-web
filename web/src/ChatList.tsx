@@ -13,7 +13,8 @@ import {
 import { readActiveList, RUNNING_STATUSES } from "./activeList";
 import { sameMap } from "./poll";
 import { Skeleton } from "./Skeleton";
-import { lazyScreen, ScreenBoundary } from "./lazyScreen";
+import { ProjectDialog, ProjectGroups, useProjectTree } from "./Projects";
+import { useDismiss } from "./ChatHeader";
 import { t } from "./strings";
 import { gateway } from "./useChat";
 import { message, relativeTime } from "./util";
@@ -27,9 +28,6 @@ const STUCK_READ_MS = 8000;
 const READ_TIMEOUT_MS = 20_000;
 /** After a failed mark-as-read, wait this long before trying the same chat again. */
 const READ_RETRY_MS = 10_000;
-
-// Only the Projects tab needs it: kept out of the startup bundle.
-const ProjectsPanel = lazyScreen(() => import("./Projects").then((m) => m.ProjectsPanel));
 
 /** Live sessions in the gateway, by session key: replying, or waiting on the user (approval, question). */
 async function readLive(fresh = false): Promise<Map<string, LiveState>> {
@@ -89,6 +87,8 @@ export function useChatList() {
   const [total, setTotal] = useState(0);
   const [platforms, setPlatforms] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  /** Moves on every list read that lands, so the project groups read again with it. */
+  const [stamp, setStamp] = useState(0);
   const viewRef = useRef(view);
   viewRef.current = view;
   const generation = useRef(0);
@@ -150,6 +150,7 @@ export function useChatList() {
         setRows(page.sessions.filter((row) => !seen.has(row.id) && seen.add(row.id)));
         setTotal(page.total);
         setError(null);
+        setStamp((n) => n + 1);
         if (current.kind === "platforms" && !current.source) {
           setPlatforms([...new Set(page.sessions.map((row) => row.source).filter(Boolean))].sort());
         }
@@ -202,7 +203,7 @@ export function useChatList() {
     });
   }, []);
 
-  return { view, setView, rows, setRows, total, platforms, error, refresh, loadMore, live, unreadCount, markRead };
+  return { view, setView, rows, setRows, total, platforms, error, refresh, loadMore, live, unreadCount, markRead, stamp };
 }
 
 export type ChatListState = ReturnType<typeof useChatList>;
@@ -219,7 +220,14 @@ interface Props {
 }
 
 export function ChatList({ list, selected, onOpen, onNew, onNewIn, onDeleted, switcher, footer }: Props) {
-  const [projects, setProjects] = useState(false);
+  const [addingProject, setAddingProject] = useState(false);
+  // Other apps and Archive: other ranges of chats, behind the ⋯ by the search field.
+  const [viewsOpen, setViewsOpen] = useState(false);
+  const viewsRef = useRef<HTMLDivElement>(null);
+  const closeViews = useCallback(() => setViewsOpen(false), []);
+  useDismiss(viewsOpen, closeViews, viewsRef);
+  // The chats list is grouped by project; Hermes's tree is read again with every list read.
+  const projectTree = useProjectTree(list.stamp);
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -378,12 +386,9 @@ export function ChatList({ list, selected, onOpen, onNew, onNewIn, onDeleted, sw
     <aside className="tl-list">
       <div className="tl-list-head">
         <Brand />
-        <button className="tl-button" onClick={onNew}>
-          {t.newChat}
-        </button>
       </div>
       {switcher}
-      <div className="tl-search">
+      <div className="tl-search tl-search-row">
         <input
           className="tl-field"
           type="search"
@@ -392,33 +397,53 @@ export function ChatList({ list, selected, onOpen, onNew, onNewIn, onDeleted, sw
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && setQuery("")}
         />
-      </div>
-      {hits === null && (
-        <div className="tl-tabs" role="tablist">
-          {(
-            [
-              ["own", t.viewChats],
-              ["platforms", t.viewPlatforms],
-              ["archived", t.viewArchived],
-            ] as const
-          ).map(([kind, label]) => (
-            <button
-              key={kind}
-              role="tab"
-              aria-selected={!projects && view.kind === kind}
-              className={!projects && view.kind === kind ? "tl-tab-on" : ""}
-              title={label}
-              onClick={() => (setProjects(false), list.setView({ kind } as ListView))}
-            >
-              {label}
-            </button>
-          ))}
-          <button role="tab" aria-selected={projects} className={projects ? "tl-tab-on" : ""} title={t.projects} onClick={() => setProjects(true)}>
-            {t.projects}
+        <div className="tl-views" ref={viewsRef}>
+          <button
+            className={`tl-views-button ${view.kind !== "own" ? "tl-views-on" : ""}`}
+            aria-label={`${t.viewPlatforms} · ${t.viewArchived}`}
+            title={`${t.viewPlatforms} · ${t.viewArchived}`}
+            aria-expanded={viewsOpen}
+            onClick={() => setViewsOpen(!viewsOpen)}
+          >
+            <Icon name="dots-three" />
           </button>
+          {viewsOpen && (
+            <div className="tl-menu tl-views-menu" role="menu">
+              {(
+                [
+                  ["own", t.viewChats],
+                  ["platforms", t.viewPlatforms],
+                  ["archived", t.viewArchived],
+                ] as const
+              ).map(([kind, label]) => (
+                <button
+                  key={kind}
+                  role="menuitemradio"
+                  aria-checked={view.kind === kind}
+                  className={view.kind === kind ? "tl-views-current" : ""}
+                  onClick={() => {
+                    setViewsOpen(false);
+                    setQuery("");
+                    list.setView({ kind } as ListView);
+                  }}
+                >
+                  {label}
+                  {view.kind === kind && <Icon name="check" />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      {hits === null && view.kind !== "own" && (
+        <div className="tl-project-bar tl-view-bar">
+          <button className="tl-back" onClick={() => list.setView({ kind: "own" })}>
+            <Icon name="caret-left" /> {t.viewChats}
+          </button>
+          <span className="tl-project-name">{view.kind === "archived" ? t.viewArchived : t.viewPlatforms}</span>
         </div>
       )}
-      {hits === null && !projects && view.kind === "platforms" && list.platforms.length > 1 && (
+      {hits === null && view.kind === "platforms" && list.platforms.length > 1 && (
         <div className="tl-chips">
           <button className={!view.source ? "tl-chip-on" : ""} onClick={() => list.setView({ kind: "platforms" })}>
             {t.all}
@@ -440,13 +465,7 @@ export function ChatList({ list, selected, onOpen, onNew, onNewIn, onDeleted, sw
             {actionError}
           </div>
         )}
-        {hits === null && projects ? (
-          <ScreenBoundary>
-            <React.Suspense fallback={<Skeleton kind="text" />}>
-              <ProjectsPanel selected={selected} onOpen={onOpen} onNewIn={onNewIn} />
-            </React.Suspense>
-          </ScreenBoundary>
-        ) : hits !== null ? (
+        {hits !== null ? (
           <>
             {searching && <div className="tl-note">{t.searching}</div>}
             {!searching && hits.length === 0 && <div className="tl-note">{t.noResults}</div>}
@@ -466,6 +485,32 @@ export function ChatList({ list, selected, onOpen, onNew, onNewIn, onDeleted, sw
           </>
         ) : (
           <>
+            {view.kind === "own" && (
+              <div className="tl-new-row">
+                <button className="tl-row tl-new-chat" onClick={onNew}>
+                  <Icon name="plus" />
+                  <span className="tl-row-title">{t.newChat}</span>
+                </button>
+                <button
+                  className={`tl-new-project ${addingProject ? "tl-new-project-on" : ""}`}
+                  title={t.newProject}
+                  aria-label={t.newProject}
+                  aria-pressed={addingProject}
+                  onClick={() => setAddingProject(!addingProject)}
+                >
+                  <Icon name="folder-plus" />
+                </button>
+              </div>
+            )}
+            {view.kind === "own" && addingProject && (
+              <ProjectDialog
+                onClose={() => setAddingProject(false)}
+                onSaved={() => {
+                  setAddingProject(false);
+                  projectTree.reload();
+                }}
+              />
+            )}
             {list.error && rows.length === 0 && <div className="tl-note tl-error">{list.error}</div>}
             {list.rows === null && !list.error && <Skeleton />}
             {list.rows?.length === 0 && (
@@ -473,12 +518,32 @@ export function ChatList({ list, selected, onOpen, onNew, onNewIn, onDeleted, sw
             )}
             {pinned.length > 0 && <div className="tl-group">{t.pinned}</div>}
             {pinned.map(renderRow)}
-            {pinned.length > 0 && others.length > 0 && <div className="tl-group">{t.recent}</div>}
-            {others.map(renderRow)}
-            {rows.length > 0 && rows.length < list.total && (
-              <button className="tl-more" onClick={list.loadMore}>
-                {t.loadMore}
-              </button>
+            {view.kind === "own" && list.rows !== null && projectTree.tree ? (
+              <ProjectGroups
+                tree={projectTree.tree}
+                activeId={projectTree.activeId}
+                rows={rows}
+                hiddenIds={new Set(pinned.map((row) => row.id))}
+                renderRow={renderRow}
+                onNewIn={onNewIn}
+                onChanged={() => {
+                  projectTree.reload();
+                  list.refresh();
+                }}
+              />
+            ) : view.kind === "own" && list.rows !== null && !projectTree.error ? (
+              <Skeleton />
+            ) : (
+              // Other apps, Archive, and an older server without projects: the plain list.
+              <>
+                {view.kind === "own" && pinned.length > 0 && others.length > 0 && <div className="tl-group">{t.recent}</div>}
+                {others.map(renderRow)}
+                {rows.length > 0 && rows.length < list.total && (
+                  <button className="tl-more" onClick={list.loadMore}>
+                    {t.loadMore}
+                  </button>
+                )}
+              </>
             )}
           </>
         )}

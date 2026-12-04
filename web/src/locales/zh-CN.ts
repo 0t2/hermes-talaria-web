@@ -461,7 +461,8 @@ const strings: Strings = {
   // Projects, start folder, files in a chat, file transfers
   projects: "项目",
   noProjects: "还没有项目",
-  noProject: "无项目",
+  noProject: "未归入项目",
+  noProjectHint: "不在任何项目文件夹中的对话",
   chatCount: "{n} 个对话",
   newChatHere: "在这里新建对话",
   chooseFolder: "对话从哪里开始",
@@ -498,6 +499,21 @@ const strings: Strings = {
   // New project
   newProject: "新项目",
   projectName: "项目名称",
+  pickProjectFolder: "选择文件夹…",
+  projectFolderTitle: "项目的文件夹",
+  projectFolderHint: "选一个文件夹，这个项目的对话都会在这里工作。",
+  defaultProject: "默认项目",
+  setAsDefaultProject: "设为默认项目",
+  clearDefaultProject: "取消默认",
+  otherFolder: "其他文件夹…",
+  defaultProjectHint: "新对话会从默认项目开始；没有默认项目就用默认文件夹。Hermes 桌面版和 CLI 也共用这个设置。",
+  editProject: "编辑项目",
+  deleteProject: "删除项目",
+  deleteProjectConfirm: "要删除项目「{name}」吗？文件夹和对话都会保留，只是不再归在这个项目下。",
+  showAllChats: "显示全部 {n} 个",
+  defaultShort: "默认",
+  defaultProjectSettingHint: "新对话会从这里开始。只列出已建立的项目；Hermes 桌面版和 CLI 也共用这个设置。",
+  noDefaultProject: "无（使用默认文件夹）",
 
   // Providers: keys, accounts, custom endpoints, helper models
   tabProviders: "提供商",
