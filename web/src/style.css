@@ -4059,10 +4059,82 @@ button.tl-theme-toggle {
 .tl-link .tl-icon {
   font-size: 15px;
 }
+/* Folding is for wide screens: a narrow one already shows one pane at a time (full mode) or slides
+   the panel in (focus mode). */
+.tl-side-collapse,
+.tl-side-expand {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
 /* Keep the hiding rules above in force over the inline-flex just set. */
 @media (min-width: 840px) {
   .tl-root .tl-focus-menu-button {
     display: none;
+  }
+  /* Focus mode's panel folded away: the chat takes the room, ☰ brings it back. */
+  .tl-root.tl-focus .tl-side-collapse {
+    display: inline-flex;
+  }
+  .tl-root.tl-focus.tl-side-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tl-root.tl-focus.tl-side-collapsed .tl-focus-side {
+    display: none;
+  }
+  .tl-root.tl-focus.tl-side-collapsed .tl-focus-menu-button {
+    display: inline-flex;
+  }
+  /* Hovering ☰ slides the folded panel out over the chat for a moment. */
+  .tl-root.tl-focus.tl-side-collapsed.tl-side-peek .tl-focus-side {
+    display: flex;
+    position: fixed;
+    width: 240px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+    animation: tl-peek-in 0.16s ease-out;
+  }
+}
+@keyframes tl-peek-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+/* Full mode's list folded away: the right pane takes the room, a button at its top left brings it back. */
+@media (min-width: 721px) {
+  .tl-root:not(.tl-focus) .tl-side-collapse {
+    display: inline-flex;
+  }
+  .tl-root.tl-side-collapsed:not(.tl-focus) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tl-root.tl-side-collapsed:not(.tl-focus) > .tl-list {
+    display: none;
+  }
+  .tl-root.tl-side-collapsed:not(.tl-focus) > .tl-side-expand {
+    display: inline-flex;
+    position: absolute;
+    top: 13px;
+    left: 12px;
+    z-index: 5;
+  }
+  .tl-root.tl-side-collapsed:not(.tl-focus) .tl-chat-head {
+    padding-left: 50px;
+  }
+  /* Hovering the unfold button slides the folded list out over the right pane for a moment. */
+  .tl-root.tl-side-collapsed.tl-side-peek:not(.tl-focus) > .tl-list {
+    display: flex;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    width: 272px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+    animation: tl-peek-in 0.16s ease-out;
   }
 }
 @media (max-width: 720px) {

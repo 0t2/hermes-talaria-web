@@ -510,6 +510,8 @@ const en = {
   deleteProject: "Delete project",
   deleteProjectConfirm: "Delete the project “{name}”? Its folder and chats stay; they just stop being grouped under it.",
   showAllChats: "Show all {n}",
+  collapseSidebar: "Hide sidebar",
+  expandSidebar: "Show sidebar",
   defaultShort: "Default",
   defaultProjectSettingHint: "New chats start here. Only made projects are listed; Hermes's desktop app and CLI share this setting.",
   noDefaultProject: "None (use the default folder)",

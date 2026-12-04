@@ -511,6 +511,8 @@ const strings: Strings = {
   deleteProject: "프로젝트 삭제",
   deleteProjectConfirm: "프로젝트 \u201c{name}\u201d을(를) 삭제할까요? 폴더와 채팅은 그대로 남고, 이 프로젝트로 묶이지 않을 뿐입니다.",
   showAllChats: "모두 보기 ({n})",
+  collapseSidebar: "사이드바 숨기기",
+  expandSidebar: "사이드바 보이기",
   defaultShort: "기본",
   defaultProjectSettingHint: "새 채팅이 여기서 시작합니다. 만든 프로젝트만 표시되며, Hermes 데스크톱 앱과 CLI도 이 설정을 공유합니다.",
   noDefaultProject: "없음 (기본 폴더 사용)",

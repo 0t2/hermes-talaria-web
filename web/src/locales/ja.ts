@@ -511,6 +511,8 @@ const strings: Strings = {
   deleteProject: "プロジェクトを削除",
   deleteProjectConfirm: "プロジェクト「{name}」を削除しますか？フォルダとチャットは残り、このプロジェクトにまとめられなくなるだけです。",
   showAllChats: "すべて表示（{n}）",
+  collapseSidebar: "サイドバーを隠す",
+  expandSidebar: "サイドバーを表示",
   defaultShort: "デフォルト",
   defaultProjectSettingHint: "新しいチャットはここで始まります。作成済みのプロジェクトだけが表示されます。Hermes のデスクトップアプリと CLI もこの設定を共有します。",
   noDefaultProject: "なし（デフォルトのフォルダを使う）",

@@ -511,6 +511,8 @@ const strings: Strings = {
   deleteProject: "Eliminar proyecto",
   deleteProjectConfirm: "¿Eliminar el proyecto «{name}»? Su carpeta y sus chats se conservan; solo dejan de agruparse en él.",
   showAllChats: "Ver los {n}",
+  collapseSidebar: "Ocultar barra lateral",
+  expandSidebar: "Mostrar barra lateral",
   defaultShort: "Predeterminado",
   defaultProjectSettingHint: "Los chats nuevos empiezan aquí. Solo aparecen los proyectos creados; la app de escritorio de Hermes y la CLI comparten este ajuste.",
   noDefaultProject: "Ninguno (usar la carpeta predeterminada)",

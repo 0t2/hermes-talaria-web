@@ -511,6 +511,8 @@ const strings: Strings = {
   deleteProject: "Excluir projeto",
   deleteProjectConfirm: "Excluir o projeto “{name}”? A pasta e os chats continuam; só deixam de ficar agrupados nele.",
   showAllChats: "Mostrar todos ({n})",
+  collapseSidebar: "Ocultar barra lateral",
+  expandSidebar: "Mostrar barra lateral",
   defaultShort: "Padrão",
   defaultProjectSettingHint: "Novos chats começam aqui. Só aparecem projetos criados; o app de desktop do Hermes e a CLI compartilham esta configuração.",
   noDefaultProject: "Nenhum (usar a pasta padrão)",

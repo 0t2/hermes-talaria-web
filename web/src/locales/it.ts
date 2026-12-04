@@ -511,6 +511,8 @@ const strings: Strings = {
   deleteProject: "Elimina progetto",
   deleteProjectConfirm: "Eliminare il progetto «{name}»? La cartella e le chat restano; smettono solo di essere raggruppate qui.",
   showAllChats: "Mostra tutte ({n})",
+  collapseSidebar: "Nascondi barra laterale",
+  expandSidebar: "Mostra barra laterale",
   defaultShort: "Predefinito",
   defaultProjectSettingHint: "Le nuove chat iniziano qui. Compaiono solo i progetti creati; l’app desktop di Hermes e la CLI condividono questa impostazione.",
   noDefaultProject: "Nessuno (usa la cartella predefinita)",

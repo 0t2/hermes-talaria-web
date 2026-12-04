@@ -511,6 +511,8 @@ const strings: Strings = {
   deleteProject: "Projekt löschen",
   deleteProjectConfirm: "Projekt „{name}“ löschen? Ordner und Chats bleiben erhalten, sie werden nur nicht mehr darunter gruppiert.",
   showAllChats: "Alle {n} anzeigen",
+  collapseSidebar: "Seitenleiste ausblenden",
+  expandSidebar: "Seitenleiste einblenden",
   defaultShort: "Standard",
   defaultProjectSettingHint: "Neue Chats beginnen hier. Nur angelegte Projekte stehen zur Wahl; die Hermes-Desktop-App und die CLI teilen diese Einstellung.",
   noDefaultProject: "Keins (Standardordner verwenden)",

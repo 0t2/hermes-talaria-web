@@ -511,6 +511,8 @@ const strings: Strings = {
   deleteProject: "删除项目",
   deleteProjectConfirm: "要删除项目「{name}」吗？文件夹和对话都会保留，只是不再归在这个项目下。",
   showAllChats: "显示全部 {n} 个",
+  collapseSidebar: "收起侧栏",
+  expandSidebar: "展开侧栏",
   defaultShort: "默认",
   defaultProjectSettingHint: "新对话会从这里开始。只列出已建立的项目；Hermes 桌面版和 CLI 也共用这个设置。",
   noDefaultProject: "无（使用默认文件夹）",

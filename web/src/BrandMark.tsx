@@ -1,6 +1,7 @@
 // The Talaria wing, the same artwork as the Android app's launcher icon
 // (hermes-talaria app/src/main/res/drawable/ic_launcher_foreground.xml, docs/images/icon.svg).
 import React from "./react";
+import { Icon } from "./Icon";
 import { t } from "./strings";
 
 const WING =
@@ -25,12 +26,33 @@ export function setBrandHome(action: (() => void) | null) {
   brandHome = action;
 }
 
-/** The name in a list's header, with the mark. Clicking it goes back to the chats. */
+let sideCollapse: (() => void) | null = null;
+let sideFolded = false;
+/** What the fold button beside the name does. While the column is folded and only slid out for a
+ *  moment (hover), the same button pins it open again. */
+export function setSideCollapse(action: (() => void) | null, folded = false) {
+  sideCollapse = action;
+  sideFolded = folded;
+}
+
+/** The name in a list's header, with the mark. Clicking it goes back to the chats. Beside it, the
+ *  button that folds the side column away (shown on wide screens only). */
 export function Brand() {
   return (
-    <button type="button" className="tl-brand" onClick={() => brandHome?.()} title={t.viewChats}>
-      <BrandMark />
-      Talaria
-    </button>
+    <>
+      <button type="button" className="tl-brand" onClick={() => brandHome?.()} title={t.viewChats}>
+        <BrandMark />
+        Talaria
+      </button>
+      <button
+        type="button"
+        className="tl-head-icon tl-side-collapse"
+        title={sideFolded ? t.expandSidebar : t.collapseSidebar}
+        aria-label={sideFolded ? t.expandSidebar : t.collapseSidebar}
+        onClick={() => sideCollapse?.()}
+      >
+        <Icon name="sidebar-simple" />
+      </button>
+    </>
   );
 }

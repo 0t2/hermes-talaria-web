@@ -10,6 +10,67 @@ import type { FocusTarget } from "./focus";
 import type { Room, RoomsState } from "./groups";
 import { t } from "./strings";
 
+// Whether the side column (either mode) is folded away on a wide screen: a view preference, kept in this browser.
+const SIDE_KEY = "talaria:side-collapsed";
+
+// Hovering the button that unfolds a folded side column slides it out for a moment, over the chat:
+// its content can be used, and it hides again once the pointer leaves it (a click still pins it open).
+const PEEK_KEEP = ".tl-list, .tl-focus-side, .tl-side-expand, .tl-focus-menu-button, .tl-modal-back";
+const PEEK_START = ".tl-side-expand, .tl-focus-menu-button";
+
+export function useSidePeek(collapsed: boolean): [boolean, (e: React.MouseEvent) => void] {
+  const [peek, setPeek] = useState(false);
+  useEffect(() => {
+    if (!collapsed) setPeek(false);
+  }, [collapsed]);
+  useEffect(() => {
+    if (!peek) return;
+    let timer: number | undefined;
+    const move = (e: PointerEvent) => {
+      const inside = e.target instanceof Element && e.target.closest(PEEK_KEEP);
+      if (inside) {
+        window.clearTimeout(timer);
+        timer = undefined;
+      } else if (timer === undefined) {
+        timer = window.setTimeout(() => setPeek(false), 250);
+      }
+    };
+    const leave = () => setPeek(false);
+    document.addEventListener("pointermove", move);
+    document.documentElement.addEventListener("mouseleave", leave);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("pointermove", move);
+      document.documentElement.removeEventListener("mouseleave", leave);
+    };
+  }, [peek]);
+  const onMouseOver = (e: React.MouseEvent) => {
+    if (!collapsed || peek || !window.matchMedia("(hover: hover)").matches) return;
+    if (e.target instanceof Element && e.target.closest(PEEK_START)) setPeek(true);
+  };
+  return [peek, onMouseOver];
+}
+
+export function useSideCollapsed(): [boolean, (collapsed: boolean) => void] {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem(SIDE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const set = (next: boolean) => {
+    setCollapsed(next);
+    try {
+      if (next) window.localStorage.setItem(SIDE_KEY, "1");
+      else window.localStorage.removeItem(SIDE_KEY);
+    } catch {
+      // Storage blocked: the fold lasts until reload.
+    }
+  };
+  return [collapsed, set];
+}
+
 /** Closes `open` on a click outside `ref` or on Escape. */
 function useDismiss(ref: React.RefObject<HTMLElement | null>, open: boolean, close: () => void) {
   useEffect(() => {

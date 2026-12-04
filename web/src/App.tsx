@@ -1,7 +1,7 @@
 import { setThemeChoice, themeLabel, useTheme } from "./theme";
 import React, { useEffect, useRef, useState } from "./react";
 import { Icon } from "./Icon";
-import { Brand, setBrandHome } from "./BrandMark";
+import { Brand, setBrandHome, setSideCollapse } from "./BrandMark";
 import { BotAvatar, BotList } from "./BotList";
 import { FILES_OPEN } from "./ops";
 import { botName, useRoster, type Bot } from "./bots";
@@ -18,7 +18,7 @@ import { selectedProfile } from "./sdk";
 import { t } from "./strings";
 import { gateway, useChat } from "./useChat";
 import { readFocusTarget, saveFocusTarget, useFocusMode, type FocusTarget } from "./focus";
-import { FocusMore, FocusSide, FocusSwitcher } from "./FocusChrome";
+import { FocusMore, FocusSide, FocusSwitcher, useSideCollapsed, useSidePeek } from "./FocusChrome";
 import { Skeleton } from "./Skeleton";
 import { StartFolderMenu, useDefaultProject } from "./startFolder";
 import { lazyScreen, ScreenBoundary } from "./lazyScreen";
@@ -76,6 +76,8 @@ export function App() {
   const [away, setAway] = useState<Mode | null>(null);
   const inFocus = focus && !away;
   const [sideOpen, setSideOpen] = useState(false);
+  const [sideCollapsed, setSideCollapsed] = useSideCollapsed();
+  const [sidePeek, onPeekOver] = useSidePeek(sideCollapsed);
   const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(readFocusTarget);
   const roster = useRoster(gateway, focus || mode === "bots" || !!chat.bot || !!roomId || !!settings);
   const rooms = useRooms(focus || mode === "bots" || !!roomId);
@@ -345,6 +347,14 @@ export function App() {
     if (focus) setAway(null);
     else changeMode("chats");
   });
+  setSideCollapse(() => setSideCollapsed(!sideCollapsed), sideCollapsed);
+  // Full mode's way back to a folded list: a button over the start of the right pane's header.
+  const sideExpand = (
+    <button className="tl-head-icon tl-side-expand" title={t.expandSidebar} aria-label={t.expandSidebar} onClick={() => setSideCollapsed(false)}>
+      <Icon name="sidebar-simple" />
+    </button>
+  );
+  const folded = sideCollapsed ? `tl-side-collapsed ${sidePeek ? "tl-side-peek" : ""}` : "";
   const toolHead = (
     <>
       <div className="tl-list-head">
@@ -462,10 +472,17 @@ export function App() {
 
   if (inFocus) {
     const lead = (
-      <FocusSwitcher target={target} roster={roster} rooms={rooms} onPick={pickFocus} onMenu={() => setSideOpen(true)} />
+      <FocusSwitcher
+        target={target}
+        roster={roster}
+        rooms={rooms}
+        onPick={pickFocus}
+        // A wide screen unfolds the panel in place; a narrow one slides it in over the chat.
+        onMenu={() => (sideCollapsed && window.matchMedia("(min-width: 840px)").matches ? setSideCollapsed(false) : setSideOpen(true))}
+      />
     );
     return (
-      <div ref={root} className={`tl-root tl-focus ${theme.dark ? "tl-dark" : ""} tl-has-chat`}>
+      <div ref={root} onMouseOver={onPeekOver} className={`tl-root tl-focus ${folded} ${theme.dark ? "tl-dark" : ""} tl-has-chat`}>
         <FocusSide
           open={sideOpen}
           onClose={() => setSideOpen(false)}
@@ -481,7 +498,8 @@ export function App() {
 
   if (showTool && !inFocus) {
     return (
-      <div ref={root} className={`tl-root ${theme.dark ? "tl-dark" : ""} tl-tool-${shown} ${toolDetail ? "tl-has-chat" : ""}`}>
+      <div ref={root} onMouseOver={onPeekOver} className={`tl-root ${folded} ${theme.dark ? "tl-dark" : ""} tl-tool-${shown} ${toolDetail ? "tl-has-chat" : ""}`}>
+        {sideExpand}
         <ScreenBoundary resetKey={shown}>
         <React.Suspense fallback={<ToolLoading head={toolHead} footer={footer} />}>
         {shown === "files" && <FilesView head={toolHead} footer={footer} onDetail={setToolDetail} />}
@@ -509,8 +527,10 @@ export function App() {
   return (
     <div
       ref={root}
-      className={`tl-root ${theme.dark ? "tl-dark" : ""} ${roomId || chat.selected || chat.bot || chat.items.length ? "tl-has-chat" : ""}`}
+      onMouseOver={onPeekOver}
+      className={`tl-root ${folded} ${theme.dark ? "tl-dark" : ""} ${roomId || chat.selected || chat.bot || chat.items.length ? "tl-has-chat" : ""}`}
     >
+      {sideExpand}
       {shown === "chats" ? (
         <ChatList
           list={list}

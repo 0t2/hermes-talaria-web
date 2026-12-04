@@ -511,6 +511,8 @@ const strings: Strings = {
   deleteProject: "Supprimer le projet",
   deleteProjectConfirm: "Supprimer le projet « {name} » ? Son dossier et ses discussions restent ; ils ne sont simplement plus regroupés dessous.",
   showAllChats: "Tout afficher ({n})",
+  collapseSidebar: "Masquer la barre latérale",
+  expandSidebar: "Afficher la barre latérale",
   defaultShort: "Par défaut",
   defaultProjectSettingHint: "Les nouvelles discussions commencent ici. Seuls les projets créés sont proposés ; l’app de bureau Hermes et la CLI partagent ce réglage.",
   noDefaultProject: "Aucun (dossier par défaut)",

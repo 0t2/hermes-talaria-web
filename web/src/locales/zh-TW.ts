@@ -502,6 +502,8 @@ const strings: Strings = {
   deleteProject: "刪除專案",
   deleteProjectConfirm: "要刪除專案「{name}」嗎？資料夾和對話都會保留，只是不再歸在這個專案底下。",
   showAllChats: "顯示全部 {n} 個",
+  collapseSidebar: "收起側欄",
+  expandSidebar: "展開側欄",
   defaultShort: "預設",
   defaultProjectSettingHint: "新對話會從這裡開始。只列出已建立的專案；Hermes 桌面版和 CLI 也共用這個設定。",
   noDefaultProject: "無（使用預設資料夾）",

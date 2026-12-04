@@ -24,6 +24,7 @@ import folder from "@phosphor-icons/core/assets/regular/folder.svg";
 import folderPlus from "@phosphor-icons/core/assets/regular/folder-plus.svg";
 import folderOpen from "@phosphor-icons/core/assets/regular/folder-open.svg";
 import pencilSimple from "@phosphor-icons/core/assets/regular/pencil-simple.svg";
+import sidebarSimple from "@phosphor-icons/core/assets/regular/sidebar-simple.svg";
 import circleDashed from "@phosphor-icons/core/assets/regular/circle-dashed.svg";
 import plus from "@phosphor-icons/core/assets/regular/plus.svg";
 import chats from "@phosphor-icons/core/assets/regular/chats.svg";
@@ -53,6 +54,7 @@ const ICONS = {
   "folder-plus": folderPlus,
   "folder-open": folderOpen,
   "pencil-simple": pencilSimple,
+  "sidebar-simple": sidebarSimple,
   "circle-dashed": circleDashed,
   "plus": plus,
   "chats": chats,
