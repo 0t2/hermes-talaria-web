@@ -583,6 +583,7 @@ const strings: Strings = {
   // Plugins, notifications, schedule model
   plugins: "プラグイン",
   pluginsHint: "ダッシュボードが使用するプロファイルのプラグイン。有効にすると、そのコードがサーバー内で実行されます。",
+  pluginsHintOther: "これは {dashboard}（ダッシュボードが使用するプロファイル）のプラグインで、左下で選択中の {bot} とは関係ありません。有効にすると、そのコードがサーバー内で実行されます。",
   enablePluginConfirm: "{name} を有効にしますか？ そのコードがすぐに Hermes サーバー内で実行されます。",
   pluginEnabled: "有効",
   pluginDisabled: "無効",

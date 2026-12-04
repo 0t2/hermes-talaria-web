@@ -24,10 +24,54 @@ declare global {
 export const sdk = window.__HERMES_PLUGIN_SDK__ as PluginSDK;
 export const registry = window.__HERMES_PLUGINS__;
 
-/** The profile the dashboard's switcher selected (`?profile=`), or undefined for the launch profile. */
+// Which bot's (profile's) chats Talaria shows. Picked in Talaria's own switcher and sent as the
+// native `profile` param on every call, the way the apps do: the dashboard stays on the profile
+// Talaria is installed in, so its `?profile=` is not changed (dashboard plugins are per profile,
+// and the page would leave Talaria). A `?profile=` the dashboard's own switcher sets later wins.
+const PICK_KEY = "talaria:profile";
+interface Pick {
+  /** The bot picked in Talaria. */
+  name: string;
+  /** The dashboard's `?profile=` when it was picked. */
+  url: string;
+}
+
+function urlProfile(): string {
+  return new URLSearchParams(window.location.search).get("profile") ?? "";
+}
+
+function readPick(): Pick | null {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(PICK_KEY) ?? "null");
+    return value && typeof value.name === "string" && typeof value.url === "string" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+let pick: Pick | null | undefined;
+
+/** The profile the dashboard itself shows (`?profile=`), or undefined when the URL names none. */
+export function dashboardProfile(): string | undefined {
+  return urlProfile() || undefined;
+}
+
+/** The bot Talaria shows: its own pick, else the dashboard's `?profile=`; undefined for the launch profile. */
 export function selectedProfile(): string | undefined {
-  const value = new URLSearchParams(window.location.search).get("profile");
-  return value ? value : undefined;
+  if (pick === undefined) pick = readPick();
+  const url = urlProfile();
+  if (pick && (!url || url === pick.url)) return pick.name || undefined;
+  return url || undefined;
+}
+
+/** Picks the bot Talaria shows, for this browser. */
+export function setSelectedProfile(name: string) {
+  pick = { name, url: urlProfile() };
+  try {
+    window.localStorage.setItem(PICK_KEY, JSON.stringify(pick));
+  } catch {
+    // Storage blocked: the pick lasts until reload.
+  }
 }
 
 // The chat on screen can belong to another profile than the list: a bot's Bot Chat lives in that

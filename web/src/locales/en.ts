@@ -582,6 +582,7 @@ const en = {
   // Plugins, notifications, schedule model
   plugins: "Plugins",
   pluginsHint: "Plugins of the profile the dashboard runs as. Enabling one runs its code inside the server.",
+  pluginsHintOther: "These are the plugins of {dashboard}, the profile the dashboard runs as, not of {bot}, picked at the bottom left. Enabling one runs its code inside the server.",
   enablePluginConfirm: "Enable {name}? Its code starts running inside the Hermes server right away.",
   pluginEnabled: "Enabled",
   pluginDisabled: "Disabled",

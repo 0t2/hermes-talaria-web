@@ -583,6 +583,7 @@ const strings: Strings = {
   // Plugins, notifications, schedule model
   plugins: "Plugins",
   pluginsHint: "Plugins des Profils, unter dem das Dashboard läuft. Ein aktiviertes Plugin führt seinen Code im Server aus.",
+  pluginsHintOther: "Plugins von {dashboard}, dem Profil, unter dem das Dashboard läuft – nicht von {bot}, unten links gewählt. Ein aktiviertes Plugin führt seinen Code im Server aus.",
   enablePluginConfirm: "{name} aktivieren? Der Code wird sofort im Hermes-Server ausgeführt.",
   pluginEnabled: "Aktiviert",
   pluginDisabled: "Deaktiviert",

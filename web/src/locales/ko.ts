@@ -583,6 +583,7 @@ const strings: Strings = {
   // Plugins, notifications, schedule model
   plugins: "플러그인",
   pluginsHint: "대시보드가 사용하는 프로필의 플러그인입니다. 플러그인을 사용하면 그 코드가 서버 안에서 실행됩니다.",
+  pluginsHintOther: "{dashboard}(대시보드가 사용하는 프로필)의 플러그인으로, 왼쪽 아래에서 고른 봇({bot})과는 관계없습니다. 플러그인을 사용하면 그 코드가 서버 안에서 실행됩니다.",
   enablePluginConfirm: "{name}을(를) 사용할까요? 플러그인 코드가 Hermes 서버 안에서 바로 실행됩니다.",
   pluginEnabled: "사용",
   pluginDisabled: "사용 안 함",

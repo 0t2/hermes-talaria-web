@@ -583,6 +583,7 @@ const strings: Strings = {
   // Plugins, notifications, schedule model
   plugins: "Complementos",
   pluginsHint: "Complementos del perfil con el que se ejecuta el panel. Al activar uno, su código se ejecuta dentro del servidor.",
+  pluginsHintOther: "Complementos de {dashboard}, el perfil con el que se ejecuta el panel, no de {bot}, elegido abajo a la izquierda. Al activar uno, su código se ejecuta dentro del servidor.",
   enablePluginConfirm: "¿Activar {name}? Su código empieza a ejecutarse dentro del servidor de Hermes de inmediato.",
   pluginEnabled: "Activado",
   pluginDisabled: "Desactivado",

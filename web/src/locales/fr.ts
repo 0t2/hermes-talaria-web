@@ -583,6 +583,7 @@ const strings: Strings = {
   // Plugins, notifications, schedule model
   plugins: "Extensions",
   pluginsHint: "Extensions du profil sous lequel tourne le tableau de bord. En activer une exécute son code dans le serveur.",
+  pluginsHintOther: "Extensions de {dashboard}, le profil sous lequel tourne le tableau de bord, et non de {bot}, choisi en bas à gauche. En activer une exécute son code dans le serveur.",
   enablePluginConfirm: "Activer {name} ? Son code commence aussitôt à s’exécuter dans le serveur Hermes.",
   pluginEnabled: "Activée",
   pluginDisabled: "Désactivée",

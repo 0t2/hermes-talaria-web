@@ -7,7 +7,7 @@ import { notifyPermission, requestNotify, notifyEnabled, setNotifyEnabled } from
 import { ProfilePanel, Switch } from "./ProfileDialog";
 import { BotAvatar } from "./BotList";
 import { botName, type Bot, type Roster } from "./bots";
-import { selectedProfile } from "./sdk";
+import { dashboardProfile, selectedProfile } from "./sdk";
 import { browserLanguage, LANGUAGE_KEY, LANGUAGES, pickedLanguage } from "./languages";
 import { setThemeChoice, useTheme, themeLabel, type ThemeChoice } from "./theme";
 import { Skeleton } from "./Skeleton";
@@ -290,7 +290,7 @@ export function SystemDialog({
               </section>
             )}
 
-                  <PluginsPanel />
+                  <PluginsPanel roster={roster} />
                   <ShortcutsPanel />
                 </>
               )}
@@ -330,7 +330,19 @@ function fillDays(rows: m.UsageDay[], days: number): m.UsageDay[] {
   return missing.length ? rows : out;
 }
 
-function PluginsPanel() {
+/** The plugin calls take no profile: they act on the dashboard's own, which can differ from the bot picked in Talaria. */
+function pluginsHint(roster: Roster): string {
+  const dashboard = dashboardProfile();
+  const picked = selectedProfile();
+  if (!dashboard || !picked || dashboard === picked) return t.pluginsHint;
+  const label = (name: string) => {
+    const bot = roster.bots?.find((b) => b.name === name);
+    return bot ? botName(bot) : name;
+  };
+  return t.pluginsHintOther.replace("{dashboard}", label(dashboard)).replace("{bot}", label(picked));
+}
+
+function PluginsPanel({ roster }: { roster: Roster }) {
   const [list, setList] = useState<m.Plugin[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -361,7 +373,7 @@ function PluginsPanel() {
   return (
     <section className="tl-panel">
       <div className="tl-panel-title">{t.plugins}</div>
-      <div className="tl-mgmt-hint">{t.pluginsHint}</div>
+      <div className="tl-mgmt-hint">{pluginsHint(roster)}</div>
       {error && <div className="tl-note tl-error">{error}</div>}
       {!list && !error && <Skeleton />}
       <div className="tl-mgmt-list tl-key-list">

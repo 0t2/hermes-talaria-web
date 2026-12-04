@@ -1,23 +1,13 @@
 // Which bot's (profile's) chats this page shows, picked here instead of in the dashboard's sidebar,
-// which Talaria covers. The roster is the native `profiles.list`; picking one sets `?profile=`, the
-// same URL scope the dashboard's own switcher writes, and reloads so every list reads it afresh.
-// Dashboard plugins are installed per profile, so only profiles whose native
-// `/api/dashboard/plugins?profile=` lists Talaria are offered: any other would drop the page.
+// which Talaria covers. The roster is the native `profiles.list`; the pick rides on every call as
+// the native `profile` param (sdk.ts `selectedProfile`), and the page reloads so every list reads it afresh.
 import React, { useEffect, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { BotAvatar } from "./BotList";
 import { botName, type Bot, type Roster } from "./bots";
 import { useDismiss } from "./ChatHeader";
-import { sdk, selectedProfile } from "./sdk";
+import { selectedProfile, setSelectedProfile } from "./sdk";
 import { t } from "./strings";
-
-/** Whether `profile`'s dashboard has Talaria installed and enabled. */
-function hasTalaria(profile: string): Promise<boolean> {
-  return sdk
-    .fetchJSON<{ name?: string }[]>(`/api/dashboard/plugins?profile=${encodeURIComponent(profile)}`)
-    .then((plugins) => Array.isArray(plugins) && plugins.some((p) => p.name === "talaria"))
-    .catch(() => false);
-}
 
 export function ProfileSwitch({ roster, dashboardHref }: { roster: Roster; dashboardHref: string }) {
   const [open, setOpen] = useState(false);
@@ -34,30 +24,22 @@ export function ProfileSwitch({ roster, dashboardHref }: { roster: Roster; dashb
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  // Profile name -> whether it has Talaria; read again each time the roster changes.
-  const [usable, setUsable] = useState<Record<string, boolean>>({});
-  useEffect(() => {
-    let live = true;
-    const names = (roster.bots ?? []).map((b) => b.name);
-    Promise.all(names.map((name) => hasTalaria(name).then((ok) => [name, ok] as const))).then((rows) => {
-      if (live) setUsable(Object.fromEntries(rows));
-    });
-    return () => {
-      live = false;
-    };
-  }, [roster.bots]);
-
-  const all = roster.bots ?? [];
-  const currentName = selectedProfile() ?? all.find((b) => b.is_default)?.name;
-  const bots = all.filter((b) => b.name === currentName || usable[b.name]);
+  const bots = roster.bots ?? [];
+  const currentName = selectedProfile() ?? bots.find((b) => b.is_default)?.name;
   const current: Bot | undefined = currentName ? bots.find((b) => b.name === currentName) ?? { name: currentName } : undefined;
+
+  // A picked bot that was since deleted: back to the default one, or every list would fail.
+  useEffect(() => {
+    const fallback = bots.find((b) => b.is_default)?.name;
+    if (roster.bots && currentName && fallback && fallback !== currentName && !bots.some((b) => b.name === currentName)) pick(fallback);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roster.bots]);
 
   const pick = (name: string) => {
     setOpen(false);
     if (name === currentName) return;
-    const url = new URL(window.location.href);
-    url.searchParams.set("profile", name);
-    window.location.assign(url.toString());
+    setSelectedProfile(name);
+    window.location.reload();
   };
 
   return (

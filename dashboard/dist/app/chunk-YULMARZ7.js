@@ -1,1 +1,0 @@
-var i=window.__HERMES_PLUGIN_SDK__,r=window.__HERMES_PLUGINS__;function t(){let e=new URLSearchParams(window.location.search).get("profile");return e||void 0}var n=null;function o(e){n=e===null?null:{profile:e}}function s(){return n?n.profile:t()}export{i as a,t as b,o as c,s as d};
