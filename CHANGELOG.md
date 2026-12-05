@@ -6,6 +6,21 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
+### Added
+
+- A bot switcher at the bottom left of the chat list picks whose chats, projects and tasks Talaria shows. Talaria only needs to be installed once: the dashboard itself stays on its own profile.
+- The chat list is grouped by project, and one project can be the default for new chats.
+- One dialog creates and edits a project: its name, its folder and whether it is the default.
+- The side column folds away on wide screens. Hovering its button slides it out for a moment.
+
+### Changed
+
+- The link back to the dashboard moved into the bot switcher's menu.
+- The plugins panel says which profile its plugins belong to when that is not the bot picked in Talaria.
+- The README credits hermes-conduit as an inspiration and links to the renamed Android repository.
+
 ## [0.1.0] - 2026-12-04
 
 The first public release: a Talaria tab for the Hermes dashboard.
@@ -28,5 +43,6 @@ The first public release: a Talaria tab for the Hermes dashboard.
 - Light and dark themes that meet WCAG AA contrast, browser notifications and keyboard shortcuts.
 - Ten languages, the same as the Android app, picked from the browser's languages or in Settings.
 
-[Unreleased]: https://github.com/0t2/hermes-talaria-web/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/0t2/hermes-talaria-web/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/0t2/hermes-talaria-web/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/0t2/hermes-talaria-web/releases/tag/v0.1.0
