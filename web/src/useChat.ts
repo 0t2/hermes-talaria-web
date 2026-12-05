@@ -604,7 +604,8 @@ export function useChat(onListChanged: () => void) {
     }
     const token = openToken.current;
     infoSeen.current = false;
-    const folder = startRef.current ?? defaultRef.current;
+    // The default project is the picked bot's: a chat with another bot (Bot Chat, a new topic) starts in its own folder.
+    const folder = startRef.current ?? (chatProfile() === selectedProfile() ? defaultRef.current : null);
     const params = {
       cols: 96,
       idempotency_key: uuid(),

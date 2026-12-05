@@ -180,6 +180,8 @@ export function StartFolderMenu({
   }, [open]);
 
   const shown = current ?? fallback;
+  // The profile's own folder: nothing picked and no default project, or picked by name.
+  const onDefault = !shown || (current?.label === t.defaultFolder && current.cwd === defaultCwd);
   const pick = (folder: StartFolder | null) => {
     onPick(folder);
     setOpen(false);
@@ -214,7 +216,7 @@ export function StartFolderMenu({
                       </span>
                       <span className="tl-start-path">{shortPath(cwd)}</span>
                     </span>
-                    {shown?.cwd === cwd && <Icon name="check" />}
+                    {!onDefault && shown?.cwd === cwd && <Icon name="check" />}
                 </button>
               );
             })}
@@ -222,9 +224,10 @@ export function StartFolderMenu({
           </div>
           <div className="tl-popover-section tl-start-section">
             <button
-              className={`tl-start-pick ${!shown ? "tl-start-on" : ""}`}
+              className={`tl-start-pick ${onDefault ? "tl-start-on" : ""}`}
               role="menuitem"
-              // With a default project, the profile's own folder has to be named to be chosen.
+              // With a default project, the profile's own folder has to be named to be chosen: wait for it.
+              disabled={!!fallback && !defaultCwd}
               onClick={() => pick(fallback && defaultCwd ? { cwd: defaultCwd, label: t.defaultFolder } : null)}
             >
               <Icon name="circle-dashed" />
@@ -232,7 +235,7 @@ export function StartFolderMenu({
                 <span className="tl-start-name">{t.defaultFolder}</span>
                 {defaultCwd && <span className="tl-start-path">{shortPath(defaultCwd)}</span>}
               </span>
-              {!shown && <Icon name="check" />}
+              {onDefault && <Icon name="check" />}
             </button>
             <button
               className="tl-start-pick"

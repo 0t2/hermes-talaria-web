@@ -28,12 +28,14 @@ export function ProfileSwitch({ roster, dashboardHref }: { roster: Roster; dashb
   const currentName = selectedProfile() ?? bots.find((b) => b.is_default)?.name;
   const current: Bot | undefined = currentName ? bots.find((b) => b.name === currentName) ?? { name: currentName } : undefined;
 
-  // A picked bot that was since deleted: back to the default one, or every list would fail.
+  // A picked bot that was since deleted (not merely hidden): back to the default one, or every list
+  // would fail. Only when the pick is stored, so a reload cannot read the deleted one again.
   useEffect(() => {
     const fallback = bots.find((b) => b.is_default)?.name;
-    if (roster.bots && currentName && fallback && fallback !== currentName && !bots.some((b) => b.name === currentName)) pick(fallback);
+    if (!roster.names || !currentName || !fallback || roster.names.has(currentName)) return;
+    if (setSelectedProfile(fallback)) window.location.reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roster.bots]);
+  }, [roster.names]);
 
   const pick = (name: string) => {
     setOpen(false);

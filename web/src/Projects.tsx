@@ -149,7 +149,10 @@ export function ProjectGroups({
   // A chat newer than the last tree read belongs nowhere yet: show it under "No project" until it does.
   const unplaced = rows.filter((row) => !claimed.has(row.id) && !row.archived);
 
-  const groups = tree
+  // A tree with no "No project" bucket still needs one for chats it has not placed yet.
+  const UNPLACED = "talaria:unplaced";
+  const buckets = tree.some((p) => p.isNoProject) ? tree : [...tree, { id: UNPLACED, label: t.noProject, isNoProject: true }];
+  const groups = buckets
     .map((p) => {
       const ids = new Set(p.sessionIds ?? []);
       const seen = new Set<string>();
@@ -209,8 +212,9 @@ export function ProjectGroups({
         const folder = projectFolder(p);
         const isFolded = folded.has(p.id);
         const full = all[p.id];
-        const shown = Array.isArray(full) ? full : chats.slice(0, PREVIEW);
-        const total = Math.max(p.sessionCount ?? 0, chats.length);
+        // The made-up bucket has no server side to ask for more: it shows all it holds.
+        const shown = Array.isArray(full) ? full : p.id === UNPLACED ? chats : chats.slice(0, PREVIEW);
+        const total = p.id === UNPLACED ? chats.length : Math.max(p.sessionCount ?? 0, chats.length);
         const label = p.isNoProject ? t.noProject : p.label;
         return (
           <div key={p.id} className="tl-group-block">
@@ -237,7 +241,7 @@ export function ProjectGroups({
                 {shown.length === 0 && <div className="tl-note tl-project-group-empty">{t.empty}</div>}
                 {shown.map(renderRow)}
                 {full === "loading" && <Skeleton />}
-                {(total > PREVIEW || Array.isArray(full)) && full !== "loading" && (
+                {p.id !== UNPLACED && (total > PREVIEW || Array.isArray(full)) && full !== "loading" && (
                   <button className="tl-more tl-project-group-more" onClick={() => showAll(p)}>
                     {Array.isArray(full) ? t.less : t.showAllChats.replace("{n}", String(total))}
                   </button>
@@ -333,7 +337,12 @@ export function ProjectDialog({
 
   const title = project ? t.editProject : t.newProject;
   return (
-    <div className="tl-modal-back" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
+    <div
+      className="tl-modal-back"
+      onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}
+      // Escape closes the folder picker first, then the dialog.
+      onKeyDown={(e) => e.key === "Escape" && !busy && (picking ? setPicking(false) : onClose())}
+    >
       <div className="tl-modal tl-project-editor" role="dialog" aria-label={title}>
         <div className="tl-modal-title">{title}</div>
         <label className="tl-project-label">

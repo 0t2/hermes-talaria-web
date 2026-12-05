@@ -117,6 +117,8 @@ export const ROSTER_IDLE_MS = 45_000;
 
 export interface Roster {
   bots: Bot[] | null;
+  /** Every profile's name, the hidden bots' too. */
+  names: Set<string> | null;
   error: string | null;
   avatars: Record<string, string>;
   /** Bot names whose chat or a background worker is running. */
@@ -151,6 +153,7 @@ export function waitingChats(bots: Bot[], active: ActiveSession[]): Map<string, 
 /** The roster: polled every 5 s while some bot runs or waits on the user, else every 45 s, while `visible`. */
 export function useRoster(gateway: Gateway, visible: boolean): Roster {
   const [bots, setBots] = useState<Bot[] | null>(null);
+  const [names, setNames] = useState<Set<string> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [avatars, setAvatars] = useState<Record<string, string>>({ ...avatarCache });
   const [running, setRunning] = useState<Set<string>>(new Set());
@@ -169,7 +172,12 @@ export function useRoster(gateway: Gateway, visible: boolean): Roster {
         gateway.call("profiles.list", {}, 30_000),
         readActiveList(gateway).catch(() => null),
       ]);
-      const list = ((reply?.profiles ?? []) as Bot[]).filter((bot) => !botMeta(bot).hidden);
+      const every = (reply?.profiles ?? []) as Bot[];
+      const list = every.filter((bot) => !botMeta(bot).hidden);
+      setNames((prev) => {
+        const next = new Set(every.map((bot) => bot.name));
+        return prev && prev.size === next.size && [...next].every((n) => prev.has(n)) ? prev : next;
+      });
       // Same rows: keep the old array, so the whole app does not re-render every poll.
       setBots((prev) => (prev && sameJson(prev, list) ? prev : list));
       setError(null);
@@ -318,7 +326,7 @@ export function useRoster(gateway: Gateway, visible: boolean): Roster {
     [gateway, refresh],
   );
 
-  return { bots, error, avatars, running, approvals, refresh, setPinned, patchMeta, setAvatar };
+  return { bots, names, error, avatars, running, approvals, refresh, setPinned, patchMeta, setAvatar };
 }
 
 /** Pinned, then talked to in the last 30 days, then the rest; each in roster order (newest first). */

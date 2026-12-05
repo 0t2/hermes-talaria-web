@@ -64,13 +64,14 @@ export function selectedProfile(): string | undefined {
   return url || undefined;
 }
 
-/** Picks the bot Talaria shows, for this browser. */
-export function setSelectedProfile(name: string) {
+/** Picks the bot Talaria shows, for this browser. False when storage is blocked: the pick would not survive a reload. */
+export function setSelectedProfile(name: string): boolean {
   pick = { name, url: urlProfile() };
   try {
     window.localStorage.setItem(PICK_KEY, JSON.stringify(pick));
+    return true;
   } catch {
-    // Storage blocked: the pick lasts until reload.
+    return false;
   }
 }
 

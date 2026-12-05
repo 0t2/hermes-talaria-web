@@ -3374,6 +3374,11 @@ button.tl-mgmt-row {
 .tl-start-section > .tl-start-pick:hover {
   background: var(--tl-hover);
 }
+.tl-start-pick:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .tl-start-pick > .tl-icon:first-child {
   flex: none;
   color: var(--tl-faint);
