@@ -301,6 +301,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     rooms,
     openChat: onScreen && !roomId && !chat.bot ? chat.selected : null,
     openBot: onScreen && !roomId ? chat.bot : null,
+    openOther: onScreen && !roomId && chat.bot ? chat.selected : null,
     openRoom: onScreen ? roomId : null,
     pageVisible,
   });

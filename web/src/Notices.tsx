@@ -171,7 +171,7 @@ export function NoticePanel({
   const unreadRow = (item: NoticeItem) => {
     const title = nameOf(item.where, item.profile, item.title);
     // What asks says so even when the row has a line of its own to show.
-    const detail = item.kind === "ask" ? t.noticeAsk : item.detail;
+    const detail = item.kind === "ask" ? [item.where === "chat" ? item.detail : undefined, t.noticeAsk].filter(Boolean).join(" · ") : item.detail;
     return row(`${item.kind}:${targetKey(item)}`, item.kind, { where: item.where, profile: item.profile, id: item.id, title }, detail, item.at, item);
   };
   const recentRow = (entry: NoticeEntry) => {

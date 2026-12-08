@@ -1,5 +1,6 @@
 // What the notification bell counts and its panel lists. "Unread" is read from Hermes each time:
-// chats that wait for an answer, unread scheduled reports of the picked bot and of every other bot
+// chats that wait for an answer (the picked bot's, and the other bots' where the gateway serves
+// them too), unread scheduled reports of the picked bot and of every other bot
 // shown, unread chats of the picked bot and of the others, and group chats that moved since they
 // were last looked at (Hermes keeps no unread mark for those, so this browser does: seenMarks.ts;
 // the same goes for a bot's own chat when its list of chats does not hold it).
@@ -9,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "./react";
 import { listSessions, updateSession, type SessionRow } from "./api";
 import { botName, type Bot, type Roster } from "./bots";
 import { liveStateOf, type ChatListState } from "./ChatList";
+import type { ActiveSession } from "./activeList";
 import { RpcError } from "./gateway";
 import type { RoomsState } from "./groups";
 import { listInbox, markInbox, type InboxPage } from "./inbox";
@@ -71,18 +73,23 @@ interface Input {
   /** What is on screen now, and so not news: a chat, a bot's own chat, a group chat. */
   openChat: string | null;
   openBot: string | null;
+  /** The chat on screen when it is another bot's (`openBot` says whose): its own chat or any other of its chats. */
+  openOther: string | null;
   openRoom: string | null;
   pageVisible: boolean;
 }
 
 const firstLine = (text: string | null | undefined) => text?.split("\n").find((line) => line.trim())?.trim().slice(0, 160) || undefined;
 
-export function useNotices({ list, roster, rooms, openChat, openBot, openRoom, pageVisible }: Input): Notices {
+export function useNotices({ list, roster, rooms, openChat, openBot, openOther, openRoom, pageVisible }: Input): Notices {
   const picked = pickedProfile();
   const inbox = useInbox();
   const [others, setOthers] = useState<Map<string, InboxPage>>(new Map());
   // The other bots' chats, as far as they were read; null before the first read.
   const [otherChats, setOtherChats] = useState<Map<string, SessionRow[]> | null>(null);
+  // The other bots' live chats where the agent waits for the user. Taken as the gateway lists
+  // them: a chat in its first turn is not yet among the bot's chats.
+  const [otherWaiting, setOtherWaiting] = useState<Map<string, ActiveSession[]>>(new Map());
   const [log, setLog] = useState<NoticeEntry[]>(readNotices);
   const [marks, setMarks] = useState(readMarks);
   useEffect(() => onNotices(setLog), []);
@@ -113,16 +120,26 @@ export function useNotices({ list, roster, rooms, openChat, openBot, openRoom, p
         again.current = false;
         const asked = names.current;
         const chats = new Map<string, SessionRow[]>();
+        const waiting = new Map<string, ActiveSession[]>();
         await Promise.all(
           asked.map(async (name) => {
             try {
               chats.set(name, (await listSessions({ kind: "own" }, 0, name)).sessions);
             } catch {
               // This bot's chats did not answer: its own chat goes by this browser's mark.
+              return;
+            }
+            try {
+              const reply = await gateway.call("session.active_list", { profile: name }, 15_000);
+              const live = ((reply?.sessions ?? []) as ActiveSession[]).filter((s) => s?.status === "waiting" && !!s.session_key);
+              waiting.set(name, live);
+            } catch {
+              // A gateway that does not serve this bot (`profile_mismatch`): its chats go by their unread flag.
             }
           }),
         );
         setOtherChats(chats);
+        setOtherWaiting(waiting);
         if (noInbox.current) continue;
         const next = new Map<string, InboxPage>();
         for (const name of asked) {
@@ -232,19 +249,31 @@ export function useNotices({ list, roster, rooms, openChat, openBot, openRoom, p
     }
     const botReplies: NoticeItem[] = [];
     const otherReplies: NoticeItem[] = [];
+    const otherAsks: NoticeItem[] = [];
     // The bots whose own chat Hermes marks: its mark counts, not this browser's.
     const marked = new Set<string>();
     for (const [name, chats] of otherChats ?? []) {
       const bot = byName.get(name);
       if (!bot || name === picked) continue;
       const own = bot.canonical_session;
+      const asking = new Set<string>();
+      for (const live of otherWaiting.get(name) ?? []) {
+        const id = live.session_key!;
+        asking.add(id);
+        if (own && (id === own.id || id === own.resolved_id)) {
+          if (name !== openBot) botAsks.push(botItem("ask", bot));
+        } else if (id !== openOther) {
+          const row = chats.find((chat) => chat.id === id);
+          otherAsks.push({ kind: "ask", where: "chat", title: row?.title || live.title || row?.preview || "", detail: botName(bot), at: live.last_active, profile: name, id });
+        }
+      }
       for (const row of chats) {
         const isOwn = !!own && (row.id === own.id || row.id === own.resolved_id);
         if (isOwn) marked.add(name);
-        if (!row.unread) continue;
+        if (asking.has(row.id) || !row.unread) continue;
         if (isOwn) {
           if (name !== openBot && !roster.running.has(name) && !roster.approvals.has(name)) botReplies.push(botItem("reply", bot));
-        } else if (row.id !== openChat) {
+        } else if (row.id !== openOther) {
           otherReplies.push({
             kind: "reply",
             where: "chat",
@@ -288,16 +317,16 @@ export function useNotices({ list, roster, rooms, openChat, openBot, openRoom, p
       if (room && room.room_id !== openRoom) moved.push({ kind: "room", where: "room", title: room.name, at: room.updated_at, profile: "", id: room.room_id });
     }
     return {
-      unread: orderUnread([...asks, ...botAsks, ...reports, ...replies, ...otherReplies, ...botReplies, ...moved]),
+      unread: orderUnread([...asks, ...otherAsks, ...botAsks, ...reports, ...replies, ...otherReplies, ...botReplies, ...moved]),
       // What each source holds now, for telling what is new in it. Null: not read yet.
       sources: {
         chats: rows ? [...asks, ...replies] : null,
         bots: roster.bots ? [...botAsks, ...botReplies] : null,
-        others: otherChats ? otherReplies : null,
+        others: otherChats ? [...otherAsks, ...otherReplies] : null,
         rooms: rooms.rooms ? moved : null,
       },
     };
-  }, [rows, list.live, roster.bots, roster.approvals, roster.running, botNews, roomNews, rooms.rooms, inbox.page, others, otherChats, openChat, openBot, openRoom, picked]);
+  }, [rows, list.live, roster.bots, roster.approvals, roster.running, botNews, roomNews, rooms.rooms, inbox.page, others, otherChats, otherWaiting, openChat, openBot, openOther, openRoom, picked]);
 
   // What turns up in a source after its first read happened while the tab was open: noted in the
   // log. (Reports are noted where their inbox is read; the open chat notes its own.)
@@ -310,12 +339,14 @@ export function useNotices({ list, roster, rooms, openChat, openBot, openRoom, p
         const item = items[keys.indexOf(key)];
         // A chat without a name is listed by its first words: those are not kept.
         const named = item.profile === picked ? rows : otherChats?.get(item.profile);
-        const title = item.where === "chat" ? named?.find((row) => row.id === item.id)?.title ?? "" : item.title;
+        // A live chat of another bot carries a title only once Hermes named it.
+        const liveTitle = item.profile === picked ? undefined : otherWaiting.get(item.profile)?.find((live) => live.session_key === item.id)?.title;
+        const title = item.where === "chat" ? named?.find((row) => row.id === item.id)?.title ?? liveTitle ?? "" : item.title;
         recordNotice({ kind: item.kind, where: item.where, title, profile: item.profile, id: item.id });
       }
       known.current[source] = new Set(keys);
     }
-  }, [sources, rows, otherChats, picked]);
+  }, [sources, rows, otherChats, otherWaiting, picked]);
 
   // Reports beyond the ones an inbox page listed are counted, not shown.
   const listedReports = unread.filter((item) => item.kind === "report").length;
