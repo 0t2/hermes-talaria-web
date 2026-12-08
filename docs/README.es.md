@@ -4,10 +4,10 @@
 
 # Talaria para la web
 
-**Tu Hermes Agent, en una pestaña del panel**
+**Tu Hermes Agent, en una pestaña del navegador**
 
-Un complemento para el panel que incluye [Hermes Agent](https://github.com/NousResearch/hermes-agent). Añade una pestaña Talaria junto al chat integrado.<br>
-Sin servidor adicional: se ejecuta dentro del panel que ya tienes.
+Una aplicación web para [Hermes Agent](https://github.com/NousResearch/hermes-agent), servida en la misma dirección que tu pasarela de Hermes.<br>
+Dos archivos estáticos y ningún servidor propio: se comunica con la pasarela que ya tienes en marcha.
 
 <a href="../README.md"><kbd>&nbsp;English&nbsp;</kbd></a>
 <a href="README.zh-TW.md"><kbd>&nbsp;繁體中文&nbsp;</kbd></a>
@@ -31,14 +31,14 @@ Sin servidor adicional: se ejecuta dentro del panel que ya tienes.
 **En resumen**
 
 - Los chats, bots, chats grupales, archivos, tareas programadas y tableros de la app Android de [Talaria](https://github.com/0t2/hermes-talaria-android), en tu navegador.
-- Es un complemento del panel: usa el inicio de sesión del panel y solo se comunica con tu propio Hermes.
-- No añade herramientas ni hooks al agente.
+- Es una página estática junto a la pasarela de Hermes: usa el inicio de sesión del propio Hermes y solo se comunica con tu propio Hermes.
+- No es un complemento de Hermes. No se instala nada en Hermes, y el agente no recibe herramientas ni hooks.
 
 > [!NOTE]
 > Talaria es un cliente no oficial. Nous Research no lo ha creado, ni lo respalda ni ofrece soporte para él.
 
 <p align="center">
-  <img src="images/screenshots/chat.png" width="100%" alt="The Talaria tab in the Hermes dashboard, with a reply that has a table">
+  <img src="images/screenshots/chat.png" width="100%" alt="A Talaria chat with a reply that has a table">
 </p>
 <p align="center">
   <img src="images/screenshots/group.png" width="49%" alt="A group chat with three bots">
@@ -73,77 +73,141 @@ Sin servidor adicional: se ejecuta dentro del panel que ya tienes.
 - Tareas programadas: créalas, edítalas, páusalas y ejecútalas. Sus informes se reúnen en una bandeja de entrada que puedes leer como el correo.
 - Tableros Kanban: tareas, personas asignadas, comentarios y los ejecutores que trabajan en ellas.
 - Habilidades, el centro de habilidades, herramientas, servidores MCP, proveedores y modelos de cada perfil, y bots nuevos.
-- El estado de la pasarela, el uso de los últimos días y los complementos del panel.
+- El estado de la pasarela, el uso de los últimos días y los complementos instalados en Hermes.
 
 ### En el navegador
 
 - Temas claro y oscuro con contraste WCAG AA, o según el sistema.
-- Notificaciones del navegador cuando termina una respuesta, algo necesita tu respuesta o una tarea programada entrega su informe mientras la pestaña está en segundo plano. Cuando el panel lo sirve el gateway de Hermes, la pestaña Programación y el título de la pestaña del navegador cuentan además los informes sin leer; un panel iniciado con `hermes dashboard` no lleva esa cuenta.
+- Notificaciones del navegador cuando termina una respuesta, algo necesita tu respuesta o una tarea programada entrega su informe mientras la pestaña está en segundo plano. La pestaña Programación y el título de la pestaña del navegador cuentan los informes sin leer.
 - Atajos de teclado: ⌘K (Ctrl+K) para buscar chats, ⇧⌘O (Ctrl+Shift+O) para un chat nuevo.
 - Un diseño para teléfonos y también para pantallas anchas.
 - En diez idiomas, los mismos que la app Android: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch e Italiano. Sigue los idiomas del navegador o el que elijas en Ajustes.
 
 ## Instalación
 
-Necesitas Hermes 0.23.4 o posterior y un panel (`hermes dashboard`) en el que puedas iniciar sesión.
+Talaria son dos archivos, `site/index.html` y `site/app.js`. Un proxy inverso los sirve bajo `/talaria/` y pasa todas las demás peticiones, WebSocket incluido, a la pasarela de Hermes. Así el navegador ve Talaria y Hermes en una misma dirección, y el inicio de sesión de Hermes vale para ambos.
+
+Necesitas:
+
+- Hermes 0.23.6 o posterior, con la pasarela sirviendo la Webapp: `hermes config set webapp.enabled true`.
+- Un proveedor de inicio de sesión para Hermes. Talaria no tiene inicio de sesión propio y te envía a la página de inicio de sesión de Hermes. Consulta [Authentication](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard#authentication-gated-mode) en la documentación de Hermes.
+- Un proxy inverso que gestiones tú, en el host de Hermes o junto a él, como nginx o Caddy.
+
+> [!IMPORTANT]
+> Talaria ya no se instala con `hermes plugins install`, y ya no funciona en un panel iniciado con `hermes dashboard`. Si instalaste una versión anterior, elimínala con `hermes plugins remove talaria`.
+
+### 1. Consigue los archivos
 
 ```sh
-hermes plugins install 0t2/hermes-talaria-web --enable
+git clone https://github.com/0t2/hermes-talaria-web.git
 ```
 
-Después recarga la página del panel. Talaria aparece en la barra lateral después de Chat; no hace falta reiniciar el panel. Hermes avisa de que el complemento no procede de su catálogo, lo analiza y lo instala. Hermes lo guarda como un checkout de Git, así que `hermes plugins check-updates` y la página Plugins del panel pueden saber cuándo hay una versión nueva. Para actualizar, ejecuta `hermes plugins update talaria` y recarga la página.
+Los ejemplos siguientes dan por hecho que el clon está en `/srv/hermes-talaria-web`. `site/` está en el repositorio, así que no hay nada que compilar.
 
-### Instalar copiando los archivos
+### 2. Indica a Hermes su dirección pública
 
-Si el host de Hermes no puede acceder a GitHub, copia una compilación:
+Define la dirección que abrirá tu navegador y reinicia la pasarela:
 
-1. Copia el complemento en la carpeta `plugins/talaria/` de tu directorio de Hermes, conservando la carpeta `dashboard/` tal cual. El directorio de Hermes es `~/.hermes`, o `$HERMES_HOME` si está definido (`/opt/data` en la imagen de Docker). Desde un clon de este repositorio:
+```sh
+hermes config set webapp.public_url https://hermes.example.com
+hermes gateway restart
+```
 
-   ```sh
-   dest="${HERMES_HOME:-$HOME/.hermes}/plugins/talaria"
-   mkdir -p "$dest/dashboard"
-   cp plugin.yaml __init__.py "$dest/"
-   cp dashboard/manifest.json "$dest/dashboard/"
-   rm -rf "$dest/dashboard/dist" && cp -R dashboard/dist "$dest/dashboard/"
-   ```
+La pasarela sigue escuchando en `127.0.0.1:9120` (`webapp.host` y `webapp.port`). `webapp.public_url` activa el inicio de sesión e indica a Hermes adónde volver después.
 
-2. Actívalo: en el panel, abre Plugins y pulsa Enable en talaria, o ejecuta `hermes plugins enable talaria`.
-3. Recarga la página del panel. Talaria aparece en la barra lateral después de Chat. No hace falta reiniciar el panel.
+La dirección no puede ser `localhost` ni `127.0.0.1`: con cualquiera de ellas Hermes deja desactivado el inicio de sesión desde el navegador, y Talaria no puede iniciar sesión. Para probarlo todo en un solo equipo, usa un nombre como `http://talaria.localhost:8080`, que los navegadores resuelven al propio equipo.
 
-Para actualizar, repite el paso 1. Reemplaza `dashboard/dist/` por completo: `dist/index.js` es un pequeño cargador que importa la app desde `dist/app/` y los textos de tu idioma desde `dist/app/locales/`, y los nombres de los fragmentos cambian con cada compilación, así que los antiguos que queden ahí se acumulan.
+### 3. Configura el proxy inverso
+
+**nginx**
+
+```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 443 ssl;
+    server_name hermes.example.com;
+    # ssl_certificate and ssl_certificate_key go here.
+    absolute_redirect off;
+
+    location = /talaria { return 301 /talaria/; }
+    location /talaria/ {
+        alias /srv/hermes-talaria-web/site/;
+        index index.html;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:9120;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 1h;
+        proxy_buffering off;
+    }
+}
+```
+
+**Caddy**
+
+```caddyfile
+hermes.example.com {
+    redir /talaria /talaria/
+    handle_path /talaria/* {
+        root * /srv/hermes-talaria-web/site
+        file_server
+    }
+    handle {
+        reverse_proxy 127.0.0.1:9120
+    }
+}
+```
+
+Cualquier otro proxy funciona igual: `/talaria/` es una carpeta de archivos estáticos, y todo lo demás va a la pasarela con las actualizaciones a WebSocket permitidas. Mantén el puerto de la pasarela cerrado a otros equipos; solo el proxy debe poder llegar a él.
+
+**Hermes en Docker.** A una pasarela que escucha en `127.0.0.1` dentro de su contenedor no se puede llegar desde otro contenedor. Ejecuta el proxy en la red del contenedor de Hermes (`--network container:<name>`, o `network_mode: "container:<name>"` en Compose) y publica el puerto del proxy en el contenedor de Hermes.
+
+### 4. Ábrelo
+
+Ve a `https://hermes.example.com/talaria/`. La primera visita te lleva a la página de inicio de sesión de Hermes y te trae de vuelta. La Webapp de Hermes sigue en `https://hermes.example.com/`; el selector de bots, abajo a la izquierda en Talaria, enlaza con ella.
+
+Para actualizar, ejecuta `git pull` en el clon y recarga la página.
 
 ### Dónde empiezan los chats nuevos
 
-Los chats nuevos, y la pestaña Archivos al abrirse, empiezan en la carpeta que indica `terminal.cwd` en el `config.yaml` del perfil. Ese archivo es `~/.hermes/config.yaml` para el perfil predeterminado y `~/.hermes/profiles/<name>/config.yaml` para los demás. Ponle una ruta completa que exista, como `cwd: /Users/you/hermes`, y reinicia el panel.
+Los chats nuevos, y la pestaña Archivos al abrirse, empiezan en la carpeta que indica `terminal.cwd` en el `config.yaml` del perfil. Ese archivo es `~/.hermes/config.yaml` para el perfil predeterminado y `~/.hermes/profiles/<name>/config.yaml` para los demás. Ponle una ruta completa que exista, como `cwd: /Users/you/hermes`, y reinicia la pasarela.
 
-La carpeta desde la que inicias `hermes dashboard` no influye, porque el panel lee el ajuste directamente. Con `cwd: .` o sin ajuste, el perfil predeterminado empieza en tu carpeta personal y los demás perfiles en su propia carpeta de perfil. Los chats que ya tienes conservan su carpeta.
+Con `cwd: .` o sin ajuste, el perfil predeterminado empieza en tu carpeta personal y los demás perfiles en su propia carpeta de perfil. Los chats que ya tienes conservan su carpeta.
 
 La pestaña Archivos vuelve a abrir la última carpeta que viste en este navegador. Si cambia la carpeta predeterminada, empieza desde la nueva.
 
 ## Qué hace en tu host
 
-- Se ejecuta en tu navegador, dentro de la página del panel. `__init__.py` no registra nada: el agente no recibe herramientas, hooks ni middleware, y nada se ejecuta en el proceso de Hermes.
-- Solo se comunica con el panel desde el que se carga, a través de las rutas REST y el socket de la pasarela del propio panel, con tu sesión. No carga nada de otros sitios y no envía telemetría.
-- Lee y escribe archivos en el host de Hermes solo cuando usas la pestaña Archivos o adjuntas un archivo, a través de las rutas de archivos del panel, que deciden a qué se puede acceder.
-- Guarda unos pocos ajustes en el almacenamiento local de este navegador (tema, el último chat y la última pestaña, el modo enfoque, la carpeta de la pestaña Archivos, las notificaciones). El inicio de sesión queda en manos del panel.
-- Nunca te pide tu contraseña de administrador. Cuando el agente la necesita para un comando, Talaria muestra el comando y te deja omitir la solicitud; si quieres ejecutarlo, lo haces tú mismo. Para que el agente use `sudo` por su cuenta, dale la contraseña a Hermes: añade `SUDO_PASSWORD` al `.env` de tu directorio de Hermes (`~/.hermes/.env`) y reinicia el panel. Así Hermes la usa sin preguntar, y nunca pasa por el navegador.
+- Se ejecuta en tu navegador. No es un complemento de Hermes: no se instala nada en Hermes, el agente no recibe herramientas, hooks ni middleware, y nada se ejecuta en el proceso de Hermes.
+- Solo se comunica con la dirección desde la que se carga, a través de las rutas REST y el socket de la propia pasarela, con tu sesión. No carga nada de otros sitios y no envía telemetría.
+- Lee y escribe archivos en el host de Hermes solo cuando usas la pestaña Archivos o adjuntas un archivo, a través de las rutas de archivos de la pasarela, que deciden a qué se puede acceder.
+- Guarda unos pocos ajustes en el almacenamiento local de este navegador (tema, el último chat y la última pestaña, el modo enfoque, la carpeta de la pestaña Archivos, las notificaciones). El inicio de sesión queda en manos de Hermes.
+- Nunca te pide tu contraseña de administrador. Cuando el agente la necesita para un comando, Talaria muestra el comando y te deja omitir la solicitud; si quieres ejecutarlo, lo haces tú mismo. Para que el agente use `sudo` por su cuenta, dale la contraseña a Hermes: añade `SUDO_PASSWORD` al `.env` de tu directorio de Hermes (`~/.hermes/.env`) y reinicia la pasarela. Así Hermes la usa sin preguntar, y nunca pasa por el navegador.
 - Las notificaciones del navegador están desactivadas hasta que las actives.
-
-`hermes plugins validate` se supera, y su análisis de seguridad considera seguro el complemento.
 
 ## Compilar desde el código fuente
 
-Necesitas Node.js 20 o posterior. El código fuente está en `web/`; la raíz del repositorio es el complemento tal como lo instala Hermes.
+Necesitas Node.js 20 o posterior. El código fuente está en `web/`; `site/`, en la raíz del repositorio, es lo que sirve el proxy inverso.
 
 ```sh
 cd web
 npm install
-npm run build      # writes ../dashboard/dist/
+npm run build      # writes ../site/
 npm test           # unit tests: bundles test/*.test.ts with esbuild and runs node --test
 npm run typecheck
 ```
 
-`dashboard/dist/` está en el repositorio, así que cada cambio incluye una compilación. La compilación también escribe `dashboard/dist/licenses.json`, las licencias de los paquetes incluidos que muestra Ajustes → Acerca de. `package.json` está en `web/` y no en la raíz, para que Hermes no ofrezca instalar paquetes de Node al instalar el complemento.
+`site/` está en el repositorio, así que cada cambio incluye una compilación. `app.js` lo contiene todo: React, todos los idiomas, la hoja de estilos, KaTeX con sus fuentes, highlight.js y las licencias de los paquetes incluidos que muestra Ajustes → Acerca de.
 
 ## Estado
 
@@ -155,4 +219,4 @@ Talaria se inspira en [hermes-conduit](https://github.com/kaishi00/hermes-condui
 
 ## Licencia
 
-[MIT](../LICENSE), igual que [hermes-conduit](https://github.com/kaishi00/hermes-conduit). Los paquetes de terceros incluidos conservan sus propias licencias, que se enumeran en Ajustes → Acerca de → Licencias de código abierto dentro de la pestaña.
+[MIT](../LICENSE), igual que [hermes-conduit](https://github.com/kaishi00/hermes-conduit). Los paquetes de terceros incluidos conservan sus propias licencias, que se enumeran en Ajustes → Acerca de → Licencias de código abierto.

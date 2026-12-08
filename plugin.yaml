@@ -1,7 +1,0 @@
-name: talaria
-version: 0.2.0
-# The oldest Hermes it was tested on.
-requires_hermes: ">=0.23.4"
-description: "Talaria: a chat tab for the Hermes dashboard, alongside the built-in chat. Adds no tools or hooks to the agent."
-author: 0t2
-kind: standalone

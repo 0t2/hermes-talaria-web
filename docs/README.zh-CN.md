@@ -4,10 +4,10 @@
 
 # Talaria 网页版
 
-**你的 Hermes Agent，就在控制台的一个标签页里**
+**你的 Hermes Agent，就在浏览器的一个标签页里**
 
-[Hermes Agent](https://github.com/NousResearch/hermes-agent) 自带控制台的插件，在内置聊天旁边加上一个 Talaria 标签页。<br>
-无需额外部署服务器：它直接运行在你已有的控制台里。
+[Hermes Agent](https://github.com/NousResearch/hermes-agent) 的网页应用，与你的 Hermes gateway 通过同一个地址提供。<br>
+只有两个静态文件，没有自己的服务器：它直接和你已经在运行的 gateway 通信。
 
 <a href="../README.md"><kbd>&nbsp;English&nbsp;</kbd></a>
 <a href="README.zh-TW.md"><kbd>&nbsp;繁體中文&nbsp;</kbd></a>
@@ -31,14 +31,14 @@
 **一句话概括**
 
 - 把 [Talaria](https://github.com/0t2/hermes-talaria-android) Android 应用的对话、机器人、群聊、文件、定时任务和看板搬进浏览器。
-- 它是控制台的插件：沿用控制台的登录，只和你自己的 Hermes 通信。
-- 不会给 agent 添加任何工具或 hook。
+- 它是放在 Hermes gateway 旁边的静态页面：沿用 Hermes 自己的登录，只和你自己的 Hermes 通信。
+- 它不是 Hermes 插件。不会往 Hermes 里安装任何东西，agent 也不会多出任何工具或 hook。
 
 > [!NOTE]
 > Talaria 是非官方客户端，并非由 Nous Research 开发、认可或提供支持。
 
 <p align="center">
-  <img src="images/screenshots/chat.png" width="100%" alt="The Talaria tab in the Hermes dashboard, with a reply that has a table">
+  <img src="images/screenshots/chat.png" width="100%" alt="A Talaria chat with a reply that has a table">
 </p>
 <p align="center">
   <img src="images/screenshots/group.png" width="49%" alt="A group chat with three bots">
@@ -73,77 +73,141 @@
 - 定时任务：创建、编辑、暂停和运行。它们的报告会汇集到收件箱，可以像邮件一样阅读。
 - Kanban 看板：任务、负责人、留言，以及正在处理任务的工作者。
 - 每个配置文件的技能、技能市集、工具、MCP 服务器、模型提供商和模型，也可以新建机器人。
-- Gateway 状态、最近几天的用量，以及控制台的插件。
+- Gateway 状态、最近几天的用量，以及 Hermes 中安装的插件。
 
 ### 浏览器
 
 - 浅色和深色主题均符合 WCAG AA 对比度标准，也可以跟随系统。
-- 标签页在后台时，回复完成、有事需要你回答或定时任务送达结果，会弹出浏览器通知。由 Hermes gateway 提供的控制台上，“定时任务”标签和浏览器标签页的标题还会显示未读结果的数量；用 `hermes dashboard` 启动的控制台没有这个数量。
+- 标签页在后台时，回复完成、有事需要你回答或定时任务送达结果，会弹出浏览器通知。“定时任务”标签和浏览器标签页的标题会显示未读结果的数量。
 - 键盘快捷键：⌘K（Ctrl+K）搜索对话，⇧⌘O（Ctrl+Shift+O）新建对话。
 - 手机和宽屏都有相应的布局。
 - 支持十种语言，与 Android 应用相同：English、繁體中文、简体中文、日本語、한국어、Español、Português、Français、Deutsch 和 Italiano。默认跟随浏览器的语言，也可以在设置中自行选择。
 
 ## 安装
 
-你需要 Hermes 0.23.4 或更高版本，以及一个可以登录的控制台（`hermes dashboard`）。
+Talaria 只有两个文件：`site/index.html` 和 `site/app.js`。反向代理在 `/talaria/` 下提供它们，其余请求（包括 WebSocket）全部转发给 Hermes gateway。这样浏览器看到的 Talaria 和 Hermes 在同一个地址，Hermes 的登录就同时覆盖两者。
+
+你需要：
+
+- Hermes 0.23.6 或更高版本，并让 gateway 提供 Webapp：`hermes config set webapp.enabled true`。
+- 为 Hermes 配置好登录提供方。Talaria 没有自己的登录，会把你带到 Hermes 的登录页面。参见 Hermes 文档中的 [Authentication](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard#authentication-gated-mode)。
+- 一个由你在 Hermes 主机上或它旁边运行的反向代理，例如 nginx 或 Caddy。
+
+> [!IMPORTANT]
+> Talaria 不再通过 `hermes plugins install` 安装，也不再运行在用 `hermes dashboard` 启动的控制台里。如果你安装过旧版本，请用 `hermes plugins remove talaria` 移除。
+
+### 1. 获取文件
 
 ```sh
-hermes plugins install 0t2/hermes-talaria-web --enable
+git clone https://github.com/0t2/hermes-talaria-web.git
 ```
 
-然后刷新控制台页面，侧边栏的 Chat 后面就会出现 Talaria，无需重启控制台。Hermes 会提示这个插件不在它的目录中，扫描后再安装。Hermes 会把它保存为 Git checkout，因此 `hermes plugins check-updates` 和控制台的 Plugins 页面都能知道是否有新版本。更新时运行 `hermes plugins update talaria`，然后刷新页面。
+下面的示例假设克隆位于 `/srv/hermes-talaria-web`。`site/` 已经提交到仓库中，无需构建。
 
-### 通过复制安装
+### 2. 告诉 Hermes 它的公开地址
 
-如果 Hermes 主机无法访问 GitHub，可以改为复制构建好的文件：
+设置浏览器要打开的地址，然后重启 gateway：
 
-1. 把插件复制到 Hermes 主目录的 `plugins/talaria/` 文件夹，保持 `dashboard/` 文件夹的结构不变。Hermes 主目录是 `~/.hermes`，设置了 `$HERMES_HOME` 时以它为准（Docker 镜像中是 `/opt/data`）。在本仓库的克隆中运行：
+```sh
+hermes config set webapp.public_url https://hermes.example.com
+hermes gateway restart
+```
 
-   ```sh
-   dest="${HERMES_HOME:-$HOME/.hermes}/plugins/talaria"
-   mkdir -p "$dest/dashboard"
-   cp plugin.yaml __init__.py "$dest/"
-   cp dashboard/manifest.json "$dest/dashboard/"
-   rm -rf "$dest/dashboard/dist" && cp -R dashboard/dist "$dest/dashboard/"
-   ```
+gateway 仍然监听 `127.0.0.1:9120`（`webapp.host` 和 `webapp.port`）。`webapp.public_url` 会开启登录，并告诉 Hermes 登录后返回哪里。
 
-2. 启用：在控制台中打开 Plugins，在 talaria 上点 Enable，或运行 `hermes plugins enable talaria`。
-3. 刷新控制台页面，侧边栏的 Chat 后面就会出现 Talaria。无需重启控制台。
+这个地址不能是 `localhost` 或 `127.0.0.1`：用了这两个，Hermes 就不会开启浏览器登录，Talaria 也就无法登录。如果想在同一台电脑上试用全部功能，请改用 `http://talaria.localhost:8080` 这类名称，浏览器会把它解析到本机。
 
-更新时重新执行第 1 步即可。它会整体替换 `dashboard/dist/`：`dist/index.js` 是一个小型加载器，会从 `dist/app/` 导入应用，再从 `dist/app/locales/` 导入你的语言；代码块（chunk）的文件名每次构建都会变化，留着旧文件只会越积越多。
+### 3. 配置反向代理
+
+**nginx**
+
+```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 443 ssl;
+    server_name hermes.example.com;
+    # ssl_certificate and ssl_certificate_key go here.
+    absolute_redirect off;
+
+    location = /talaria { return 301 /talaria/; }
+    location /talaria/ {
+        alias /srv/hermes-talaria-web/site/;
+        index index.html;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:9120;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 1h;
+        proxy_buffering off;
+    }
+}
+```
+
+**Caddy**
+
+```caddyfile
+hermes.example.com {
+    redir /talaria /talaria/
+    handle_path /talaria/* {
+        root * /srv/hermes-talaria-web/site
+        file_server
+    }
+    handle {
+        reverse_proxy 127.0.0.1:9120
+    }
+}
+```
+
+其他代理的做法也一样：`/talaria/` 是一个静态文件文件夹，其余请求全部转发给 gateway，并允许 WebSocket 升级。gateway 的端口不要对其他机器开放，只让代理能访问它。
+
+**Hermes 在 Docker 里。** gateway 如果在容器内监听 `127.0.0.1`，其他容器就访问不到它。请让代理运行在 Hermes 容器的网络里（`--network container:<name>`，Compose 中则是 `network_mode: "container:<name>"`），并在 Hermes 容器上发布代理的端口。
+
+### 4. 打开
+
+访问 `https://hermes.example.com/talaria/`。第一次访问会把你带到 Hermes 的登录页面，登录后再带你回来。Hermes Webapp 仍在 `https://hermes.example.com/`；Talaria 左下角的机器人切换器里有通往它的链接。
+
+更新时，在克隆中运行 `git pull`，然后刷新页面。
 
 ### 新对话从哪里开始
 
-新对话，以及“文件”标签页打开时，都从配置文件的 `config.yaml` 中 `terminal.cwd` 指定的文件夹开始。默认配置文件对应 `~/.hermes/config.yaml`，其他配置文件对应 `~/.hermes/profiles/<name>/config.yaml`。把它设为一个存在的完整路径，例如 `cwd: /Users/you/hermes`，然后重启控制台。
+新对话，以及“文件”标签页打开时，都从配置文件的 `config.yaml` 中 `terminal.cwd` 指定的文件夹开始。默认配置文件对应 `~/.hermes/config.yaml`，其他配置文件对应 `~/.hermes/profiles/<name>/config.yaml`。把它设为一个存在的完整路径，例如 `cwd: /Users/you/hermes`，然后重启 gateway。
 
-在哪个文件夹中运行 `hermes dashboard` 并不影响这一点，因为控制台会直接读取这项设置。设为 `cwd: .` 或未设置时，默认配置文件从你的主文件夹开始，其他配置文件从各自的配置文件夹开始。已有的对话保留原来的文件夹。
+设为 `cwd: .` 或未设置时，默认配置文件从你的主文件夹开始，其他配置文件从各自的配置文件夹开始。已有的对话保留原来的文件夹。
 
 “文件”标签页会重新打开你在这个浏览器中上次查看的文件夹。默认文件夹改变后，会改从新的默认文件夹开始。
 
 ## 它在你的主机上做什么
 
-- 它运行在你的浏览器里、控制台页面之中。`__init__.py` 不注册任何东西：agent 不会多出任何工具、hook 或 middleware，Hermes 进程里也不会运行任何东西。
-- 它只和加载它的控制台通信，通过控制台自己的 REST 路由和 gateway 套接字，以你的身份登录。它不会从其他网站加载任何内容，也不发送任何遥测数据。
-- 只有在你使用“文件”标签页或附加文件时，它才会通过控制台的文件路由读写 Hermes 主机上的文件，能访问到哪里由这些路由决定。
-- 它会在这个浏览器的 local storage 中保存几项设置（主题、上次的对话和标签页、专注模式、“文件”标签页的文件夹、通知）。登录状态仍由控制台管理。
-- 它从不索要你的管理员密码。agent 运行某条命令需要密码时，Talaria 会列出那条命令，让你跳过这个请求；如果需要，请自己运行这条命令。想让 agent 自行使用 `sudo`，请把密码交给 Hermes：在 Hermes 主目录的 `.env`（`~/.hermes/.env`）中添加 `SUDO_PASSWORD`，然后重启控制台。之后 Hermes 会直接使用它而不再询问，密码也不会经过浏览器。
+- 它运行在你的浏览器里。它不是 Hermes 插件：不会往 Hermes 里安装任何东西，agent 不会多出任何工具、hook 或 middleware，Hermes 进程里也不会运行任何东西。
+- 它只和加载它的那个地址通信，通过 gateway 自己的 REST 路由和套接字，以你的身份登录。它不会从其他网站加载任何内容，也不发送任何遥测数据。
+- 只有在你使用“文件”标签页或附加文件时，它才会通过 gateway 的文件路由读写 Hermes 主机上的文件，能访问到哪里由这些路由决定。
+- 它会在这个浏览器的 local storage 中保存几项设置（主题、上次的对话和标签页、专注模式、“文件”标签页的文件夹、通知）。登录状态仍由 Hermes 管理。
+- 它从不索要你的管理员密码。agent 运行某条命令需要密码时，Talaria 会列出那条命令，让你跳过这个请求；如果需要，请自己运行这条命令。想让 agent 自行使用 `sudo`，请把密码交给 Hermes：在 Hermes 主目录的 `.env`（`~/.hermes/.env`）中添加 `SUDO_PASSWORD`，然后重启 gateway。之后 Hermes 会直接使用它而不再询问，密码也不会经过浏览器。
 - 浏览器通知默认关闭，需要你自己开启。
-
-`hermes plugins validate` 可以通过，其安全扫描也判定这个插件是安全的。
 
 ## 从源码构建
 
-需要 Node.js 20 或更高版本。源码在 `web/` 中；仓库根目录就是 Hermes 安装的插件本身。
+需要 Node.js 20 或更高版本。源码在 `web/` 中；仓库根目录的 `site/` 就是反向代理提供的内容。
 
 ```sh
 cd web
 npm install
-npm run build      # writes ../dashboard/dist/
+npm run build      # writes ../site/
 npm test           # unit tests: bundles test/*.test.ts with esbuild and runs node --test
 npm run typecheck
 ```
 
-`dashboard/dist/` 会一起提交，因此每次修改都包含一次构建。构建时还会生成 `dashboard/dist/licenses.json`，即“设置 → 关于”中显示的内置软件包许可证。`package.json` 放在 `web/` 而不是根目录，这样 Hermes 安装插件时就不会提示安装 Node 软件包。
+`site/` 会一起提交，因此每次修改都包含一次构建。`app.js` 包含全部内容：React、所有语言、样式表、KaTeX 及其字体、highlight.js，以及“设置 → 关于”中显示的内置软件包许可证。
 
 ## 项目状态
 
@@ -155,4 +219,4 @@ Talaria 参考 kaishi00 开发的 iOS 客户端 [hermes-conduit](https://github.
 
 ## 许可证
 
-采用 [MIT](../LICENSE) 许可证，与 [hermes-conduit](https://github.com/kaishi00/hermes-conduit) 相同。内置的第三方软件包沿用各自的许可证，列于标签页中的“设置 → 关于 → 开源许可”。
+采用 [MIT](../LICENSE) 许可证，与 [hermes-conduit](https://github.com/kaishi00/hermes-conduit) 相同。内置的第三方软件包沿用各自的许可证，列于“设置 → 关于 → 开源许可”。

@@ -12,7 +12,7 @@ import { t } from "./strings";
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true, typographer: false });
 const escape = md.utils.escapeHtml;
 
-// Links leave the dashboard in a new tab and do not hand it a reference back.
+// Links open in a new tab and do not hand it a reference back.
 const defaultLinkOpen =
   md.renderer.rules.link_open ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));
 md.renderer.rules.link_open = (tokens, idx, options, env, self) => {

@@ -61,7 +61,7 @@ export function decodeTarget(value: string | null | undefined): FocusTarget | nu
   return null;
 }
 
-/** The last conversation chosen in focus mode, on this dashboard profile. */
+/** The last conversation chosen in focus mode, on this profile. */
 export function readFocusTarget(): FocusTarget | null {
   try {
     return decodeTarget(localStorage.getItem(targetKey()));

@@ -330,7 +330,7 @@ function fillDays(rows: m.UsageDay[], days: number): m.UsageDay[] {
   return missing.length ? rows : out;
 }
 
-/** The plugin calls take no profile: they act on the dashboard's own, which can differ from the bot picked in Talaria. */
+/** The plugin calls take no profile: they act on the gateway's own, which can differ from the bot picked in Talaria. */
 function pluginsHint(roster: Roster): string {
   const dashboard = dashboardProfile();
   const picked = selectedProfile();

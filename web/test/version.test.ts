@@ -12,8 +12,8 @@ test("the version is the same everywhere it is written", () => {
   const lock = JSON.parse(read("package-lock.json"));
   assert.equal(lock.version, version, "package-lock.json");
   assert.equal(lock.packages[""].version, version, "package-lock.json, the root package");
-  assert.equal(JSON.parse(read("../dashboard/manifest.json")).version, version, "dashboard/manifest.json");
-  assert.equal(/^version:\s*["']?([^"'\s]+)/m.exec(read("../plugin.yaml"))?.[1], version, "plugin.yaml");
+  // The built page names the version, so a browser fetches the new app.js after an update.
+  assert.ok(read("../site/index.html").includes(`app.js?v=${version}"`), "site/index.html: build after changing the version");
 });
 
 test("the changelog has a section for the version", () => {

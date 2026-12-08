@@ -30,7 +30,7 @@ const en = {
   unread: "Unread",
   replying: "Replying",
   needsYou: "Waiting for you",
-  dashboard: "Hermes dashboard",
+  dashboard: "Hermes Webapp",
   switchBot: "Switch bot",
   now: "now",
 
@@ -390,7 +390,7 @@ const en = {
   scanning: "Scanning…",
   scanBlocked: "The server's policy does not allow installing this skill from here.",
   findings: "{n} findings",
-  toolsHint: "Toolsets this bot can use. Keys for a toolset are set up in the Hermes dashboard.",
+  toolsHint: "Toolsets this bot can use. Keys for a toolset are set up in Hermes.",
   needsSetup: "Needs setup",
   unavailable: "Unavailable",
   settingUp: "Setting up…",
@@ -585,8 +585,8 @@ const en = {
 
   // Plugins, notifications, schedule model
   plugins: "Plugins",
-  pluginsHint: "Plugins of the profile the dashboard runs as. Enabling one runs its code inside the server.",
-  pluginsHintOther: "These are the plugins of {dashboard}, the profile the dashboard runs as, not of {bot}, picked at the bottom left. Enabling one runs its code inside the server.",
+  pluginsHint: "Plugins of the profile the gateway runs as. Enabling one runs its code inside the server.",
+  pluginsHintOther: "These are the plugins of {dashboard}, the profile the gateway runs as, not of {bot}, picked at the bottom left. Enabling one runs its code inside the server.",
   enablePluginConfirm: "Enable {name}? Its code starts running inside the Hermes server right away.",
   pluginEnabled: "Enabled",
   pluginDisabled: "Disabled",

@@ -30,7 +30,7 @@ const strings: Strings = {
   unread: "未讀",
   replying: "回覆中",
   needsYou: "等你回應",
-  dashboard: "Hermes 控制台",
+  dashboard: "Hermes Webapp",
   switchBot: "切換 Bot",
   now: "剛剛",
 
@@ -382,7 +382,7 @@ const strings: Strings = {
   scanning: "掃描中…",
   scanBlocked: "伺服器的政策不允許從這裡安裝這個技能。",
   findings: "{n} 項發現",
-  toolsHint: "這個 Bot 能用的工具組。工具組需要的金鑰請在 Hermes 控制台設定。",
+  toolsHint: "這個 Bot 能用的工具組。工具組需要的金鑰請在 Hermes 設定。",
   needsSetup: "需要設定",
   unavailable: "無法使用",
   settingUp: "設定中…",
@@ -577,8 +577,8 @@ const strings: Strings = {
 
   // Plugins, notifications, schedule model
   plugins: "外掛",
-  pluginsHint: "儀表板本身所用 profile 的外掛。啟用後，外掛的程式會在伺服器裡執行。",
-  pluginsHintOther: "這是 {dashboard}（控制台所在 profile）的外掛，不受左下角目前的 {bot} 影響。啟用後，外掛的程式會在伺服器裡執行。",
+  pluginsHint: "gateway 本身所用 profile 的外掛。啟用後，外掛的程式會在伺服器裡執行。",
+  pluginsHintOther: "這是 {dashboard}（gateway 所在 profile）的外掛，不受左下角目前的 {bot} 影響。啟用後，外掛的程式會在伺服器裡執行。",
   enablePluginConfirm: "要啟用 {name} 嗎？它的程式會立刻在 Hermes 伺服器裡開始執行。",
   pluginEnabled: "已啟用",
   pluginDisabled: "已停用",

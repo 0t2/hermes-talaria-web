@@ -15,7 +15,7 @@ import { t } from "./strings";
 import { branchSeeds, buildTranscript, type Attachment, type Item, type UserItem } from "./transcript";
 import { httpStatus, message, uuid } from "./util";
 
-// One socket for the whole tab, kept while the user moves between dashboard pages.
+// One socket for the whole tab, kept for as long as the page is open.
 export const gateway = new Gateway();
 
 export interface Usage {
@@ -67,6 +67,55 @@ let localCounter = 0;
 const localKey = (prefix: string) => `${prefix}x${localCounter++}`;
 
 const isString = (value: unknown): value is string => typeof value === "string";
+const isNumber = (value: unknown): value is number => typeof value === "number";
+
+/**
+ * A call about a chat. The gateway keeps every profile's chats behind one socket, so each call names
+ * the profile the chat belongs to, the one its create or resume named.
+ */
+function chatCall<T = any>(method: string, params: Record<string, unknown>, timeoutMs?: number): Promise<T> {
+  return gateway.call<T>(method, { profile: chatProfile(), ...params }, timeoutMs);
+}
+
+/**
+ * A change to a stored chat (its model, a compression). The gateway takes it only for the state the
+ * caller last saw: both fences are read from one snapshot, and a conflict goes back to the caller.
+ */
+async function mutateSession(id: string, operation: string, payload: Record<string, unknown>, timeoutMs = 60_000) {
+  const snapshot = await chatCall("session.resume", { session_id: id, omit_messages: true }, 60_000);
+  if (!isNumber(snapshot?.revision) || !isNumber(snapshot?.execution_generation)) throw new Error("The gateway did not describe this chat");
+  return chatCall(
+    "session.mutate",
+    {
+      session_id: id,
+      expected_revision: snapshot.revision,
+      expected_generation: snapshot.execution_generation,
+      request_id: uuid(),
+      operation,
+      payload,
+    },
+    timeoutMs,
+  );
+}
+
+/**
+ * An approval or a question the gateway is waiting on, as the card for it reads one. It is answered
+ * by its `prompt_id` for the turn (`generation`) that asked: never for another turn.
+ */
+export function promptRequest(payload: Record<string, any>, eventGeneration?: number): ServerRequest | null {
+  const id = payload.prompt_id;
+  const generation = isNumber(payload.execution_generation) ? payload.execution_generation : eventGeneration;
+  if (!isString(id) || !id || !isNumber(generation)) return null;
+  const choices = Array.isArray(payload.choices) ? payload.choices.filter(isString) : [];
+  if (payload.kind === "approval") {
+    return { id, method: "approval", params: { prompt_id: id, generation, command: payload.command, description: payload.description, choices } };
+  }
+  if (payload.kind === "clarify") {
+    const question = { qid: id, question: isString(payload.question) ? payload.question : "", choices: choices.length ? choices : null, multi_select: payload.multi_select === true };
+    return { id, method: "clarify", params: { prompt_id: id, generation, questions: [question] } };
+  }
+  return null;
+}
 
 /** Waits before each look for a timed-out prompt in stored history: at once, then at ~5 s and ~15 s. */
 const RECHECK_AFTER_TIMEOUT_MS = [0, 5_000, 10_000];
@@ -93,6 +142,8 @@ export function useChat(onListChanged: () => void) {
   const [stopping, setStopping] = useState(false);
   const [compressing, setCompressing] = useState(false);
   const [requests, setRequests] = useState<ServerRequest[]>([]);
+  /** The open chat's turn counter: calls that act on the running turn name it, so they never reach another. */
+  const generation = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [unsent, setUnsentItem] = useState<Unsent | null>(null);
@@ -275,9 +326,14 @@ export function useChat(onListChanged: () => void) {
     if (isString(value.stored_session_id)) storedId.current = value.stored_session_id;
   }, []);
 
-  const takeOpenRequests = useCallback((list: unknown) => {
+  /** The cards still waiting when a chat is attached: requests on this socket, and the gateway's own prompts. */
+  const takeOpenRequests = useCallback((list: unknown, prompts?: unknown) => {
     const open = Array.isArray(list) ? (list as ServerRequest[]) : [];
-    setRequests(open.filter((r) => isShownRequest(r.method)).map((r) => ({ id: r.id, method: r.method, params: r.params ?? {} })));
+    const asked = (Array.isArray(prompts) ? prompts : []).map((row) => promptRequest(row ?? {})).filter((r): r is ServerRequest => !!r);
+    setRequests([
+      ...open.filter((r) => isShownRequest(r.method)).map((r) => ({ id: r.id, method: r.method, params: r.params ?? {} })),
+      ...asked,
+    ]);
   }, []);
 
   /**
@@ -287,14 +343,12 @@ export function useChat(onListChanged: () => void) {
   const attach = useCallback(
     async (id: string, token: number) => {
       infoSeen.current = false;
-      const result = await gateway.call(
-        "session.resume",
-        { session_id: id, omit_messages: true, cols: 96, profile: chatProfile() },
-        60_000,
-      );
+      const result = await chatCall("session.resume", { session_id: id, omit_messages: true }, 60_000);
       if (token !== openToken.current) return;
       runtimeId.current = result.session_id;
-      if (isString(result.session_key)) storedId.current = result.session_key;
+      generation.current = isNumber(result.execution_generation) ? result.execution_generation : 0;
+      if (isString(result.stored_session_id) && result.stored_session_id) storedId.current = result.stored_session_id;
+      else if (isString(result.session_key)) storedId.current = result.session_key;
       applyInfo(result.info);
       if (result.info && result.info.lazy !== true) markInfoSeen();
       if (result.running) {
@@ -318,10 +372,9 @@ export function useChat(onListChanged: () => void) {
         setCutKey(null);
         updateLive(() => setTodos(emptyLive(), result.todo_state ?? null));
       }
-      takeOpenRequests(result.open_requests);
+      takeOpenRequests(result.open_requests, result.prompts);
       // Background agents still working come back as cards.
-      gateway
-        .call("subagent.list", { session_id: result.session_id }, 30_000)
+      chatCall("subagent.list", { session_id: result.session_id }, 30_000)
         .then((reply) => {
           if (token !== openToken.current) return;
           for (const agent of reply?.subagents ?? []) {
@@ -607,23 +660,15 @@ export function useChat(onListChanged: () => void) {
     // The default project is the picked bot's: a chat with another bot (Bot Chat, a new topic) starts in its own folder.
     const folder = startRef.current ?? (chatProfile() === selectedProfile() ? defaultRef.current : null);
     const params = {
-      cols: 96,
-      idempotency_key: uuid(),
-      profile: chatProfile(),
-      source: "desktop",
+      // A repeat of this call must not make a second chat.
+      request_id: uuid(),
+      source: "gui",
       ...(folder ? { cwd: folder.cwd, cwd_explicit: true } : {}),
     };
-    let result;
-    try {
-      result = await gateway.call("session.create", params, 60_000);
-    } catch (e) {
-      // An older server refuses the `source` key.
-      if (!(e instanceof RpcError && e.code === 4000)) throw e;
-      const { source: _drop, ...rest } = params;
-      result = await gateway.call("session.create", rest, 60_000);
-    }
+    const result = await chatCall("session.create", params, 60_000);
     if (token !== openToken.current) throw new ConnectionLost("Chat changed");
     runtimeId.current = result.session_id;
+    generation.current = isNumber(result.execution_generation) ? result.execution_generation : 0;
     storedId.current = result.stored_session_id;
     applyInfo(result.info);
     // A thinking level or speed picked before the chat existed: set before its first message.
@@ -632,7 +677,7 @@ export function useChat(onListChanged: () => void) {
     const info = (result.info ?? {}) as Record<string, unknown>;
     const apply = async (key: string, value: string) => {
       try {
-        const reply = await gateway.call("config.set", { session_id: result.session_id, key, value }, 30_000);
+        const reply = await chatCall("config.set", { session_id: result.session_id, key, value }, 30_000);
         if (token !== openToken.current) return;
         setInfo((prev) => ({ ...prev, ...(key === "reasoning" ? { reasoning_effort: isString(reply?.value) ? reply.value : value } : { service_tier: isString(reply?.value) ? reply.value : value }) }));
       } catch {
@@ -675,19 +720,19 @@ export function useChat(onListChanged: () => void) {
       withSession(async (sid) => {
         // A retry after the server forgot the session starts over.
         progress.submitted = false;
-        const staged: string[] = [];
+        const staged: { path: string; mime: string }[] = [];
         const refs: string[] = [];
         try {
           for (const file of attachments) {
             if (file.kind === "image") {
-              const reply = await gateway.call(
+              const reply = await chatCall(
                 "image.attach_bytes",
                 { session_id: sid, content_base64: base64Of(file.dataUrl), filename: file.name },
                 120_000,
               );
-              if (isString(reply?.path)) staged.push(reply.path);
+              if (isString(reply?.path)) staged.push({ path: reply.path, mime: /^data:([^;,]+)/.exec(file.dataUrl)?.[1] ?? "image/png" });
             } else {
-              const reply = await gateway.call(
+              const reply = await chatCall(
                 "file.attach",
                 { session_id: sid, name: file.name, data_url: file.dataUrl },
                 120_000,
@@ -697,15 +742,19 @@ export function useChat(onListChanged: () => void) {
           }
           const prompt = [text, ...refs].filter(Boolean).join("\n");
           progress.submitted = true;
-          return await gateway.call("prompt.submit", {
+          // The gateway takes a submission once: a repeat of this call cannot send the message twice.
+          const reply = await chatCall("prompt.submit", {
             session_id: sid,
             text: prompt,
             queued: queued || undefined,
-            profile: chatProfile(),
+            submission_id: uuid(),
+            // Pictures ride the prompt that names them, not whichever prompt comes next.
+            attachments: staged.length ? staged : undefined,
           });
+          if (isNumber(reply?.execution_generation)) generation.current = Math.max(generation.current, reply.execution_generation);
+          return reply;
         } catch (e) {
-          // Staged pictures would otherwise ride the next prompt.
-          for (const path of staged) gateway.call("image.detach", { session_id: sid, path }).catch(() => {});
+          for (const { path } of staged) chatCall("image.detach", { session_id: sid, path }).catch(() => {});
           throw e;
         }
       }),
@@ -840,7 +889,7 @@ export function useChat(onListChanged: () => void) {
     setStopping(true);
     // Nothing waiting is sent by itself after a Stop.
     setWaitingHeld(true);
-    gateway.call("session.interrupt", { session_id: runtimeId.current }).catch(() => setStopping(false));
+    chatCall("session.interrupt", { session_id: runtimeId.current, execution_generation: generation.current }).catch(() => setStopping(false));
   }, []);
 
   const steer = useCallback(
@@ -850,7 +899,7 @@ export function useChat(onListChanged: () => void) {
       const token = openToken.current;
       const key = showUser(text, [], "steered");
       try {
-        const reply = await withSession((sid) => gateway.call("session.steer", { session_id: sid, text }));
+        const reply = await withSession((sid) => chatCall("session.steer", { session_id: sid, text, execution_generation: generation.current }));
         if (token !== openToken.current) return;
         if (reply?.status !== "queued") {
           // Refused (idle, or the agent cannot steer): hold it for the next turn instead.
@@ -880,9 +929,8 @@ export function useChat(onListChanged: () => void) {
       setCompressing(true);
       setError(null);
       try {
-        const reply = await withSession((sid) =>
-          gateway.call("session.compress", { session_id: sid, focus_topic: focus.trim() || undefined }, 660_000),
-        );
+        // A model writes the summary: it can take minutes.
+        const reply = await withSession((sid) => mutateSession(storedId.current ?? sid, "compress", focus.trim() ? { focus: focus.trim() } : {}, 660_000));
         // The summary is for the chat it was asked in, not whichever is open now.
         if (token !== openToken.current) return;
         applyInfo(reply?.info);
@@ -934,14 +982,14 @@ export function useChat(onListChanged: () => void) {
       try {
         result = await withSession(async (sid) => {
           const dispatch = () =>
-            gateway.call(
+            chatCall(
               "command.dispatch",
               { session_id: sid, name: command.name.replace(/^\//, ""), arg: command.arg },
               60_000,
             );
           if (command.skill) return dispatch();
           try {
-            return await gateway.call("slash.exec", { session_id: sid, command: command.line }, 60_000);
+            return await chatCall("slash.exec", { session_id: sid, command: command.line }, 60_000);
           } catch (e) {
             // Not a slash command the worker knows: the dispatcher may still (once, never a loop).
             if (e instanceof RpcError && e.code === 4018) return dispatch();
@@ -1028,6 +1076,15 @@ export function useChat(onListChanged: () => void) {
   const answerApproval = useCallback(
     (request: ServerRequest, choice: string) => {
       removeRequest(request.id);
+      if (isString(request.params.prompt_id)) {
+        chatCall("approval.respond", {
+          session_id: runtimeId.current,
+          prompt_id: request.params.prompt_id,
+          execution_generation: request.params.generation,
+          choice,
+        }).catch((e) => setError(message(e)));
+        return;
+      }
       const queueId = request.params.request_id;
       if (isString(queueId) && queueId && runtimeId.current) {
         gateway
@@ -1043,6 +1100,16 @@ export function useChat(onListChanged: () => void) {
   const answerClarify = useCallback(
     (request: ServerRequest, answers: Record<string, string | null> | null) => {
       removeRequest(request.id);
+      if (isString(request.params.prompt_id)) {
+        // One question per prompt; no answer (or a cancel) is the empty answer, which lets the agent go on.
+        chatCall("clarify.respond", {
+          session_id: runtimeId.current,
+          prompt_id: request.params.prompt_id,
+          execution_generation: request.params.generation,
+          answer: answers?.[request.params.prompt_id] ?? "",
+        }).catch((e) => setError(message(e)));
+        return;
+      }
       if (answers) gateway.respond(request.id, { answers, outcome: "submitted" });
       else gateway.respond(request.id, { outcome: "cancelled" });
     },
@@ -1130,8 +1197,21 @@ export function useChat(onListChanged: () => void) {
         return;
       }
       if (!event.session_id || event.session_id !== runtimeId.current) return;
+      if (isNumber(event.execution_generation)) generation.current = Math.max(generation.current, event.execution_generation);
 
       switch (event.type) {
+        case "approval.request":
+        case "clarify.request": {
+          const request = promptRequest(p, event.execution_generation);
+          if (!request) return;
+          notify(t.notifyNeedsApproval, titleRef.current || "", `talaria-ask-${request.id}`);
+          setRequests((list) => (list.some((r) => r.id === request.id) ? list : [...list, request]));
+          return;
+        }
+        case "approval.settled":
+        case "clarify.settled":
+          if (isString(p.prompt_id)) removeRequest(p.prompt_id);
+          return;
         case "message.start":
           staleInfo.current = 0;
           markRunning(true);
@@ -1154,7 +1234,9 @@ export function useChat(onListChanged: () => void) {
           applyInfo(p);
           if (p.lazy !== true) markInfoSeen();
           if (p.running === true && !runningRef.current) markRunning(true);
-          if (p.running === false) {
+          // A prompt the gateway has admitted but not started reads `running: false` with the
+          // prompt in `pending`: the chat is not idle, and settling here would drop the sent message.
+          if (p.running === false && !(Array.isArray(p.pending) && p.pending.length > 0)) {
             if (staleInfo.current > 0) staleInfo.current--;
             else if (runningRef.current) {
               markRunning(false);
@@ -1204,7 +1286,7 @@ export function useChat(onListChanged: () => void) {
     (key: string, value: string, extra: Record<string, unknown> = {}) =>
       withSession(async (sid) => {
         await waitForInfo();
-        return gateway.call("config.set", { session_id: sid, key, value, ...extra }, 60_000);
+        return chatCall("config.set", { session_id: sid, key, value, ...extra }, 60_000);
       }),
     [waitForInfo, withSession],
   );
@@ -1214,12 +1296,18 @@ export function useChat(onListChanged: () => void) {
       setError(null);
       const token = openToken.current;
       try {
-        const value = `${model} --provider ${provider} --session`;
-        let reply = await configSet("model", value);
+        // The chat must exist (and its agent be built) before its model can change.
+        const change = (confirm?: string) =>
+          withSession(async (sid) => {
+            await waitForInfo();
+            return mutateSession(sid, "model", { provider, model, ...(confirm ? { confirm } : {}) });
+          });
+        let reply = await change();
         if (token !== openToken.current) return;
         if (reply?.confirm_required) {
           if (!window.confirm(String(reply.confirm_message ?? t.confirmModel))) return;
-          reply = await configSet("model", value, { confirm_expensive_model: true });
+          // The gateway names the consent it wants back.
+          reply = await change(isString(reply.confirm) ? reply.confirm : undefined);
           if (token !== openToken.current) return;
         }
         setInfo((prev) => ({ ...prev, model, provider }));
@@ -1229,7 +1317,7 @@ export function useChat(onListChanged: () => void) {
         if (token === openToken.current) setError(message(e));
       }
     },
-    [configSet],
+    [waitForInfo, withSession],
   );
 
   const setReasoning = useCallback(
@@ -1243,7 +1331,15 @@ export function useChat(onListChanged: () => void) {
       }
       const token = openToken.current;
       try {
-        const reply = await configSet("reasoning", level);
+        let reply: any;
+        try {
+          reply = await configSet("reasoning", level);
+        } catch (e) {
+          // Some gateways refuse the setting verb for this key and take it as a change to the chat.
+          const reason = e instanceof RpcError ? ((e.data as { reason?: string } | undefined)?.reason ?? e.message) : "";
+          if (reason !== "invalid_params" || !runtimeId.current) throw e;
+          await mutateSession(runtimeId.current, "reasoning", { effort: level });
+        }
         if (token !== openToken.current) return;
         setInfo((prev) => ({ ...prev, reasoning_effort: isString(reply?.value) ? reply.value : level }));
       } catch (e) {
@@ -1296,7 +1392,7 @@ export function useChat(onListChanged: () => void) {
       put(optimistic);
       try {
         const reply = await withSession((sid) =>
-          gateway.call("message.react", { session_id: sid, row_id: rowId, emoji: emoji ?? null, author: "user" }),
+          chatCall("message.react", { session_id: sid, row_id: rowId, emoji: emoji ?? null, author: "user" }),
         );
         if (Array.isArray(reply?.reactions)) put(reply.reactions);
       } catch (e) {

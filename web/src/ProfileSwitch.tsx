@@ -1,4 +1,4 @@
-// Which bot's (profile's) chats this page shows, picked here instead of in the dashboard's sidebar,
+// Which bot's (profile's) chats this page shows, picked here,
 // which Talaria covers. The roster is the native `profiles.list`; the pick rides on every call as
 // the native `profile` param (sdk.ts `selectedProfile`), and the page reloads so every list reads it afresh.
 // Only the fallback from a deleted bot stays on the page: App rebuilds its screens instead (`onFallback`).

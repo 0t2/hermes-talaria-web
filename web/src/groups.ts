@@ -353,7 +353,7 @@ function writeIntent(roomId: string, intent: SendIntent | null) {
 
 export async function storedUserEventId(eventId: string): Promise<string> {
   const bytes = new TextEncoder().encode(eventId);
-  // Plain-HTTP dashboards on a LAN address are not a secure context: no crypto.subtle there.
+  // Plain HTTP on a LAN address are not a secure context: no crypto.subtle there.
   const digest = globalThis.crypto?.subtle ? new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)) : sha256(bytes);
   return `user:${Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("")}`;
 }

@@ -19,7 +19,7 @@ export function httpStatus(e: unknown): number | null {
 
 export function uuid(): string {
   if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
-  // Plain-HTTP dashboards on a LAN address are not a secure context: no randomUUID there.
+  // Plain HTTP on a LAN address are not a secure context: no randomUUID there.
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;

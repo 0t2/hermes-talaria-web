@@ -1,4 +1,4 @@
-// Loaded on demand (dist/math.js) the first time a reply holds a formula.
+// Run the first time a reply holds a formula.
 import katex from "katex";
 
 (window as any).__talariaMath = {

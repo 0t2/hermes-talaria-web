@@ -126,7 +126,7 @@ export interface ActionStatus {
 }
 
 /**
- * Follows a job running on the host until it ends. After a dashboard restart the name is gone
+ * Follows a job running on the host until it ends. After a gateway restart the name is gone
  * (404): that is "finished, outcome unknown", so the caller re-reads its list either way.
  */
 export async function followAction(name: string, onLines: (lines: string[]) => void, signal?: { stop: boolean }) {
@@ -483,7 +483,7 @@ export interface Plugin {
   user_hidden?: boolean;
 }
 
-/** The plugins of the profile the dashboard itself runs as: no profile, because switching takes none. */
+/** The plugins of the profile the gateway itself runs as: no profile, because switching takes none. */
 export const plugins = () =>
   sdk.fetchJSON<{ plugins: Plugin[] }>("/api/dashboard/plugins/hub").then((r) => (r.plugins ?? []).filter((p) => !p.user_hidden));
 

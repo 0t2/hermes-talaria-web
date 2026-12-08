@@ -1,6 +1,6 @@
-// The dashboard's own React, so the plugin renders inside the host's tree.
-import { sdk } from "./sdk";
+// One place the app takes React from.
+import * as react from "react";
 
-const React = sdk.React;
+const React = ((react as { default?: unknown }).default ?? react) as typeof import("react");
 export default React;
 export const { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } = React;

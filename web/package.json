@@ -2,7 +2,7 @@
   "name": "hermes-talaria-web",
   "version": "0.2.0",
   "private": true,
-  "description": "Talaria for the browser: a chat tab for the Hermes Agent dashboard",
+  "description": "Talaria for the browser: a web app for Hermes Agent, served beside the Hermes gateway",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -14,6 +14,7 @@
   "devDependencies": {
     "@types/markdown-it": "^14.2.0",
     "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.3.0",
     "esbuild": "^0.25.0",
     "typescript": "^5.8.0"
   },
@@ -21,6 +22,8 @@
     "@phosphor-icons/core": "^2.1.1",
     "highlight.js": "^11.12.0",
     "katex": "^0.19.1",
-    "markdown-it": "^14.3.3"
+    "markdown-it": "^14.3.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

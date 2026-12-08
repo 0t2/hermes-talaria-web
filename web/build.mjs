@@ -1,106 +1,88 @@
-// Bundles src/ into ../dashboard/dist/, the plugin at the repository root. Run from web/.
-// index.js is the plugin's entry; it loads the app from app/ (ES modules in chunks) with the UI
-// language from app/locales/. highlight.js and math.js are loaded on demand (src/lazy.ts).
-// React is not bundled: src/react.ts hands out the dashboard's own copy from the plugin SDK.
+// Bundles src/ into ../site/, the static site at the repository root: index.html and app.js.
+// Run from web/. Everything is inside app.js: every language, the stylesheet, KaTeX with its
+// fonts, highlight.js and the licence texts, so the site is two files to serve.
 import * as esbuild from "esbuild";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 
-const version = JSON.parse(readFileSync("package.json", "utf8")).version;
-import { copyFile, cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
-
+const version = JSON.parse(await readFile("package.json", "utf8")).version;
 const watch = process.argv.includes("--watch");
+const out = "../site/app.js";
 
-const shared = {
+const minified = async (css) => (watch ? css : (await esbuild.transform(css, { loader: "css", minify: true })).code);
+
+// KaTeX's stylesheet with its fonts inside it. Only woff2: every current browser reads it.
+async function katexCss() {
+  const dir = "node_modules/katex/dist";
+  let css = await readFile(`${dir}/katex.min.css`, "utf8");
+  css = css.replace(/,url\([^)]*\.(?:woff|ttf)\) format\("(?:woff|truetype)"\)/g, "");
+  const fonts = new Set([...css.matchAll(/url\((fonts\/[^)]+\.woff2)\)/g)].map((m) => m[1]));
+  for (const font of fonts) {
+    const data = (await readFile(`${dir}/${font}`)).toString("base64");
+    css = css.replaceAll(`url(${font})`, `url(data:font/woff2;base64,${data})`);
+  }
+  if (/url\(fonts\//.test(css)) throw new Error("katex.min.css names a font that was not put inside it");
+  return css;
+}
+
+const options = async (rows) => ({
+  entryPoints: ["src/main.tsx"],
+  outfile: out,
   bundle: true,
-  format: "iife",
+  format: "esm",
   target: "es2020",
   legalComments: "none",
   minify: !watch,
   sourcemap: watch ? "inline" : false,
   logLevel: "info",
   metafile: true,
-};
-
-const jsx = {
+  // ES modules are always read as UTF-8: no need to escape every non-ASCII character.
+  charset: "utf8",
   loader: { ".svg": "text" },
   jsx: "transform",
   jsxFactory: "React.createElement",
   jsxFragment: "React.Fragment",
-  define: { __TALARIA_VERSION__: JSON.stringify(version) },
-};
-
-// index.js: a small classic script that registers the tab and loads the app (src/index.tsx).
-const main = {
-  ...shared,
-  ...jsx,
-  entryPoints: ["src/index.tsx"],
-  outfile: "../dashboard/dist/index.js",
-  plugins: [
-    {
-      name: "copy-assets",
-      setup(build) {
-        build.onEnd(async () => {
-          // Loaded on every dashboard page (manifest.json "css"), Talaria's tab or not.
-          const css = await readFile("src/style.css", "utf8");
-          const out = watch ? css : (await esbuild.transform(css, { loader: "css", minify: true })).code;
-          await writeFile("../dashboard/dist/style.css", out);
-          await mkdir("../dashboard/dist/katex/fonts", { recursive: true });
-          await copyFile("node_modules/katex/dist/katex.min.css", "../dashboard/dist/katex/katex.min.css");
-          // Only woff2: every browser that runs the dashboard reads it.
-          await cp("node_modules/katex/dist/fonts", "../dashboard/dist/katex/fonts", {
-            recursive: true,
-            filter: (src) => !/\.(woff|ttf)$/.test(src),
-          });
-        });
-      },
-    },
-  ],
-};
-
-// app/: the app as ES modules, with rarely used screens in chunks of their own. English is built
-// in; every other language is app/locales/<code>.js, of which index.tsx fetches only the one shown.
-const locales = readdirSync("src/locales")
-  .filter((f) => f.endsWith(".ts") && f !== "en.ts" && !f.startsWith("._"))
-  .map((f) => f.slice(0, -3));
-const apps = [{
-  ...shared,
-  ...jsx,
-  entryPoints: [
-    { in: "src/main.tsx", out: "main" },
-    ...locales.map((code) => ({ in: `src/locales/${code}.ts`, out: `locales/${code}` })),
-  ],
-  outdir: "../dashboard/dist/app",
-  format: "esm",
-  splitting: true,
-  chunkNames: "chunk-[hash]",
-  // ES modules are always read as UTF-8: no need to escape every non-ASCII character.
-  charset: "utf8",
+  define: {
+    __TALARIA_VERSION__: JSON.stringify(version),
+    "process.env.NODE_ENV": JSON.stringify(watch ? "development" : "production"),
+    __TALARIA_CSS__: JSON.stringify(await minified(await readFile("src/style.css", "utf8"))),
+    __KATEX_CSS__: JSON.stringify(await katexCss()),
+    __TALARIA_LICENCES__: JSON.stringify(rows),
+  },
   // markdown-it's entity decoding, done by the browser instead of 50 KB of tables. The unit tests
   // (scripts/test.mjs) keep the real package.
   alias: { entities: "./src/entities-shim.ts" },
-}];
+});
 
-const extras = [
-  { ...shared, entryPoints: ["src/extras/math.ts"], outfile: "../dashboard/dist/math.js" },
-  { ...shared, entryPoints: ["src/extras/highlight.ts"], outfile: "../dashboard/dist/highlight.js" },
-];
+const page = `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Talaria</title>
+</head>
+<body>
+<div id="root"></div>
+<script type="module" src="app.js?v=${version}"></script>
+</body>
+</html>
+`;
 
-// Chunk names change with their contents: start from empty folders. app-en/, app-zh/, mermaid/ and
-// mermaid.js are what earlier versions wrote.
-for (const old of ["app", "app-en", "app-zh", "mermaid", "mermaid.js"]) {
-  await rm(`../dashboard/dist/${old}`, { recursive: true, force: true });
-}
-
+await mkdir("../site", { recursive: true });
+await writeFile("../site/index.html", page);
 if (watch) {
-  for (const options of [main, ...apps, ...extras]) await (await esbuild.context(options)).watch();
+  await (await esbuild.context(await options([]))).watch();
 } else {
-  const results = await Promise.all([main, ...apps, ...extras].map((options) => esbuild.build(options)));
-  await writeLicences(results.flatMap((r) => Object.keys(r.metafile.inputs)));
+  // Twice: the first pass only says which packages are in the bundle, the second has their licences in it.
+  const dry = await esbuild.build({ ...(await options([])), write: false, logLevel: "silent" });
+  const rows = await licences(Object.keys(dry.metafile.inputs));
+  await esbuild.build(await options(rows));
+  console.log(`licences: ${rows.length} packages`);
 }
 
-// The open-source licences page (src/Licences.tsx) reads dashboard/dist/licenses.json: every npm
-// package that has a file in one of the bundles, with its licence text. Nothing is kept by hand.
-async function writeLicences(inputs) {
+// The open-source licences page (src/Licences.tsx): every npm package that has a file in the
+// bundle, with its licence text. Nothing is kept by hand.
+async function licences(inputs) {
   const dirs = new Set();
   for (const input of inputs) {
     // Greedy up to the last node_modules, so a nested copy (a/node_modules/b) counts
@@ -131,6 +113,5 @@ async function writeLicences(inputs) {
     });
   }
   rows.sort((a, b) => a.name.localeCompare(b.name));
-  await writeFile("../dashboard/dist/licenses.json", JSON.stringify(rows));
-  console.log(`licenses.json: ${rows.length} packages`);
+  return rows;
 }

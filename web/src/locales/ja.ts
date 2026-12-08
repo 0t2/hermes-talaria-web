@@ -31,7 +31,7 @@ const strings: Strings = {
   unread: "未読",
   replying: "返信中",
   needsYou: "対応が必要",
-  dashboard: "Hermes ダッシュボード",
+  dashboard: "Hermes Webapp",
   switchBot: "ボットを切り替え",
   now: "たった今",
 

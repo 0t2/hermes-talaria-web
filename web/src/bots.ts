@@ -20,7 +20,7 @@ export interface BotMeta {
 
 export interface Bot {
   name: string;
-  /** The profile the dashboard launched with (no `?profile=`). */
+  /** The profile the gateway launched with (no `?profile=`). */
   is_default?: boolean;
   display_name?: string;
   description?: string;

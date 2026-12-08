@@ -1,9 +1,9 @@
 // Files the agent names in a reply (`::preview{file=…}`, `MEDIA:/path`), drawn into the
-// placeholders markdown.ts leaves. They are read from the agent's host through the dashboard's
+// placeholders markdown.ts leaves. They are read from the agent's host through the gateway's
 // file routes; the server decides what may be read (403 outside a locked root).
 //
 // Agent-written HTML is untrusted: it runs in an iframe sandboxed to scripts only, which gives it
-// an opaque origin (no dashboard cookies, no storage, no way to reach the parent page), and a
+// an opaque origin (no Hermes cookies, no storage, no way to reach the parent page), and a
 // policy placed before its own content refuses every network request.
 import { Lru } from "./markdown";
 import { chatProfile, sdk } from "./sdk";

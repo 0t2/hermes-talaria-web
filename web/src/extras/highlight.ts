@@ -1,4 +1,4 @@
-// Loaded on demand (dist/highlight.js) the first time a reply holds a code block in a known language.
+// Run the first time a reply holds a code block in a known language.
 import hljs from "../highlight";
 
 (window as any).__talariaHighlight = {

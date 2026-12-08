@@ -1,38 +1,73 @@
-// The parts of the dashboard's plugin SDK this plugin uses.
-// Contract: hermes-agent web/src/plugins/sdk.d.ts. Auth always goes through these helpers:
-// they handle both the loopback session token and the signed-in cookie / WebSocket ticket.
-
-export interface PluginSDK {
-  sdkVersion: string;
-  React: typeof import("react");
-  fetchJSON: <T = unknown>(url: string, init?: RequestInit) => Promise<T>;
-  authedFetch: (url: string, init?: RequestInit) => Promise<Response>;
-  buildWsUrl: (path: string, params?: Record<string, string>) => Promise<string>;
-}
-
-interface PluginRegistry {
-  register(name: string, component: unknown): void;
-}
+// Signed-in calls to the Hermes gateway Talaria is served next to. Both are at one address, so the
+// gateway's sign-in cookie rides along; a server that hands the page a session token instead gets that.
 
 declare global {
   interface Window {
-    __HERMES_PLUGIN_SDK__?: PluginSDK;
-    __HERMES_PLUGINS__?: PluginRegistry;
+    __HERMES_SESSION_TOKEN__?: string;
   }
 }
 
-export const sdk = window.__HERMES_PLUGIN_SDK__ as PluginSDK;
-export const registry = window.__HERMES_PLUGINS__;
+const TOKEN_HEADER = "X-Hermes-Session-Token";
+
+/** A reply that was not 2xx. The message is `<status>: <body>`, which util.ts `errorText` reads. */
+export class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    body: string,
+  ) {
+    super(`${status}: ${body}`);
+  }
+}
+
+function authedFetch(url: string, init?: RequestInit): Promise<Response> {
+  const headers = new Headers(init?.headers);
+  const token = window.__HERMES_SESSION_TOKEN__;
+  if (token && !headers.has(TOKEN_HEADER)) headers.set(TOKEN_HEADER, token);
+  // After `...init`, so no caller sends the cookie to another origin.
+  return fetch(url, { ...init, headers, credentials: "include", mode: "same-origin" });
+}
+
+async function fetchJSON<T = unknown>(url: string, init?: RequestInit): Promise<T> {
+  const response = await authedFetch(url, init);
+  if (response.status === 401) await signIn(response.clone());
+  if (!response.ok) throw new HttpError(response.status, await response.text().catch(() => response.statusText));
+  return response.json();
+}
+
+/** Not signed in, or the sign-in ran out: off to the gateway's sign-in page, and back here after it. */
+async function signIn(response: Response): Promise<void> {
+  const body = (await response.json().catch(() => null)) as { error?: string; login_url?: string } | null;
+  // Any other 401 is the answer to this one call (a permission, say) and goes to the caller.
+  if (!body?.login_url || (body.error !== "unauthenticated" && body.error !== "session_expired")) return;
+  // Only a path of this address: a sign-in page elsewhere would be handed the way back.
+  if (!/^\/(?!\/)/.test(body.login_url)) return;
+  const back = window.location.pathname + window.location.search + window.location.hash;
+  const url = new URL(body.login_url, window.location.origin);
+  url.searchParams.set("next", back);
+  window.location.assign(url.toString());
+  // The page is leaving: nothing after this call should run.
+  await new Promise(() => {});
+}
+
+/** The URL of a WebSocket route, with what signs it in: a single-use ticket, or the session token. */
+async function buildWsUrl(path: string, params?: Record<string, string>): Promise<string> {
+  const query = new URLSearchParams(params);
+  const token = window.__HERMES_SESSION_TOKEN__;
+  if (token) query.set("token", token);
+  else query.set("ticket", (await fetchJSON<{ ticket: string }>("/api/auth/ws-ticket", { method: "POST" })).ticket);
+  return `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}${path}?${query}`;
+}
+
+export const sdk = { fetchJSON, authedFetch, buildWsUrl };
 
 // Which bot's (profile's) chats Talaria shows. Picked in Talaria's own switcher and sent as the
-// native `profile` param on every call, the way the apps do: the dashboard stays on the profile
-// Talaria is installed in, so its `?profile=` is not changed (dashboard plugins are per profile,
-// and the page would leave Talaria). A `?profile=` the dashboard's own switcher sets later wins.
+// native `profile` param on every call, the way the apps do. A `?profile=` in the address wins
+// over a pick made before it was there.
 const PICK_KEY = "talaria:profile";
 interface Pick {
   /** The bot picked in Talaria. */
   name: string;
-  /** The dashboard's `?profile=` when it was picked. */
+  /** The address's `?profile=` when it was picked. */
   url: string;
 }
 
@@ -51,12 +86,12 @@ function readPick(): Pick | null {
 
 let pick: Pick | null | undefined;
 
-/** The profile the dashboard itself shows (`?profile=`), or undefined when the URL names none. */
+/** The profile the address names (`?profile=`), or undefined when it names none. */
 export function dashboardProfile(): string | undefined {
   return urlProfile() || undefined;
 }
 
-/** The bot Talaria shows: its own pick, else the dashboard's `?profile=`; undefined for the launch profile. */
+/** The bot Talaria shows: its own pick, else the address's `?profile=`; undefined for the launch profile. */
 export function selectedProfile(): string | undefined {
   if (pick === undefined) pick = readPick();
   const url = urlProfile();
@@ -79,7 +114,7 @@ export function setSelectedProfile(name: string): boolean {
 // bot's own profile. Calls about the open chat use `chatProfile()`; list calls keep the switcher's.
 let chatOverride: { profile: string | undefined } | null = null;
 
-/** `null` follows the dashboard's switcher again. */
+/** `null` follows the switcher again. */
 export function setChatProfile(profile: string | null) {
   chatOverride = profile === null ? null : { profile };
 }

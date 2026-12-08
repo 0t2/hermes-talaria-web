@@ -1,4 +1,4 @@
-// Files, scheduled jobs and the Kanban board: REST routes a stock `hermes dashboard` serves.
+// Files, scheduled jobs and the Kanban board: REST routes the Hermes gateway serves.
 // Shapes: hermes-talaria docs/api/03-sessions-files.md (Files) and 05-tasks-ops.md (cron, Kanban).
 import { sdk, selectedProfile } from "./sdk";
 
@@ -18,7 +18,7 @@ const json = (method: string, body: unknown): RequestInit => ({
 });
 
 // ---- Files ------------------------------------------------------------------------------------
-// `/api/files/*` manages the dashboard host's disk (no profile); `/api/fs/*` follows the profile
+// `/api/files/*` manages the Hermes host's disk (no profile); `/api/fs/*` follows the profile
 // and is used here only to read and save text and to download.
 
 export interface FileEntry {

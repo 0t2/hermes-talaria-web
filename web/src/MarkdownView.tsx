@@ -175,7 +175,7 @@ function privateHost(host: string): boolean {
   return false;
 }
 
-/** The async clipboard is refused on plain-HTTP dashboards and by some browsers: fall back. */
+/** The async clipboard is refused on plain-HTTP addresses and by some browsers: fall back. */
 export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);

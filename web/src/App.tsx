@@ -663,10 +663,9 @@ function readMode(): string | null {
   }
 }
 
-/** The dashboard's home under the same base path (a reverse proxy may mount it below `/`). */
+/** The Hermes Webapp, at the root of the address Talaria is served from. */
 function dashboardHref(): string {
-  const base = window.location.pathname.replace(/\/talaria\/?$/, "");
-  return `${base || ""}/sessions${window.location.search}`;
+  return "/";
 }
 
 /** While RoomView's chunk arrives: the empty conversation, as RoomView shows it while loading. */

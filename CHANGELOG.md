@@ -6,14 +6,21 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ## [Unreleased]
 
+### Changed
+
+- **Talaria is now a web app of its own, served beside the Hermes gateway, and no longer a dashboard plugin.** A reverse proxy serves the two files in `site/` under `/talaria/` and passes everything else to the gateway; the README's Install section has the steps. It needs Hermes 0.23.6 or later with the Webapp on (`webapp.enabled`) and a sign-in provider. Signing in happens on Hermes's own page.
+- The link at the bottom left goes to the Hermes Webapp.
+- The page is two files, `index.html` and `app.js`, with every language, KaTeX and highlight.js inside.
+- Deleting a bot asks for its id in the settings window itself, not in a browser prompt.
+
+### Removed
+
+- Installing with `hermes plugins install`, and running in a dashboard started with `hermes dashboard`. Remove an earlier install with `hermes plugins remove talaria`.
+
 ### Added
 
 - A new bot can start blank, with Hermes's standard settings and built-in skills, instead of as a copy of the default profile. Either way it uses the default profile's keys and sign-ins.
-- A scheduled job that delivers its report sends a browser notification while the tab is in the background, and clicking it opens the report. Where the Hermes gateway serves the dashboard, the Jobs tab and the browser tab's title also count unread reports.
-
-### Changed
-
-- Deleting a bot asks for its id in the settings window itself, not in a browser prompt.
+- A scheduled job that delivers its report sends a browser notification while the tab is in the background, and clicking it opens the report. The Jobs tab and the browser tab's title count unread reports.
 
 ### Fixed
 

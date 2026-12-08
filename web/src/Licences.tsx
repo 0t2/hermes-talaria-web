@@ -1,8 +1,7 @@
-// Open-source licences: every npm package bundled into dashboard/dist, with its licence text.
-// build.mjs writes the list (licenses.json) from the bundles' metafiles; nothing is kept by hand.
+// Open-source licences: every npm package bundled into the plugin, with its licence text.
+// build.mjs makes the list from the bundle's metafile; nothing is kept by hand.
 import React, { useEffect, useMemo, useState } from "./react";
 import { Icon } from "./Icon";
-import { assetUrl } from "./lazy";
 import { Skeleton } from "./Skeleton";
 import { t } from "./strings";
 import { errorText } from "./util";
@@ -18,17 +17,9 @@ interface Licence {
 declare const __TALARIA_VERSION__: string;
 export const appVersion = typeof __TALARIA_VERSION__ === "string" ? __TALARIA_VERSION__ : "";
 
-let cached: Promise<Licence[]> | null = null;
-function loadLicences(): Promise<Licence[]> {
-  if (!cached) {
-    cached = fetch(assetUrl("licenses.json")).then((r) => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.json() as Promise<Licence[]>;
-    });
-    cached.catch(() => (cached = null));
-  }
-  return cached;
-}
+declare const __TALARIA_LICENCES__: Licence[];
+const loadLicences = (): Promise<Licence[]> =>
+  Promise.resolve(typeof __TALARIA_LICENCES__ === "undefined" ? [] : __TALARIA_LICENCES__);
 
 export function LicencesView({ onBack }: { onBack: () => void }) {
   const [rows, setRows] = useState<Licence[] | null>(null);

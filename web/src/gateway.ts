@@ -1,4 +1,4 @@
-// JSON-RPC 2.0 over the dashboard's chat socket, /api/ws.
+// JSON-RPC 2.0 over the gateway's chat socket, /api/ws.
 // Protocol notes: hermes-talaria docs/api/02-chat-streaming.md.
 import { sdk } from "./sdk";
 
@@ -7,6 +7,8 @@ export interface GatewayEvent {
   session_id: string;
   payload?: Record<string, unknown>;
   seq?: number;
+  /** The turn the event belongs to: calls that act on the running turn name it. */
+  execution_generation?: number;
 }
 
 export interface ServerRequest {
@@ -72,7 +74,7 @@ export class Gateway {
   /** The adopted socket's ping; each socket clears only its own. */
   private pingTimer = 0;
   state: ConnectionState = "connecting";
-  /** True when the server speaks the session-authority dialect (gateway-hosted dashboard). */
+  /** True when the server speaks the session-authority dialect (the Hermes gateway). */
   sessionAuthority = false;
   /** From `client.capabilities`: the server wants window-owned requests declined explicitly. */
   private declinesNotShown = false;

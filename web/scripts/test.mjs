@@ -1,6 +1,6 @@
 // Runs the unit tests in test/: each *.test.ts is bundled by esbuild (as the plugin is) and run by
-// Node's own test runner. The plugin reads the dashboard's SDK from `window` when it loads, so a
-// small stand-in is set up first; tests cover logic that needs no browser.
+// Node's own test runner. The plugin takes React from its host, so a small stand-in takes its
+// place (test/react-stub.ts); tests cover logic that needs no browser.
 import * as esbuild from "esbuild";
 import { spawnSync } from "node:child_process";
 import { readdirSync, rmSync } from "node:fs";
@@ -20,11 +20,6 @@ Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
 } });
 globalThis.location ??= { search: "", pathname: "/talaria" };
 globalThis.document ??= { scripts: [], currentScript: null };
-const __hook = () => { throw new Error("React hooks are not available in unit tests"); };
-globalThis.__HERMES_PLUGIN_SDK__ ??= {
-  React: { createElement: () => null, Fragment: "f", useState: __hook, useEffect: __hook, useLayoutEffect: __hook,
-           useRef: __hook, useCallback: __hook, useMemo: __hook },
-};
 `;
 
 await esbuild.build({
@@ -38,6 +33,7 @@ await esbuild.build({
   logLevel: "warning",
   banner: { js: stub },
   define: { __TALARIA_VERSION__: '"test"' },
+  alias: { react: "./test/react-stub.ts" },
   loader: { ".svg": "text" },
   jsx: "transform",
   jsxFactory: "React.createElement",

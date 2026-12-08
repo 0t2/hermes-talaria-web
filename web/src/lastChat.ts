@@ -1,5 +1,5 @@
 // The chat to reopen next time, per profile. Only where the chat is (its stored id, and the profile
-// it lives in when that is a bot's) is kept here: sign-in stays with the dashboard. Storage can be
+// it lives in when that is a bot's) is kept here: sign-in stays with Hermes. Storage can be
 // missing or refused (private windows), so every access is allowed to fail.
 import { selectedProfile } from "./sdk";
 

@@ -31,7 +31,7 @@ const strings: Strings = {
   unread: "Non lu",
   replying: "Répond",
   needsYou: "En attente de vous",
-  dashboard: "Tableau de bord Hermes",
+  dashboard: "Hermes Webapp",
   switchBot: "Changer de bot",
   now: "à l’instant",
 
