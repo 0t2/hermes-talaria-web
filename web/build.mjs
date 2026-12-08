@@ -57,10 +57,16 @@ const options = async (rows) => ({
 // The page names app.js by what is in it. A browser that has an older app.js then fetches the new
 // one as soon as it has the new page, release or not; the page itself should be served with
 // `Cache-Control: no-cache` (README, "Install").
+//
+// The page's own policy lets no frame in it load an address. The only frames are the previews of
+// pages an agent wrote, built from text (`srcdoc`), which that does not stop; what it stops is such
+// a page taking its frame to another address, and carrying what it holds along (agentFiles.ts).
+// Only `frame-src`: a preview's frame inherits this policy, and a `script-src` here would stop it.
 const page = (stamp) => `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Talaria</title>

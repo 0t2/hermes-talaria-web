@@ -1,5 +1,5 @@
-// Heavy renderers (KaTeX, highlight.js). A desktop plugin is one file, so they are in it, but each
-// is only run the first time a reply needs it.
+// Heavy renderers (KaTeX, highlight.js). The build is one file, so they are in it, but each is
+// only run the first time a reply needs it.
 
 declare const __KATEX_CSS__: string;
 

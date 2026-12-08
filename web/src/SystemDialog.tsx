@@ -17,11 +17,13 @@ import { setFocusOn, useFocusMode } from "./focus";
 import { t } from "./strings";
 import { errorText, formatTokens } from "./util";
 import { DefaultProjectRow } from "./startFolder";
+import { useDialog } from "./dialog";
 
 const RANGES = [7, 30, 90];
 
 export type SettingsTab = "general" | "bot" | "usage" | "advanced";
-const SETTINGS_TABS: [SettingsTab, string][] = [
+/** Built when drawn: the labels are in the language picked by then. */
+const settingsTabs = (): [SettingsTab, string][] => [
   ["general", t.settingsGeneral],
   ["bot", t.settingsBots],
   ["usage", t.settingsStats],
@@ -63,20 +65,30 @@ export function SystemDialog({
   useEffect(() => {
     loadStatus();
     const timer = window.setInterval(() => document.visibilityState === "visible" && loadStatus(), 10_000);
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("keydown", onKey);
-      stop.current.stop = true;
-    };
-  }, [loadStatus, onClose]);
+    return () => window.clearInterval(timer);
+  }, [loadStatus]);
+
+  // Following a restart ends only when the window closes: `onClose` is a new function on every
+  // draw of the page behind, and an effect that depended on it would end the follow at once.
+  useEffect(() => {
+    const following = stop.current;
+    following.stop = false;
+    return () => void (following.stop = true);
+  }, []);
+
+  // Escape in a field only leaves the field: the forms here are long, and a slip would lose them.
+  const dialog = useDialog(onClose, { guardFields: true });
 
   useEffect(() => {
     if (tab !== "usage") return;
+    // A slower answer for the range picked before must not replace this one's.
+    let live = true;
     setUsage(null);
     setUsageError(null);
-    m.usage(days).then(setUsage).catch((e) => setUsageError(errorText(e)));
+    m.usage(days)
+      .then((reply) => live && setUsage(reply))
+      .catch((e) => live && setUsageError(errorText(e)));
+    return () => void (live = false);
   }, [days, tab]);
 
   const restartGateway = async () => {
@@ -98,13 +110,13 @@ export function SystemDialog({
 
   const platforms = Object.entries(status?.gateway_platforms ?? {});
   const totals = usage?.totals;
-  const daily = fillDays(usage?.daily ?? [], days);
+  const daily = m.fillDays(usage?.daily ?? [], days);
   const peak = Math.max(1, ...daily.map((d) => d.input_tokens + d.output_tokens));
   const cost = (n?: number) => (n ? `$${n.toFixed(n < 1 ? 3 : 2)}` : "–");
 
   return (
     <div className="tl-modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="tl-modal tl-modal-wide" role="dialog" aria-label={t.system}>
+      <div ref={dialog} tabIndex={-1} className="tl-modal tl-modal-wide" role="dialog" aria-modal="true" aria-label={t.system}>
         <div className="tl-mgmt-head">
           <span className="tl-modal-title">{t.system}</span>
           <button className="tl-mgmt-close" aria-label={t.close} onClick={onClose}>
@@ -112,7 +124,7 @@ export function SystemDialog({
           </button>
         </div>
         <div className="tl-tabs tl-mgmt-tabs" role="tablist">
-          {SETTINGS_TABS.map(([key, label]) => (
+          {settingsTabs().map(([key, label]) => (
             <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? "tl-tab-on" : ""} onClick={() => (setTab(key), setLicences(false))}>
               {label}
             </button>
@@ -313,22 +325,6 @@ function Stat({ label, value, sub, tone }: { label: string; value: string; sub?:
 }
 
 const gb = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`);
-
-/** One bar per calendar day of the range, so a quiet day shows as a gap rather than vanishing. */
-function fillDays(rows: m.UsageDay[], days: number): m.UsageDay[] {
-  if (!rows.length) return rows;
-  const byDay = new Map(rows.map((r) => [r.day, r]));
-  const out: m.UsageDay[] = [];
-  const today = new Date();
-  for (let i = days - 1; i >= 0; i--) {
-    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    out.push(byDay.get(key) ?? { day: key, input_tokens: 0, output_tokens: 0, sessions: 0, api_calls: 0 });
-  }
-  // Rows outside the local calendar (a server in another time zone) are kept rather than dropped.
-  const missing = rows.filter((r) => !out.some((o) => o.day === r.day));
-  return missing.length ? rows : out;
-}
 
 /** The plugin calls take no profile: they act on the gateway's own, which can differ from the bot picked in Talaria. */
 function pluginsHint(roster: Roster): string {

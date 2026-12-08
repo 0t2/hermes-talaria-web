@@ -1,6 +1,6 @@
-// Runs the unit tests in test/: each *.test.ts is bundled by esbuild (as the plugin is) and run by
-// Node's own test runner. The plugin takes React from its host, so a small stand-in takes its
-// place (test/react-stub.ts); tests cover logic that needs no browser.
+// Runs the unit tests in test/: each *.test.ts is bundled by esbuild (as the app is) and run by
+// Node's own test runner. Nothing is drawn in a test, so a small stand-in takes React's place
+// (test/react-stub.ts); tests cover logic that needs no browser.
 import * as esbuild from "esbuild";
 import { spawnSync } from "node:child_process";
 import { readdirSync, rmSync } from "node:fs";

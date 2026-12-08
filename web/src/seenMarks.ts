@@ -44,18 +44,47 @@ const KEY = "talaria:seen";
 let cache: Marks | null = null;
 const listeners = new Set<() => void>();
 
-export function readMarks(): Marks {
-  if (cache) return cache;
-  cache = {};
+/** The marks in a stored value that can be believed. */
+export function parseMarks(raw: string | null): Marks {
+  const marks: Marks = {};
   try {
-    const value = JSON.parse(window.localStorage.getItem(KEY) ?? "null");
+    const value = JSON.parse(raw ?? "null");
     if (value && typeof value === "object" && !Array.isArray(value)) {
-      for (const [key, mark] of Object.entries(value)) if (typeof mark === "number" && Number.isFinite(mark)) cache[key] = mark;
+      for (const [key, mark] of Object.entries(value)) if (typeof mark === "number" && Number.isFinite(mark)) marks[key] = mark;
     }
   } catch {
-    // Unreadable or blocked: everything is seen for the first time.
+    // Unreadable: everything is seen for the first time.
   }
+  return marks;
+}
+
+export function readMarks(): Marks {
+  if (cache) return cache;
+  let raw: string | null = null;
+  try {
+    raw = window.localStorage.getItem(KEY);
+  } catch {
+    // Blocked: everything is seen for the first time.
+  }
+  cache = parseMarks(raw);
   return cache;
+}
+
+/**
+ * Another tab of this browser wrote the marks. Its copy is taken as it stands: a write from this
+ * tab's older copy would otherwise put back as unseen what was read over there.
+ */
+export function marksWrittenElsewhere(key: string | null, raw: string | null) {
+  // A null key is storage cleared as a whole.
+  if (key !== null && key !== KEY) return;
+  cache = parseMarks(raw);
+  listeners.forEach((listener) => listener());
+}
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("storage", (event) => {
+    if (event.storageArea === window.localStorage) marksWrittenElsewhere(event.key, event.newValue);
+  });
 }
 
 export function writeMarks(next: Marks) {

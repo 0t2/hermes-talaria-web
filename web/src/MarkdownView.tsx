@@ -32,9 +32,10 @@ const formulasDrawn = new Lru<string>(300);
 
 /**
  * A reply as Markdown. `live` is true while it is still streaming: formulas are drawn as they
- * arrive, and files the reply names are previewed only once it is complete.
+ * arrive, and files the reply names are previewed only once it is complete. `sessionId` is the
+ * chat the reply is in, which is where the paths it names are looked up.
  */
-export function Markdown({ text, className, live }: { text: string; className?: string; live?: boolean }) {
+export function Markdown({ text, className, live, sessionId }: { text: string; className?: string; live?: boolean; sessionId?: string }) {
   const html = useMemo(() => renderMarkdown(text), [text]);
   const root = useRef<HTMLDivElement>(null);
   const dark = useDark();
@@ -79,14 +80,14 @@ export function Markdown({ text, className, live }: { text: string; className?: 
     }
 
     // A file named in a running reply is often still being written.
-    if (!live) drawAgentFiles(element);
+    if (!live) drawAgentFiles(element, sessionId);
 
     return () => {
       cancelled = true;
       // Runs after React has replaced or removed this reply's HTML: let go of its old previews.
       forgetDetached();
     };
-  }, [html, live, dark]);
+  }, [html, live, dark, sessionId]);
 
   return (
     <div

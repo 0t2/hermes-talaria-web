@@ -578,59 +578,63 @@ export class RoomConnection {
       // may have changed them meanwhile. A reset replaces them instead.
       let events: RoomEvent[] = [];
       let reset = false;
-      if ((this.epoch !== null && room.authority_epoch !== this.epoch) || latest < this.cursor) {
+      // Where this read stands, kept beside the events it gathered and written back with them when
+      // it ends: a read that fails after some pages must not leave the cursor past events it dropped.
+      let cursor = this.cursor;
+      let fresh = this.fresh;
+      const epoch = room.authority_epoch;
+      if ((this.epoch !== null && epoch !== this.epoch) || latest < cursor) {
         reset = true;
         this.generation++;
-        this.cursor = 0;
-        this.fresh = true;
+        cursor = 0;
+        fresh = true;
       }
-      this.epoch = room.authority_epoch;
       // Set only when this read starts the list over; otherwise "Load older" owns it, and writing back
       // the value from the start of the read would undo a hasEarlier: false it set meanwhile.
       let hasEarlier: boolean | undefined;
-      if (this.fresh) {
+      if (fresh) {
         // A room never read here starts at its last 300 events.
-        this.cursor = Math.max(0, latest - 300);
-        hasEarlier = this.cursor > 0;
-        this.fresh = false;
+        cursor = Math.max(0, latest - 300);
+        hasEarlier = cursor > 0;
+        fresh = false;
       }
       let moved = false;
       let restarted = false;
-      while (latest > this.cursor) {
+      while (latest > cursor) {
         let page;
         try {
           page = await gateway.call(
             "groups.log",
-            { room_id: this.roomId, since_seq: this.cursor, limit: 200, include_disbanded: true },
+            { room_id: this.roomId, since_seq: cursor, limit: 200, include_disbanded: true },
             30_000,
           );
         } catch (e) {
-          if (refusalReason(e) === "invalid_params" && this.cursor > 0 && !restarted) {
+          if (refusalReason(e) === "invalid_params" && cursor > 0 && !restarted) {
             restarted = true;
             events = [];
             reset = true;
             this.generation++;
-            this.cursor = 0;
+            cursor = 0;
             hasEarlier = false;
             continue;
           }
           throw e;
         }
-        const fresh = ((page.events ?? []) as RoomEvent[]).filter((e) => e.seq > this.cursor).sort((a, b) => a.seq - b.seq);
-        const gap = fresh.some((e, i) => e.seq !== (i === 0 ? this.cursor + 1 : fresh[i - 1].seq + 1));
-        if ((gap && !restarted) || (page.has_more && fresh.length === 0)) {
+        const added = ((page.events ?? []) as RoomEvent[]).filter((e) => e.seq > cursor).sort((a, b) => a.seq - b.seq);
+        const gap = added.some((e, i) => e.seq !== (i === 0 ? cursor + 1 : added[i - 1].seq + 1));
+        if ((gap && !restarted) || (page.has_more && added.length === 0)) {
           if (restarted) break;
           restarted = true;
           events = [];
           reset = true;
           this.generation++;
-          this.cursor = 0;
+          cursor = 0;
           hasEarlier = false;
           continue;
         }
-        if (fresh.length === 0) break;
-        events = [...events, ...fresh];
-        this.cursor = fresh[fresh.length - 1].seq;
+        if (added.length === 0) break;
+        events = [...events, ...added];
+        cursor = added[added.length - 1].seq;
         moved = true;
         if (!page.has_more) break;
       }
@@ -665,6 +669,9 @@ export class RoomConnection {
       }
       if (this.state.stop === "requested" && !liveWork(driver)) patch.stop = "none";
       if (moved || liveWork(driver)) this.hotUntil = Date.now() + 15_000;
+      this.cursor = cursor;
+      this.fresh = fresh;
+      this.epoch = epoch;
       this.set(patch);
     } catch (e) {
       const reason = refusalReason(e);

@@ -5,11 +5,16 @@ import { selectedProfile } from "./sdk";
 
 export interface LastChat {
   id: string;
-  /** Set for a bot's Bot Chat: the bot's profile. */
+  /** Set for a chat in a bot's profile: that profile. */
   bot?: string;
+  /** Set with `bot` when the chat is another chat of that bot, not its Bot Chat. */
+  topic?: boolean;
   /** Set when `id` is a group chat's room id. */
   room?: boolean;
 }
+
+/** Whether the remembered chat is a bot's own Bot Chat. Chats remembered before `topic` existed read as that, as they were opened. */
+export const ownChatOf = (chat: LastChat) => !!chat.bot && chat.topic !== true;
 
 const key = () => `talaria:last-chat:${selectedProfile() ?? ""}`;
 

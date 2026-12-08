@@ -107,8 +107,9 @@ export function RoomView({
   useEffect(() => {
     if (!state?.returned || !conn) return;
     const { text, attachments, reason } = state.returned;
-    setDraft((current) => (current.trim() ? current : text));
-    if (attachments?.length) changeFiles((current) => (current.length ? current : attachments));
+    // Never dropped for what was typed meanwhile: below the draft, and after the files already picked.
+    if (text) setDraft((current) => (current.trim() ? `${current}\n${text}` : text));
+    if (attachments?.length) changeFiles((current) => [...current, ...attachments]);
     setReturnedReason(reason ?? null);
     conn.takeReturned();
   }, [state?.returned, conn]);

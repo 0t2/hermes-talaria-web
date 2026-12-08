@@ -25,6 +25,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Fixed
 
+- Files are read from Hermes every time, never from a copy the browser kept: a file copied, moved, downloaded or opened right after it changed is the file as it is now.
 - A sign-in that runs out while Talaria is open no longer sends the page to the sign-in page by itself, which threw away a message being written, files waiting to be sent and unsaved edits. A bar at the top says you are signed out and opens the sign-in in a new tab; it goes away once Talaria is answered again, and the chat that was open is read again. Talaria checks the sign-in once a minute while its tab is shown, and what could not be loaded meanwhile says "You are signed out." A first visit without a sign-in still goes straight to the sign-in page. Uploads and downloads are covered too.
 - The sign-in page Talaria is sent to must be at Talaria's own address. An address written to look like a path but leading elsewhere is refused.
 - Steering, running a command or pressing Stop right after the first message of a new chat no longer makes a second chat. Stop waits until the new chat's message has been taken, then stops it.
@@ -39,10 +40,35 @@ Every change a user would notice is listed here, newest first. The format follow
 - A deleted bot leaves the bot list at once, and the list of bots a new group can seat follows bots being made and deleted without a reload.
 - The menu of a row near the bottom of the file, chat or bot list opens above the row, where it can be seen.
 - Numbered lists past 9 show their whole number.
+- A message that waited for a reply to end keeps its bubble when it is sent, and the start of its reply is no longer cut off while the finished reply is read from storage.
+- A tab left in the background for minutes no longer drops and reopens a healthy connection once a minute, which lost the notifications that arrived in between. The connection is given up only when a ping sent on time got no answer.
+- A chat opened while the gateway could not be reached attaches by itself once the connection opens; it used to need a second click.
+- A message whose sending was cut off by a dropped connection is no longer taken as sent because the same words had been sent before, so "continue" twice in a row cannot swallow the second one.
+- The settings window no longer asks for the gateway's status on every redraw of the page behind it, and "Restart gateway" follows the restart again, with its log.
+- A group chat whose reading failed part-way reads those messages again the next time, and still offers "Load earlier".
+- In Files, a link is marked "Link" and names what it leads to. Renaming, moving or deleting one is refused, with the real path in the message: Hermes would act on what the link points at, not on the link. Copying and downloading still work.
+- The Files editor is offered only for a file it can save without changing the rest of it: text in UTF-8 with one kind of line ending. A file in another encoding, or with mixed line endings, shows a note instead, and a file with Windows line endings keeps them when saved. Saving twice quickly saves once.
+- After "Run now", a scheduled job's Stop button can be pressed while the run is still under way, and a run that outlasts the request is not reported as failed.
+- The model menu lists the providers and models of the bot whose chat is open, also after opening a chat of another bot.
+- Previews, pictures and downloads of files a reply names are read from that chat's own workspace, like the chat's file list.
+- A chat of another bot that is not its Bot Chat (a new topic, a branch, a job's run) is no longer taken for its Bot Chat: the Bot Chat's unread mark and waiting question stay in the bell, and "Recent" leads back to the chat it was.
+- The Archived and other-apps lists stay as far as they were scrolled when a chat changes, instead of going back to the first hundred.
+- "Show in folder" works in focus mode.
+- For a bot whose terminal is another machine over SSH, the Files tab lists, reads, saves, copies and downloads on the Hermes host throughout. Reading and saving used to go to the other machine while the list came from the host.
+- A project's "Show all" list follows chats being made, renamed, archived and deleted.
+- Slower answers no longer replace newer ones: the usage of a range picked before, a skill opened before, a folder opened before. After a long upload the Files tab stays in the folder you moved to.
+- The files panel of a chat keeps checking files when the filter changes.
+- A group message that is refused comes back below what you have typed since, with its files, instead of being dropped.
+- In the folder picker, "Use this folder" takes the path typed in the box, also when it was not opened first.
+- Signing an MCP server in shows a link to the sign-in page, for when the browser blocks the new tab.
+- Escape closes the files panel of a chat, the new group, new bot and new task windows, the task drawer and the folder picker. These, the project window and Settings put the keyboard focus inside when they open, keep Tab inside, and give the focus back when they close. Escape is left to an input method that is composing, and in Settings and the task drawer the first Escape in a field only leaves the field.
+- A chat that cannot be drawn shows a note in its place, and the rest of the page stays usable. Folded sections nested past sixteen levels are shown as plain text.
+- Two tabs no longer undo each other's read marks or lose each other's "Recent" rows.
 
 ### Security
 
 - The README's proxy examples send `Content-Security-Policy: frame-ancestors 'none'` and `X-Content-Type-Options: nosniff` for `/talaria/`. Add them to a proxy set up earlier.
+- The page carries `frame-src 'none'` itself, so the preview of a page an agent wrote cannot take its frame to another address and carry what it shows away. Nothing has to change in the proxy.
 
 ## [0.2.0] - 2026-12-05
 

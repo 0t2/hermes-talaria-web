@@ -14,17 +14,18 @@ import { t } from "./strings";
 import { errorText, formatTokens } from "./util";
 
 type Tab = "info" | "providers" | "skills" | "hub" | "tools" | "mcp";
-/** What most people change. The rest waits behind "More". */
-const TABS: [Tab, string][] = [
+/** What most people change. The rest waits behind "More". Built when drawn: the labels are in the language picked by then. */
+const tabs = (): [Tab, string][] => [
   ["info", t.tabInfo],
   ["providers", t.tabModel],
   ["skills", t.tabSkills],
 ];
-const MORE_TABS: [Tab, string][] = [
+const moreTabs = (): [Tab, string][] => [
   ["hub", t.tabHub],
   ["tools", t.tabTools],
   ["mcp", t.tabMcp],
 ];
+const MORE_KEYS = new Set<Tab>(["hub", "tools", "mcp"]);
 const MORE_KEY = "talaria:more-tabs";
 
 /** One bot's settings, shown in the Settings window's Bots tab. */
@@ -39,7 +40,7 @@ export function ProfilePanel({ bot, roster, onDeleted }: { bot: Bot; roster: Ros
   });
   const toggleMore = (on: boolean) => {
     setMore(on);
-    if (!on && MORE_TABS.some(([key]) => key === tab)) setTab("info");
+    if (!on && MORE_KEYS.has(tab)) setTab("info");
     try {
       localStorage.setItem(MORE_KEY, on ? "1" : "0");
     } catch {
@@ -53,7 +54,7 @@ export function ProfilePanel({ bot, roster, onDeleted }: { bot: Bot; roster: Ros
   return (
     <>
       <div className="tl-segments tl-bot-tabs" role="tablist">
-        {[...TABS, ...(more ? MORE_TABS : [])].map(([key, label]) => (
+        {[...tabs(), ...(more ? moreTabs() : [])].map(([key, label]) => (
           <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? "tl-segment-on" : ""} onClick={() => setTab(key)}>
             {label}
           </button>
@@ -432,15 +433,23 @@ function SkillsTab({ profile }: { profile: string }) {
     load();
   };
 
+  /** The skill last asked to be shown: a slower answer for one opened before it is not shown under its name. */
+  const viewing = useRef<string | null>(null);
   const view = async (name: string) => {
-    if (open === name) return setOpen(null);
+    if (open === name) {
+      viewing.current = null;
+      return setOpen(null);
+    }
+    viewing.current = name;
     setOpen(name);
     setContent(null);
+    let text: string;
     try {
-      setContent((await m.skillContent(profile, name)).content);
+      text = (await m.skillContent(profile, name)).content;
     } catch (e) {
-      setContent(errorText(e));
+      text = errorText(e);
     }
+    if (viewing.current === name) setContent(text);
   };
 
   const uninstall = (skill: m.Skill) => {
@@ -812,7 +821,7 @@ function McpTab({ profile }: { profile: string }) {
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [adding, setAdding] = useState(false);
-  const [flow, setFlow] = useState<{ server: string; id: string } | null>(null);
+  const [flow, setFlow] = useState<{ server: string; id: string; url?: string } | null>(null);
 
   const load = useCallback(() => {
     m.listMcp(profile)
@@ -887,8 +896,8 @@ function McpTab({ profile }: { profile: string }) {
     note(server.name, t.signingIn);
     try {
       const started = await m.startMcpSignIn(profile, server.name);
-      const url = started.authorization_url ?? "";
-      if (/^https?:\/\//i.test(url) && win) {
+      const url = /^https?:\/\//i.test(started.authorization_url ?? "") ? started.authorization_url! : undefined;
+      if (url && win) {
         win.opener = null;
         win.location.href = url;
       } else {
@@ -900,7 +909,8 @@ function McpTab({ profile }: { profile: string }) {
       } else if (started.status === "error") {
         note(server.name, started.error || t.failed);
       } else {
-        setFlow({ server: server.name, id: started.flow_id });
+        // Kept for a link: a blocked pop-up, or a tab closed by mistake, would leave no way to the page.
+        setFlow({ server: server.name, id: started.flow_id, url });
       }
     } catch (e) {
       win?.close();
@@ -942,6 +952,11 @@ function McpTab({ profile }: { profile: string }) {
                       <button className="tl-inline-action" disabled={!!flow} onClick={() => signIn(server)}>
                         {t.signIn}
                       </button>
+                    )}
+                    {flow?.server === server.name && flow.url && (
+                      <a className="tl-inline-action" href={flow.url} target="_blank" rel="noopener noreferrer">
+                        {t.openSignInPage}
+                      </a>
                     )}
                     {flow?.server === server.name && (
                       <button className="tl-inline-action" onClick={cancelFlow}>

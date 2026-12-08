@@ -346,6 +346,31 @@ function JobDetail({
     }
   };
 
+  // "Run now" is answered only when the run ends. It is kept apart from `busy`, so that the Stop
+  // button the job gets once it shows as running can be pressed while the request is still open.
+  const [triggering, setTriggering] = useState(false);
+  const trigger = async () => {
+    setTriggering(true);
+    setError(null);
+    // The list says the job is running, and so offers Stop, only once it is read again.
+    const soon = window.setTimeout(onChanged, 1500);
+    try {
+      await jobAction(job, "trigger");
+    } catch (e) {
+      // A long run can outlast the request (a proxy's limit, a dropped connection): that is no
+      // failure while the job is still running.
+      const now = await listJobs()
+        .then((list) => list.find((j) => j.id === job.id && j.profile === job.profile))
+        .catch(() => undefined);
+      if (!now?.live_execution) setError(errorText(e));
+    } finally {
+      window.clearTimeout(soon);
+      setTriggering(false);
+      onChanged();
+      loadRuns();
+    }
+  };
+
   if (editing) {
     return <JobEditor job={job} onCancel={() => setEditing(false)} onSaved={() => (setEditing(false), onChanged())} />;
   }
@@ -357,11 +382,10 @@ function JobDetail({
       <div className="tl-detail-actions">
         <button
           className="tl-button tl-primary"
-          disabled={!!busy || !!job.live_execution}
-          // Runs inside the request: the answer comes when the run ends.
-          onClick={() => act(t.runningNow, () => jobAction(job, "trigger"))}
+          disabled={!!busy || triggering || !!job.live_execution}
+          onClick={trigger}
         >
-          {busy === t.runningNow ? t.runningNow : t.runNow}
+          {triggering ? t.runningNow : t.runNow}
         </button>
         {job.live_execution && (
           <button className="tl-button" disabled={!!busy} onClick={() => act(t.stop, () => jobAction(job, "cancel"))}>
@@ -371,18 +395,18 @@ function JobDetail({
         {job.state !== "completed" && (
           <button
             className="tl-button"
-            disabled={!!busy}
+            disabled={!!busy || triggering}
             onClick={() => act(t.pause, () => jobAction(job, job.enabled ? "pause" : "resume"))}
           >
             {job.enabled ? t.pause : t.resume}
           </button>
         )}
-        <button className="tl-button" disabled={!!busy} onClick={() => setEditing(true)}>
+        <button className="tl-button" disabled={!!busy || triggering} onClick={() => setEditing(true)}>
           {t.edit}
         </button>
         <button
           className="tl-button tl-danger-button"
-          disabled={!!busy}
+          disabled={!!busy || triggering}
           onClick={() => {
             if (!window.confirm(t.deleteJobConfirm.replace("{name}", job.name))) return;
             act(t.delete, async () => {
@@ -394,7 +418,7 @@ function JobDetail({
           {t.delete}
         </button>
       </div>
-      {busy && <div className="tl-note">{busy}</div>}
+      {(busy || triggering) && <div className="tl-note">{busy ?? t.runningNow}</div>}
       {error && <div className="tl-note tl-error">{error}</div>}
 
       <dl className="tl-fields">

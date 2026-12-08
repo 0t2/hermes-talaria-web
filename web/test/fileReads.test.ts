@@ -1,0 +1,44 @@
+import { afterEach, test } from "node:test";
+import assert from "node:assert/strict";
+import { copyFileTo, downloadFile, probeFile, readDataUrl, readText } from "../src/ops";
+
+const realFetch = globalThis.fetch;
+afterEach(() => void (globalThis.fetch = realFetch));
+
+/** Answers every request, and keeps how each read was asked for. */
+function host() {
+  const asked: { url: string; method: string; cache: RequestCache | undefined }[] = [];
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    const path = new URL(url, "http://x").pathname;
+    if (method === "GET" || method === "HEAD") asked.push({ url: path, method, cache: init?.cache });
+    if (path === "/api/files/read") return new Response(JSON.stringify({ data_url: "data:image/png;base64," }));
+    if (path === "/api/files") return new Response(JSON.stringify({ path: "/w", entries: [{ name: "b.txt", path: "/w/b.txt", size: 4 }] }));
+    if (path.endsWith("/download")) return new Response(method === "HEAD" ? null : "text", { headers: { "Content-Type": "text/plain", "Content-Length": "4" } });
+    return new Response(JSON.stringify({ ok: true }));
+  }) as typeof fetch;
+  return asked;
+}
+
+// The download routes name no Cache-Control, so a browser would answer a second read of a file
+// from its own copy: the editor would show what the file held before it was saved.
+test("a file's bytes are never taken from the browser's own copy", async () => {
+  const asked = host();
+  await readText("/w/a.txt");
+  await readText("/w/long.txt", 10 * 1024 * 1024);
+  await readDataUrl("/w/a.png");
+  await probeFile("/w/a.txt");
+  await copyFileTo({ name: "a.txt", path: "/w/a.txt", is_directory: false, size: 4, mtime: 0, mime_type: "text/plain" }, "/w/b.txt");
+  const reads = asked.filter((one) => one.url !== "/api/files");
+  assert.deepEqual(reads.map((one) => one.url), [
+    "/api/files/download", "/api/files/download", "/api/files/read", "/api/fs/download", "/api/files/download",
+  ]);
+  for (const one of reads) assert.equal(one.cache, "no-store", `${one.method} ${one.url}`);
+});
+
+test("a file saved to the device is read anew as well", async () => {
+  const asked = host();
+  // Saving needs a page to click a link in; the read comes first, and is what is checked here.
+  await downloadFile("/w/a.txt").catch(() => {});
+  assert.deepEqual(asked.map((one) => [one.url, one.cache]), [["/api/fs/download", "no-store"]]);
+});

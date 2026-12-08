@@ -99,6 +99,24 @@ function write(next: NoticeEntry[]) {
   listeners.forEach((listener) => listener(next));
 }
 
+/**
+ * Another tab of this browser wrote the log. Its copy is taken as it stands: a write from this
+ * tab's older copy would otherwise drop what was noted over there.
+ */
+export function noticesWrittenElsewhere(key: string | null, raw: string | null) {
+  // A null key is storage cleared as a whole.
+  if (key !== null && key !== KEY) return;
+  const next = pruneLog(parseLog(raw), Date.now());
+  cache = next;
+  listeners.forEach((listener) => listener(next));
+}
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("storage", (event) => {
+    if (event.storageArea === window.localStorage) noticesWrittenElsewhere(event.key, event.newValue);
+  });
+}
+
 /** Notes that something happened. `at` defaults to now. */
 export function recordNotice(entry: Omit<NoticeEntry, "at"> & { at?: number }) {
   if (!entry.id) return;

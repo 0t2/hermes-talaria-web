@@ -111,6 +111,7 @@ export function Conversation({ chat }: { chat: Chat }) {
               branch={chat.branch}
               quote={chat.quote}
               react={chat.react}
+              sessionId={chat.selected ?? undefined}
             />
           </React.Fragment>
         ))}
@@ -148,6 +149,8 @@ interface RowActions {
   branch: Chat["branch"];
   quote: Chat["quote"];
   react: Chat["react"];
+  /** The stored chat on screen: where the files a row names are looked up. */
+  sessionId?: string;
 }
 
 interface ItemProps extends RowActions {
@@ -229,13 +232,13 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-function UserView({ item, cls, running, branch }: { item: UserItem; cls: string } & RowActions) {
+function UserView({ item, cls, running, branch, sessionId }: { item: UserItem; cls: string } & RowActions) {
   return (
     <div className={`tl-turn tl-turn-user ${item.tag ? `tl-tag-${item.tag}` : ""}${cls}`}>
       {item.attachments.length > 0 && (
         <div className="tl-attachments">
           {item.attachments.map((attachment, index) => (
-            <AttachmentView key={index} attachment={attachment} />
+            <AttachmentView key={index} attachment={attachment} sessionId={sessionId} />
           ))}
         </div>
       )}
@@ -258,19 +261,19 @@ function UserView({ item, cls, running, branch }: { item: UserItem; cls: string 
   );
 }
 
-function AttachmentView({ attachment }: { attachment: Attachment }) {
+function AttachmentView({ attachment, sessionId }: { attachment: Attachment; sessionId?: string }) {
   const [src, setSrc] = useState<string | null>(attachment.ref.startsWith("data:") ? attachment.ref : null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (attachment.kind !== "image" || src) return;
     let cancelled = false;
-    readDataUrl(attachment.ref)
+    readDataUrl(attachment.ref, false, sessionId)
       .then((url) => !cancelled && url.startsWith("data:image/") && setSrc(url))
       .catch(() => !cancelled && setFailed(true));
     return () => {
       cancelled = true;
     };
-  }, [attachment, src]);
+  }, [attachment, src, sessionId]);
   if (attachment.kind === "image" && src) return <img className="tl-thumb" src={src} alt="" />;
   const name =
     attachment.kind === "marker"
@@ -279,7 +282,7 @@ function AttachmentView({ attachment }: { attachment: Attachment }) {
   return <span className={`tl-file-chip ${failed ? "tl-file-missing" : ""}`}>{name}</span>;
 }
 
-function AssistantView({ item, cls, running, branch, quote, react }: { item: AssistantItem; cls: string } & RowActions) {
+function AssistantView({ item, cls, running, branch, quote, react, sessionId }: { item: AssistantItem; cls: string } & RowActions) {
   const [picking, setPicking] = useState(false);
   if (!item.text && !item.reasoning && !item.failed) return null;
   const mine = item.reactions?.find((r) => r.author === "user")?.emoji;
@@ -300,6 +303,7 @@ function AssistantView({ item, cls, running, branch, quote, react }: { item: Ass
             text={item.text}
             className={`tl-bubble tl-assistant ${item.streaming ? "tl-streaming" : ""}`}
             live={item.streaming}
+            sessionId={sessionId}
           />
         ))}
       {item.reactions && item.reactions.length > 0 && (

@@ -96,10 +96,36 @@ export interface SessionPage {
   total: number;
 }
 
+/** How many chats one read of the list asks for. */
+export const LIST_PAGE = 100;
+
+/** Pages of a list as one, each row once: pinned rows are appended past a page's window and can repeat. */
+export function joinPages<T extends { id: string }>(pages: T[][]): T[] {
+  const seen = new Set<string>();
+  return pages.flat().filter((row) => !seen.has(row.id) && seen.add(row.id));
+}
+
+/**
+ * The first `pages` pages of a view, as one list. A list that was scrolled further down is read
+ * again as far as it had got, so that a refresh does not cut it back to its first page.
+ */
+export async function listSessionPages(view: ListView, pages: number): Promise<SessionPage> {
+  const read: SessionRow[][] = [];
+  let total = 0;
+  for (let index = 0; index < Math.max(1, pages); index++) {
+    const page = await listSessions(view, index * LIST_PAGE);
+    read.push(page.sessions);
+    total = page.total;
+    // A page that is not full is the last one.
+    if (page.sessions.length < LIST_PAGE) break;
+  }
+  return { sessions: joinPages(read), total };
+}
+
 /** `profile`: another bot's chats than the picked one's. */
 export async function listSessions(view: ListView, offset = 0, profile?: string): Promise<SessionPage> {
   const params: Record<string, string | number | undefined> = {
-    limit: 100,
+    limit: LIST_PAGE,
     offset,
     min_messages: 1,
     archived: view.kind === "archived" ? "only" : "exclude",

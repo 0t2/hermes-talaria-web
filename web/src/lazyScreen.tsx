@@ -1,6 +1,6 @@
-// Screens loaded on first use, and a boundary that keeps a failed load from taking the whole tab down.
-// A chunk can fail to arrive (a network blip, or the plugin replaced while the tab is open: chunk names
-// are hashed), and React.lazy keeps that failure for good, so a retry needs a new React.lazy.
+// Screens started on first use, and a boundary that keeps one that fails from taking the whole tab
+// down. Everything is in the one app.js, so nothing is fetched for a screen; but one can still fail
+// to start or to draw, and React.lazy keeps a failed start for good, so a retry needs a new React.lazy.
 import React from "./react";
 import { t } from "./strings";
 
@@ -32,6 +32,8 @@ interface BoundaryProps {
   children?: React.ReactNode;
   /** When it changes (another room or tool), a shown failure is cleared and the new screen tried. */
   resetKey?: unknown;
+  /** What to say when what is inside failed for another reason than not loading. */
+  note?: string;
 }
 
 /** Shows a short note with Retry in place of a screen that failed, instead of unmounting Talaria. */
@@ -56,7 +58,7 @@ export class ScreenBoundary extends React.Component<BoundaryProps, { error: unkn
     if (!this.state.error) return this.props.children;
     return (
       <div className="tl-note tl-error" role="alert">
-        {t.screenLoadFailed}{" "}
+        {this.props.note ?? t.screenLoadFailed}{" "}
         <button className="tl-link" onClick={this.retry}>
           {t.retry}
         </button>

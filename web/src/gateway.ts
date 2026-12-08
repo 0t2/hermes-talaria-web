@@ -55,6 +55,37 @@ const CALL_TIMEOUT_MS = 180_000;
 // The reference web client pings every 15 s and gives up after 45 s.
 const PING_EVERY_MS = 15_000;
 const PING_DEADLINE_MS = 45_000;
+
+/** What the ping timer remembers between ticks. */
+export interface PingWatch {
+  lastTick: number;
+  /** When the oldest ping still without anything inbound after it was sent. */
+  unanswered: number | null;
+  /** A late tick already let one deadline pass. */
+  graced: boolean;
+}
+
+/**
+ * One tick of the ping timer: send a ping, or give the socket up. The deadline runs from a ping
+ * that nothing answered, not from the last frame: a hidden tab's timers can fire a minute apart,
+ * and a healthy idle socket says nothing between pings. A tick that itself came late (throttled,
+ * or the machine slept) proves nothing, since an answer may be waiting to be read: that round only
+ * pings, and the next tick judges.
+ */
+export function pingTick(watch: PingWatch, now: number, lastInbound: number): "ping" | "drop" {
+  const late = now - watch.lastTick > PING_EVERY_MS * 2;
+  watch.lastTick = now;
+  if (watch.unanswered !== null && lastInbound >= watch.unanswered) {
+    watch.unanswered = null;
+    watch.graced = false;
+  }
+  if (watch.unanswered !== null && now - watch.unanswered >= PING_DEADLINE_MS) {
+    if (!late || watch.graced) return "drop";
+    watch.graced = true;
+  }
+  watch.unanswered ??= now;
+  return "ping";
+}
 // An open socket that never says gateway.ready would otherwise hold every call forever.
 const READY_DEADLINE_MS = 15_000;
 const RETRY_DELAYS_MS = [500, 1_000, 2_000, 4_000, 8_000, 15_000];
@@ -264,8 +295,9 @@ export class Gateway {
   /** A socket can die without a close event (sleep, NAT timeout): ping, and drop it on silence. */
   private startPing(socket: WebSocket, lastInbound: { at: number }, drop: () => void) {
     lastInbound.at = Date.now();
+    const watch: PingWatch = { lastTick: Date.now(), unanswered: null, graced: false };
     return window.setInterval(() => {
-      if (Date.now() - lastInbound.at > PING_DEADLINE_MS) {
+      if (pingTick(watch, Date.now(), lastInbound.at) === "drop") {
         drop();
         return;
       }

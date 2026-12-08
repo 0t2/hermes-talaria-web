@@ -73,7 +73,7 @@ interface Input {
   /** What is on screen now, and so not news: a chat, a bot's own chat, a group chat. */
   openChat: string | null;
   openBot: string | null;
-  /** The chat on screen when it is another bot's (`openBot` says whose): its own chat or any other of its chats. */
+  /** The chat on screen when it lives in another bot's profile: its own chat (`openBot` then names the bot) or any other chat of its. */
   openOther: string | null;
   openRoom: string | null;
   pageVisible: boolean;

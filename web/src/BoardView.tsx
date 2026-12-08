@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "./react";
+import { useDialog } from "./dialog";
 import { Icon } from "./Icon";
 import { Markdown } from "./MarkdownView";
 import {
@@ -355,8 +356,10 @@ function TaskPanel({
   const task = detail?.task;
   const moves = task && workflow ? workflow.columns.map((c) => c.key).filter((key) => allowed(task.status, key)) : [];
 
+  // Beside the board, not over it: Tab may leave it. A comment being written is not lost to one Escape.
+  const drawer = useDialog(onClose, { modal: false, guardFields: true });
   return (
-    <div className="tl-drawer" role="dialog" aria-label={task?.title ?? ""}>
+    <div ref={drawer} tabIndex={-1} className="tl-drawer" role="dialog" aria-label={task?.title ?? ""}>
       <div className="tl-drawer-head">
         <span className="tl-drawer-id">{id}</span>
         <button className="tl-icon-button" aria-label={t.close} onClick={onClose}>
@@ -620,9 +623,10 @@ function NewTaskDialog({
     }
   };
 
+  const dialog = useDialog(() => !saving && onClose());
   return (
     <div className="tl-modal-back" onMouseDown={(e) => e.target === e.currentTarget && !saving && onClose()}>
-      <div className="tl-modal" role="dialog" aria-label={t.newTask}>
+      <div ref={dialog} tabIndex={-1} className="tl-modal" role="dialog" aria-modal="true" aria-label={t.newTask}>
         <div className="tl-modal-title">{t.newTask}</div>
         <label className="tl-popover-label">{t.taskTitle}</label>
         <input className="tl-field" value={title} autoFocus onChange={(e) => setTitle(e.target.value)} />

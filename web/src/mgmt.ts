@@ -247,6 +247,21 @@ export interface UsageDay {
   api_calls: number;
 }
 
+/** The last `days` days up to `today`, oldest first, with an empty day wherever the rows have none. */
+export function fillDays(rows: UsageDay[], days: number, today = new Date()): UsageDay[] {
+  if (!rows.length) return rows;
+  const byDay = new Map(rows.map((r) => [r.day, r]));
+  const out: UsageDay[] = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    out.push(byDay.get(key) ?? { day: key, input_tokens: 0, output_tokens: 0, sessions: 0, api_calls: 0 });
+  }
+  // Rows outside the local calendar (a server in another time zone) are kept rather than dropped.
+  const missing = rows.filter((r) => !out.some((o) => o.day === r.day));
+  return missing.length ? rows : out;
+}
+
 export interface Usage {
   daily: UsageDay[];
   by_model: { model: string; input_tokens: number; output_tokens: number; estimated_cost?: number; sessions: number; api_calls: number }[];

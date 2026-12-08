@@ -21,6 +21,15 @@ test("the built page names the app.js beside it", () => {
   assert.ok(read("../site/index.html").includes(`app.js?v=${stamp}"`), "site/index.html: build after changing the source");
 });
 
+test("the built page lets no frame in it load an address", () => {
+  // What keeps an agent-written preview from leaving for another site (build.mjs, agentFiles.ts).
+  const page = read("../site/index.html");
+  const policy = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(page)?.[1];
+  assert.equal(policy, "frame-src 'none'");
+  // A policy in the page counts only from where it stands: it must come before the script.
+  assert.ok(page.indexOf("Content-Security-Policy") < page.indexOf("<script"));
+});
+
 test("the changelog has a section for the version", () => {
   const version = JSON.parse(read("package.json")).version;
   assert.ok(read("../CHANGELOG.md").includes(`## [${version}]`), `CHANGELOG.md has no "## [${version}]"`);
