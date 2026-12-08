@@ -21,7 +21,7 @@ import { notify } from "./notify";
 import { MemberDisc, memberColor, useNames } from "./RoomsList";
 import { Skeleton } from "./Skeleton";
 import { t } from "./strings";
-import { clockTime, fullTime } from "./util";
+import { clockTime, fullTime, saveBlob } from "./util";
 
 // ---- The conversation ----------------------------------------------------------------------------
 // The list section and the new-room dialog are in RoomsList.tsx: this file loads when a room opens.
@@ -670,15 +670,7 @@ function RoomApproval({
 }
 
 async function saveRoomFile(conn: RoomConnection, eventId: string, file: RoomFile) {
-  const blob = await conn.download(eventId, file);
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = file.name.split("/").pop() || "download";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  saveBlob(await conn.download(eventId, file), file.name);
 }
 
 function RoomRename({ room, conn }: { room: Room; conn: RoomConnection }) {

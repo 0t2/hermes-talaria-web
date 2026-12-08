@@ -93,13 +93,7 @@ export function Markdown({ text, className, live }: { text: string; className?: 
       ref={root}
       className={`tl-md ${className ?? ""}`}
       onClick={(e) => {
-        const button = (e.target as HTMLElement).closest("[data-copy]") as HTMLButtonElement | null;
-        if (!button) return;
-        const code = button.closest(".tl-code")?.querySelector("code")?.textContent ?? "";
-        copyText(code).then((ok) => {
-          button.textContent = ok ? t.copied : t.copyFailed;
-          window.setTimeout(() => (button.textContent = t.copy), 1500);
-        });
+        copyCode(e.target as HTMLElement);
       }}
       // Safe: renderMarkdown escapes raw HTML and refuses unsafe link protocols (see markdown.ts).
       dangerouslySetInnerHTML={{ __html: html }}
@@ -130,13 +124,7 @@ export function RoomMarkdown({ text, className }: { text: string; className?: st
           openGuarded(link.dataset.href ?? "");
           return;
         }
-        const button = target.closest("[data-copy]") as HTMLButtonElement | null;
-        if (!button) return;
-        const code = button.closest(".tl-code")?.querySelector("code")?.textContent ?? "";
-        copyText(code).then((ok) => {
-          button.textContent = ok ? t.copied : t.copyFailed;
-          window.setTimeout(() => (button.textContent = t.copy), 1500);
-        });
+        copyCode(target);
       }}
       // Safe: renderRoomMarkdown escapes raw HTML, loads no images and marks every link.
       dangerouslySetInnerHTML={{ __html: html }}
@@ -173,6 +161,17 @@ function privateHost(host: string): boolean {
   }
   if (name.includes(":")) return name === "::1" || name === "::" || name.startsWith("fe80") || name.startsWith("fc") || name.startsWith("fd") || name.startsWith("::ffff:");
   return false;
+}
+
+/** A click on a code block's copy button (markdown.ts `data-copy`): copies the block and says how it went. */
+function copyCode(target: HTMLElement) {
+  const button = target.closest("[data-copy]") as HTMLButtonElement | null;
+  if (!button) return;
+  const code = button.closest(".tl-code")?.querySelector("code")?.textContent ?? "";
+  copyText(code).then((ok) => {
+    button.textContent = ok ? t.copied : t.copyFailed;
+    window.setTimeout(() => (button.textContent = t.copy), 1500);
+  });
 }
 
 /** The async clipboard is refused on plain-HTTP addresses and by some browsers: fall back. */

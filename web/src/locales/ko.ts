@@ -70,6 +70,8 @@ const strings: Strings = {
   branch: "분기",
   branching: "분기를 만드는 중…",
   reconnecting: "연결이 끊겼습니다. 다시 연결하는 중…",
+  signedOut: "로그아웃되었습니다. 로그인은 새 탭에서 열리므로 여기 내용은 그대로 남습니다.",
+  answerNotSent: "연결이 끊겨 답변을 보내지 못했습니다. 다시 연결된 뒤에 다시 시도하세요.",
   unsent: "이 메시지는 전송되지 않았을 수 있습니다.",
   resend: "입력창으로 되돌리기",
 

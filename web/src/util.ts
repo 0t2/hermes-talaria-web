@@ -139,3 +139,18 @@ export function shortDateTime(seconds: number | null | undefined): string {
   const sameDay = new Date().toDateString() === date.toDateString();
   return sameDay ? clockFormat.format(date) : shortFormat.format(date);
 }
+
+/**
+ * Hands the browser a file to save. Whatever type the bytes came with is dropped: the file is for
+ * saving, and nothing should come to open it as a page of this site.
+ */
+export function saveBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(new Blob([blob], { type: "application/octet-stream" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name.split("/").pop() || "download";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}

@@ -70,6 +70,8 @@ const strings: Strings = {
   branch: "Crear rama",
   branching: "Creando una rama…",
   reconnecting: "Se perdió la conexión. Reconectando…",
+  signedOut: "Se cerró tu sesión. El inicio de sesión se abre en otra pestaña, así que aquí no se pierde nada.",
+  answerNotSent: "Tu respuesta no se envió porque no hay conexión. Inténtalo de nuevo cuando vuelva.",
   unsent: "Puede que este mensaje no se haya enviado.",
   resend: "Recuperarlo",
 

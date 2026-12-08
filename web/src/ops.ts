@@ -1,6 +1,7 @@
 // Files, scheduled jobs and the Kanban board: REST routes the Hermes gateway serves.
 // Shapes: hermes-talaria docs/api/03-sessions-files.md (Files) and 05-tasks-ops.md (cron, Kanban).
 import { sdk, selectedProfile } from "./sdk";
+import { saveBlob } from "./util";
 
 function query(params: Record<string, string | number | boolean | undefined | null>) {
   const search = new URLSearchParams();
@@ -102,14 +103,7 @@ export async function downloadFile(path: string, opts: { sessionId?: string; pro
     `/api/fs/download${query({ path, profile: opts.profile ?? selectedProfile(), session_id: opts.sessionId })}`,
   );
   if (!response.ok) throw await httpError(response);
-  const url = URL.createObjectURL(await response.blob());
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = path.split("/").pop() || "download";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  saveBlob(await response.blob(), path);
 }
 
 async function httpError(response: Response): Promise<Error> {

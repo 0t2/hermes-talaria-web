@@ -14,7 +14,7 @@ import { Composer, useAddFiles } from "./Composer";
 import { Conversation } from "./Conversation";
 import { ArtifactsPanel } from "./Artifacts";
 import type { SettingsTab } from "./SystemDialog";
-import { selectedProfile, setChatProfile } from "./sdk";
+import { selectedProfile, session, setChatProfile } from "./sdk";
 import { t } from "./strings";
 import { gateway, useChat } from "./useChat";
 import { useInboxWatch } from "./inboxWatch";
@@ -48,6 +48,28 @@ function usePageVisible(): boolean {
     return () => document.removeEventListener("visibilitychange", update);
   }, []);
   return visible;
+}
+
+/**
+ * The sign-in ran out while the page was in use. Said over whichever screen is shown, with the way
+ * to sign in again: in another tab, so a message being written or a file being edited stays. It
+ * goes away when a call is answered again.
+ */
+function SignedOut() {
+  const [target, setTarget] = useState(session.signedOut);
+  useEffect(() => {
+    setTarget(session.signedOut);
+    return session.onChange(setTarget);
+  }, []);
+  if (!target) return null;
+  return (
+    <div className="tl-signed-out" role="alert">
+      {t.signedOut}
+      <a className="tl-inline-action" href={target} target="_blank" rel="noopener">
+        {t.signIn}
+      </a>
+    </div>
+  );
 }
 
 type Settings = { tab: SettingsTab; bot?: string | null };
@@ -305,6 +327,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   );
   const dialogs = (
     <>
+      <SignedOut />
       {creatingBot && (
         <ScreenBoundary>
         <React.Suspense fallback={null}>

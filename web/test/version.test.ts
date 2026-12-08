@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 // The tests run from web/, so these are the files a release changes (AGENTS.md, "Releasing").
@@ -12,8 +13,12 @@ test("the version is the same everywhere it is written", () => {
   const lock = JSON.parse(read("package-lock.json"));
   assert.equal(lock.version, version, "package-lock.json");
   assert.equal(lock.packages[""].version, version, "package-lock.json, the root package");
-  // The built page names the version, so a browser fetches the new app.js after an update.
-  assert.ok(read("../site/index.html").includes(`app.js?v=${version}"`), "site/index.html: build after changing the version");
+});
+
+test("the built page names the app.js beside it", () => {
+  // By what is in it, so a browser fetches the new app.js after any update (build.mjs).
+  const stamp = createHash("sha256").update(readFileSync("../site/app.js")).digest("hex").slice(0, 12);
+  assert.ok(read("../site/index.html").includes(`app.js?v=${stamp}"`), "site/index.html: build after changing the source");
 });
 
 test("the changelog has a section for the version", () => {
