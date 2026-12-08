@@ -10,8 +10,13 @@ Every change a user would notice is listed here, newest first. The format follow
 
 - A new bot can start blank, with Hermes's standard settings and built-in skills, instead of as a copy of the default profile. Either way it uses the default profile's keys and sign-ins.
 
+### Changed
+
+- Deleting a bot asks for its id in the settings window itself, not in a browser prompt.
+
 ### Fixed
 
+- Deleting the bot picked in the switcher goes back to the default bot without reloading the page, and settings stay open.
 - A deleted bot leaves the bot list at once, and the list of bots a new group can seat follows bots being made and deleted without a reload.
 
 ## [0.2.0] - 2026-12-05

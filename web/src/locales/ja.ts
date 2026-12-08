@@ -460,8 +460,7 @@ const strings: Strings = {
   newBotBlankSoulHint: "ボットの役割と回答のしかた。空欄にすると Hermes の標準のものになります。",
   deleteBot: "ボットを削除",
   deleteBotHint: "ホスト上のこのプロファイルを、チャット、メモリ、スキル、キーとともに削除します。この操作は取り消せません。",
-  deleteBotConfirm: "{name} を削除しますか？ チャット、メモリ、スキル、キーがホストから削除され、復元できません。\n\n確認のため {id} と入力してください。",
-  deleteBotMismatch: "ID が一致しないため、何も削除しませんでした。",
+  deleteBotType: "確認のため {id} と入力してください。",
   deleting: "削除中…",
 
   // Projects, start folder, files in a chat, file transfers

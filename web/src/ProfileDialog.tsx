@@ -325,14 +325,17 @@ function InfoTab({ bot, roster, onDeleted }: { bot: Bot; roster: Roster; onDelet
 function DeleteBot({ bot, onDeleted }: { bot: Bot; onDeleted: ((name: string) => void) | null }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Typing the id is the confirmation: this removes the profile and everything in it.
+  const [asking, setAsking] = useState(false);
+  const [typed, setTyped] = useState("");
+  const matches = typed.trim() === bot.name;
+  const cancel = () => {
+    setAsking(false);
+    setTyped("");
+    setError(null);
+  };
   const remove = async () => {
-    // Typing the id is the confirmation: this removes the profile and everything in it.
-    const typed = window.prompt(t.deleteBotConfirm.replace("{name}", botName(bot)).replace("{id}", bot.name));
-    if (typed === null) return;
-    if (typed.trim() !== bot.name) {
-      setError(t.deleteBotMismatch);
-      return;
-    }
+    if (!matches || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -356,9 +359,44 @@ function DeleteBot({ bot, onDeleted }: { bot: Bot; onDeleted: ((name: string) =>
         <div className="tl-danger-zone tl-danger-box">
           {!onDeleted && <div className="tl-mgmt-hint">{t.defaultBotKept}</div>}
           {onDeleted && <div className="tl-mgmt-hint">{t.deleteBotHint}</div>}
+          {asking && (
+            <>
+              <label className="tl-popover-label" htmlFor="tl-delete-bot-id">
+                {t.deleteBotType.replace("{id}", bot.name)}
+              </label>
+              <input
+                id="tl-delete-bot-id"
+                className="tl-field"
+                autoFocus
+                spellCheck={false}
+                autoComplete="off"
+                value={typed}
+                disabled={busy}
+                onChange={(e) => setTyped(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void remove();
+                  if (e.key === "Escape") {
+                    // Not the whole settings window: only this question.
+                    e.stopPropagation();
+                    e.nativeEvent.stopImmediatePropagation();
+                    cancel();
+                  }
+                }}
+              />
+            </>
+          )}
           {error && <div className="tl-note tl-error">{error}</div>}
           <div className="tl-panel-actions">
-            <button className="tl-button tl-danger-text" disabled={busy || !onDeleted} onClick={remove}>
+            {asking && (
+              <button className="tl-button" disabled={busy} onClick={cancel}>
+                {t.cancel}
+              </button>
+            )}
+            <button
+              className="tl-button tl-danger-text"
+              disabled={busy || !onDeleted || (asking && !matches)}
+              onClick={() => (asking ? void remove() : setAsking(true))}
+            >
               {busy ? t.deleting : t.deleteBot}
             </button>
           </div>

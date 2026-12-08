@@ -1,6 +1,7 @@
 // Which bot's (profile's) chats this page shows, picked here instead of in the dashboard's sidebar,
 // which Talaria covers. The roster is the native `profiles.list`; the pick rides on every call as
 // the native `profile` param (sdk.ts `selectedProfile`), and the page reloads so every list reads it afresh.
+// Only the fallback from a deleted bot stays on the page: App rebuilds its screens instead (`onFallback`).
 import React, { useEffect, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { BotAvatar } from "./BotList";
@@ -9,7 +10,16 @@ import { useDismiss } from "./ChatHeader";
 import { selectedProfile, setSelectedProfile } from "./sdk";
 import { t } from "./strings";
 
-export function ProfileSwitch({ roster, dashboardHref }: { roster: Roster; dashboardHref: string }) {
+export function ProfileSwitch({
+  roster,
+  dashboardHref,
+  onFallback,
+}: {
+  roster: Roster;
+  dashboardHref: string;
+  /** The picked bot was deleted and the default one is picked instead: read everything again. */
+  onFallback: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useDismiss(open, () => setOpen(false), ref);
@@ -29,11 +39,12 @@ export function ProfileSwitch({ roster, dashboardHref }: { roster: Roster; dashb
   const current: Bot | undefined = currentName ? bots.find((b) => b.name === currentName) ?? { name: currentName } : undefined;
 
   // A picked bot that was since deleted (not merely hidden): back to the default one, or every list
-  // would fail. Only when the pick is stored, so a reload cannot read the deleted one again.
+  // would fail. The page stays: the pick holds for this page even where storage is blocked.
   useEffect(() => {
     const fallback = bots.find((b) => b.is_default)?.name;
     if (!roster.names || !currentName || !fallback || roster.names.has(currentName)) return;
-    if (setSelectedProfile(fallback)) window.location.reload();
+    setSelectedProfile(fallback);
+    onFallback();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roster.names]);
 

@@ -14,7 +14,7 @@ import { Composer, useAddFiles } from "./Composer";
 import { Conversation } from "./Conversation";
 import { ArtifactsPanel } from "./Artifacts";
 import type { SettingsTab } from "./SystemDialog";
-import { selectedProfile } from "./sdk";
+import { selectedProfile, setChatProfile } from "./sdk";
 import { t } from "./strings";
 import { gateway, useChat } from "./useChat";
 import { readFocusTarget, saveFocusTarget, useFocusMode, type FocusTarget } from "./focus";
@@ -49,7 +49,27 @@ function usePageVisible(): boolean {
   return visible;
 }
 
+type Settings = { tab: SettingsTab; bot?: string | null };
+
+/**
+ * The screens under a key: a new key builds them all again, so every list is read for the bot now
+ * picked, as a page reload would do, without leaving the page. Settings stay open across it.
+ */
 export function App() {
+  const [run, setRun] = useState<{ key: number; settings: Settings | null }>({ key: 0, settings: null });
+  return (
+    <Screens
+      key={run.key}
+      initialSettings={run.settings}
+      onRestart={(settings) => {
+        setChatProfile(null);
+        setRun((prev) => ({ key: prev.key + 1, settings }));
+      }}
+    />
+  );
+}
+
+function Screens({ initialSettings, onRestart }: { initialSettings: Settings | null; onRestart: (settings: Settings | null) => void }) {
   const root = useRef<HTMLDivElement | null>(null);
   const theme = useTheme();
   const list = useChatList();
@@ -67,7 +87,7 @@ export function App() {
     return last?.room ? last.id : null;
   });
   const [creatingRoom, setCreatingRoom] = useState(false);
-  const [settings, setSettings] = useState<{ tab: SettingsTab; bot?: string | null } | null>(null);
+  const [settings, setSettings] = useState<Settings | null>(initialSettings);
   const setManaging = (bot: string | null) => setSettings(bot ? { tab: "bot", bot } : null);
   const [creatingBot, setCreatingBot] = useState(false);
   const [pickingFolder, setPickingFolder] = useState(false);
@@ -266,7 +286,7 @@ export function App() {
   );
   const footer = (
     <div className="tl-foot-links">
-      <ProfileSwitch roster={roster} dashboardHref={dashboardHref()} />
+      <ProfileSwitch roster={roster} dashboardHref={dashboardHref()} onFallback={() => onRestart(settings ? { tab: settings.tab } : null)} />
       <span className="tl-foot-actions">
         <button
           className="tl-link tl-theme-toggle"
@@ -309,7 +329,10 @@ export function App() {
           initialBot={settings.bot}
           onClose={() => setSettings(null)}
           onDeleted={(name) => {
-            if (chat.bot === name) chat.newChat();
+            // Its Bot Chat, or any chat of its when it is the bot picked: nothing of it can stay open.
+            if (chat.bot === name || name === selectedProfile()) chat.newChat();
+            // Deleted from the bot tab: should the screens be rebuilt (it was the bot picked), settings reopen there.
+            setSettings((open) => open && { tab: "bot" });
             roster.forget(name);
           }}
         />
@@ -495,7 +518,7 @@ export function App() {
           onChats={() => setAway("chats")}
           onBoards={() => setAway("boards")}
           onSettings={() => setSettings({ tab: "general" })}
-          bottom={<ProfileSwitch roster={roster} dashboardHref={dashboardHref()} />}
+          bottom={<ProfileSwitch roster={roster} dashboardHref={dashboardHref()} onFallback={() => onRestart(settings ? { tab: settings.tab } : null)} />}
         />
         {conversation(lead)}
         {dialogs}

@@ -460,8 +460,7 @@ const strings: Strings = {
   newBotBlankSoulHint: "机器人是谁、怎么回答。留空则使用 Hermes 默认的内容。",
   deleteBot: "删除机器人",
   deleteBotHint: "删除主机上的这个配置文件，包括它的对话、记忆、技能和密钥，无法复原。",
-  deleteBotConfirm: "要删除 {name} 吗？它的对话、记忆、技能和密钥会从主机上删除，无法恢复。\n\n请输入 {id} 确认。",
-  deleteBotMismatch: "代号不符，没有删除任何内容。",
+  deleteBotType: "请输入 {id} 确认。",
   deleting: "删除中…",
 
   // Projects, start folder, files in a chat, file transfers

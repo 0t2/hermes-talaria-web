@@ -460,8 +460,7 @@ const strings: Strings = {
   newBotBlankSoulHint: "Wer der Bot ist und wie er antwortet. Leer lassen, um die Vorgabe von Hermes zu verwenden.",
   deleteBot: "Bot löschen",
   deleteBotHint: "Löscht dieses Profil auf dem Host: Chats, Speicher, Skills und Schlüssel. Dies kann nicht rückgängig gemacht werden.",
-  deleteBotConfirm: "{name} löschen? Chats, Speicher, Skills und Schlüssel werden vom Host entfernt und können nicht wiederhergestellt werden.\n\nGeben Sie zur Bestätigung {id} ein.",
-  deleteBotMismatch: "Die ID stimmt nicht überein. Es wurde nichts gelöscht.",
+  deleteBotType: "Geben Sie zur Bestätigung {id} ein.",
   deleting: "Wird gelöscht…",
 
   // Projects, start folder, files in a chat, file transfers
