@@ -40,3 +40,30 @@ test("only a card that fits its height gets the measuring script, after the page
   const measured = frameDocument(page, true);
   assert.ok(measured.indexOf("talariaPreviewHeight") > measured.indexOf(page));
 });
+
+test("a file a chat names is asked for with that chat, and kept apart from the same path in another", async () => {
+  const asked: string[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string) => {
+    asked.push(url);
+    return new Response(JSON.stringify({ dataUrl: `data:text/plain;base64,${asked.length}` }));
+  }) as typeof fetch;
+  try {
+    const { readDataUrl } = await import("../src/agentFiles");
+    const inFirst = await readDataUrl("/workspace/chart.png", false, "chat-1");
+    const inSecond = await readDataUrl("/workspace/chart.png", false, "chat-2");
+    const again = await readDataUrl("/workspace/chart.png", false, "chat-1");
+    const bare = await readDataUrl("/workspace/chart.png");
+    assert.equal(new URL(asked[0], "http://x").searchParams.get("session_id"), "chat-1");
+    assert.equal(new URL(asked[0], "http://x").searchParams.get("path"), "/workspace/chart.png");
+    assert.equal(new URL(asked[1], "http://x").searchParams.get("session_id"), "chat-2");
+    assert.notEqual(inFirst, inSecond);
+    // Read once per chat: the third call is the first one's answer.
+    assert.equal(again, inFirst);
+    assert.equal(new URL(asked[2], "http://x").searchParams.has("session_id"), false);
+    assert.notEqual(bare, inFirst);
+    assert.equal(asked.length, 3);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

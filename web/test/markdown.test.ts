@@ -114,3 +114,16 @@ test("an image is shown as its alt text and address, both escaped, and never loa
   assert.doesNotMatch(html, /<img/);
   assert.match(html, /\[alt&quot;&gt;&lt;img src=x onerror=alert\(1\)&gt;\] https:\/\/x\.example\/a\.png/);
 });
+
+test("folds nested past a limit are shown as text instead of being rendered ever deeper", () => {
+  const deep = 3000;
+  const source = `${"<details>\n".repeat(deep)}inside\n${"</details>\n".repeat(deep)}`;
+  const html = renderMarkdown(source);
+  const folds = html.split("<details").length - 1;
+  assert.ok(folds >= 2 && folds <= 32, `rendered ${folds} folds`);
+  // What was not rendered is still there to read, escaped.
+  assert.ok(html.includes("&lt;details&gt;"));
+  assert.ok(html.includes("inside"));
+  // Ordinary nesting is untouched.
+  assert.equal(renderMarkdown("<details>\n<summary>a</summary>\n<details>\nb\n</details>\n</details>").split("<details").length - 1, 2);
+});

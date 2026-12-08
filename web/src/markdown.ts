@@ -340,11 +340,31 @@ md.block.ruler.before("html_block", "details", (state, startLine, endLine, silen
   return true;
 });
 
+/** A fold inside a fold is rendered by a call inside a call: past this many, what is inside is shown as text. */
+const MAX_FOLDS = 16;
+
 md.renderer.rules.details = (tokens, idx, _options, env) => {
   const { summary, open } = tokens[idx].meta as { summary: string; open: boolean };
   const head = summary ? md.renderInline(summary, env) : escape(t.details);
-  return `<details${open ? " open" : ""}><summary>${head}</summary>${md.render(tokens[idx].content, env)}</details>\n`;
+  const depth = typeof env?.folds === "number" ? env.folds : 0;
+  let inner: string;
+  if (depth + 1 >= MAX_FOLDS) inner = plainHtml(tokens[idx].content);
+  else {
+    // Counted on the shared env, which also carries the reply's link references.
+    env.folds = depth + 1;
+    try {
+      inner = md.render(tokens[idx].content, env);
+    } finally {
+      env.folds = depth;
+    }
+  }
+  return `<details${open ? " open" : ""}><summary>${head}</summary>${inner}</details>\n`;
 };
+
+/** Text as it was written, for what cannot be rendered. */
+function plainHtml(text: string): string {
+  return `<p>${escape(text).replace(/\n/g, "<br>\n")}</p>\n`;
+}
 
 // ---- Agent files: ::preview{file="…"} and MEDIA:/path ---------------------------------------
 
@@ -416,8 +436,13 @@ md.renderer.rules.agent_file = (tokens, idx) => {
   );
 };
 
+/** A reply the renderer fails on is still shown, as its text: one bad message must not blank the chat. */
 export function renderMarkdown(text: string): string {
-  return md.render(text);
+  try {
+    return md.render(text);
+  } catch {
+    return plainHtml(text);
+  }
 }
 
 // ---- Room text ------------------------------------------------------------------------------
@@ -447,5 +472,9 @@ roomMd.renderer.rules.link_open = (tokens, idx, options, env, self) => {
 };
 
 export function renderRoomMarkdown(text: string): string {
-  return roomMd.render(text);
+  try {
+    return roomMd.render(text);
+  } catch {
+    return plainHtml(text);
+  }
 }

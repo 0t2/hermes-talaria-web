@@ -1,6 +1,7 @@
 // "Files in this chat": what one chat produced, worked out from its stored rows.
 // Rules: hermes-talaria docs/features/files-and-artifacts.md, section 8.
-import React, { useEffect, useMemo, useState } from "./react";
+import React, { useEffect, useMemo, useRef, useState } from "./react";
+import { useDialog } from "./dialog";
 import { Icon } from "./Icon";
 import { loadMessages, PAGE_SIZE, type MessageRow } from "./api";
 import { downloadFile, probeFile } from "./ops";
@@ -99,22 +100,28 @@ export function ArtifactsPanel({
     filter === "all" ? true : filter === "images" ? a.image : filter === "links" ? a.source === "link" : a.source !== "link" && !a.image,
   );
 
-  // Whether each file is still there, for the rows on screen.
+  // Whether each file is still there, for the rows on screen. Each path is asked about once per
+  // chat, and its answer is kept whichever filter is picked by the time it comes: dropping it
+  // would leave the row without one for good.
+  const asked = useRef({ session: sessionId, paths: new Set<string>() });
   useEffect(() => {
-    let live = true;
-    for (const a of shown) {
-      if (a.source === "link" || facts[a.path]) continue;
-      setFacts((f) => ({ ...f, [a.path]: { exists: null } }));
-      probeFile(a.path, { sessionId, profile })
-        .then((r) => live && setFacts((f) => ({ ...f, [a.path]: r })))
-        .catch(() => live && setFacts((f) => ({ ...f, [a.path]: { exists: null } })));
+    if (asked.current.session !== sessionId) {
+      asked.current = { session: sessionId, paths: new Set() };
+      setFacts({});
     }
-    return () => {
-      live = false;
-    };
-    // facts is read to skip known rows only.
+    const mine = asked.current;
+    for (const a of shown) {
+      if (a.source === "link" || mine.paths.has(a.path)) continue;
+      mine.paths.add(a.path);
+      const keep = (fact: { exists: boolean | null; size?: number }) => asked.current === mine && setFacts((f) => ({ ...f, [a.path]: fact }));
+      keep({ exists: null });
+      probeFile(a.path, { sessionId, profile })
+        .then(keep)
+        .catch(() => keep({ exists: null }));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown.map((a) => a.path).join("\n"), sessionId]);
+  const dialog = useDialog(onClose);
 
   const sourceName: Record<Source, string> = {
     delivered: t.artSent,
@@ -126,7 +133,7 @@ export function ArtifactsPanel({
 
   return (
     <div className="tl-modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="tl-modal tl-artifacts" role="dialog" aria-label={t.chatFiles}>
+      <div ref={dialog} tabIndex={-1} className="tl-modal tl-artifacts" role="dialog" aria-modal="true" aria-label={t.chatFiles}>
         <div className="tl-mgmt-head">
           <span className="tl-modal-title">{t.chatFiles}</span>
           <button className="tl-mgmt-close" aria-label={t.close} onClick={onClose}>

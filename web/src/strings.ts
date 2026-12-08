@@ -1,5 +1,5 @@
-// UI text. English is built in; any other language is a chunk of its own (src/locales/) that
-// index.tsx fetches alongside the app and hands over before the app first shows.
+// UI text. English is what `t` starts as; main.tsx lays the table of the language in use
+// (src/locales/, every one of them inside app.js) over it before the app first shows.
 import en, { type Strings } from "./locales/en";
 
 export type { Strings };

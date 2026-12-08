@@ -5,11 +5,13 @@
 // Agent-written HTML is untrusted: it runs in an iframe sandboxed to scripts only, which gives it
 // an opaque origin (no Hermes cookies, no storage, no way to reach the parent page), and a
 // policy placed before its own content refuses what the page would load or send: scripts, styles,
-// images, media and fonts from the network, fetch and sockets, and forms. One thing is left open,
-// because no policy or sandbox flag closes it while scripts run: the frame can take itself to
-// another address (a script setting `location`, a link, a meta refresh), and that address can
-// carry whatever the page itself holds. It holds only the file it was made from; the frame stays
-// inside its card, and cannot move the Talaria page, open a window or start a download.
+// images, media and fonts from the network, fetch and sockets, and forms. No policy inside the
+// frame, and no sandbox flag, keeps it from taking itself to another address while scripts run (a
+// script setting `location`, a link, a meta refresh), with whatever the page holds in that address.
+// That is closed from outside: the Talaria page's own policy, `frame-src 'none'` (build.mjs), is
+// what a browser asks before a frame in it loads an address, and it allows none. A frame built
+// from text, as these are, is not an address and still loads. The frame stays inside its card, and
+// cannot move the Talaria page, open a window or start a download.
 import { Lru } from "./markdown";
 import { downloadFile } from "./ops";
 import { chatProfile, sdk } from "./sdk";
@@ -25,19 +27,24 @@ const CARD_MAX_HEIGHT = 900;
  */
 const cache = new Lru<Promise<string>>(50, 30_000_000);
 
-function query(path: string) {
+function query(path: string, sessionId?: string) {
   const params = new URLSearchParams({ path });
   const profile = chatProfile();
   if (profile) params.set("profile", profile);
+  if (sessionId) params.set("session_id", sessionId);
   return params.toString();
 }
 
-export function readDataUrl(path: string, fresh = false): Promise<string> {
-  // A relative path names a different file under each bot's profile.
-  const key = `${chatProfile() ?? ""}\0${path}`;
+/**
+ * `sessionId` is the chat that names the file: `/workspace/…` and relative paths are looked up in
+ * that chat's own folder, as the chat's file panel and the Android app look them up.
+ */
+export function readDataUrl(path: string, fresh = false, sessionId?: string): Promise<string> {
+  // A relative path names a different file under each bot's profile, and in each chat's folder.
+  const key = `${chatProfile() ?? ""}\0${sessionId ?? ""}\0${path}`;
   const cached = fresh ? undefined : cache.get(key);
   if (cached) return cached;
-  const promise = sdk.fetchJSON<{ dataUrl: string }>(`/api/fs/read-data-url?${query(path)}`).then((r) => r.dataUrl);
+  const promise = sdk.fetchJSON<{ dataUrl: string }>(`/api/fs/read-data-url?${query(path, sessionId)}`).then((r) => r.dataUrl);
   if (fresh) {
     // A fresh read is of a file being rewritten: keep it out of the cache, and drop the old copy.
     cache.delete(key);
@@ -64,15 +71,15 @@ function decodeText(dataUrl: string): string {
   return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }
 
-/** Draws every file placeholder under `root` that has not been drawn yet. */
-export function drawAgentFiles(root: HTMLElement) {
+/** Draws every file placeholder under `root` that has not been drawn yet. `sessionId` is the chat the reply is in. */
+export function drawAgentFiles(root: HTMLElement, sessionId?: string) {
   forgetDetached();
   for (const node of Array.from(root.querySelectorAll<HTMLElement>(".tl-file:not([data-drawn])"))) {
     node.dataset.drawn = "1";
     const path = node.dataset.path ?? "";
-    if (node.dataset.preview === "1") drawPreview(node, path);
-    else if (IMAGE.test(path)) drawImage(node, path);
-    else drawDownload(node, path);
+    if (node.dataset.preview === "1") drawPreview(node, path, sessionId);
+    else if (IMAGE.test(path)) drawImage(node, path, sessionId);
+    else drawDownload(node, path, sessionId);
   }
 }
 
@@ -86,8 +93,8 @@ function markUnavailable(node: HTMLElement) {
   label.title = t.fileUnavailable;
 }
 
-function drawImage(node: HTMLElement, path: string) {
-  readDataUrl(path)
+function drawImage(node: HTMLElement, path: string, sessionId?: string) {
+  readDataUrl(path, false, sessionId)
     .then((dataUrl) => {
       if (!dataUrl.startsWith("data:image/")) throw new Error("not an image");
       const image = document.createElement("img");
@@ -106,7 +113,7 @@ function drawImage(node: HTMLElement, path: string) {
     .catch(() => markUnavailable(node));
 }
 
-function drawDownload(node: HTMLElement, path: string) {
+function drawDownload(node: HTMLElement, path: string, sessionId?: string) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "tl-file-chip tl-file-download";
@@ -114,7 +121,7 @@ function drawDownload(node: HTMLElement, path: string) {
   button.title = `${t.download} ${path}`;
   button.addEventListener("click", async () => {
     try {
-      await downloadFile(path, { profile: chatProfile() });
+      await downloadFile(path, { profile: chatProfile(), sessionId });
     } catch {
       markUnavailable(node);
     }
@@ -122,9 +129,9 @@ function drawDownload(node: HTMLElement, path: string) {
   node.replaceChildren(button);
 }
 
-function drawPreview(node: HTMLElement, path: string) {
+function drawPreview(node: HTMLElement, path: string, sessionId?: string) {
   // The agent rewrites the same file in later replies: always read it afresh when drawing.
-  readDataUrl(path, true)
+  readDataUrl(path, true, sessionId)
     .then((dataUrl) => {
       const page = decodeText(dataUrl);
       const name = path.split("/").pop() ?? path;

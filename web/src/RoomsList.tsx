@@ -1,6 +1,7 @@
 // Group chats in the sidebar: the list section and the dialog that starts one. Kept apart from
 // RoomView (the open room), which loads only when a room is opened (App.tsx).
 import React, { useMemo, useRef, useState } from "./react";
+import { useDialog } from "./dialog";
 import { Icon } from "./Icon";
 import { BotAvatar } from "./BotList";
 import { avatarInk, botColor, botName, type Bot, type Roster } from "./bots";
@@ -158,9 +159,10 @@ export function NewRoomDialog({
     }
   };
 
+  const dialog = useDialog(() => !busy && onClose());
   return (
     <div className="tl-modal-back" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div className="tl-modal" role="dialog" aria-label={t.newRoom}>
+      <div ref={dialog} tabIndex={-1} className="tl-modal" role="dialog" aria-modal="true" aria-label={t.newRoom}>
         <div className="tl-modal-title">{t.newRoom}</div>
         <label className="tl-popover-label">{t.roomName}</label>
         <input

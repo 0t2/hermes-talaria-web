@@ -27,7 +27,8 @@ import { ProfileSwitch } from "./ProfileSwitch";
 import { StartFolderMenu, useDefaultProject } from "./startFolder";
 import { lazyScreen, ScreenBoundary } from "./lazyScreen";
 
-// Screens opened now and then load when first opened (separate chunks, see build.mjs).
+// Screens opened now and then are started the first time they are opened. They are in the same
+// app.js as everything else (build.mjs makes one file): the import only puts off running them.
 const SystemDialog = lazyScreen(() => import("./SystemDialog").then((m) => m.SystemDialog));
 const FilesView = lazyScreen(() => import("./FilesView").then((m) => m.FilesView));
 const JobsView = lazyScreen(() => import("./JobsView").then((m) => m.JobsView));
@@ -165,7 +166,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   const [sideCollapsed, setSideCollapsed] = useSideCollapsed();
   const [sidePeek, onPeekOver] = useSidePeek(sideCollapsed);
   const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(readFocusTarget);
-  const roster = useRoster(gateway, focus || mode === "bots" || !!chat.bot || !!roomId || !!settings);
+  const roster = useRoster(gateway, focus || mode === "bots" || !!chat.ofBot || !!roomId || !!settings);
   // Read on every screen: the notification bell counts the group chats that moved.
   const rooms = useRooms(true);
   // Who can be seated in a group follows the bots: a new one can join, a deleted one cannot.
@@ -299,9 +300,10 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     list,
     roster,
     rooms,
-    openChat: onScreen && !roomId && !chat.bot ? chat.selected : null,
+    openChat: onScreen && !roomId && !chat.ofBot ? chat.selected : null,
+    // Only a bot's own chat counts as that bot being on screen: another chat of its is `openOther`.
     openBot: onScreen && !roomId ? chat.bot : null,
-    openOther: onScreen && !roomId && chat.bot ? chat.selected : null,
+    openOther: onScreen && !roomId && chat.ofBot ? chat.selected : null,
     openRoom: onScreen ? roomId : null,
     pageVisible,
   });
@@ -464,8 +466,8 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
           initialBot={settings.bot}
           onClose={() => setSettings(null)}
           onDeleted={(name) => {
-            // Its Bot Chat, or any chat of its when it is the bot picked: nothing of it can stay open.
-            if (chat.bot === name || name === selectedProfile()) chat.newChat();
+            // Any chat of its, its Bot Chat or another: nothing of it can stay open.
+            if (chat.ofBot === name || name === selectedProfile()) chat.newChat();
             // Deleted from the bot tab: should the screens be rebuilt (it was the bot picked), settings reopen there.
             setSettings((open) => open && { tab: "bot" });
             roster.forget(name);
@@ -485,6 +487,8 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
             } catch {
               // Opens where it last was.
             }
+            // Focus mode shows a tab only as the one stepped away to.
+            if (focus) setAway("files");
             changeMode("files");
           }}
         />
@@ -616,7 +620,10 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
             </button>
           </div>
         ) : (
-          <Conversation chat={chat} />
+          // One message that cannot be drawn must not take the whole tab down with it.
+          <ScreenBoundary resetKey={chat.selected} note={t.chatShowFailed}>
+            <Conversation chat={chat} />
+          </ScreenBoundary>
         )}
         {!lead && !chat.selected && !chat.bot && chat.items.length === 0 && (
           <div className="tl-start-folder">
@@ -789,7 +796,7 @@ function dashboardHref(): string {
   return "/";
 }
 
-/** While RoomView's chunk arrives: the empty conversation, as RoomView shows it while loading. */
+/** While RoomView is being started: the empty conversation, as RoomView shows it while loading. */
 function RoomLoading() {
   return (
     <section className="tl-chat tl-room">

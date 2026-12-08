@@ -1,4 +1,4 @@
-// Open-source licences: every npm package bundled into the plugin, with its licence text.
+// Open-source licences: every npm package bundled into app.js, with its licence text.
 // build.mjs makes the list from the bundle's metafile; nothing is kept by hand.
 import React, { useEffect, useMemo, useState } from "./react";
 import { Icon } from "./Icon";

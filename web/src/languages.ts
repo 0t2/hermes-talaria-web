@@ -1,4 +1,4 @@
-// The UI languages, the same as the Android app's. Shared by index.tsx (which loads one) and
+// The UI languages, the same as the Android app's. Shared by main.tsx (which applies one) and
 // Settings (which picks one). The browser's preferences decide unless one is picked here.
 
 export const LANGUAGES = [

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { ConnectionLost, Gateway, type ConnectionState } from "../src/gateway";
+import { ConnectionLost, Gateway, pingTick, type ConnectionState, type PingWatch } from "../src/gateway";
 
 // A socket that does what the test tells it: nothing arrives, opens or closes by itself.
 class FakeSocket {
@@ -51,6 +51,13 @@ Object.assign(document, { addEventListener: noop, removeEventListener: noop, vis
 /** Lets promise chains run; timers move only when the test moves them. */
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 const last = () => FakeSocket.all[FakeSocket.all.length - 1];
+/**
+ * Lets `ms` go by a ping interval at a time. Inside one `tick` the mocked clock already reads the
+ * end of it for every timer that fires, which no real timer sees.
+ */
+const pass = (ms: number) => {
+  for (let left = ms; left > 0; left -= 15_000) mock.timers.tick(Math.min(left, 15_000));
+};
 
 let gateway: Gateway;
 let states: [ConnectionState, boolean][];
@@ -146,7 +153,7 @@ test("a socket's late close fails only its own calls, not those on the socket th
   const old = await connected();
   const onOld = await calling(old, "session.resume");
   // Nothing arrives for a minute: the socket is given up on (see the ping test).
-  mock.timers.tick(60_000);
+  pass(60_000);
   const failed = await onOld.outcome;
   assert.ok("error" in failed && failed.error instanceof ConnectionLost);
 
@@ -177,7 +184,7 @@ test("a socket is pinged, and one that stays silent is dropped without waiting f
   assert.equal(socket.calls("gateway.ping").length, 1);
   // Anything that arrives counts as a sign of life.
   socket.receive({ jsonrpc: "2.0", method: "event", params: { type: "message.delta", session_id: "s" } });
-  mock.timers.tick(45_000);
+  pass(45_000);
   assert.deepEqual(states.at(-1), ["open", false]);
   assert.equal(socket.readyState, FakeSocket.OPEN);
 
@@ -222,4 +229,60 @@ test("an answer to a server request is sent only on an open socket, and says whe
   socket.closed();
   assert.equal(gateway.respond("srq-3", { choice: "once" }), false);
   assert.equal(gateway.respondError("srq-3", -32000, "skipped"), false);
+});
+
+/** Runs the ping's ticks at the given times (ms); `inbound(at)` says when the socket last spoke. */
+function ticks(times: number[], inbound: (at: number) => number) {
+  const watch: PingWatch = { lastTick: 0, unanswered: null, graced: false };
+  return times.map((at) => pingTick(watch, at, inbound(at)));
+}
+
+test("a healthy socket is kept when a hidden tab's timers fire a minute apart", () => {
+  // Every ping is answered 50 ms later; nothing else arrives in between.
+  const times = [15_000, 75_000, 135_000, 195_000, 255_000];
+  const lastAnswer = (at: number) => Math.max(0, ...times.filter((t) => t < at).map((t) => t + 50));
+  assert.deepEqual(ticks(times, lastAnswer), ["ping", "ping", "ping", "ping", "ping"]);
+});
+
+test("a dead socket is dropped a deadline after the ping it left unanswered", () => {
+  const silent = () => 0;
+  assert.deepEqual(ticks([15_000, 30_000, 45_000, 60_000], silent), ["ping", "ping", "ping", "drop"]);
+});
+
+test("a tick that comes late only pings, and the next one judges", () => {
+  // The machine slept right after a ping: on waking, the answer may still be waiting to be read.
+  const answeredOnWaking = (at: number) => (at > 600_000 ? 600_010 : 0);
+  assert.deepEqual(ticks([15_000, 600_000, 615_000, 630_000], answeredOnWaking), ["ping", "ping", "ping", "ping"]);
+  // Nothing came after the grace round either, in a tab whose timers stay throttled: gone.
+  assert.deepEqual(ticks([15_000, 75_000, 135_000], () => 0), ["ping", "ping", "drop"]);
+  assert.deepEqual(ticks([15_000, 600_000, 615_000], () => 0), ["ping", "ping", "drop"]);
+});
+
+test("a socket that goes quiet in a throttled tab is still dropped", async () => {
+  const socket = await connected();
+  // One on-time tick, answered; then the timer fires only once a minute and nothing more arrives.
+  mock.timers.tick(15_000);
+  socket.receive({ jsonrpc: "2.0", id: socket.calls("gateway.ping")[0].id, result: {} });
+  // The clock runs 45 s ahead of the timer at each tick from here on: every tick is a minute after the last.
+  const clock = Date;
+  const now = clock.now.bind(clock);
+  let ahead = 0;
+  clock.now = () => now() + ahead;
+  const lateTick = () => {
+    ahead += 45_000;
+    mock.timers.tick(15_000);
+  };
+  try {
+    lateTick();
+    assert.equal(socket.readyState, FakeSocket.OPEN);
+    lateTick();
+    // A minute of silence after a ping, but the tick was late: one more ping, no drop yet.
+    assert.equal(socket.readyState, FakeSocket.OPEN);
+    assert.equal(socket.calls("gateway.ping").length, 3);
+    lateTick();
+    assert.equal(socket.readyState, FakeSocket.CLOSING);
+    assert.deepEqual(states.at(-1), ["reconnecting", false]);
+  } finally {
+    clock.now = now;
+  }
 });

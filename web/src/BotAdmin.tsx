@@ -1,5 +1,6 @@
 // Making a bot: a new profile, cloned from the default one or blank, with the name people see.
 import React, { useState } from "./react";
+import { useDialog } from "./dialog";
 import type { Roster } from "./bots";
 import { botIdFrom, createProfile, isValidBotId } from "./mgmt";
 import { t } from "./strings";
@@ -36,9 +37,10 @@ export function NewBotDialog({ roster, onClose, onCreated }: { roster: Roster; o
     }
   };
 
+  const dialog = useDialog(() => !busy && onClose());
   return (
     <div className="tl-modal-back" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div className="tl-modal" role="dialog" aria-label={t.newBot}>
+      <div ref={dialog} tabIndex={-1} className="tl-modal" role="dialog" aria-modal="true" aria-label={t.newBot}>
         <div className="tl-modal-title">{t.newBot}</div>
         <label className="tl-popover-label">{t.displayName}</label>
         <input

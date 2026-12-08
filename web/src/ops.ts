@@ -1,5 +1,6 @@
 // Files, scheduled jobs and the Kanban board: REST routes the Hermes gateway serves.
 // Shapes: hermes-talaria docs/api/03-sessions-files.md (Files) and 05-tasks-ops.md (cron, Kanban).
+import { base64OfBytes, decodeText, languageOf, TEXT_PREVIEW_MAX, totalSize } from "./fileText";
 import { sdk, selectedProfile } from "./sdk";
 import { saveBlob } from "./util";
 
@@ -19,8 +20,11 @@ const json = (method: string, body: unknown): RequestInit => ({
 });
 
 // ---- Files ------------------------------------------------------------------------------------
-// `/api/files/*` manages the Hermes host's disk (no profile); `/api/fs/*` follows the profile
-// and is used here only to read and save text and to download.
+// The Files tab works on the Hermes host's disk through `/api/files/*` alone, so that listing,
+// reading, saving, uploading and deleting all name the same file. `/api/fs/*` follows the profile:
+// for a bot whose terminal is an SSH machine it answers from that machine, where no route uploads,
+// makes folders or deletes. It is left to the files a chat names (agentFiles.ts, the chat's file
+// panel) and to where the tab starts.
 
 export interface FileEntry {
   name: string;
@@ -51,29 +55,58 @@ export const defaultFolder = (profile?: string | null) =>
   sdk.fetchJSON<{ cwd: string }>(`/api/fs/default-cwd${query({ profile: profile ?? undefined })}`).then((r) => r.cwd);
 
 export interface TextFile {
+  /** The bytes read: the whole file unless `truncated`. */
+  bytes: Uint8Array;
   binary: boolean;
   byteSize: number;
   language: string;
   mimeType: string;
-  path: string;
   text: string;
   truncated: boolean;
+  /** Whether an edit can be saved without changing the rest of the file (fileText.ts `decodeText`). */
+  editable: boolean;
 }
 
-export const readText = (path: string) =>
-  sdk.fetchJSON<TextFile>(`/api/fs/read-text${query({ path, profile: selectedProfile() })}`);
+/**
+ * For every read of a file's bytes. The download routes send a Last-Modified and no Cache-Control,
+ * so a browser keeps an answer for a while by its own rule of thumb (longer the older the file is),
+ * and would hand back what the file held before it was saved, here or by the agent: to the editor,
+ * to its check that nobody changed the file meanwhile, and to a copy or a move.
+ */
+const UNCACHED: RequestInit = { cache: "no-store" };
 
-/** Overwrites without asking: the caller checks the file did not change since it was read. */
+/** The start of a file as text: all of it up to 512 KiB. `size` is the listing's, to ask for only that much of a longer one. */
+export async function readText(path: string, size?: number | null): Promise<TextFile> {
+  const part = typeof size === "number" && size > TEXT_PREVIEW_MAX;
+  const response = await sdk.authedFetch(
+    `/api/files/download${query({ path })}`,
+    part ? { ...UNCACHED, headers: { Range: `bytes=0-${TEXT_PREVIEW_MAX - 1}` } } : UNCACHED,
+  );
+  if (!response.ok) throw await httpError(response);
+  const all = new Uint8Array(await response.arrayBuffer());
+  // A server that ignored the range sent everything: keep the part that is shown.
+  const bytes = all.length > TEXT_PREVIEW_MAX ? all.slice(0, TEXT_PREVIEW_MAX) : all;
+  const byteSize = totalSize(response.status === 206 ? response.headers.get("Content-Range") : null, all.length);
+  const truncated = byteSize > bytes.length;
+  return {
+    bytes,
+    byteSize,
+    truncated,
+    language: languageOf(path),
+    mimeType: response.headers.get("Content-Type")?.split(";")[0] ?? "",
+    ...decodeText(bytes, truncated),
+  };
+}
+
+/** Overwrites without asking: the caller checks the file did not change since it was read. The file keeps its mode and owner. */
 export const writeText = (path: string, content: string) =>
-  sdk.fetchJSON<{ ok: boolean; byteSize: number }>(
-    `/api/fs/write-text${query({ profile: selectedProfile() })}`,
-    json("POST", { path, content }),
+  sdk.fetchJSON(
+    "/api/files/upload",
+    json("POST", { path, data_url: `data:text/plain;base64,${base64OfBytes(new TextEncoder().encode(content))}`, overwrite: true }),
   );
 
 export const readDataUrl = (path: string) =>
-  sdk
-    .fetchJSON<{ dataUrl: string }>(`/api/fs/read-data-url${query({ path, profile: selectedProfile() })}`)
-    .then((r) => r.dataUrl);
+  sdk.fetchJSON<{ data_url: string }>(`/api/files/read${query({ path })}`, UNCACHED).then((r) => r.data_url);
 
 export const MAX_UPLOAD = 100 * 1024 * 1024;
 
@@ -93,14 +126,22 @@ export const createEmptyFile = (path: string) =>
 
 export const makeFolder = (path: string) => sdk.fetchJSON("/api/files/mkdir", json("POST", { path }));
 
-/** Follows links: deleting a link deletes what it points at. There is no trash. */
+/** Follows links: deleting a link deletes what it points at, so the Files tab does not offer it for one. There is no trash. */
 export const deletePath = (path: string, recursive: boolean) =>
   sdk.fetchJSON("/api/files", json("DELETE", { path, recursive }));
 
-/** `sessionId` resolves `/workspace` and relative paths inside that chat's own folder. */
+/** Saves a file of the Hermes host's disk, as the Files tab lists it. */
+export async function downloadHostFile(path: string) {
+  const response = await sdk.authedFetch(`/api/files/download${query({ path })}`, UNCACHED);
+  if (!response.ok) throw await httpError(response);
+  saveBlob(await response.blob(), path);
+}
+
+/** A file a chat names. `sessionId` resolves `/workspace` and relative paths inside that chat's own folder. */
 export async function downloadFile(path: string, opts: { sessionId?: string; profile?: string } = {}) {
   const response = await sdk.authedFetch(
     `/api/fs/download${query({ path, profile: opts.profile ?? selectedProfile(), session_id: opts.sessionId })}`,
+    UNCACHED,
   );
   if (!response.ok) throw await httpError(response);
   saveBlob(await response.blob(), path);
@@ -297,7 +338,7 @@ export const taskLog = (board: string, id: string) =>
 export async function probeFile(path: string, opts: { sessionId?: string; profile?: string } = {}) {
   const response = await sdk.authedFetch(
     `/api/fs/download${query({ path, profile: opts.profile ?? selectedProfile(), session_id: opts.sessionId })}`,
-    { method: "HEAD" },
+    { ...UNCACHED, method: "HEAD" },
   );
   if (response.status === 404) return { exists: false as const };
   if (!response.ok) return { exists: null };
@@ -316,7 +357,7 @@ const split = (path: string) => {
 
 export async function copyFileTo(from: FileEntry, to: string) {
   if ((from.size ?? 0) > MAX_UPLOAD) throw new Error("too large");
-  const response = await sdk.authedFetch(`/api/fs/download${query({ path: from.path, profile: selectedProfile() })}`);
+  const response = await sdk.authedFetch(`/api/files/download${query({ path: from.path })}`, UNCACHED);
   if (!response.ok) throw await httpError(response);
   const blob = await response.blob();
   const target = split(to);

@@ -8,7 +8,8 @@ import { isCommand, parseCatalog, routeCommand, type Catalog } from "./commands"
 import { ConnectionLost, Gateway, RpcError, isShownRequest, type ConnectionState, type GatewayEvent, type ServerRequest } from "./gateway";
 import { BotChatUnsure, resolveBotChat, type Bot } from "./bots";
 import { Flight } from "./flight";
-import { readLastChat, saveLastChat } from "./lastChat";
+import { afterRelease, mayRelease, newestRow, settleLive, storedSince, unstoredSame, type Sent, type SentMark } from "./chatFlow";
+import { ownChatOf, readLastChat, saveLastChat } from "./lastChat";
 import { addLocalUser, applyEvent, applyEvents, BATCHED_EVENTS, emptyLive, liveFromInflight, setTodos, type LiveState } from "./live";
 import { chatProfile, selectedProfile, session, setChatProfile } from "./sdk";
 import { recordNotice, type NoticeKind } from "./noticeLog";
@@ -172,16 +173,20 @@ export function useChat(onListChanged: () => void) {
   const titleRef = useRef<string | null>(null);
   const pendingModel = useRef<{ reasoning?: string; speed?: string }>({});
   titleRef.current = title;
+  /** The bot whose own Bot Chat is open. Another chat in a bot's profile (a new topic, a branch, a job's run) is not one. */
   const [bot, setBot] = useState<string | null>(null);
+  /** The bot in whose profile the open chat lives, its Bot Chat or not; null for the picked profile's chats. */
+  const [ofBot, setOfBot] = useState<string | null>(null);
   const botRef = useRef<string | null>(null);
+  const ownRef = useRef(false);
 
   const runtimeId = useRef<string | null>(null);
   const storedId = useRef<string | null>(null);
   const openToken = useRef(0);
   /** Notes, for the notification panel, that the open chat was answered or asks something. Refs only: safe from any effect. */
   const noteOpenChat = (kind: NoticeKind) => {
-    const ofBot = botRef.current;
-    if (ofBot) recordNotice({ kind, where: "bot", title: ofBot, profile: ofBot, id: ofBot });
+    const own = ownRef.current ? botRef.current : null;
+    if (own) recordNotice({ kind, where: "bot", title: own, profile: own, id: own });
     else if (storedId.current) recordNotice({ kind, where: "chat", title: titleRef.current ?? "", profile: chatProfile() ?? "default", id: storedId.current });
   };
   /** Making or attaching the chat's session, shared by everything that needs one while it is under way. */
@@ -190,7 +195,12 @@ export function useChat(onListChanged: () => void) {
   const sending = useRef<Promise<unknown> | null>(null);
   const rows = useRef(new Map<number, MessageRow>());
   /** A message whose prompt.submit lost its answer to a dropped connection: sent or not is unknown. */
-  const uncertain = useRef<Unsent | null>(null);
+  const uncertain = useRef<(Unsent & SentMark) | null>(null);
+  /** The messages this page sent to the open chat, newest last: a reload that began before one must not take its bubble away. */
+  const sentLog = useRef<(Sent & { seq: number })[]>([]);
+  const sendSeq = useRef(0);
+  /** The chat's first attach failed: the next time the socket opens it is tried again. */
+  const needsResync = useRef(false);
   /** Every message.complete is followed by one session.info {running:false} that may come late. */
   const staleInfo = useRef(0);
   const runningRef = useRef(false);
@@ -198,6 +208,8 @@ export function useChat(onListChanged: () => void) {
   const infoSeen = useRef(false);
   const historyRef = useRef<Item[]>([]);
   historyRef.current = history;
+  const liveRef = useRef(live);
+  liveRef.current = live;
   runningRef.current = running;
 
   const markRunning = useCallback((value: boolean) => {
@@ -310,21 +322,25 @@ export function useChat(onListChanged: () => void) {
     const id = storedId.current;
     if (!id) return;
     const token = openToken.current;
+    const seq = sendSeq.current;
     try {
       if (!(await reloadNewest(id))) return;
     } catch {
       return;
     }
     if (token !== openToken.current) return;
+    // A waiting message goes the moment a reply ends, while this read is still under way: the rows
+    // read may lack it, and clearing the overlay would take its bubble and its reply's start away.
+    const later = sentLog.current.find((sent) => sent.seq > seq) ?? null;
     setCutKey(null);
     updateLive((prev) => {
+      const { live: next, kept } = settleLive(prev, historyRef.current, later);
       // Sub-agent cards and failures are not stored rows: a reload would make them vanish.
-      const keep = prev.items.filter((item) => item.kind === "subagent" || (item.kind === "assistant" && item.failed));
-      if (keep.length) {
+      if (kept.length) {
         const after = historyRef.current[historyRef.current.length - 1]?.key ?? null;
-        setExtras((list) => [...list.filter((e) => !keep.some((k) => k.key === e.item.key)), ...keep.map((item) => ({ item, after }))]);
+        setExtras((list) => [...list.filter((e) => !kept.some((k) => k.key === e.item.key)), ...kept.map((item) => ({ item, after }))]);
       }
-      return { ...emptyLive(), todos: prev.todos, todoRevision: prev.todoRevision };
+      return next;
     });
   }, [flushDeltas, reloadNewest, updateLive]);
 
@@ -443,10 +459,9 @@ export function useChat(onListChanged: () => void) {
     return false;
   }, []);
 
-  /** Whether one of the newest stored user rows is this message. */
-  function isStored(held: Unsent) {
-    const recent = historyRef.current.filter((i): i is UserItem => i.kind === "user").slice(-3);
-    return recent.some((i) => i.text.trim() === held.text.trim());
+  /** Whether a stored row newer than the ones held when it was sent is this message: the same words said before are not it. */
+  function isStored(held: SentMark) {
+    return storedSince(historyRef.current, held);
   }
 
   const resync = useCallback(async () => {
@@ -456,6 +471,7 @@ export function useChat(onListChanged: () => void) {
     try {
       if (!(await reloadNewest(id))) return;
       await attach(storedId.current ?? id, token);
+      if (token === openToken.current) needsResync.current = false;
       decideUncertain();
       setError(null);
     } catch (e) {
@@ -489,7 +505,9 @@ export function useChat(onListChanged: () => void) {
     () =>
       gateway.onState((state, reconnected) => {
         setConnection(state);
-        if (state === "open" && reconnected) {
+        // A first connection that opens late is no reconnection, but a chat whose attach failed
+        // while it was down still has to be attached.
+        if (state === "open" && (reconnected || needsResync.current)) {
           resync();
           listChanged();
         }
@@ -558,6 +576,8 @@ export function useChat(onListChanged: () => void) {
     storedId.current = null;
     rows.current = new Map();
     uncertain.current = null;
+    sentLog.current = [];
+    needsResync.current = false;
     // Deltas still gathered belong to the chat being left.
     cancelDeltaFlush();
     deltaQueue.current = [];
@@ -586,21 +606,28 @@ export function useChat(onListChanged: () => void) {
   const leaveBot = useCallback(() => {
     enterProfile(null);
     botRef.current = null;
+    ownRef.current = false;
     setBot(null);
+    setOfBot(null);
   }, [enterProfile]);
 
-  /** Opens a stored chat; `bot` names the bot whose Bot Chat it is (it lives in that profile). */
+  /**
+   * Opens a stored chat; `bot` names the bot in whose profile it lives, and `own` says it is that
+   * bot's Bot Chat rather than another chat of its (a new topic, a branch, a job's run).
+   */
   const openChat = useCallback(
-    async (id: string, bot?: string) => {
+    async (id: string, bot?: string, own = false) => {
       resetChat();
       const token = openToken.current;
       enterProfile(bot ?? null);
       botRef.current = bot ?? null;
-      setBot(bot ?? null);
+      ownRef.current = !!bot && own;
+      setBot(bot && own ? bot : null);
+      setOfBot(bot ?? null);
       setSelected(id);
       setLoading(true);
       storedId.current = id;
-      saveLastChat({ id, bot });
+      saveLastChat({ id, bot, ...(bot && !own ? { topic: true } : {}) });
       try {
         try {
           await reloadNewest(id);
@@ -621,7 +648,10 @@ export function useChat(onListChanged: () => void) {
         // Attach the socket so a reply already running keeps streaming here.
         await attach(storedId.current ?? id, token);
       } catch (e) {
-        if (token === openToken.current) setError(message(e));
+        if (token === openToken.current) {
+          setError(message(e));
+          needsResync.current = true;
+        }
       } finally {
         if (token === openToken.current) setLoading(false);
       }
@@ -647,7 +677,9 @@ export function useChat(onListChanged: () => void) {
       enterProfile(profile);
       // Stored with the chat so that reopening it later reads the right profile.
       botRef.current = profile;
+      ownRef.current = false;
       setBot(null);
+      setOfBot(profile);
       setSelected(null);
     },
     [enterProfile, resetChat],
@@ -670,13 +702,15 @@ export function useChat(onListChanged: () => void) {
       const token = openToken.current;
       enterProfile(bot.name);
       botRef.current = bot.name;
+      ownRef.current = true;
       setBot(bot.name);
+      setOfBot(bot.name);
       setSelected(null);
       setLoading(true);
       try {
         const id = await resolveBotChat(gateway, bot);
         if (token !== openToken.current) return;
-        await openChat(id, bot.name);
+        await openChat(id, bot.name, true);
       } catch (e) {
         if (token === openToken.current) {
           setLoading(false);
@@ -689,7 +723,7 @@ export function useChat(onListChanged: () => void) {
 
   useEffect(() => {
     const last = readLastChat();
-    if (last && !last.room) openChat(last.id, last.bot);
+    if (last && !last.room) openChat(last.id, last.bot, ownChatOf(last));
     // Once, on mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -747,7 +781,8 @@ export function useChat(onListChanged: () => void) {
     if (prefs.speed && prefs.speed !== speedWord(info.service_tier as string | undefined)) await apply("fast", prefs.speed);
     if (token !== openToken.current) throw new ConnectionLost("Chat changed");
     setSelected(result.stored_session_id);
-    saveLastChat({ id: result.stored_session_id, bot: botRef.current ?? undefined });
+    // A chat made here in a bot's profile is a new topic, never its Bot Chat.
+    saveLastChat({ id: result.stored_session_id, bot: botRef.current ?? undefined, ...(botRef.current ? { topic: true } : {}) });
     return result.session_id;
   }
 
@@ -826,13 +861,16 @@ export function useChat(onListChanged: () => void) {
     [withSession],
   );
 
+  /** Shows a message as sent, and notes what the stored rows held then, to tell it later from the same words said before. */
   const showUser = useCallback((text: string, attachments: Pending[], tag?: UserItem["tag"]) => {
     const key = localKey("u");
     const shown: Attachment[] = attachments.map((a) =>
       a.kind === "image" ? { kind: "image", ref: a.dataUrl } : { kind: "file", ref: a.name },
     );
+    const sent = { seq: ++sendSeq.current, key, text, afterRow: newestRow(historyRef.current), ahead: unstoredSame(liveRef.current.items, text) };
+    sentLog.current = [...sentLog.current.slice(-7), sent];
     updateLive((prev) => addLocalUser(prev, { kind: "user", key, text, attachments: shown, tag, time: Date.now() / 1000 }));
-    return key;
+    return sent;
   }, [updateLive]);
 
   /**
@@ -909,7 +947,8 @@ export function useChat(onListChanged: () => void) {
       const token = openToken.current;
       setError(null);
       setUnsentItem(null);
-      const key = showUser(shownText, attachments);
+      const shown = showUser(shownText, attachments);
+      const key = shown.key;
       markRunning(true);
       const progress = { submitted: false };
       const flight = submit(text, attachments, false, progress);
@@ -927,7 +966,7 @@ export function useChat(onListChanged: () => void) {
         if (e instanceof ConnectionLost && progress.submitted) {
           // It may have reached the server. Decide after the reconnect, from stored history;
           // the files are kept so that a Resend brings them back too.
-          uncertain.current = { text: shownText, attachments };
+          uncertain.current = { text: shownText, attachments, afterRow: shown.afterRow, ahead: shown.ahead };
           // A call that timed out leaves the socket open, so no reconnect will come to decide.
           if (e.message.endsWith(" timed out")) decideAfterTimeout(key, token);
           return "unsure";
@@ -980,7 +1019,7 @@ export function useChat(onListChanged: () => void) {
       setDraft("");
       const token = openToken.current;
       const call = chatCallsFor();
-      const key = showUser(text, [], "steered");
+      const key = showUser(text, [], "steered").key;
       try {
         const reply = await withSession((sid) => call("session.steer", { session_id: sid, text, execution_generation: generation.current }));
         if (token !== openToken.current) return;
@@ -1128,14 +1167,13 @@ export function useChat(onListChanged: () => void) {
 
   // Waiting messages go one at a time once nothing is running.
   useEffect(() => {
-    if (running || compressing || waitingHeld || connection !== "open" || waiting.length === 0) return;
+    if (!mayRelease({ running, compressing, held: waitingHeld, open: connection === "open", count: waiting.length })) return;
     const [head, ...rest] = waiting;
     setWaiting(rest);
-    // Only a refusal comes back to the list: after a lost connection resync's uncertain check
-    // owns it, so it cannot be sent twice. Either way the rest waits, to keep the order.
     sendNow(head.text, head.attachments).then((outcome) => {
-      if (outcome === "refused") setWaiting((list) => [head, ...list]);
-      if (outcome === "refused" || outcome === "unsure") setWaitingHeld(true);
+      const { requeue, hold } = afterRelease(outcome);
+      if (requeue) setWaiting((list) => [head, ...list]);
+      if (hold) setWaitingHeld(true);
     });
   }, [running, compressing, waitingHeld, connection, waiting, sendNow]);
 
@@ -1635,6 +1673,7 @@ export function useChat(onListChanged: () => void) {
     editWaiting,
     releaseWaiting,
     bot,
+    ofBot,
     openChat,
     openBot,
     newTopic,

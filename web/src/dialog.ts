@@ -1,0 +1,98 @@
+// What a dialog does with the keyboard: Escape closes the one on top, focus starts inside it, stays
+// inside while it is modal, and goes back to where it was when the dialog closes.
+import { useEffect, useRef } from "./react";
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const NOT_TYPED = new Set(["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"]);
+
+export interface KeyLike {
+  key: string;
+  isComposing?: boolean;
+  keyCode?: number;
+  defaultPrevented?: boolean;
+}
+
+/**
+ * What Escape means for the dialog on top. Not its business while an input method is composing:
+ * that Escape closes the candidate list (229 is what a browser reports when it does not set
+ * `isComposing`). With `guardFields`, the first Escape in a field being typed in only leaves the
+ * field, so a slip of the hand does not throw away a form.
+ */
+export function escapeAction(event: KeyLike, typing: boolean, guardFields: boolean): "none" | "leave" | "close" {
+  if (event.key !== "Escape" || event.defaultPrevented) return "none";
+  if (event.isComposing || event.keyCode === 229) return "none";
+  return typing && guardFields ? "leave" : "close";
+}
+
+/**
+ * Where Tab goes from stop `at` of `count` (-1: focus is on none of them) so that it stays in the
+ * dialog; null leaves the move to the browser.
+ */
+export function tabWrap(count: number, at: number, back: boolean): number | null {
+  if (count === 0) return null;
+  if (back) return at <= 0 ? count - 1 : null;
+  return at === -1 || at === count - 1 ? 0 : null;
+}
+
+function isTyping(element: Element | null): boolean {
+  if (!element) return false;
+  if (element instanceof HTMLTextAreaElement) return true;
+  if (element instanceof HTMLInputElement) return !NOT_TYPED.has(element.type);
+  return element instanceof HTMLElement && element.isContentEditable;
+}
+
+/** The dialogs open now, the one on top last: only that one answers the keyboard. */
+const open: object[] = [];
+
+/**
+ * Wires a dialog to the keyboard; put the returned ref on its element, with `tabIndex={-1}`.
+ * `modal: false` is for a panel beside the page (a drawer): Escape and focus, but Tab may leave it.
+ */
+export function useDialog<T extends HTMLElement = HTMLDivElement>(onClose: () => void, options: { modal?: boolean; guardFields?: boolean } = {}) {
+  const ref = useRef<T | null>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  const { modal = true, guardFields = false } = options;
+
+  useEffect(() => {
+    const node = ref.current;
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const id = {};
+    open.push(id);
+    // A field that asked for focus keeps it; otherwise the dialog itself takes it, so Tab starts inside.
+    if (node && !node.contains(document.activeElement)) node.focus();
+
+    const onKey = (event: KeyboardEvent) => {
+      if (open[open.length - 1] !== id) return;
+      const active = document.activeElement;
+      const inside = !!node && !!active && node.contains(active);
+      if (event.key === "Tab" && modal && node) {
+        const stops = Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.offsetParent !== null || el === active);
+        const target = tabWrap(stops.length, inside ? stops.indexOf(active as HTMLElement) : -1, event.shiftKey);
+        if (stops.length === 0 || (!inside && target === null)) {
+          event.preventDefault();
+          node.focus();
+        } else if (target !== null) {
+          event.preventDefault();
+          stops[target].focus();
+        }
+        return;
+      }
+      const action = escapeAction(event, inside && isTyping(active), guardFields);
+      if (action === "none") return;
+      event.preventDefault();
+      if (action === "leave") node?.focus();
+      else close.current();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      const at = open.indexOf(id);
+      if (at >= 0) open.splice(at, 1);
+      if (before && before !== document.body && document.contains(before)) before.focus();
+    };
+  }, [modal, guardFields]);
+
+  return ref;
+}

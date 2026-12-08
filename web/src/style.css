@@ -2167,6 +2167,19 @@
   flex: none;
   font-size: 11.5px;
 }
+/* A dialog takes focus itself when it opens, so that Tab starts inside it: no ring around the whole box. */
+.tl-modal:focus,
+.tl-drawer:focus {
+  outline: none;
+}
+.tl-file-link {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--tl-border);
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--tl-muted);
+}
 .tl-file-view,
 .tl-detail {
   max-width: 920px;

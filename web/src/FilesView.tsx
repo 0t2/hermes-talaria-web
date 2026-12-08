@@ -10,7 +10,7 @@ import {
   defaultFolder,
   moveFileTo,
   deletePath,
-  downloadFile,
+  downloadHostFile,
   listFolder,
   makeFolder,
   readDataUrl,
@@ -25,6 +25,7 @@ import { selectedProfile } from "./sdk";
 import { Skeleton } from "./Skeleton";
 import { t } from "./strings";
 import { errorText, formatSize, httpStatus, relativeTime, language } from "./util";
+import { fromEditor, linkTarget, sameBytes, toEditor } from "./fileText";
 import { placeMenu } from "./menuPlace";
 
 const IMAGE = /\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i;
@@ -50,9 +51,16 @@ export function FilesView({ head, footer, onDetail }: Props) {
   const picker = useRef<HTMLInputElement | null>(null);
 
   const home = useRef<string | null>(null);
+  /** The newest request for a folder: a slower answer to an earlier one is not shown over it. */
+  const request = useRef(0);
+  /** The folder on screen, for work that ends after the user has moved on. */
+  const shown = useRef<string | null>(null);
   const open = useCallback(async (path?: string) => {
+    const mine = ++request.current;
     try {
       const next = await listFolder(path);
+      if (mine !== request.current) return;
+      shown.current = next.path;
       setFolder(next);
       setError(null);
       setFilter("");
@@ -62,6 +70,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
         // not remembered
       }
     } catch (e) {
+      if (mine !== request.current) return;
       setError(errorText(e));
       if (path && httpStatus(e) === 404) open();
     }
@@ -109,8 +118,18 @@ export function FilesView({ head, footer, onDetail }: Props) {
       setError(errorText(e));
     } finally {
       setBusy(null);
-      if (folder) open(folder.path);
+      // The folder shown now: the user may have opened another one while this ran.
+      if (shown.current) open(shown.current);
     }
+  };
+
+  /** A link's entry carries the path it leads to: every change made by path would land there, not on the link. */
+  const refusedForLink = (entry: FileEntry) => {
+    const target = folder ? linkTarget(folder.path, entry) : null;
+    if (target === null) return false;
+    setMenu(null);
+    setError(t.linkNoChange.replace("{name}", entry.name).replace("{path}", target));
+    return true;
   };
 
   const upload = (files: File[]) =>
@@ -154,20 +173,24 @@ export function FilesView({ head, footer, onDetail }: Props) {
 
   /** Copy, rename or move one file through this browser; refuses to overwrite. */
   const transfer = (entry: FileEntry, how: "copy" | "rename" | "move") => {
+    // A copy only reads through the link; a rename or a move would delete what it points at.
+    if (how !== "copy" && refusedForLink(entry)) return;
     setMenu(null);
+    if (!folder) return;
     if ((entry.size ?? 0) > MAX_UPLOAD) return setError(t.transferTooLarge);
-    const folderPath = entry.path.slice(0, entry.path.lastIndexOf("/")) || "/";
+    // The folder shown, not the entry's own: a link's path is somewhere else.
+    const folderPath = folder.path.replace(/\/$/, "") || "/";
     let to: string | null = null;
     if (how === "rename") {
       const name = window.prompt(t.renameTo, entry.name)?.trim();
       if (!name || name === entry.name) return;
       if (name.includes("/")) return setError(t.badName);
-      to = `${folderPath}/${name}`;
+      to = `${folderPath === "/" ? "" : folderPath}/${name}`;
     } else {
       const dot = entry.name.lastIndexOf(".");
       const suggestion =
         how === "copy"
-          ? `${folderPath}/${dot > 0 ? `${entry.name.slice(0, dot)} copy${entry.name.slice(dot)}` : `${entry.name} copy`}`
+          ? `${folderPath === "/" ? "" : folderPath}/${dot > 0 ? `${entry.name.slice(0, dot)} copy${entry.name.slice(dot)}` : `${entry.name} copy`}`
           : entry.path;
       to = window.prompt(how === "copy" ? t.copyTo : t.moveTo, suggestion)?.trim() ?? null;
       if (!to || to === entry.path) return;
@@ -187,6 +210,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
   };
 
   const remove = (entry: FileEntry) => {
+    if (refusedForLink(entry)) return;
     setMenu(null);
     const words = entry.is_directory ? t.deleteFolderConfirm : t.deleteFileConfirm;
     if (!window.confirm(words.replace("{name}", entry.name))) return;
@@ -271,15 +295,18 @@ export function FilesView({ head, footer, onDetail }: Props) {
             </button>
           )}
           {folder && entries.length === 0 && <div className="tl-note">{t.emptyFolder}</div>}
-          {entries.map((entry) => (
-            <div key={entry.path} className={`tl-row-wrap ${selected?.path === entry.path ? "tl-row-selected" : ""}`}>
+          {entries.map((entry) => {
+            const link = folder ? linkTarget(folder.path, entry) : null;
+            return (
+            <div key={`${entry.name}\n${entry.path}`} className={`tl-row-wrap ${selected?.path === entry.path ? "tl-row-selected" : ""}`}>
               <button
                 className="tl-row tl-file-row"
                 onClick={() => (entry.is_directory ? open(entry.path) : select(entry))}
-                title={entry.path}
+                title={link === null ? entry.path : `${t.fileLink}: ${link}`}
               >
                 <span className="tl-file-icon"><Icon name={entry.is_directory ? "folder" : fileGlyph(entry.name)} /></span>
                 <span className="tl-file-name">{entry.name}</span>
+                {link !== null && <span className="tl-file-link">{t.fileLink}</span>}
                 <span className="tl-row-meta">
                   {entry.is_directory ? "" : formatSize(entry.size)} {relativeTime(entry.mtime)}
                 </span>
@@ -289,16 +316,16 @@ export function FilesView({ head, footer, onDetail }: Props) {
                 aria-label={t.more}
                 onClick={(e) => {
                   e.stopPropagation();
-                  setMenu(menu === entry.path ? null : entry.path);
+                  setMenu(menu === entry.name ? null : entry.name);
                 }}
               >
                 <Icon name="dots-three" />
               </button>
-              {menu === entry.path && (
+              {menu === entry.name && (
                 <div className="tl-menu" role="menu" ref={placeMenu}>
                   {!entry.is_directory && (
                     <>
-                      <button role="menuitem" onClick={() => (setMenu(null), run(t.download, () => downloadFile(entry.path)))}>
+                      <button role="menuitem" onClick={() => (setMenu(null), run(t.download, () => downloadHostFile(entry.path)))}>
                         {t.download}
                       </button>
                       <button role="menuitem" onClick={() => transfer(entry, "rename")}>
@@ -318,7 +345,8 @@ export function FilesView({ head, footer, onDetail }: Props) {
                 </div>
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
         <div className="tl-list-foot">{footer}</div>
       </aside>
@@ -330,14 +358,14 @@ export function FilesView({ head, footer, onDetail }: Props) {
           <span className="tl-chat-title">{selected?.name ?? t.files}</span>
           {selected && (
             <div className="tl-head-controls">
-              <button className="tl-chip" onClick={() => run(t.download, () => downloadFile(selected.path))}>
+              <button className="tl-chip" onClick={() => run(t.download, () => downloadHostFile(selected.path))}>
                 <span className="tl-chip-label">{t.download}</span>
               </button>
             </div>
           )}
         </div>
         {selected ? (
-          <FilePreview key={selected.path} entry={selected} onSaved={() => folder && open(folder.path)} />
+          <FilePreview key={selected.path} entry={selected} onSaved={() => shown.current && open(shown.current)} />
         ) : (
           <div className="tl-scroll">
             <div className="tl-hint">{t.pickFile}</div>
@@ -373,6 +401,8 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
+  /** Set at once, unlike the state: a second Ctrl+S before the next draw must not save twice. */
+  const savingNow = useRef(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [raw, setRaw] = useState(false);
   const isImage = IMAGE.test(entry.name);
@@ -388,7 +418,7 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
         .then((url) => !cancelled && setImage(url))
         .catch((e) => !cancelled && setError(errorText(e)));
     } else {
-      readText(entry.path)
+      readText(entry.path, entry.size)
         .then((file) => !cancelled && setText(file))
         .catch((e) => !cancelled && setError(errorText(e)));
     }
@@ -398,14 +428,15 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
   }, [entry.path, isImage, entry.size]);
 
   const save = async () => {
-    if (!text) return;
+    if (!text || !text.editable || savingNow.current) return;
+    savingNow.current = true;
     setSaving(true);
     setError(null);
     try {
       // The server overwrites without asking: check that nobody changed the file meanwhile.
       const current = await readText(entry.path);
-      if (current.text !== text.text && !window.confirm(t.changedOnDisk)) return;
-      await writeText(entry.path, draft);
+      if ((current.truncated || !sameBytes(current.bytes, text.bytes)) && !window.confirm(t.changedOnDisk)) return;
+      await writeText(entry.path, fromEditor(draft, text.text));
       const fresh = await readText(entry.path);
       setText(fresh);
       setEditing(false);
@@ -414,11 +445,12 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
     } catch (e) {
       setError(errorText(e));
     } finally {
+      savingNow.current = false;
       setSaving(false);
     }
   };
 
-  const meta = [formatSize(entry.size ?? text?.byteSize), entry.mime_type ?? text?.mimeType, entry.mtime ? new Date(entry.mtime * 1000).toLocaleString(language) : ""]
+  const meta = [formatSize(entry.size ?? text?.byteSize), entry.mime_type || text?.mimeType, entry.mtime ? new Date(entry.mtime * 1000).toLocaleString(language) : ""]
     .filter(Boolean)
     .join(" · ");
 
@@ -445,12 +477,16 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
                   {raw ? t.rendered : t.source}
                 </button>
               )}
-              {!editing && !text.truncated && (
-                <button className="tl-inline-action" onClick={() => (setDraft(text.text), setEditing(true), setNotice(null))}>
+              {!editing && text.editable && (
+                <button className="tl-inline-action" onClick={() => (setDraft(toEditor(text.text)), setEditing(true), setNotice(null))}>
                   {t.edit}
                 </button>
               )}
-              {text.truncated && <span className="tl-file-sub">{t.truncatedFile}</span>}
+              {text.truncated ? (
+                <span className="tl-file-sub">{t.truncatedFile}</span>
+              ) : (
+                !text.editable && <span className="tl-file-sub">{t.cannotEditSafely}</span>
+              )}
             </div>
             {editing ? (
               <div className="tl-editor">
@@ -470,7 +506,7 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
                   <button className="tl-button" onClick={() => setEditing(false)} disabled={saving}>
                     {t.cancel}
                   </button>
-                  <button className="tl-button tl-primary" onClick={save} disabled={saving || draft === text.text}>
+                  <button className="tl-button tl-primary" onClick={save} disabled={saving || draft === toEditor(text.text)}>
                     {saving ? t.saving : t.save}
                   </button>
                 </div>

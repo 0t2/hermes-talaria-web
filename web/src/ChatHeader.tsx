@@ -32,21 +32,33 @@ const CHIP_HOLD_MS = 3000;
 
 export function ModelMenu({ chat }: { chat: Chat }) {
   const [open, setOpen] = useState(false);
-  const [options, setOptions] = useState<ModelOptions | null>(null);
+  /** The list last read, with the bot it was read for: another bot's is not offered while this one's loads. */
+  const [loaded, setLoaded] = useState<{ profile: string; options: ModelOptions } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement | null>(null);
   useDismiss(open, () => setOpen(false), ref);
 
+  /** The newest request for the list: a slower answer to an earlier one is not shown over it. */
+  const asked = useRef(0);
   const load = (refresh = false) => {
+    const mine = ++asked.current;
+    // `modelOptions` asks for the open chat's bot.
+    const profile = chatProfile() ?? selectedProfile() ?? "default";
     setError(null);
     modelOptions(refresh)
-      .then((reply) => setOptions(reply))
-      .catch((e) => setError(message(e)));
+      .then((reply) => mine === asked.current && setLoaded({ profile, options: reply }))
+      .catch((e) => mine === asked.current && setError(message(e)));
   };
 
-  // Load once for the default shown before the chat has a session; `/model` opens the menu.
-  useEffect(() => load(), []);
+  // The models are the open chat's bot's: read for the default shown before the chat has a session,
+  // and again when a chat in another bot's profile is opened. `/model` opens the menu.
+  const optionsProfile = chatProfile() ?? selectedProfile() ?? "default";
+  const options = loaded?.profile === optionsProfile ? loaded.options : null;
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [optionsProfile]);
   useEffect(() => {
     chat.openModelPicker.current = () => setOpen(true);
   }, [chat.openModelPicker]);
@@ -70,7 +82,7 @@ export function ModelMenu({ chat }: { chat: Chat }) {
   useEffect(() => {
     if (!fresh) return;
     let live = true;
-    // mgmt.ts (the settings screens' API) is a chunk of its own, kept out of the first load.
+    // mgmt.ts (the settings screens' API) is run only when something first needs it.
     import("./mgmt")
       .then((m) => m.agentDefaults(defaultsProfile))
       .then((value) => live && (setDefaults(value), setDefaultsFor(defaultsProfile)))
@@ -91,7 +103,7 @@ export function ModelMenu({ chat }: { chat: Chat }) {
 
   // Switching chats clears the settings until the new chat's arrive, which made the chip change twice
   // (model, then effort and speed). Keep showing the last settled chip until then, at most a few seconds.
-  const settled = fresh ? defaultsFor === defaultsProfile : chat.infoComplete;
+  const settled = fresh ? defaultsFor === defaultsProfile && !!options : chat.infoComplete;
   const [gaveUp, setGaveUp] = useState(false);
   useEffect(() => {
     setGaveUp(false);
@@ -105,7 +117,7 @@ export function ModelMenu({ chat }: { chat: Chat }) {
     speed,
   };
   const chipShown = useRef(chipNow);
-  if (settled || gaveUp || !options) chipShown.current = chipNow;
+  if (settled || gaveUp || !loaded) chipShown.current = chipNow;
   const chip = chipShown.current;
 
   return (

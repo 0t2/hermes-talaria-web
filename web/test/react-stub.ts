@@ -1,4 +1,4 @@
-// Stands in for the host's React in unit tests, which cover logic that renders nothing.
+// Stands in for React in unit tests, which cover logic that renders nothing.
 const hook = () => {
   throw new Error("React hooks are not available in unit tests");
 };

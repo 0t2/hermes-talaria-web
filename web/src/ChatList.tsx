@@ -4,6 +4,7 @@ import { Brand } from "./BrandMark";
 import {
   deleteSession,
   listSessions,
+  listSessionPages,
   searchSessions,
   updateSession,
   type ListView,
@@ -128,6 +129,8 @@ export function useChatList() {
   // at once and the old one's reply is dropped. Neither does a read behind one that seems stuck
   // (fetchJSON has no timeout of its own), or the list would never update again.
   const reading = useRef<ListRead | null>(null);
+  /** How many pages of this view are on screen: one, and one more for each "load more". */
+  const pages = useRef(1);
   const refresh = useCallback((): Promise<void> => {
     const current = viewRef.current;
     const busy = reading.current;
@@ -144,11 +147,10 @@ export function useChatList() {
     reading.current = entry;
     entry.done = (async () => {
       try {
-        const page = await withTimeout(listSessions(current), READ_TIMEOUT_MS);
+        // As far as "load more" had got: reading only the first page would drop the rows below it.
+        const page = await withTimeout(listSessionPages(current, pages.current), READ_TIMEOUT_MS);
         if (run !== generation.current) return;
-        // Pinned rows are appended past the page window and can repeat: keep the first.
-        const seen = new Set<string>();
-        setRows(page.sessions.filter((row) => !seen.has(row.id) && seen.add(row.id)));
+        setRows(page.sessions);
         setTotal(page.total);
         setError(null);
         setStamp((n) => n + 1);
@@ -171,6 +173,7 @@ export function useChatList() {
     try {
       const page = await listSessions(viewRef.current, rows.length);
       if (run !== generation.current) return;
+      if (page.sessions.length > 0) pages.current++;
       setRows((prev) => {
         const list = prev ?? [];
         const seen = new Set(list.map((row) => row.id));
@@ -184,6 +187,7 @@ export function useChatList() {
 
   useEffect(() => {
     setRows(null);
+    pages.current = 1;
     refresh();
   }, [view, refresh]);
 

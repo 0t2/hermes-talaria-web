@@ -7,6 +7,8 @@ import React, { useCallback, useEffect, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import type { SessionRow } from "./api";
 import { listFolder, makeFolder, type Folder } from "./ops";
+import { chatTime, expandedChats } from "./projectChats";
+import { useDialog } from "./dialog";
 import { sdk, selectedProfile } from "./sdk";
 import { Skeleton } from "./Skeleton";
 import { DEFAULT_PROJECT_CHANGED, profileArg, setDefaultProject, shortPath } from "./startFolder";
@@ -39,7 +41,7 @@ const PREVIEW = 3;
 export const projectFolder = (p: Project): string | null =>
   p.isNoProject ? null : p.path?.trim() || p.repos?.find((r) => r.path?.trim())?.path || null;
 
-const timeOf = (row: SessionRow) => row.last_active ?? row.started_at ?? 0;
+const timeOf = chatTime;
 
 function chatsOf(p: Project): SessionRow[] {
   const seen = new Set<string>();
@@ -48,6 +50,12 @@ function chatsOf(p: Project): SessionRow[] {
     for (const lane of repo.groups ?? [])
       for (const row of lane.sessions ?? []) if (row?.id && !seen.has(row.id) && seen.add(row.id)) rows.push(row);
   return rows.sort((a, b) => timeOf(b) - timeOf(a));
+}
+
+/** Every chat of a project: what "Show all" lists. */
+async function readAll(projectId: string): Promise<SessionRow[]> {
+  const reply = await gateway.call("projects.project_sessions", { project_id: projectId, ...profileArg() }, 60_000);
+  return reply?.project ? chatsOf(reply.project as Project) : [];
 }
 
 // ---- The tree -------------------------------------------------------------------------------------------
@@ -139,9 +147,34 @@ export function ProjectGroups({
   onChanged: () => void;
 }) {
   const [folded, setFolded] = useState<Set<string>>(readFolded);
+  /** The whole list of the projects "Show all" was pressed for, as last read (projectChats.ts). */
   const [all, setAll] = useState<Record<string, SessionRow[] | "loading">>({});
   const [editing, setEditing] = useState<Project | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // The tree was read again because something changed (a chat made, moved, deleted): the whole
+  // lists on screen are read again too. One read per project at a time, and one more after it for
+  // changes that came meanwhile.
+  const allRef = useRef(all);
+  allRef.current = all;
+  const rereading = useRef(new Map<string, boolean>());
+  useEffect(() => {
+    const reread = (id: string) => {
+      if (rereading.current.has(id)) return void rereading.current.set(id, true);
+      rereading.current.set(id, false);
+      readAll(id)
+        .then((full) => setAll((prev) => (Array.isArray(prev[id]) ? { ...prev, [id]: full } : prev)))
+        .catch(() => {
+          // What was read before stays; the next change tries again.
+        })
+        .finally(() => {
+          const again = rereading.current.get(id);
+          rereading.current.delete(id);
+          if (again) reread(id);
+        });
+    };
+    for (const [id, full] of Object.entries(allRef.current)) if (Array.isArray(full)) reread(id);
+  }, [tree]);
 
   const byId = new Map(rows.map((row) => [row.id, row]));
   const claimed = new Set<string>();
@@ -188,9 +221,9 @@ export function ProjectGroups({
     }
     setAll({ ...all, [p.id]: "loading" });
     try {
-      const reply = await gateway.call("projects.project_sessions", { project_id: p.id, ...profileArg() }, 60_000);
-      const full = reply?.project ? chatsOf(reply.project as Project) : [];
-      setAll((prev) => ({ ...prev, [p.id]: full.map((row) => byId.get(row.id) ?? row).filter((row) => !hiddenIds.has(row.id)) }));
+      const full = await readAll(p.id);
+      // Kept as read: which rows are fresher in the chats list, or shown elsewhere, is decided when drawing.
+      setAll((prev) => ({ ...prev, [p.id]: full }));
     } catch (e) {
       setError(errorText(e));
       setAll((prev) => {
@@ -213,7 +246,7 @@ export function ProjectGroups({
         const isFolded = folded.has(p.id);
         const full = all[p.id];
         // The made-up bucket has no server side to ask for more: it shows all it holds.
-        const shown = Array.isArray(full) ? full : p.id === UNPLACED ? chats : chats.slice(0, PREVIEW);
+        const shown = Array.isArray(full) ? expandedChats(full, chats, byId, hiddenIds) : p.id === UNPLACED ? chats : chats.slice(0, PREVIEW);
         const total = p.id === UNPLACED ? chats.length : Math.max(p.sessionCount ?? 0, chats.length);
         const label = p.isNoProject ? t.noProject : p.label;
         return (
@@ -336,14 +369,11 @@ export function ProjectDialog({
   };
 
   const title = project ? t.editProject : t.newProject;
+  // The folder picker opens on top and takes Escape first, then this dialog.
+  const dialog = useDialog(() => !busy && onClose());
   return (
-    <div
-      className="tl-modal-back"
-      onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}
-      // Escape closes the folder picker first, then the dialog.
-      onKeyDown={(e) => e.key === "Escape" && !busy && (picking ? setPicking(false) : onClose())}
-    >
-      <div className="tl-modal tl-project-editor" role="dialog" aria-label={title}>
+    <div className="tl-modal-back" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
+      <div ref={dialog} tabIndex={-1} className="tl-modal tl-project-editor" role="dialog" aria-modal="true" aria-label={title}>
         <div className="tl-modal-title">{title}</div>
         <label className="tl-project-label">
           <span>{t.projectName}</span>
@@ -428,6 +458,19 @@ export function FolderPicker({
 }) {
   const [spaces, setSpaces] = useState<Workspaces | null>(null);
   const [folder, setFolder] = useState<string | null>(null);
+  const dialog = useDialog(onClose);
+  /** The folder the browser's path box names now, which may not be the one it last opened. */
+  const named = useRef<(() => Promise<string | null>) | null>(null);
+  const [using, setUsing] = useState(false);
+  const use = async () => {
+    if (using) return;
+    setUsing(true);
+    // A path typed into the box but not opened yet is the folder meant: open it first, and pick
+    // nothing if it cannot be opened (the browser says why).
+    const chosen = named.current ? await named.current() : folder;
+    setUsing(false);
+    if (chosen) onPick(chosen, chosen.split("/").filter(Boolean).pop() || chosen);
+  };
 
   useEffect(() => {
     if (browseOnly) return;
@@ -447,7 +490,7 @@ export function FolderPicker({
 
   return (
     <div className="tl-modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="tl-modal tl-folder-picker" role="dialog" aria-label={title}>
+      <div ref={dialog} tabIndex={-1} className="tl-modal tl-folder-picker" role="dialog" aria-modal="true" aria-label={title}>
         <div className="tl-modal-title">{title}</div>
         <div className="tl-mgmt-hint">{hint}</div>
         {!browseOnly && (
@@ -470,16 +513,12 @@ export function FolderPicker({
           </>
         )}
         {!browseOnly && <div className="tl-popover-label">{t.browseFolders}</div>}
-        <FolderBrowser start={current} onFolder={setFolder} />
+        <FolderBrowser start={current} onFolder={setFolder} named={named} />
         <div className="tl-modal-actions">
           <button className="tl-button" onClick={onClose}>
             {t.cancel}
           </button>
-          <button
-            className="tl-button tl-primary"
-            disabled={!folder}
-            onClick={() => folder && onPick(folder, folder.split("/").filter(Boolean).pop() || folder)}
-          >
+          <button className="tl-button tl-primary" disabled={!folder || using} onClick={use}>
             {t.useThisFolder}
           </button>
         </div>
@@ -490,7 +529,16 @@ export function FolderPicker({
 
 /** Walks the host's folders: a path box, a new-folder button and the subfolders. Starts at `start`, or
  *  the bot's default folder; reports each folder it opens. */
-function FolderBrowser({ start, onFolder }: { start: string | null; onFolder: (path: string) => void }) {
+function FolderBrowser({
+  start,
+  onFolder,
+  named,
+}: {
+  start: string | null;
+  onFolder: (path: string) => void;
+  /** Filled with a way to get the folder the path box names, opening it first when it was only typed. */
+  named?: React.MutableRefObject<(() => Promise<string | null>) | null>;
+}) {
   const [folder, setFolder] = useState<Folder | null>(null);
   const [path, setPath] = useState(start ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -499,19 +547,31 @@ function FolderBrowser({ start, onFolder }: { start: string | null; onFolder: (p
   const report = useRef(onFolder);
   report.current = onFolder;
 
-  const browse = (to?: string) => {
+  /** Opens a folder; resolves to its path, or null when it could not be opened. */
+  const browse = (to?: string): Promise<string | null> =>
     listFolder(to)
       .then((f) => {
         setFolder(f);
         setPath(f.path);
         setError(null);
         report.current(f.path);
+        return f.path;
       })
-      .catch((e) => setError(errorText(e)));
-  };
+      .catch((e) => {
+        setError(errorText(e));
+        return null;
+      });
+  const trimmed = (value: string) => value.trim().replace(/\/+$/, "");
+  if (named) {
+    named.current = () => {
+      const typed = path.trim();
+      if (folder && (!typed || trimmed(typed) === trimmed(folder.path))) return Promise.resolve(folder.path);
+      return browse(typed || undefined);
+    };
+  }
 
   useEffect(() => {
-    if (start) return browse(start);
+    if (start) return void browse(start);
     const profile = selectedProfile();
     sdk
       .fetchJSON<Workspaces>(`/api/chat/workspaces${profile ? `?profile=${encodeURIComponent(profile)}` : ""}`)

@@ -8,11 +8,12 @@
   "scripts": {
     "build": "node build.mjs",
     "watch": "node build.mjs --watch",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "node scripts/test.mjs"
   },
   "devDependencies": {
     "@types/markdown-it": "^14.2.0",
+    "@types/node": "^22.20.7",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.3.0",
     "esbuild": "^0.25.0",
