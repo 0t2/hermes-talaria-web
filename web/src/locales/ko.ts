@@ -689,6 +689,20 @@ const strings: Strings = {
   scheduledReport: "예약 보고서",
   reportMore: "보고서 전체 보기",
   reportLess: "보고서 접기",
+  // Notification panel
+  noticesTitle:"알림",
+  noticesUnread: "읽지 않음",
+  noticesRecent: "최근",
+  noticesRecentHint: "탭이 열려 있는 동안 이 브라우저에서 확인한 항목",
+  noticesEmpty: "기다리는 항목이 없습니다",
+  noticesMarkAll: "모두 읽음으로 표시",
+  noticesMore: "{count}개 더",
+  noticesLess: "간략히 보기",
+  noticesClear: "지우기",
+  noticeAsk: "답변 대기 중",
+  noticeReport: "예약 보고서",
+  noticeReply: "답장",
+  noticeRoom: "그룹 채팅",
 };
 
 export default strings;

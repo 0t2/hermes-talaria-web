@@ -24,8 +24,9 @@ export interface InboxPage {
 
 export const INBOX_MAX = 200;
 
-const profileArg = () => {
-  const profile = selectedProfile();
+/** `of` names another bot's inbox than the picked one's (the notification panel reads every bot's). */
+const profileArg = (of?: string) => {
+  const profile = of ?? selectedProfile();
   return profile ? { profile } : {};
 };
 
@@ -35,9 +36,9 @@ function query(params: Record<string, string | number | undefined>) {
   return search.toString();
 }
 
-export async function listInbox(limit: number): Promise<InboxPage> {
+export async function listInbox(limit: number, of?: string): Promise<InboxPage> {
   await gateway.connect();
-  const page = await gateway.call("inbox.list", { limit, ...profileArg() }, 30_000);
+  const page = await gateway.call("inbox.list", { limit, ...profileArg(of) }, 30_000);
   const items: InboxEntry[] = [];
   for (const item of (page?.items ?? []) as Record<string, unknown>[]) {
     const id = typeof item?.session_id === "string" ? item.session_id : null;
@@ -57,8 +58,8 @@ export async function listInbox(limit: number): Promise<InboxPage> {
   return { items, unreadCount: typeof page?.unread_count === "number" ? page.unread_count : null };
 }
 
-export async function markInbox(entry: InboxEntry, read: boolean) {
-  await gateway.call("inbox.read", { session_id: entry.sessionId, read, ...profileArg() }, 30_000);
+export async function markInbox(entry: Pick<InboxEntry, "sessionId">, read: boolean, of?: string) {
+  await gateway.call("inbox.read", { session_id: entry.sessionId, read, ...profileArg(of) }, 30_000);
 }
 
 /** The report a run delivered: its last answer, read from stored history without attaching to it. */

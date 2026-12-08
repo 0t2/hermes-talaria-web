@@ -11,6 +11,7 @@ import { Flight } from "./flight";
 import { readLastChat, saveLastChat } from "./lastChat";
 import { addLocalUser, applyEvent, applyEvents, BATCHED_EVENTS, emptyLive, liveFromInflight, setTodos, type LiveState } from "./live";
 import { chatProfile, selectedProfile, session, setChatProfile } from "./sdk";
+import { recordNotice, type NoticeKind } from "./noticeLog";
 import { notify } from "./notify";
 import { t } from "./strings";
 import { branchSeeds, buildTranscript, type Attachment, type Item, type UserItem } from "./transcript";
@@ -177,6 +178,12 @@ export function useChat(onListChanged: () => void) {
   const runtimeId = useRef<string | null>(null);
   const storedId = useRef<string | null>(null);
   const openToken = useRef(0);
+  /** Notes, for the notification panel, that the open chat was answered or asks something. Refs only: safe from any effect. */
+  const noteOpenChat = (kind: NoticeKind) => {
+    const ofBot = botRef.current;
+    if (ofBot) recordNotice({ kind, where: "bot", title: ofBot, profile: ofBot, id: ofBot });
+    else if (storedId.current) recordNotice({ kind, where: "chat", title: titleRef.current ?? "", profile: chatProfile() ?? "default", id: storedId.current });
+  };
   /** Making or attaching the chat's session, shared by everything that needs one while it is under way. */
   const starting = useRef(new Flight<string>()).current;
   /** The message on its way to the gateway, from its uploads to the gateway taking the prompt. */
@@ -1299,6 +1306,7 @@ export function useChat(onListChanged: () => void) {
         case "clarify.request": {
           const request = promptRequest(p, event.execution_generation);
           if (!request) return;
+          noteOpenChat("ask");
           notify(t.notifyNeedsApproval, titleRef.current || "", `talaria-ask-${request.id}`);
           setRequests((list) => (list.some((r) => r.id === request.id) ? list : [...list, request]));
           return;
@@ -1319,6 +1327,7 @@ export function useChat(onListChanged: () => void) {
         case "message.complete":
           staleInfo.current = 1;
           markRunning(false);
+          noteOpenChat("reply");
           notify(titleRef.current || t.notifyReplyDone, isString(p.text) ? p.text : t.notifyReplyDone, `talaria-chat-${event.session_id}`);
           if (p.usage) setUsage((prev) => mergeUsage(prev, p.usage));
           break;
@@ -1365,6 +1374,7 @@ export function useChat(onListChanged: () => void) {
     const offRequest = gateway.onRequest((request) => {
       // Requests for chats open elsewhere are left for the client that owns them.
       if (request.params.session_id !== runtimeId.current) return;
+      noteOpenChat("ask");
       notify(t.notifyNeedsApproval, titleRef.current || "", `talaria-ask-${request.id}`);
       setRequests((list) => (list.some((r) => r.id === request.id) ? list : [...list, request]));
     });

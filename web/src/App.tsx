@@ -14,10 +14,12 @@ import { Composer, useAddFiles } from "./Composer";
 import { Conversation } from "./Conversation";
 import { ArtifactsPanel } from "./Artifacts";
 import type { SettingsTab } from "./SystemDialog";
-import { sdk, selectedProfile, session, setChatProfile } from "./sdk";
+import { sdk, selectedProfile, session, setChatProfile, setSelectedProfile } from "./sdk";
 import { t } from "./strings";
 import { gateway, useChat } from "./useChat";
 import { useInboxWatch } from "./inboxWatch";
+import { NoticePanel, setBell, setBellToggle, type NoticeTarget } from "./Notices";
+import { pickedProfile, savePendingReport, takePendingReport, useNotices } from "./noticeFeed";
 import { readFocusTarget, saveFocusTarget, useFocusMode, type FocusTarget } from "./focus";
 import { FocusMore, FocusSide, FocusSwitcher, useSideCollapsed, useSidePeek } from "./FocusChrome";
 import { Skeleton } from "./Skeleton";
@@ -164,7 +166,8 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   const [sidePeek, onPeekOver] = useSidePeek(sideCollapsed);
   const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(readFocusTarget);
   const roster = useRoster(gateway, focus || mode === "bots" || !!chat.bot || !!roomId || !!settings);
-  const rooms = useRooms(focus || mode === "bots" || !!roomId);
+  // Read on every screen: the notification bell counts the group chats that moved.
+  const rooms = useRooms(true);
   // Who can be seated in a group follows the bots: a new one can join, a deleted one cannot.
   const knownBots = useRef(roster.names);
   useEffect(() => {
@@ -288,14 +291,81 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   }, [row?.id, needsRead, pageVisible, chatOnScreen, list.markRead]);
 
   // Scheduled reports: read for the whole app, so one arriving on any screen is counted and announced.
-  const inboxUnread = useInboxWatch((sessionId) => {
+  const inboxUnread = useInboxWatch((sessionId) => showReport(sessionId));
+
+  // The notification bell: what waits for the user, on any bot, and what this browser saw happen.
+  const onScreen = !showTool;
+  const notices = useNotices({
+    list,
+    roster,
+    rooms,
+    openChat: onScreen && !roomId && !chat.bot ? chat.selected : null,
+    openBot: onScreen && !roomId ? chat.bot : null,
+    openOther: onScreen && !roomId && chat.bot ? chat.selected : null,
+    openRoom: onScreen ? roomId : null,
+    pageVisible,
+  });
+  const [noticesOpen, setNoticesOpen] = useState(false);
+  setBellToggle(() => setNoticesOpen((open) => !open));
+  useEffect(() => setBell(notices.total, noticesOpen), [notices.total, noticesOpen]);
+  const showReport = (sessionId: string) => {
     setOpenReport(sessionId);
     if (focus) setAway("jobs");
     else changeMode("jobs");
-  });
+  };
+  // A report of another bot was clicked: the page was read again for that bot, and opens on it.
+  useEffect(() => {
+    const report = takePendingReport();
+    if (report) showReport(report);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const openNotice = (target: NoticeTarget) => {
+    setNoticesOpen(false);
+    setSideOpen(false);
+    const mine = target.profile === pickedProfile();
+    if (target.where === "report") {
+      if (mine) return showReport(target.id);
+      // The inbox screen shows one bot's reports: switch to that bot, as its switcher does.
+      if (!roster.names?.has(target.profile)) return;
+      savePendingReport(target.id);
+      setSelectedProfile(target.profile);
+      window.location.reload();
+      return;
+    }
+    if (target.where === "room") {
+      if (!rooms.rooms?.some((room) => room.room_id === target.id)) return;
+      if (focus) {
+        pickFocus({ kind: "room", id: target.id, name: target.title });
+        setAway(null);
+      } else {
+        changeMode("bots");
+        openRoom(target.id);
+      }
+      return;
+    }
+    if (target.where === "bot") {
+      const ofBot = roster.bots?.find((b) => b.name === target.profile);
+      if (!ofBot) return;
+      if (focus) {
+        pickFocus({ kind: "bot", profile: ofBot.name });
+        setAway(null);
+      } else {
+        changeMode("bots");
+        setRoomId(null);
+        chat.openBot(ofBot);
+      }
+      return;
+    }
+    if (focus) setAway("chats");
+    changeMode("chats");
+    setRoomId(null);
+    chat.openChat(target.id, mine ? undefined : target.profile);
+    // Another bot's chat is not in the list that marks what is opened as read.
+    if (!mine) void notices.markRead({ kind: "reply", where: "chat", title: target.title, profile: target.profile, id: target.id }).catch(() => {});
+  };
 
-  // Unread chats and unread scheduled reports in the browser tab's title, like "(2) Hermes".
-  const unreadTotal = list.unreadCount + inboxUnread;
+  // Everything unread in the browser tab's title, like "(2) Hermes": the bell's count.
+  const unreadTotal = notices.total;
   useEffect(() => {
     const base = document.title.replace(UNREAD_PREFIX, "");
     document.title = unreadTotal > 0 ? `(${unreadTotal}) ${base}` : base;
@@ -367,6 +437,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   );
   const dialogs = (
     <>
+      {noticesOpen && <NoticePanel notices={notices} roster={roster} onOpen={openNotice} onClose={() => setNoticesOpen(false)} />}
       <SignedOut />
       {creatingBot && (
         <ScreenBoundary>
@@ -445,6 +516,8 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   const sideExpand = (
     <button className="tl-head-icon tl-side-expand" title={t.expandSidebar} aria-label={t.expandSidebar} onClick={() => setSideCollapsed(false)}>
       <Icon name="sidebar-simple" />
+      {/* The bell is folded away with the list: say here that something waits. */}
+      {notices.total > 0 && <span className="tl-side-expand-dot" role="img" aria-label={`${notices.total} ${t.unread}`} />}
     </button>
   );
   const folded = sideCollapsed ? `tl-side-collapsed ${sidePeek ? "tl-side-peek" : ""}` : "";

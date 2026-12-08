@@ -1,0 +1,231 @@
+// The bell beside the name in every list's header, and the panel it opens: what waits for the
+// user now ("Unread"), and what this browser saw happen while the tab was open ("Recent").
+// noticeFeed.ts gathers both; App.tsx opens what is clicked. Android: ui/notifications/.
+import React, { useEffect, useRef, useState } from "./react";
+import { Icon, type IconName } from "./Icon";
+import { botName, type Roster } from "./bots";
+import type { NoticeItem } from "./noticeList";
+import { clearNotices, targetKey, type NoticeEntry, type NoticeKind, type NoticeWhere } from "./noticeLog";
+import type { Notices } from "./noticeFeed";
+import { t } from "./strings";
+import { relativeTime } from "./util";
+
+/** How many rows of a list show before "more". */
+const SHOWN = 5;
+
+// The bell is drawn inside every list header (BrandMark.tsx), wherever that header is built, so it
+// reads its count from here and not from props.
+let bell: { count: number; open: boolean; toggle: () => void } = { count: 0, open: false, toggle: () => {} };
+const bellListeners = new Set<() => void>();
+
+/** From an effect: it redraws the bells. */
+export function setBell(count: number, open: boolean) {
+  if (bell.count === count && bell.open === open) return;
+  bell = { ...bell, count, open };
+  bellListeners.forEach((listener) => listener());
+}
+
+/** What a click on the bell does. Safe while rendering: nothing is redrawn. */
+export function setBellToggle(toggle: () => void) {
+  bell.toggle = toggle;
+}
+
+const countLabel = (count: number) => (count > 99 ? "99+" : String(count));
+
+export function NoticeBell() {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const listener = () => bump((n) => n + 1);
+    bellListeners.add(listener);
+    return () => void bellListeners.delete(listener);
+  }, []);
+  const { count, open } = bell;
+  const label = count > 0 ? `${t.noticesTitle}: ${count} ${t.unread}` : t.noticesTitle;
+  return (
+    <button
+      type="button"
+      className={`tl-head-icon tl-bell ${open ? "tl-bell-on" : ""}`}
+      title={t.noticesTitle}
+      aria-label={label}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      // Read when clicked: the header may have been drawn before App's latest render.
+      onClick={() => bell.toggle()}
+    >
+      <Icon name="bell" />
+      {count > 0 && (
+        <span className="tl-count tl-bell-count" aria-hidden>
+          {countLabel(count)}
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** Where a row leads. */
+export interface NoticeTarget {
+  where: NoticeWhere;
+  profile: string;
+  id: string;
+  title: string;
+}
+
+const ICONS: Record<NoticeKind, IconName> = { ask: "hand-palm", report: "clock", reply: "chat-circle", room: "users-three" };
+const kindLabel = (kind: NoticeKind) =>
+  kind === "ask" ? t.noticeAsk : kind === "report" ? t.noticeReport : kind === "reply" ? t.noticeReply : t.noticeRoom;
+
+export function NoticePanel({
+  notices,
+  roster,
+  onOpen,
+  onClose,
+}: {
+  notices: Notices;
+  roster: Roster;
+  onOpen: (target: NoticeTarget) => void;
+  onClose: () => void;
+}) {
+  const panel = useRef<HTMLDivElement | null>(null);
+  const [allUnread, setAllUnread] = useState(false);
+  const [allRecent, setAllRecent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const close = useRef(onClose);
+  close.current = onClose;
+
+  // Opened by keyboard or pointer, the panel takes focus; Escape gives it back to the bell.
+  useEffect(() => {
+    panel.current?.focus();
+    notices.refresh();
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as Element | null;
+      if (panel.current?.contains(target) || target?.closest?.(".tl-bell")) return;
+      close.current();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      close.current();
+      // Whichever header is on screen now.
+      Array.from(document.querySelectorAll<HTMLElement>(".tl-bell")).find((b) => b.offsetParent !== null)?.focus();
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey, true);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const run = async (work: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await work();
+    } catch {
+      // The row stays: the next read shows what Hermes holds.
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const nameOf = (where: NoticeWhere, profile: string, title: string) => {
+    if (where === "bot") {
+      const bot = roster.bots?.find((b) => b.name === profile);
+      return bot ? botName(bot) : title || profile;
+    }
+    return title || t.untitled;
+  };
+
+  const unread = allUnread ? notices.unread : notices.unread.slice(0, SHOWN);
+  const recent = allRecent ? notices.recent : notices.recent.slice(0, SHOWN);
+  const marks = notices.unread.some(notices.canMark);
+
+  const row = (key: string, kind: NoticeKind, target: NoticeTarget, detail: string | undefined, at: number | null | undefined, item: NoticeItem | null) => (
+    <li key={key} className={`tl-nitem ${item ? "" : "tl-nitem-past"}`}>
+      <button type="button" className="tl-nitem-open" onClick={() => onOpen(target)}>
+        <span className={`tl-nitem-icon tl-nitem-${kind}`} aria-hidden>
+          <Icon name={ICONS[kind]} />
+        </span>
+        <span className="tl-nitem-text">
+          <span className="tl-nitem-title">{target.title}</span>
+          <span className="tl-nitem-detail">{detail || kindLabel(kind)}</span>
+        </span>
+        <span className="tl-nitem-time">{relativeTime(at)}</span>
+      </button>
+      {item && notices.canMark(item) && (
+        <button
+          type="button"
+          className="tl-head-icon tl-nitem-mark"
+          title={t.markRead}
+          aria-label={`${t.markRead}: ${target.title}`}
+          disabled={busy}
+          onClick={() => run(() => notices.markRead(item))}
+        >
+          <Icon name="check" />
+        </button>
+      )}
+    </li>
+  );
+
+  const unreadRow = (item: NoticeItem) => {
+    const title = nameOf(item.where, item.profile, item.title);
+    // What asks says so even when the row has a line of its own to show.
+    const detail = item.kind === "ask" ? [item.where === "chat" ? item.detail : undefined, t.noticeAsk].filter(Boolean).join(" · ") : item.detail;
+    return row(`${item.kind}:${targetKey(item)}`, item.kind, { where: item.where, profile: item.profile, id: item.id, title }, detail, item.at, item);
+  };
+  const recentRow = (entry: NoticeEntry) => {
+    const title = nameOf(entry.where, entry.profile, entry.title);
+    return row(`${entry.kind}:${targetKey(entry)}`, entry.kind, { where: entry.where, profile: entry.profile, id: entry.id, title }, undefined, entry.at / 1000, null);
+  };
+  const more = (shown: number, total: number, all: boolean, set: (all: boolean) => void) =>
+    total > SHOWN && (
+      <button type="button" className="tl-link tl-notices-more" aria-expanded={all} onClick={() => set(!all)}>
+        {all ? t.noticesLess : t.noticesMore.replace("{count}", String(total - shown))}
+      </button>
+    );
+
+  return (
+    <div ref={panel} className="tl-notices" role="dialog" aria-label={t.noticesTitle} tabIndex={-1}>
+      <div className="tl-notices-head">
+        {/* Narrow screens only: there the panel is a page of its own. */}
+        <button type="button" className="tl-back tl-notices-back" title={t.close} aria-label={t.close} onClick={onClose}>
+          <Icon name="caret-left" />
+        </button>
+        <span className="tl-notices-title">{t.noticesTitle}</span>
+        {marks && (
+          <button type="button" className="tl-link" disabled={busy} onClick={() => run(notices.markAll)}>
+            {t.noticesMarkAll}
+          </button>
+        )}
+      </div>
+      <div className="tl-notices-body">
+        <div className="tl-notices-section">
+          {t.noticesUnread}
+          {notices.total > 0 && ` · ${notices.total}`}
+        </div>
+        {notices.unread.length === 0 ? (
+          <div className="tl-notices-empty">{t.noticesEmpty}</div>
+        ) : (
+          <>
+            <ul className="tl-notices-list">{unread.map(unreadRow)}</ul>
+            {more(unread.length, notices.unread.length, allUnread, setAllUnread)}
+          </>
+        )}
+        {notices.recent.length > 0 && (
+          <>
+            <div className="tl-notices-section tl-notices-recent" title={t.noticesRecentHint}>
+              <span>{t.noticesRecent}</span>
+              <button type="button" className="tl-link" onClick={clearNotices}>
+                {t.noticesClear}
+              </button>
+            </div>
+            <div className="tl-notices-hint">{t.noticesRecentHint}</div>
+            <ul className="tl-notices-list">{recent.map(recentRow)}</ul>
+            {more(recent.length, notices.recent.length, allRecent, setAllRecent)}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -4327,3 +4327,247 @@ button.tl-brand:focus-visible {
 .tl-root .tl-input:focus {
   border-color: var(--tl-fg);
 }
+
+/* ---- Notification bell and panel (Notices.tsx) ------------------------------------------------ */
+.tl-bell {
+  position: relative;
+  flex: none;
+}
+.tl-bell.tl-bell-on {
+  background: var(--tl-selected);
+  color: var(--tl-fg) !important;
+}
+.tl-bell-count {
+  position: absolute;
+  top: -3px;
+  right: -6px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.tl-bell:focus-visible,
+.tl-nitem-open:focus-visible,
+.tl-nitem-mark:focus-visible {
+  outline: 2px solid var(--tl-fg);
+  outline-offset: 1px;
+}
+/* The list is folded away and the bell with it: a mark on the button that brings it back. */
+.tl-side-expand-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tl-danger);
+}
+/* Over the list, under the header it was opened from; the conversation beside it stays in view. */
+.tl-notices {
+  position: fixed;
+  top: calc(var(--tl-signed-out, 0px) + 50px);
+  left: 8px;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  width: 256px;
+  max-height: calc(100vh - var(--tl-signed-out, 0px) - 62px);
+  border: 1px solid var(--tl-border);
+  border-radius: 12px;
+  background: var(--tl-field);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+  outline: none;
+}
+.tl-notices-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 10px 12px 4px;
+}
+.tl-notices-title {
+  flex: 1;
+  font-weight: 600;
+  font-size: 14px;
+}
+.tl-notices .tl-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 12.5px !important;
+}
+.tl-notices .tl-link:disabled {
+  cursor: default;
+}
+.tl-notices-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 4px 8px;
+}
+.tl-notices-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 2px;
+  font-size: 12px;
+  color: var(--tl-muted);
+}
+.tl-notices-recent {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--tl-border);
+}
+.tl-notices-hint,
+.tl-notices-empty {
+  padding: 0 8px 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--tl-faint);
+}
+.tl-notices-empty {
+  padding: 10px 8px 6px;
+  font-size: 13px;
+}
+.tl-notices-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tl-nitem {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.tl-nitem-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+}
+.tl-nitem-open:hover {
+  background: var(--tl-hover);
+}
+.tl-nitem-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--tl-selected);
+  color: var(--tl-muted);
+  font-size: 15px;
+}
+.tl-nitem-ask {
+  color: var(--tl-danger);
+}
+.tl-nitem-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tl-nitem-title,
+.tl-nitem-detail {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tl-nitem-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.tl-nitem-detail {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--tl-muted);
+}
+.tl-nitem-time {
+  flex: none;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--tl-faint);
+  font-variant-numeric: tabular-nums;
+}
+/* Dealt with: quieter, and still AA on the panel and on a hovered row. */
+.tl-nitem-past .tl-nitem-title {
+  font-weight: 400;
+  color: var(--tl-muted);
+}
+.tl-nitem-past .tl-nitem-detail {
+  color: var(--tl-faint);
+}
+.tl-nitem-past .tl-nitem-icon {
+  background: var(--tl-hover);
+  color: var(--tl-faint);
+}
+/* "Mark as read" takes the time's place while the row is pointed at or holds focus. */
+.tl-nitem-mark {
+  position: absolute;
+  top: 5px;
+  right: 4px;
+  width: 26px;
+  height: 26px;
+  opacity: 0;
+  background: var(--tl-field);
+}
+.tl-nitem:hover .tl-nitem-mark,
+.tl-nitem-mark:focus-visible {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .tl-nitem:has(.tl-nitem-mark):hover .tl-nitem-time,
+  .tl-nitem:has(.tl-nitem-mark:focus-visible) .tl-nitem-time {
+    visibility: hidden;
+  }
+}
+.tl-root .tl-notices-more {
+  display: block;
+  margin: 2px 8px 0 43px;
+}
+@media (hover: none) {
+  .tl-nitem-mark {
+    position: static;
+    flex: none;
+    opacity: 1;
+    background: transparent;
+  }
+}
+@media (max-width: 720px) {
+  /* A page of its own, with the way back. */
+  .tl-notices {
+    inset: var(--tl-signed-out, 0px) 0 0;
+    width: auto;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--tl-side);
+  }
+  .tl-notices-head {
+    height: 56px;
+    padding: 0 16px;
+  }
+  .tl-notices-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .tl-notices-title {
+    font-size: 16px;
+  }
+  .tl-notices-body {
+    padding: 0 8px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .tl-nitem-mark {
+    background: transparent;
+  }
+}

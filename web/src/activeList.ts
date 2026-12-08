@@ -9,6 +9,7 @@ export interface ActiveSession {
   session_key?: string;
   status?: string;
   last_active?: number;
+  title?: string;
 }
 
 /** Replying: not waiting on the user and not idle. */

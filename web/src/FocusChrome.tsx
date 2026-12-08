@@ -15,7 +15,7 @@ const SIDE_KEY = "talaria:side-collapsed";
 
 // Hovering the button that unfolds a folded side column slides it out for a moment, over the chat:
 // its content can be used, and it hides again once the pointer leaves it (a click still pins it open).
-const PEEK_KEEP = ".tl-list, .tl-focus-side, .tl-side-expand, .tl-focus-menu-button, .tl-modal-back";
+const PEEK_KEEP = ".tl-list, .tl-focus-side, .tl-side-expand, .tl-focus-menu-button, .tl-modal-back, .tl-notices";
 const PEEK_START = ".tl-side-expand, .tl-focus-menu-button";
 
 export function useSidePeek(collapsed: boolean): [boolean, (e: React.MouseEvent) => void] {

@@ -689,6 +689,20 @@ const strings: Strings = {
   scheduledReport: "定时报告",
   reportMore: "显示完整报告",
   reportLess: "收起报告",
+  // Notification panel
+  noticesTitle:"通知",
+  noticesUnread: "未读",
+  noticesRecent: "最近",
+  noticesRecentHint: "标签页开着时这个浏览器看到的",
+  noticesEmpty: "没有等你处理的事",
+  noticesMarkAll: "全部标为已读",
+  noticesMore: "还有 {count} 则",
+  noticesLess: "收起",
+  noticesClear: "清除",
+  noticeAsk: "等你回答",
+  noticeReport: "定时报告",
+  noticeReply: "回复",
+  noticeRoom: "群聊",
 };
 
 export default strings;

@@ -689,6 +689,20 @@ const strings: Strings = {
   scheduledReport: "Resoconto pianificato",
   reportMore: "Mostra l’intero resoconto",
   reportLess: "Comprimi il resoconto",
+  // Notification panel
+  noticesTitle:"Notifiche",
+  noticesUnread: "Non lette",
+  noticesRecent: "Recenti",
+  noticesRecentHint: "Viste in questo browser mentre la scheda era aperta",
+  noticesEmpty: "Niente ti aspetta",
+  noticesMarkAll: "Segna tutto come letto",
+  noticesMore: "Altre {count}",
+  noticesLess: "Mostra meno",
+  noticesClear: "Cancella",
+  noticeAsk: "Attende la tua risposta",
+  noticeReport: "Resoconto pianificato",
+  noticeReply: "Risposta",
+  noticeRoom: "Chat di gruppo",
 };
 
 export default strings;
