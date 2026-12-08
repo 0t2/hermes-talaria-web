@@ -56,6 +56,8 @@ npm run build      # writes ../dashboard/dist/
 
 The unit tests cover logic that needs no browser: React hooks are not available in them, so keep what you want to test in plain functions. For anything on screen, install the build into a Hermes dashboard you can throw away, the way the README's "Install by copying" describes, reload the page and try it. Remove the bots, groups and chats you made for the test.
 
+Every pull request and every push to `main` runs `.github/workflows/check.yml`: the type check, the tests, and a build that must leave `dashboard/dist/` as it was committed.
+
 ## Releasing
 
-The version is in three places that must agree: `web/package.json` (and `package-lock.json`), `plugin.yaml` and `dashboard/manifest.json`. The build reads it from `package.json` for Settings → About, so build after changing it. A release moves `Unreleased` in the changelog under the new version and date, is committed as `Release x.y.z`, and is tagged `vx.y.z`.
+The version is in three places that must agree: `web/package.json` (and `package-lock.json`), `plugin.yaml` and `dashboard/manifest.json`. `test/version.test.ts` fails when they differ, or when the changelog has no section for the version. The build reads it from `package.json` for Settings → About, so build after changing it. A release moves `Unreleased` in the changelog under the new version and date, is committed as `Release x.y.z`, and is tagged `vx.y.z`.
