@@ -18,6 +18,7 @@ import {
 } from "./groups";
 import { RoomMarkdown, copyText } from "./MarkdownView";
 import { notify } from "./notify";
+import { recordNotice } from "./noticeLog";
 import { MemberDisc, memberColor, useNames } from "./RoomsList";
 import { Skeleton } from "./Skeleton";
 import { t } from "./strings";
@@ -94,8 +95,12 @@ export function RoomView({
     if (!before) return;
     const fresh = messages.filter((r) => r.seq > before.seq && !r.mine);
     const last = fresh[fresh.length - 1];
+    const asks = [...ids].some((id) => !before.approvals.has(id));
+    // Noted for the notification panel whether or not the browser says anything: the room, never the words.
+    if (last) recordNotice({ kind: "room", where: "room", title: room.name, profile: "", id: roomId });
+    if (asks) recordNotice({ kind: "ask", where: "room", title: room.name, profile: "", id: roomId });
     if (last) notify(t.notifyRoomReply.replace("{room}", room.name), `${last.label}: ${last.text}`, `talaria-room-${roomId}`);
-    if ([...ids].some((id) => !before.approvals.has(id))) notify(t.notifyNeedsApproval, room.name, `talaria-room-ask-${roomId}`);
+    if (asks) notify(t.notifyNeedsApproval, room.name, `talaria-room-ask-${roomId}`);
   }, [rows, approvals, state, room, roomId]);
 
   // Words the gateway proved it never posted go back into the field.

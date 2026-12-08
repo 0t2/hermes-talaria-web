@@ -688,6 +688,20 @@ const en = {
   scheduledReport: "Scheduled report",
   reportMore: "Show the whole report",
   reportLess: "Collapse the report",
+  // Notification panel
+  noticesTitle:"Notifications",
+  noticesUnread: "Unread",
+  noticesRecent: "Recent",
+  noticesRecentHint: "Seen in this browser while the tab was open",
+  noticesEmpty: "Nothing waits for you",
+  noticesMarkAll: "Mark all as read",
+  noticesMore: "{count} more",
+  noticesLess: "Show fewer",
+  noticesClear: "Clear",
+  noticeAsk: "Needs your answer",
+  noticeReport: "Scheduled report",
+  noticeReply: "Reply",
+  noticeRoom: "Group chat",
 };
 
 export type Strings = typeof en;

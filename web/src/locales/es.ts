@@ -689,6 +689,20 @@ const strings: Strings = {
   scheduledReport: "Informe programado",
   reportMore: "Mostrar el informe completo",
   reportLess: "Contraer el informe",
+  // Notification panel
+  noticesTitle:"Notificaciones",
+  noticesUnread: "Sin leer",
+  noticesRecent: "Recientes",
+  noticesRecentHint: "Vistas en este navegador mientras la pestaña estaba abierta",
+  noticesEmpty: "Nada te espera",
+  noticesMarkAll: "Marcar todo como leído",
+  noticesMore: "{count} más",
+  noticesLess: "Mostrar menos",
+  noticesClear: "Borrar",
+  noticeAsk: "Espera tu respuesta",
+  noticeReport: "Informe programado",
+  noticeReply: "Respuesta",
+  noticeRoom: "Chat de grupo",
 };
 
 export default strings;

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "./react";
 import { listInbox, readReport, type InboxEntry, type InboxPage } from "./inbox";
 import { inboxNews, type NewsState } from "./inboxNews";
 import { notify, willNotify } from "./notify";
+import { recordNotice } from "./noticeLog";
 import { reportPreview } from "./reports";
 import { selectedProfile } from "./sdk";
 import { t } from "./strings";
@@ -70,6 +71,8 @@ async function readOnce() {
     const started = state.pending.some((id) => !news?.pending.includes(id));
     news = state;
     set({ page, error: null });
+    // Noted for the notification panel whether or not the browser says anything. No word of the report.
+    for (const item of fresh) recordNotice({ kind: "report", where: "report", title: item.title, profile: asked || "default", id: item.sessionId });
     fresh.slice(0, ANNOUNCE_MAX).forEach((item) => void announce(item));
     if (started) {
       window.clearTimeout(recheck);

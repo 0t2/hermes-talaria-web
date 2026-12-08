@@ -689,6 +689,20 @@ const strings: Strings = {
   scheduledReport: "定期レポート",
   reportMore: "レポート全体を表示",
   reportLess: "レポートを折りたたむ",
+  // Notification panel
+  noticesTitle:"通知",
+  noticesUnread: "未読",
+  noticesRecent: "最近",
+  noticesRecentHint: "タブを開いている間にこのブラウザーで確認したもの",
+  noticesEmpty: "確認待ちはありません",
+  noticesMarkAll: "すべて既読にする",
+  noticesMore: "ほか {count} 件",
+  noticesLess: "表示を減らす",
+  noticesClear: "消去",
+  noticeAsk: "回答待ち",
+  noticeReport: "スケジュールのレポート",
+  noticeReply: "返信",
+  noticeRoom: "グループチャット",
 };
 
 export default strings;

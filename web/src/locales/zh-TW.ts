@@ -680,6 +680,20 @@ const strings: Strings = {
   scheduledReport: "排程回報",
   reportMore: "顯示完整回報",
   reportLess: "收合回報",
+  // Notification panel
+  noticesTitle:"通知",
+  noticesUnread: "未讀",
+  noticesRecent: "最近",
+  noticesRecentHint: "分頁開著時這個瀏覽器看到的",
+  noticesEmpty: "沒有等你處理的事",
+  noticesMarkAll: "全部標為已讀",
+  noticesMore: "還有 {count} 則",
+  noticesLess: "收合",
+  noticesClear: "清除",
+  noticeAsk: "等你回答",
+  noticeReport: "排程回報",
+  noticeReply: "回覆",
+  noticeRoom: "群組",
 };
 
 export default strings;

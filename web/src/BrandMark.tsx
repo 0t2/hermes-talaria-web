@@ -2,6 +2,7 @@
 // (hermes-talaria app/src/main/res/drawable/ic_launcher_foreground.xml, docs/images/icon.svg).
 import React from "./react";
 import { Icon } from "./Icon";
+import { NoticeBell } from "./Notices";
 import { t } from "./strings";
 
 const WING =
@@ -36,7 +37,7 @@ export function setSideCollapse(action: (() => void) | null, folded = false) {
 }
 
 /** The name in a list's header, with the mark. Clicking it goes back to the chats. Beside it, the
- *  button that folds the side column away (shown on wide screens only). */
+ *  notification bell and the button that folds the side column away (shown on wide screens only). */
 export function Brand() {
   return (
     <>
@@ -44,6 +45,7 @@ export function Brand() {
         <BrandMark />
         Talaria
       </button>
+      <NoticeBell />
       <button
         type="button"
         className="tl-head-icon tl-side-collapse"

@@ -1,0 +1,322 @@
+// What the notification bell counts and its panel lists. "Unread" is read from Hermes each time:
+// chats that wait for an answer, unread scheduled reports of the picked bot and of every other bot
+// shown, unread chats, and the bots' own chats and group chats that moved since they were last
+// looked at (Hermes keeps no unread mark for those two, so this browser does: seenMarks.ts).
+// "Recent" is this browser's log of what happened while the tab was open (noticeLog.ts).
+// Android: ui/notifications/.
+import { useCallback, useEffect, useMemo, useRef, useState } from "./react";
+import type { SessionRow } from "./api";
+import { botName, type Bot, type Roster } from "./bots";
+import { liveStateOf, type ChatListState } from "./ChatList";
+import { RpcError } from "./gateway";
+import type { RoomsState } from "./groups";
+import { listInbox, markInbox, type InboxPage } from "./inbox";
+import { inboxNews, type NewsState } from "./inboxNews";
+import { inboxUnread, refreshInbox, useInbox } from "./inboxWatch";
+import { newKeys, orderUnread, recentOf, type NoticeItem } from "./noticeList";
+import { onNotices, readNotices, recordNotice, targetKey, type NoticeEntry } from "./noticeLog";
+import { botKey, markSeen, onMarks, readMarks, roomKey, unseen, writeMarks } from "./seenMarks";
+import { selectedProfile } from "./sdk";
+import { gateway } from "./useChat";
+
+/** Each bot's inbox is one call: as many bots as the Android app's background check reads. */
+const BOTS_MAX = 12;
+const OTHERS_PAGE = 50;
+/** `cron.changed` comes in bursts; the picked bot's inbox is read first (inboxWatch.ts). */
+const SETTLE_MS = 2_500;
+
+/** The name the picked bot goes by where one is needed: Hermes calls the one it runs as `default`. */
+export const pickedProfile = () => selectedProfile() ?? "default";
+
+// A report of another bot is shown by switching to that bot, which reads the page again: the
+// report to open rides over the reload here, for this tab only.
+const PENDING_REPORT = "talaria:open-report";
+
+export function savePendingReport(sessionId: string) {
+  try {
+    window.sessionStorage.setItem(PENDING_REPORT, sessionId);
+  } catch {
+    // The bot is switched; the report is one click away in its inbox.
+  }
+}
+
+export function takePendingReport(): string | null {
+  try {
+    const id = window.sessionStorage.getItem(PENDING_REPORT);
+    if (id) window.sessionStorage.removeItem(PENDING_REPORT);
+    return id;
+  } catch {
+    return null;
+  }
+}
+
+export interface Notices {
+  unread: NoticeItem[];
+  recent: NoticeEntry[];
+  /** What the bell and the browser tab's title count: also reports beyond the ones listed. */
+  total: number;
+  /** Whether "mark as read" means anything for `item`: not for something that waits for an answer. */
+  canMark: (item: NoticeItem) => boolean;
+  markRead: (item: NoticeItem) => Promise<void>;
+  markAll: () => Promise<void>;
+  /** Reads again what is not pushed: the bots and the other bots' inboxes. */
+  refresh: () => void;
+}
+
+interface Input {
+  list: ChatListState;
+  roster: Roster;
+  rooms: RoomsState;
+  /** What is on screen now, and so not news: a chat, a bot's own chat, a group chat. */
+  openChat: string | null;
+  openBot: string | null;
+  openRoom: string | null;
+  pageVisible: boolean;
+}
+
+const firstLine = (text: string | null | undefined) => text?.split("\n").find((line) => line.trim())?.trim().slice(0, 160) || undefined;
+
+export function useNotices({ list, roster, rooms, openChat, openBot, openRoom, pageVisible }: Input): Notices {
+  const picked = pickedProfile();
+  const inbox = useInbox();
+  const [others, setOthers] = useState<Map<string, InboxPage>>(new Map());
+  const [log, setLog] = useState<NoticeEntry[]>(readNotices);
+  const [marks, setMarks] = useState(readMarks);
+  useEffect(() => onNotices(setLog), []);
+  useEffect(() => onMarks(() => setMarks(readMarks())), []);
+
+  // ---- Other bots' inboxes ---------------------------------------------------------------------
+  const otherBots = useMemo(
+    () => (roster.bots ?? []).filter((bot) => bot.name !== picked).slice(0, BOTS_MAX),
+    [roster.bots, picked],
+  );
+  const otherNames = otherBots.map((bot) => bot.name).join("\n");
+  const names = useRef<string[]>([]);
+  names.current = otherNames ? otherNames.split("\n") : [];
+  const news = useRef(new Map<string, NewsState>());
+  const reading = useRef(false);
+  const again = useRef(false);
+  // No inbox on this server (a Hermes before it): asked once.
+  const noInbox = useRef(false);
+
+  const readOthers = useCallback(async () => {
+    if (noInbox.current) return;
+    if (reading.current) {
+      again.current = true;
+      return;
+    }
+    reading.current = true;
+    try {
+      do {
+        again.current = false;
+        const asked = names.current;
+        const next = new Map<string, InboxPage>();
+        for (const name of asked) {
+          try {
+            const page = await listInbox(OTHERS_PAGE, name);
+            next.set(name, page);
+            const { state, fresh } = inboxNews(news.current.get(name) ?? null, name, page.items);
+            news.current.set(name, state);
+            for (const item of fresh) recordNotice({ kind: "report", where: "report", title: item.title, profile: name, id: item.sessionId });
+          } catch (e) {
+            if (e instanceof RpcError && e.code === -32601) {
+              noInbox.current = true;
+              return;
+            }
+            // This bot's store did not answer: the others are still read.
+          }
+        }
+        setOthers(next);
+      } while (again.current);
+    } finally {
+      reading.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    void readOthers();
+  }, [otherNames, readOthers]);
+  useEffect(() => {
+    let settle = 0;
+    const off = gateway.onEvent((event) => {
+      if (event.type !== "cron.changed") return;
+      window.clearTimeout(settle);
+      settle = window.setTimeout(readOthers, SETTLE_MS);
+    });
+    const offState = gateway.onState((state, reconnected) => state === "open" && reconnected && void readOthers());
+    return () => {
+      off();
+      offState();
+      window.clearTimeout(settle);
+    };
+  }, [readOthers]);
+
+  // ---- Bots' own chats and group chats: this browser's marks ------------------------------------
+  const botSight = useMemo(
+    () =>
+      roster.bots
+        ? roster.bots
+            .filter((bot) => typeof bot.canonical_session?.last_active === "number")
+            .map((bot) => ({ key: botKey(bot.name), mark: bot.canonical_session!.last_active as number }))
+        : null,
+    [roster.bots],
+  );
+  const roomSight = useMemo(
+    () => (rooms.rooms ? rooms.rooms.map((room) => ({ key: roomKey(room.room_id, room.authority_epoch), mark: room.latest_seq ?? 0 })) : null),
+    [rooms.rooms],
+  );
+  const botNews = useMemo(() => (botSight ? unseen(marks, "bot:", botSight) : null), [marks, botSight]);
+  const roomNews = useMemo(() => (roomSight ? unseen(marks, "room:", roomSight) : null), [marks, roomSight]);
+  // First sights and chats that are gone, written after the render that found them.
+  useEffect(() => {
+    if (botNews?.changed) writeMarks(botNews.next);
+    else if (roomNews?.changed) writeMarks(roomNews.next);
+  }, [botNews, roomNews]);
+
+  // What is on screen is seen as far as it goes.
+  const openBotAt = openBot ? roster.bots?.find((bot) => bot.name === openBot)?.canonical_session?.last_active : null;
+  useEffect(() => {
+    if (openBot && pageVisible && typeof openBotAt === "number") markSeen(botKey(openBot), openBotAt);
+  }, [openBot, openBotAt, pageVisible]);
+  const openRoomRow = openRoom ? rooms.rooms?.find((room) => room.room_id === openRoom) : undefined;
+  const openRoomKey = openRoomRow ? roomKey(openRoomRow.room_id, openRoomRow.authority_epoch) : null;
+  const openRoomAt = openRoomRow?.latest_seq ?? 0;
+  useEffect(() => {
+    if (openRoomKey && pageVisible) markSeen(openRoomKey, openRoomAt);
+  }, [openRoomKey, openRoomAt, pageVisible]);
+
+  // ---- The unread list ---------------------------------------------------------------------------
+  // The chats list (not archived, not other apps'); another view keeps the last one read.
+  const ownRows = useRef<SessionRow[] | null>(null);
+  if (list.view.kind === "own" && list.rows) ownRows.current = list.rows;
+  const rows = ownRows.current;
+
+  const { unread, sources } = useMemo(() => {
+    const asks: NoticeItem[] = [];
+    const replies: NoticeItem[] = [];
+    for (const row of rows ?? []) {
+      if (row.id === openChat) continue;
+      const title = row.title || row.preview || "";
+      if (liveStateOf(list.live, row) === "waiting") asks.push({ kind: "ask", where: "chat", title, at: row.last_active, profile: picked, id: row.id });
+      else if (row.unread) replies.push({ kind: "reply", where: "chat", title, detail: row.title ? firstLine(row.preview) : undefined, at: row.last_active, profile: picked, id: row.id });
+    }
+    const byName = new Map<string, Bot>((roster.bots ?? []).map((bot) => [bot.name, bot]));
+    const botItem = (kind: "ask" | "reply", bot: Bot): NoticeItem => ({
+      kind,
+      where: "bot",
+      title: botName(bot),
+      detail: kind === "reply" ? firstLine(bot.canonical_session?.preview) : undefined,
+      at: bot.canonical_session?.last_active,
+      profile: bot.name,
+      id: bot.name,
+    });
+    const botAsks: NoticeItem[] = [];
+    for (const name of roster.approvals) {
+      const bot = byName.get(name);
+      if (bot && name !== openBot) botAsks.push(botItem("ask", bot));
+    }
+    const botReplies: NoticeItem[] = [];
+    for (const key of botNews?.fresh ?? []) {
+      const bot = byName.get(key.slice("bot:".length));
+      // A reply still being written is not one to read yet, and a chat that asks is listed as that.
+      if (bot && bot.name !== openBot && !roster.running.has(bot.name) && !roster.approvals.has(bot.name)) botReplies.push(botItem("reply", bot));
+    }
+    const reports: NoticeItem[] = [];
+    const addReports = (profile: string, page: InboxPage | null | undefined) => {
+      const of = profile === picked ? undefined : byName.get(profile);
+      for (const item of page?.items ?? []) {
+        if (!item.unread || item.running === true) continue;
+        const preview = firstLine(item.preview);
+        reports.push({
+          kind: "report",
+          where: "report",
+          title: item.title,
+          detail: of ? [botName(of), preview].filter(Boolean).join(" · ") : preview,
+          at: item.deliveredAt,
+          profile,
+          id: item.sessionId,
+        });
+      }
+    };
+    addReports(picked, inbox.page);
+    for (const [name, page] of others) if (byName.has(name) && name !== picked) addReports(name, page);
+    const moved: NoticeItem[] = [];
+    for (const key of roomNews?.fresh ?? []) {
+      const room = rooms.rooms?.find((r) => roomKey(r.room_id, r.authority_epoch) === key);
+      if (room && room.room_id !== openRoom) moved.push({ kind: "room", where: "room", title: room.name, at: room.updated_at, profile: "", id: room.room_id });
+    }
+    return {
+      unread: orderUnread([...asks, ...botAsks, ...reports, ...replies, ...botReplies, ...moved]),
+      // What each source holds now, for telling what is new in it. Null: not read yet.
+      sources: {
+        chats: rows ? [...asks, ...replies] : null,
+        bots: roster.bots ? [...botAsks, ...botReplies] : null,
+        rooms: rooms.rooms ? moved : null,
+      },
+    };
+  }, [rows, list.live, roster.bots, roster.approvals, roster.running, botNews, roomNews, rooms.rooms, inbox.page, others, openChat, openBot, openRoom, picked]);
+
+  // What turns up in a source after its first read happened while the tab was open: noted in the
+  // log. (Reports are noted where their inbox is read; the open chat notes its own.)
+  const known = useRef<Record<string, Set<string> | null>>({ chats: null, bots: null, rooms: null });
+  useEffect(() => {
+    for (const [source, items] of Object.entries(sources)) {
+      if (!items) continue;
+      const keys = items.map((item) => `${item.kind}:${targetKey(item)}`);
+      for (const key of newKeys(known.current[source], keys)) {
+        const item = items[keys.indexOf(key)];
+        // A chat without a name is listed by its first words: those are not kept.
+        const title = item.where === "chat" ? rows?.find((row) => row.id === item.id)?.title ?? "" : item.title;
+        recordNotice({ kind: item.kind, where: item.where, title, profile: item.profile, id: item.id });
+      }
+      known.current[source] = new Set(keys);
+    }
+  }, [sources, rows]);
+
+  // Reports beyond the ones an inbox page listed are counted, not shown.
+  const listedReports = unread.filter((item) => item.kind === "report").length;
+  let countedReports = inboxUnread(inbox.page);
+  for (const [name, page] of others) if (name !== picked && roster.bots?.some((bot) => bot.name === name)) countedReports += inboxUnread(page);
+  const total = unread.length + Math.max(0, countedReports - listedReports);
+
+  const canMark = (item: NoticeItem) => item.kind !== "ask";
+  const markOne = async (item: NoticeItem) => {
+    if (item.where === "report") await markInbox({ sessionId: item.id }, true, item.profile === picked ? undefined : item.profile);
+    else if (item.where === "chat") list.markRead(item.id);
+    else if (item.where === "bot") {
+      const at = roster.bots?.find((bot) => bot.name === item.id)?.canonical_session?.last_active;
+      if (typeof at === "number") markSeen(botKey(item.id), at);
+    } else {
+      const room = rooms.rooms?.find((r) => r.room_id === item.id);
+      if (room) markSeen(roomKey(room.room_id, room.authority_epoch), room.latest_seq ?? 0);
+    }
+  };
+  const afterReports = (items: NoticeItem[]) => {
+    if (items.some((item) => item.where === "report" && item.profile === picked)) void refreshInbox();
+    if (items.some((item) => item.where === "report" && item.profile !== picked)) void readOthers();
+  };
+  const markRead = async (item: NoticeItem) => {
+    if (!canMark(item)) return;
+    try {
+      await markOne(item);
+    } finally {
+      afterReports([item]);
+    }
+  };
+  const markAll = async () => {
+    const items = unread.filter(canMark);
+    try {
+      for (const item of items) await markOne(item).catch(() => {});
+    } finally {
+      afterReports(items);
+    }
+  };
+  const refresh = () => {
+    roster.refresh();
+    rooms.refresh();
+    void refreshInbox();
+    void readOthers();
+  };
+
+  return { unread, recent: useMemo(() => recentOf(log, unread), [log, unread]), total, canMark, markRead, markAll, refresh };
+}

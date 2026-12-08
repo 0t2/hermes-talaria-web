@@ -19,6 +19,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Added
 
+- A notification bell beside the name, on every tab. It counts what waits for you and opens a panel with two lists. **Unread**: chats that wait for your answer, unread scheduled reports of the picked bot and of every other bot shown, unread chats, and bots' own chats and group chats that moved since you last looked. A report of another bot opens by switching to that bot. A row can be marked read, and so can all of them. **Recent**: what happened while this tab was open (a reply finished, something needed an answer, a job reported, a group chat moved), kept in this browser for thirty days: a title and where it leads, never the words of a reply or a report. The browser tab's title counts the same as the bell.
 - A new bot can start blank, with Hermes's standard settings and built-in skills, instead of as a copy of the default profile. Either way it uses the default profile's keys and sign-ins.
 - A scheduled job that delivers its report sends a browser notification while the tab is in the background, and clicking it opens the report. The Jobs tab and the browser tab's title count unread reports.
 
