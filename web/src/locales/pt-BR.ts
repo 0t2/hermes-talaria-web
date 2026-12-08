@@ -71,6 +71,7 @@ const strings: Strings = {
   branching: "Criando uma ramificação…",
   reconnecting: "Conexão perdida. Reconectando…",
   signedOut: "Sua sessão terminou. O login abre em uma nova aba, então nada aqui se perde.",
+  signedOutError: "Sua sessão terminou.",
   answerNotSent: "Sua resposta não foi enviada porque a conexão caiu. Tente novamente quando ela voltar.",
   unsent: "Esta mensagem pode não ter sido enviada.",
   resend: "Recolocar no campo",

@@ -1,5 +1,5 @@
 import { setThemeChoice, themeLabel, useTheme } from "./theme";
-import React, { useEffect, useRef, useState } from "./react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { Brand, setBrandHome, setSideCollapse } from "./BrandMark";
 import { BotAvatar, BotList } from "./BotList";
@@ -14,7 +14,7 @@ import { Composer, useAddFiles } from "./Composer";
 import { Conversation } from "./Conversation";
 import { ArtifactsPanel } from "./Artifacts";
 import type { SettingsTab } from "./SystemDialog";
-import { selectedProfile, session, setChatProfile } from "./sdk";
+import { sdk, selectedProfile, session, setChatProfile } from "./sdk";
 import { t } from "./strings";
 import { gateway, useChat } from "./useChat";
 import { useInboxWatch } from "./inboxWatch";
@@ -53,17 +53,54 @@ function usePageVisible(): boolean {
 /**
  * The sign-in ran out while the page was in use. Said over whichever screen is shown, with the way
  * to sign in again: in another tab, so a message being written or a file being edited stays. It
- * goes away when a call is answered again.
+ * takes its own room at the top and goes away when a call is answered again.
  */
 function SignedOut() {
   const [target, setTarget] = useState(session.signedOut);
+  const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
     setTarget(session.signedOut);
     return session.onChange(setTarget);
   }, []);
+  // The chat and the lists run on the socket, which outlives the sign-in: ask over HTTP now and
+  // then while the tab is shown, and at once on coming back to it while signed out (from the
+  // sign-in tab, most likely).
+  useEffect(() => {
+    let asked = Date.now();
+    const ask = () => {
+      asked = Date.now();
+      void sdk.checkSession();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && (session.signedOut || Date.now() - asked >= SESSION_CHECK_MS)) ask();
+    };
+    const timer = window.setInterval(() => document.visibilityState === "visible" && ask(), SESSION_CHECK_MS);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, []);
+  // The bar takes room at the top of the window: everything else starts below it (style.css,
+  // `--tl-signed-out`), however many lines its text takes.
+  useLayoutEffect(() => {
+    const node = bar.current;
+    if (!node) return;
+    const page = document.documentElement;
+    const measure = () => page.style.setProperty("--tl-signed-out", `${node.offsetHeight}px`);
+    measure();
+    const watch = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+    watch?.observe(node);
+    return () => {
+      watch?.disconnect();
+      page.style.removeProperty("--tl-signed-out");
+    };
+  }, [target]);
   if (!target) return null;
   return (
-    <div className="tl-signed-out" role="alert">
+    <div ref={bar} className="tl-signed-out" role="alert">
       {t.signedOut}
       <a className="tl-inline-action" href={target} target="_blank" rel="noopener">
         {t.signIn}
@@ -73,6 +110,9 @@ function SignedOut() {
 }
 
 type Settings = { tab: SettingsTab; bot?: string | null };
+
+/** How often the sign-in is checked over HTTP while the tab is shown. */
+const SESSION_CHECK_MS = 60_000;
 
 /**
  * The screens under a key: a new key builds them all again, so every list is read for the bot now

@@ -71,6 +71,7 @@ const strings: Strings = {
   branching: "Zweig wird erstellt…",
   reconnecting: "Verbindung unterbrochen. Neuer Verbindungsversuch…",
   signedOut: "Sie sind abgemeldet. Die Anmeldung öffnet sich in einem neuen Tab, damit hier nichts verloren geht.",
+  signedOutError: "Sie sind abgemeldet.",
   answerNotSent: "Ihre Antwort wurde nicht gesendet, weil die Verbindung unterbrochen ist. Versuchen Sie es erneut, sobald sie wieder steht.",
   unsent: "Diese Nachricht wurde möglicherweise nicht gesendet.",
   resend: "Zurück ins Eingabefeld",

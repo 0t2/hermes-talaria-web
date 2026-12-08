@@ -71,6 +71,7 @@ const strings: Strings = {
   branching: "正在创建分支…",
   reconnecting: "连接中断，正在重新连接…",
   signedOut: "你已退出登录。登录会在新标签页打开，这里的内容不会丢失。",
+  signedOutError: "你已退出登录。",
   answerNotSent: "连接中断，回答没有发送出去。请在重新连接后再试一次。",
   unsent: "这条消息可能没有发送出去。",
   resend: "放回输入框",

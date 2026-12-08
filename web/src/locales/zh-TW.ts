@@ -69,6 +69,7 @@ const strings: Strings = {
   branching: "正在建立分支…",
   reconnecting: "連線中斷，正在重新連線…",
   signedOut: "你已登出。登入會在新分頁開啟，這裡的內容不會消失。",
+  signedOutError: "你已登出。",
   answerNotSent: "連線中斷，回答沒有送出。請在重新連線後再試一次。",
   unsent: "這則訊息可能沒有送出。",
   resend: "放回輸入框",

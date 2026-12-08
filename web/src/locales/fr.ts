@@ -71,6 +71,7 @@ const strings: Strings = {
   branching: "Création de la bifurcation…",
   reconnecting: "Connexion perdue. Reconnexion…",
   signedOut: "Vous êtes déconnecté. La connexion s’ouvre dans un nouvel onglet : rien n’est perdu ici.",
+  signedOutError: "Vous êtes déconnecté.",
   answerNotSent: "Votre réponse n’a pas été envoyée, car la connexion est interrompue. Réessayez dès qu’elle sera rétablie.",
   unsent: "Ce message n’a peut-être pas été envoyé.",
   resend: "Le remettre",

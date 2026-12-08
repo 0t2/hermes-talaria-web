@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loginTarget, SessionWatch } from "../src/sdk";
+import { HttpError, loginTarget, sdk, session, SessionWatch, SignedOutError } from "../src/sdk";
+import { errorText, message } from "../src/util";
+import { t } from "../src/strings";
 
 const ORIGIN = "https://hermes.example.com";
 const BACK = "/talaria/?profile=a#x";
@@ -58,4 +60,67 @@ test("a page in use stays, says it is signed out, and takes that back when a cal
   off();
   watch.refused("/login");
   assert.deepEqual(seen, ["/login", null]);
+});
+
+// ---- Calls refused for want of a session ------------------------------------------------------
+
+const GATE_401 = '{"error":"unauthenticated","detail":"Unauthorized","reason":"no_cookie","login_url":"/login"}';
+
+/** Answers the next calls with these replies, in order, and says which addresses were asked. */
+function answerWith(...replies: [number, string][]) {
+  const asked: string[] = [];
+  globalThis.fetch = (async (url: string) => {
+    asked.push(url);
+    const [status, body] = replies.shift()!;
+    return new Response(body, { status });
+  }) as typeof fetch;
+  return asked;
+}
+
+test("a call refused for want of a session fails as SignedOutError, and other 401s as they were", async () => {
+  Object.assign(location, { origin: ORIGIN, hash: "" });
+  answerWith([200, "{}"], [401, GATE_401], [401, '{"detail":"Unauthorized"}'], [401, GATE_401], [200, '{"user_id":"u"}']);
+  const seen: (string | null)[] = [];
+  const off = session.onChange((value) => seen.push(value));
+
+  // The page has shown something: from here on it stays.
+  await sdk.fetchJSON("/api/sessions");
+  const refused = await sdk.fetchJSON("/api/sessions/abc/messages").catch((e) => e);
+  assert.ok(refused instanceof SignedOutError);
+  assert.equal(refused.status, 401);
+  assert.equal(session.signedOut, `${ORIGIN}/login?next=%2Ftalaria`);
+
+  // A 401 that is this one call's answer: not a sign-out, and shown as before.
+  const denied = await sdk.fetchJSON("/api/env").catch((e) => e);
+  assert.ok(denied instanceof HttpError && !(denied instanceof SignedOutError));
+  assert.equal(errorText(denied), "Unauthorized");
+
+  // The same for calls that read the reply themselves (uploads, downloads).
+  await assert.rejects(sdk.authedFetch("/api/fs/download?path=a"), SignedOutError);
+
+  await sdk.checkSession();
+  assert.equal(session.signedOut, null);
+  assert.deepEqual(seen, [`${ORIGIN}/login?next=%2Ftalaria`, null]);
+  off();
+});
+
+test("what shows errors gives a short sentence for a sign-out, not the gate's reply", () => {
+  const refused = new SignedOutError(401, GATE_401);
+  for (const text of [message(refused), errorText(refused)]) {
+    assert.equal(text, t.signedOutError);
+    assert.doesNotMatch(text, /login_url|unauthenticated|401/);
+  }
+  // Code that reads the status or the raw message still can.
+  assert.equal(refused.status, 401);
+  assert.match(refused.message, /^401: /);
+});
+
+test("the session check asks who is signed in, and a failure of its own is not an error", async () => {
+  const asked = answerWith([200, '{"user_id":"u"}']);
+  await sdk.checkSession();
+  assert.deepEqual(asked, ["/api/auth/me"]);
+  globalThis.fetch = (async () => {
+    throw new TypeError("network");
+  }) as typeof fetch;
+  await sdk.checkSession();
 });

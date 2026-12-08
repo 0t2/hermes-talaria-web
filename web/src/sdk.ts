@@ -19,6 +19,12 @@ export class HttpError extends Error {
   }
 }
 
+/**
+ * A call refused because the sign-in is gone, on a page that stays (see `SessionWatch`). The banner
+ * says so, so what shows errors gives a short sentence for it, not the reply (util.ts `message`).
+ */
+export class SignedOutError extends HttpError {}
+
 /** Hermes answers these to anyone, so a reply from one says nothing about the session. */
 const PUBLIC_PATHS = new Set(["/api/status"]);
 
@@ -28,9 +34,20 @@ async function authedFetch(url: string, init?: RequestInit): Promise<Response> {
   if (token && !headers.has(TOKEN_HEADER)) headers.set(TOKEN_HEADER, token);
   // After `...init`, so no caller sends the cookie to another origin.
   const response = await fetch(url, { ...init, headers, credentials: "include", mode: "same-origin" });
-  if (response.status === 401) await signIn(response.clone());
-  else if (response.ok && !PUBLIC_PATHS.has(url.split("?")[0])) session.answered();
+  if (response.status === 401) {
+    const body = await response.clone().text().catch(() => "");
+    if (await signIn(body)) throw new SignedOutError(401, body);
+  } else if (response.ok && !PUBLIC_PATHS.has(url.split("?")[0])) session.answered();
   return response;
+}
+
+/**
+ * Asks Hermes who is signed in: the cheapest signed-in call there is. Nothing else may be asking
+ * over HTTP for a long while (the chat and the lists run on the socket, which outlives the
+ * sign-in), so this is how a sign-in that ran out, or came back in another tab, gets noticed.
+ */
+async function checkSession(): Promise<void> {
+  await authedFetch("/api/auth/me").catch(() => {});
 }
 
 async function fetchJSON<T = unknown>(url: string, init?: RequestInit): Promise<T> {
@@ -95,17 +112,26 @@ export class SessionWatch {
 
 export const session = new SessionWatch();
 
-/** Not signed in, or the sign-in ran out: Hermes's sign-in page, at once or when the user asks. */
-async function signIn(response: Response): Promise<void> {
-  const body = (await response.json().catch(() => null)) as { error?: string; login_url?: string } | null;
+/**
+ * A 401's body. Not signed in, or the sign-in ran out: Hermes's sign-in page, at once or when the
+ * user asks. True when that is what the 401 said and the page stays.
+ */
+async function signIn(text: string): Promise<boolean> {
+  let body: { error?: string; login_url?: string } | null = null;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    // Not the gate's reply.
+  }
   // Any other 401 is the answer to this one call (a permission, say) and goes to the caller.
-  if (!body?.login_url || (body.error !== "unauthenticated" && body.error !== "session_expired")) return;
+  if (!body?.login_url || (body.error !== "unauthenticated" && body.error !== "session_expired")) return false;
   const back = window.location.pathname + window.location.search + window.location.hash;
   const target = loginTarget(body.login_url, window.location.origin, back);
-  if (!target || !session.refused(target)) return;
+  if (!target) return false;
+  if (!session.refused(target)) return true;
   window.location.assign(target);
   // The page is leaving: nothing after this call should run.
-  await new Promise(() => {});
+  return new Promise(() => {});
 }
 
 /** The URL of a WebSocket route, with what signs it in: a single-use ticket, or the session token. */
@@ -117,7 +143,7 @@ async function buildWsUrl(path: string, params?: Record<string, string>): Promis
   return `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}${path}?${query}`;
 }
 
-export const sdk = { fetchJSON, authedFetch, buildWsUrl };
+export const sdk = { fetchJSON, authedFetch, buildWsUrl, checkSession };
 
 // Which bot's (profile's) chats Talaria shows. Picked in Talaria's own switcher and sent as the
 // native `profile` param on every call, the way the apps do. A `?profile=` in the address wins
