@@ -16,7 +16,8 @@ import {
   type JobFields,
 } from "./ops";
 import { Skeleton } from "./Skeleton";
-import { INBOX_MAX, listInbox, markInbox, readReport, type InboxEntry, type InboxPage } from "./inbox";
+import { INBOX_MAX, markInbox, readReport, type InboxEntry } from "./inbox";
+import { INBOX_PAGE, inboxUnread, refreshInbox, useInbox } from "./inboxWatch";
 import { Markdown } from "./MarkdownView";
 import { t } from "./strings";
 import { errorText, relativeTime, shortDateTime, toSeconds, language } from "./util";
@@ -27,6 +28,9 @@ interface Props {
   onDetail: (open: boolean) => void;
   /** Opens an agent run as a chat. */
   onOpenRun: (sessionId: string, profile?: string) => void;
+  /** A report to show in the inbox (its notification was clicked); `onReportOpened` once it is shown. */
+  openReport?: string | null;
+  onReportOpened?: () => void;
 }
 
 type Selection = { kind: "job"; id: string; note?: string } | { kind: "new" } | { kind: "report"; id: string } | null;
@@ -40,14 +44,16 @@ function readPane(): Pane {
   }
 }
 
-export function JobsView({ head, footer, onDetail, onOpenRun }: Props) {
+export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onReportOpened }: Props) {
   const [jobs, setJobs] = useState<CronJob[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selection, setSelection] = useState<Selection>(null);
   const [pane, setPaneState] = useState<Pane>(readPane);
-  const [inbox, setInbox] = useState<InboxPage | null>(null);
-  const [inboxError, setInboxError] = useState<string | null>(null);
-  const [limit, setLimit] = useState(50);
+  const [limit, setLimit] = useState(INBOX_PAGE);
+  // The app keeps the inbox for the tab's unread count and for notifications: the same list is shown here.
+  const { page: inbox, error: readError } = useInbox(limit);
+  const [markError, setMarkError] = useState<string | null>(null);
+  const inboxError = markError ?? readError;
   const [marking, setMarking] = useState(false);
 
   const setPane = (next: Pane) => {
@@ -60,33 +66,31 @@ export function JobsView({ head, footer, onDetail, onOpenRun }: Props) {
     }
   };
 
-  const refreshInbox = useCallback(async () => {
-    try {
-      setInbox(await listInbox(limit));
-      setInboxError(null);
-    } catch (e) {
-      setInboxError(errorText(e));
-    }
-  }, [limit]);
+  useEffect(() => {
+    // The app reads the inbox when Hermes says the jobs changed; this timer covers a missed push
+    // while the screen is being looked at.
+    refreshInbox();
+    const timer = window.setInterval(() => document.visibilityState === "visible" && refreshInbox(), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
-    refreshInbox();
-    const off = gateway.onEvent((event) => event.type === "cron.changed" && refreshInbox());
-    const timer = window.setInterval(() => document.visibilityState === "visible" && refreshInbox(), 30_000);
-    return () => {
-      off();
-      window.clearInterval(timer);
-    };
-  }, [refreshInbox]);
+    if (!openReport) return;
+    setPaneState("inbox");
+    select({ kind: "report", id: openReport });
+    onReportOpened?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openReport]);
 
   const mark = async (entry: InboxEntry, read: boolean) => {
     if (!inbox || marking) return;
     setMarking(true);
+    setMarkError(null);
     try {
       await markInbox(entry, read, inbox.fallback);
       await refreshInbox();
     } catch (e) {
-      setInboxError(errorText(e));
+      setMarkError(errorText(e));
     } finally {
       setMarking(false);
     }
@@ -122,7 +126,7 @@ export function JobsView({ head, footer, onDetail, onOpenRun }: Props) {
 
   const job = selection?.kind === "job" ? jobs?.find((j) => j.id === selection.id) : undefined;
   const report = selection?.kind === "report" ? inbox?.items.find((i) => i.sessionId === selection.id) : undefined;
-  const unread = inbox ? inbox.unreadCount ?? inbox.items.filter((i) => i.unread).length : 0;
+  const unread = inboxUnread(inbox);
   const sorted = [...(jobs ?? [])].sort(
     (a, b) => (toSeconds(a.next_run_at) ?? Infinity) - (toSeconds(b.next_run_at) ?? Infinity) || a.name.localeCompare(b.name),
   );

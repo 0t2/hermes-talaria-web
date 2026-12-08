@@ -78,7 +78,7 @@ Sin servidor adicional: se ejecuta dentro del panel que ya tienes.
 ### En el navegador
 
 - Temas claro y oscuro con contraste WCAG AA, o según el sistema.
-- Notificaciones del navegador cuando termina una respuesta o algo necesita tu respuesta mientras la pestaña está en segundo plano.
+- Notificaciones del navegador cuando termina una respuesta, algo necesita tu respuesta o una tarea programada entrega su informe mientras la pestaña está en segundo plano. Cuando el panel lo sirve el gateway de Hermes, la pestaña Programación y el título de la pestaña del navegador cuentan además los informes sin leer; un panel iniciado con `hermes dashboard` no lleva esa cuenta.
 - Atajos de teclado: ⌘K (Ctrl+K) para buscar chats, ⇧⌘O (Ctrl+Shift+O) para un chat nuevo.
 - Un diseño para teléfonos y también para pantallas anchas.
 - En diez idiomas, los mismos que la app Android: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch e Italiano. Sigue los idiomas del navegador o el que elijas en Ajustes.

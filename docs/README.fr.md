@@ -78,7 +78,7 @@ Aucun serveur supplémentaire : elle s’exécute dans le tableau de bord que vo
 ### Dans le navigateur
 
 - Thèmes clair et sombre conformes au contraste WCAG AA, ou qui suivent le système.
-- Notifications du navigateur quand une réponse se termine ou attend votre réponse pendant que l’onglet est en arrière-plan.
+- Notifications du navigateur quand une réponse se termine, attend votre réponse ou qu’une tâche planifiée remet son rapport pendant que l’onglet est en arrière-plan. Quand le tableau de bord est servi par la passerelle Hermes, l’onglet Tâches et le titre de l’onglet du navigateur comptent aussi les rapports non lus ; un tableau de bord lancé avec `hermes dashboard` ne tient pas ce compte.
 - Raccourcis clavier : ⌘K (Ctrl+K) pour rechercher dans les discussions, ⇧⌘O (Ctrl+Shift+O) pour une nouvelle discussion.
 - Une mise en page pour les téléphones comme pour les grands écrans.
 - En dix langues, les mêmes que l’app Android : English, 繁體中文, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch et Italiano. Elle suit les langues du navigateur, ou celle que vous choisissez dans les paramètres.

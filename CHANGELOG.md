@@ -9,6 +9,7 @@ Every change a user would notice is listed here, newest first. The format follow
 ### Added
 
 - A new bot can start blank, with Hermes's standard settings and built-in skills, instead of as a copy of the default profile. Either way it uses the default profile's keys and sign-ins.
+- A scheduled job that delivers its report sends a browser notification while the tab is in the background, and clicking it opens the report. Where the Hermes gateway serves the dashboard, the Jobs tab and the browser tab's title also count unread reports.
 
 ### Changed
 

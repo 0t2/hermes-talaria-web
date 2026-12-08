@@ -1,5 +1,6 @@
-// Browser notifications while the tab is in the background: a reply finished, or something needs
-// the user's answer. Off until the user turns it on in the System window.
+// Browser notifications while the tab is in the background: a reply finished, something needs the
+// user's answer, or a scheduled job delivered its report. Off until the user turns it on in the
+// System window.
 const KEY = "talaria:notify";
 
 export type NotifyPermission = NotificationPermission | "unsupported";
@@ -31,14 +32,21 @@ export const setNotifyEnabled = (on: boolean) => {
   }
 };
 
-/** Shows a notification only when the tab is hidden and the user asked for them. A click brings the tab back. */
-export function notify(title: string, body: string, tag: string) {
-  if (document.visibilityState === "visible" || !notifyEnabled() || notifyPermission() !== "granted") return;
+/** Whether `notify` would show anything now: worth asking before fetching text only a notification needs. */
+export const willNotify = () => document.visibilityState !== "visible" && notifyEnabled() && notifyPermission() === "granted";
+
+/**
+ * Shows a notification only when the tab is hidden and the user asked for them. A click brings the
+ * tab back, then runs `onClick` (to show what the notification was about).
+ */
+export function notify(title: string, body: string, tag: string, onClick?: () => void) {
+  if (!willNotify()) return;
   try {
     const n = new Notification(title, { body: body.replace(/\s+/g, " ").slice(0, 160), tag, silent: false });
     n.onclick = () => {
       window.focus();
       n.close();
+      onClick?.();
     };
   } catch {
     // Some browsers allow notifications only from a service worker.

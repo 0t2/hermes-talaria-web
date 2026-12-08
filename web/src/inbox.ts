@@ -1,6 +1,8 @@
 // Scheduled report inbox: the runs that scheduled jobs delivered, newest first, read and unread.
-// Hermes builds after v0.23.5 serve `inbox.list` / `inbox.read` on the gateway; older ones answer
-// -32601 and the list falls back to the stored cron sessions over REST. Android:
+// Hermes builds after v0.23.5 serve `inbox.list` / `inbox.read` where the gateway hosts the
+// dashboard. A standalone `hermes dashboard` of any version, and every older build, answers -32601:
+// there the list falls back to the stored cron sessions over REST, which carry no read state, so no
+// report shows as unread until the user marks one. Android:
 // management/ScheduledInbox.kt and ui/management/ScheduledInboxPanel.kt.
 import { updateSession, type MessageRow, type SessionRow } from "./api";
 import { RpcError } from "./gateway";
@@ -16,6 +18,11 @@ export interface InboxEntry {
   preview?: string | null;
   deliveredAt?: number | null;
   running?: boolean | null;
+  /**
+   * Stored cron sessions only: the session list's `is_active` (not ended, and active in the last five
+   * minutes). A guess that the run is still going, used to hold its notification; never shown.
+   */
+  active?: boolean | null;
   unread: boolean;
 }
 
@@ -80,6 +87,7 @@ export async function listInbox(limit: number): Promise<InboxPage> {
     preview: null,
     deliveredAt: row.last_active ?? row.started_at,
     running: null,
+    active: typeof row.is_active === "boolean" ? row.is_active : null,
     unread: !!row.unread,
   }));
   return { items, unreadCount: items.filter((i) => i.unread).length, fallback: true };
