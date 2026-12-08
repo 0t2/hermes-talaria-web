@@ -53,7 +53,7 @@ Nessun server aggiuntivo: funziona all’interno della dashboard che usi già.
 
 ### Chat
 
-- Le risposte arrivano in tempo reale, con Markdown, ragionamento e chiamate agli strumenti. Ferma una risposta o invia un messaggio mentre un’altra è in corso: mettilo in coda, guida l’agente o reindirizzalo.
+- Le risposte arrivano in tempo reale, con Markdown, ragionamento e chiamate agli strumenti. Ferma una risposta o invia un messaggio mentre un’altra è in corso: mettilo in coda o guida l’agente.
 - Approva le chiamate agli strumenti (una volta, per la chat, sempre, oppure nega), rispondi alle domande dell’agente e forniscigli una chiave quando la chiede. Talaria non chiede mai la tua password di amministratore: quando l’agente ne vuole una, mostra il comando così puoi eseguirlo tu in un terminale, oppure saltarlo.
 - Blocchi di codice con evidenziazione della sintassi, formule (KaTeX) e anteprime nella risposta dei file indicati dall’agente. I diagrammi Mermaid vengono mostrati come sorgente.
 - Immagini e file in entrambe le direzioni, trascinati o incollati. Comandi slash, reazioni, nuove chat a partire da qualsiasi risposta, utilizzo e compressione del contesto.

@@ -53,7 +53,7 @@ Aucun serveur supplémentaire : elle s’exécute dans le tableau de bord que vo
 
 ### Discussions
 
-- Les réponses s’affichent en direct, avec Markdown, réflexion et appels d’outils. Arrêtez une réponse, ou envoyez un message pendant qu’elle s’écrit : mettez-le en file d’attente, guidez l’agent ou réorientez-le.
+- Les réponses s’affichent en direct, avec Markdown, réflexion et appels d’outils. Arrêtez une réponse, ou envoyez un message pendant qu’elle s’écrit : mettez-le en file d’attente ou guidez l’agent.
 - Autorisez les appels d’outils (une fois, pour la discussion, toujours, ou refusez-les), répondez aux questions de l’agent et fournissez-lui une clé quand il la demande. Talaria ne vous demande jamais votre mot de passe administrateur : quand l’agent en veut un, il affiche la commande pour que vous la lanciez vous-même dans un terminal, ou que vous passiez la demande.
 - Blocs de code avec coloration syntaxique, formules (KaTeX) et fichiers désignés par l’agent, prévisualisés dans la réponse. Les diagrammes Mermaid s’affichent sous forme de source.
 - Images et fichiers dans les deux sens, par glisser-déposer ou par collage. Commandes slash, réactions, nouvelle discussion à partir de n’importe quelle réponse, utilisation et compression du contexte.

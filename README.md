@@ -53,7 +53,7 @@ No extra server: it runs inside the dashboard you already have.
 
 ### Chat
 
-- Replies stream in with Markdown, thinking and tool calls. Stop a reply, or send a message while one runs: queue it, steer the agent, or redirect it.
+- Replies stream in with Markdown, thinking and tool calls. Stop a reply, or send a message while one runs: queue it or steer the agent.
 - Approve tool calls (once, for the chat, always, or deny), answer the agent's questions, and give it a key when it asks. Talaria never asks for your administrator password: when the agent wants one, it shows the command so you can run it in a terminal yourself, or skip it.
 - Code blocks with syntax colours, formulas (KaTeX), and files the agent points to, previewed in the reply. Mermaid diagrams show as their source.
 - Pictures and files in both directions, dropped or pasted. Slash commands, reactions, branching from any reply, usage and context compression.

@@ -53,7 +53,7 @@ Kein zusätzlicher Server: Es läuft in dem Dashboard, das Sie bereits haben.
 
 ### Chat
 
-- Antworten erscheinen live, mit Markdown, Denkprozess und Tool-Aufrufen. Stoppen Sie eine Antwort oder senden Sie eine Nachricht, während sie noch läuft: Stellen Sie sie in die Warteschlange, lenken Sie den Agenten oder lenken Sie ihn um.
+- Antworten erscheinen live, mit Markdown, Denkprozess und Tool-Aufrufen. Stoppen Sie eine Antwort oder senden Sie eine Nachricht, während sie noch läuft: Stellen Sie sie in die Warteschlange oder lenken Sie den Agenten.
 - Geben Sie Tool-Aufrufe frei (einmal, für den Chat, immer – oder lehnen Sie sie ab), beantworten Sie Rückfragen des Agenten und geben Sie ihm einen Schlüssel, wenn er danach fragt. Talaria fragt nie nach Ihrem Administratorpasswort: Braucht der Agent eines, zeigt Talaria den Befehl an, damit Sie ihn selbst in einem Terminal ausführen oder überspringen können.
 - Codeblöcke mit Syntaxhervorhebung, Formeln (KaTeX) und Dateien, auf die der Agent verweist, als Vorschau in der Antwort. Mermaid-Diagramme werden als Quelltext angezeigt.
 - Bilder und Dateien in beide Richtungen, per Ablegen oder Einfügen. Slash-Befehle, Reaktionen, Verzweigen ab jeder Antwort, Nutzung und Kontextkomprimierung.

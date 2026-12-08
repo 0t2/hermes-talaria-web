@@ -34,21 +34,6 @@ export const putDescription = (profile: string, description: string) =>
 export const putModel = (profile: string, provider: string, model: string) =>
   sdk.fetchJSON(`/api/profiles/${enc(profile)}/model`, json("PUT", { provider, model }));
 
-export interface ModelInfo {
-  model: string;
-  provider: string;
-  effective_context_length?: number;
-  capabilities?: {
-    supports_tools?: boolean;
-    supports_vision?: boolean;
-    supports_reasoning?: boolean;
-    context_window?: number;
-    max_output_tokens?: number;
-  };
-}
-
-export const modelInfo = (profile: string) => sdk.fetchJSON<ModelInfo>(`/api/model/info${query({ profile })}`);
-
 export interface ProviderModels {
   slug: string;
   name: string;

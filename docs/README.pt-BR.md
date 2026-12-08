@@ -53,7 +53,7 @@ Sem servidor extra: ele roda dentro do painel que você já usa.
 
 ### Chat
 
-- As respostas chegam em tempo real, com Markdown, raciocínio e chamadas de ferramentas. Interrompa uma resposta ou envie uma mensagem enquanto outra está em andamento: coloque-a na fila, oriente o agente ou redirecione-o.
+- As respostas chegam em tempo real, com Markdown, raciocínio e chamadas de ferramentas. Interrompa uma resposta ou envie uma mensagem enquanto outra está em andamento: coloque-a na fila ou oriente o agente.
 - Aprove chamadas de ferramentas (uma vez, neste chat, sempre, ou negue), responda às perguntas do agente e informe uma chave quando ele pedir. O Talaria nunca pede sua senha de administrador: quando o agente quer uma, ele mostra o comando para que você mesmo o execute em um terminal, ou pule o pedido.
 - Blocos de código com realce de sintaxe, fórmulas (KaTeX) e arquivos indicados pelo agente, visualizados na própria resposta. Diagramas Mermaid aparecem como código-fonte.
 - Imagens e arquivos nos dois sentidos, arrastados ou colados. Comandos de barra, reações, ramificações a partir de qualquer resposta, uso e compactação do contexto.
