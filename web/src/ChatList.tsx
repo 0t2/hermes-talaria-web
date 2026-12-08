@@ -18,6 +18,7 @@ import { useDismiss } from "./ChatHeader";
 import { t } from "./strings";
 import { gateway } from "./useChat";
 import { message, relativeTime } from "./util";
+import { placeMenu } from "./menuPlace";
 
 export type LiveState = "running" | "waiting";
 /** How often to look again while a reply runs, so its mark clears when it ends. */
@@ -361,7 +362,7 @@ export function ChatList({ list, selected, onOpen, onNew, onNewIn, onDeleted, sw
         <Icon name="dots-three" />
       </button>
       {menu === row.id && (
-        <div className="tl-menu" role="menu">
+        <div className="tl-menu" role="menu" ref={placeMenu}>
           <button role="menuitem" onClick={() => (setMenu(null), setRenaming(row.id))}>
             {t.rename}
           </button>

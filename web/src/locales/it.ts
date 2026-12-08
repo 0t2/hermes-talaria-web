@@ -391,7 +391,7 @@ const strings: Strings = {
   scanning: "Analisi…",
   scanBlocked: "I criteri del server non consentono di installare questa competenza da qui.",
   findings: "{n} segnalazioni",
-  toolsHint: "Le raccolte di strumenti che questo bot può usare. Le chiavi di una raccolta si configurano nella dashboard Hermes.",
+  toolsHint: "Le raccolte di strumenti che questo bot può usare. Le chiavi di una raccolta si configurano in Hermes.",
   needsSetup: "Da configurare",
   unavailable: "Non disponibile",
   settingUp: "Configurazione…",
@@ -586,8 +586,8 @@ const strings: Strings = {
 
   // Plugins, notifications, schedule model
   plugins: "Plugin",
-  pluginsHint: "I plugin del profilo con cui gira la dashboard. Attivarne uno ne esegue il codice all’interno del server.",
-  pluginsHintOther: "I plugin di {dashboard}, il profilo con cui gira la dashboard, non di {bot}, scelto in basso a sinistra. Attivarne uno ne esegue il codice all’interno del server.",
+  pluginsHint: "I plugin del profilo con cui gira il gateway. Attivarne uno ne esegue il codice all’interno del server.",
+  pluginsHintOther: "I plugin di {dashboard}, il profilo con cui gira il gateway, non di {bot}, scelto in basso a sinistra. Attivarne uno ne esegue il codice all’interno del server.",
   enablePluginConfirm: "Attivare {name}? Il suo codice inizia subito a girare all’interno del server Hermes.",
   pluginEnabled: "Attivo",
   pluginDisabled: "Disattivato",

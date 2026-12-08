@@ -87,7 +87,7 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
     setMarking(true);
     setMarkError(null);
     try {
-      await markInbox(entry, read, inbox.fallback);
+      await markInbox(entry, read);
       await refreshInbox();
     } catch (e) {
       setMarkError(errorText(e));

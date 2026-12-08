@@ -304,9 +304,7 @@ export class SecretRefused extends Error {
 
 const statusOf = (e: unknown): number | undefined => {
   const status = (e as { status?: number })?.status;
-  if (typeof status === "number") return status;
-  const match = /^(\d{3})\b/.exec(String((e as Error)?.message ?? ""));
-  return match ? Number(match[1]) : undefined;
+  return typeof status === "number" ? status : undefined;
 };
 
 /** Runs a call that carries a key; a 422 becomes SecretRefused, so its words never reach the screen. */

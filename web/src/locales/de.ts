@@ -391,7 +391,7 @@ const strings: Strings = {
   scanning: "Wird geprüft…",
   scanBlocked: "Die Richtlinie des Servers erlaubt es nicht, diesen Skill von hier aus zu installieren.",
   findings: "{n} Befunde",
-  toolsHint: "Werkzeugsätze, die dieser Bot verwenden kann. Schlüssel für einen Werkzeugsatz werden im Hermes-Dashboard eingerichtet.",
+  toolsHint: "Werkzeugsätze, die dieser Bot verwenden kann. Schlüssel für einen Werkzeugsatz werden in Hermes eingerichtet.",
   needsSetup: "Einrichtung erforderlich",
   unavailable: "Nicht verfügbar",
   settingUp: "Wird eingerichtet…",
@@ -586,8 +586,8 @@ const strings: Strings = {
 
   // Plugins, notifications, schedule model
   plugins: "Plugins",
-  pluginsHint: "Plugins des Profils, unter dem das Dashboard läuft. Ein aktiviertes Plugin führt seinen Code im Server aus.",
-  pluginsHintOther: "Plugins von {dashboard}, dem Profil, unter dem das Dashboard läuft – nicht von {bot}, unten links gewählt. Ein aktiviertes Plugin führt seinen Code im Server aus.",
+  pluginsHint: "Plugins des Profils, unter dem das Gateway läuft. Ein aktiviertes Plugin führt seinen Code im Server aus.",
+  pluginsHintOther: "Plugins von {dashboard}, dem Profil, unter dem das Gateway läuft – nicht von {bot}, unten links gewählt. Ein aktiviertes Plugin führt seinen Code im Server aus.",
   enablePluginConfirm: "{name} aktivieren? Der Code wird sofort im Hermes-Server ausgeführt.",
   pluginEnabled: "Aktiviert",
   pluginDisabled: "Deaktiviert",

@@ -1,4 +1,4 @@
-/* Talaria covers the whole window with its own look; only sign-in comes from the dashboard. */
+/* Talaria covers the whole window with its own look; only sign-in comes from Hermes. */
 .tl-root {
   --tl-bg: #ffffff;
   --tl-side: #f7f7f8;
@@ -284,7 +284,10 @@
 .tl-md ol {
   padding-left: 1.4em;
 }
-/* The dashboard's reset removes list markers; replies need them. */
+/* Room for a two- or three-digit number: a turn clips what is painted outside its box. */
+.tl-md ol {
+  padding-left: 2.4em;
+}
 .tl-md ul {
   list-style: disc;
 }
@@ -324,8 +327,7 @@
   max-width: 60%;
 }
 
-/* The dashboard colours every <code> for its own theme (0.23.5 draws its text in the page colour):
-   Talaria's take the text colour around them. */
+/* Code takes the text colour around it. */
 .tl-root code {
   color: inherit;
 }
@@ -957,6 +959,10 @@
   border-radius: 10px;
   background: var(--tl-field);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+}
+.tl-menu-up {
+  top: auto;
+  bottom: calc(100% - 2px);
 }
 .tl-menu button {
   padding: 7px 10px;

@@ -391,7 +391,7 @@ const strings: Strings = {
   scanning: "검사하는 중…",
   scanBlocked: "서버 정책상 여기서 이 스킬을 설치할 수 없습니다.",
   findings: "발견 항목 {n}개",
-  toolsHint: "이 봇이 사용할 수 있는 도구 모음입니다. 도구 모음의 키는 Hermes 대시보드에서 설정합니다.",
+  toolsHint: "이 봇이 사용할 수 있는 도구 모음입니다. 도구 모음의 키는 Hermes에서 설정합니다.",
   needsSetup: "설정 필요",
   unavailable: "사용할 수 없음",
   settingUp: "설정하는 중…",
@@ -586,8 +586,8 @@ const strings: Strings = {
 
   // Plugins, notifications, schedule model
   plugins: "플러그인",
-  pluginsHint: "대시보드가 사용하는 프로필의 플러그인입니다. 플러그인을 사용하면 그 코드가 서버 안에서 실행됩니다.",
-  pluginsHintOther: "{dashboard}(대시보드가 사용하는 프로필)의 플러그인으로, 왼쪽 아래에서 고른 봇({bot})과는 관계없습니다. 플러그인을 사용하면 그 코드가 서버 안에서 실행됩니다.",
+  pluginsHint: "게이트웨이가 사용하는 프로필의 플러그인입니다. 플러그인을 사용하면 그 코드가 서버 안에서 실행됩니다.",
+  pluginsHintOther: "{dashboard}(게이트웨이가 사용하는 프로필)의 플러그인으로, 왼쪽 아래에서 고른 봇({bot})과는 관계없습니다. 플러그인을 사용하면 그 코드가 서버 안에서 실행됩니다.",
   enablePluginConfirm: "{name}을(를) 사용할까요? 플러그인 코드가 Hermes 서버 안에서 바로 실행됩니다.",
   pluginEnabled: "사용",
   pluginDisabled: "사용 안 함",

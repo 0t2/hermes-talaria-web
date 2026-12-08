@@ -391,7 +391,7 @@ const strings: Strings = {
   scanning: "スキャン中…",
   scanBlocked: "サーバーのポリシーにより、このスキルはここからインストールできません。",
   findings: "{n} 件の検出",
-  toolsHint: "このボットが使えるツールセット。ツールセットのキーは Hermes ダッシュボードで設定します。",
+  toolsHint: "このボットが使えるツールセット。ツールセットのキーは Hermes で設定します。",
   needsSetup: "設定が必要",
   unavailable: "利用不可",
   settingUp: "設定中…",
@@ -586,8 +586,8 @@ const strings: Strings = {
 
   // Plugins, notifications, schedule model
   plugins: "プラグイン",
-  pluginsHint: "ダッシュボードが使用するプロファイルのプラグイン。有効にすると、そのコードがサーバー内で実行されます。",
-  pluginsHintOther: "これは {dashboard}（ダッシュボードが使用するプロファイル）のプラグインで、左下で選択中の {bot} とは関係ありません。有効にすると、そのコードがサーバー内で実行されます。",
+  pluginsHint: "ゲートウェイが使用するプロファイルのプラグイン。有効にすると、そのコードがサーバー内で実行されます。",
+  pluginsHintOther: "これは {dashboard}（ゲートウェイが使用するプロファイル）のプラグインで、左下で選択中の {bot} とは関係ありません。有効にすると、そのコードがサーバー内で実行されます。",
   enablePluginConfirm: "{name} を有効にしますか？ そのコードがすぐに Hermes サーバー内で実行されます。",
   pluginEnabled: "有効",
   pluginDisabled: "無効",

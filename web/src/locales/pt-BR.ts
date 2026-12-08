@@ -391,7 +391,7 @@ const strings: Strings = {
   scanning: "Verificando…",
   scanBlocked: "A política do servidor não permite instalar esta habilidade daqui.",
   findings: "{n} ocorrências",
-  toolsHint: "Conjuntos de ferramentas que este bot pode usar. As chaves de um conjunto são configuradas no painel do Hermes.",
+  toolsHint: "Conjuntos de ferramentas que este bot pode usar. As chaves de um conjunto são configuradas no Hermes.",
   needsSetup: "Requer configuração",
   unavailable: "Indisponível",
   settingUp: "Configurando…",
@@ -586,8 +586,8 @@ const strings: Strings = {
 
   // Plugins, notifications, schedule model
   plugins: "Plugins",
-  pluginsHint: "Plugins do perfil com que o painel é executado. Ativar um executa o código dele dentro do servidor.",
-  pluginsHintOther: "Plugins de {dashboard}, o perfil com que o painel é executado, não de {bot}, escolhido no canto inferior esquerdo. Ativar um executa o código dele dentro do servidor.",
+  pluginsHint: "Plugins do perfil com que o gateway é executado. Ativar um executa o código dele dentro do servidor.",
+  pluginsHintOther: "Plugins de {dashboard}, o perfil com que o gateway é executado, não de {bot}, escolhido no canto inferior esquerdo. Ativar um executa o código dele dentro do servidor.",
   enablePluginConfirm: "Ativar {name}? O código dele começa a ser executado dentro do servidor do Hermes imediatamente.",
   pluginEnabled: "Ativado",
   pluginDisabled: "Desativado",

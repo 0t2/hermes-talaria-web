@@ -25,6 +25,7 @@ import { selectedProfile } from "./sdk";
 import { Skeleton } from "./Skeleton";
 import { t } from "./strings";
 import { errorText, formatSize, httpStatus, relativeTime, language } from "./util";
+import { placeMenu } from "./menuPlace";
 
 const IMAGE = /\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i;
 const MARKDOWN = /\.(md|markdown|mdx)$/i;
@@ -294,7 +295,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
                 <Icon name="dots-three" />
               </button>
               {menu === entry.path && (
-                <div className="tl-menu" role="menu">
+                <div className="tl-menu" role="menu" ref={placeMenu}>
                   {!entry.is_directory && (
                     <>
                       <button role="menuitem" onClick={() => (setMenu(null), run(t.download, () => downloadFile(entry.path)))}>

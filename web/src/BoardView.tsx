@@ -335,16 +335,19 @@ function TaskPanel({
     (e) => setError(errorText(e)),
   );
 
-  const act = async (action: () => Promise<unknown>) => {
+  /** `gone`: the action removes the task, so there is nothing to read again once it worked. */
+  const act = async (action: () => Promise<unknown>, gone = false) => {
     setBusy(true);
     setError(null);
+    let failed = false;
     try {
       await action();
     } catch (e) {
+      failed = true;
       setError(errorText(e));
     } finally {
       setBusy(false);
-      load();
+      if (failed || !gone) load();
       onChanged();
     }
   };
@@ -568,7 +571,7 @@ function TaskPanel({
                   act(async () => {
                     await deleteTask(board, id);
                     onClose();
-                  });
+                  }, true);
                 }}
               >
                 {t.delete}

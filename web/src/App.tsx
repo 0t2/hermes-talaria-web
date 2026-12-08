@@ -168,21 +168,6 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     }
   };
 
-  // The tab covers the whole window, but the dashboard renders it inside a positioned wrapper
-  // with a small z-index, below its own sidebar and banners. Lift those wrappers while the tab
-  // is open and put them back when the user leaves.
-  useEffect(() => {
-    const lifted: [HTMLElement, string][] = [];
-    for (let el = root.current?.parentElement; el && el !== document.body; el = el.parentElement) {
-      const style = getComputedStyle(el);
-      if (style.zIndex !== "auto" && style.position !== "static") {
-        lifted.push([el, el.style.zIndex]);
-        el.style.zIndex = "1000";
-      }
-    }
-    return () => lifted.forEach(([el, zIndex]) => (el.style.zIndex = zIndex));
-  }, []);
-
   // Keyboard shortcuts. Ctrl on Windows and Linux, ⌘ on a Mac.
   //   ⌘⇧O new chat · ⌘K search · Alt+1…5 switch tabs · Esc leaves the search field.
   const keys = useRef({ newChat: () => {}, changeMode });

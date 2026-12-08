@@ -391,7 +391,7 @@ const strings: Strings = {
   scanning: "Analyse…",
   scanBlocked: "La politique du serveur n’autorise pas l’installation de cette compétence depuis ici.",
   findings: "{n} résultats",
-  toolsHint: "Jeux d’outils que ce bot peut utiliser. Les clés d’un jeu d’outils se configurent dans le tableau de bord Hermes.",
+  toolsHint: "Jeux d’outils que ce bot peut utiliser. Les clés d’un jeu d’outils se configurent dans Hermes.",
   needsSetup: "Configuration requise",
   unavailable: "Indisponible",
   settingUp: "Configuration…",
@@ -586,8 +586,8 @@ const strings: Strings = {
 
   // Plugins, notifications, schedule model
   plugins: "Extensions",
-  pluginsHint: "Extensions du profil sous lequel tourne le tableau de bord. En activer une exécute son code dans le serveur.",
-  pluginsHintOther: "Extensions de {dashboard}, le profil sous lequel tourne le tableau de bord, et non de {bot}, choisi en bas à gauche. En activer une exécute son code dans le serveur.",
+  pluginsHint: "Extensions du profil sous lequel tourne le gateway. En activer une exécute son code dans le serveur.",
+  pluginsHintOther: "Extensions de {dashboard}, le profil sous lequel tourne le gateway, et non de {bot}, choisi en bas à gauche. En activer une exécute son code dans le serveur.",
   enablePluginConfirm: "Activer {name} ? Son code commence aussitôt à s’exécuter dans le serveur Hermes.",
   pluginEnabled: "Activée",
   pluginDisabled: "Désactivée",

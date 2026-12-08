@@ -9,12 +9,10 @@ export function message(e: unknown): string {
   return String(e);
 }
 
-/** HTTP status of a dashboard SDK error: `.status` on current hosts, "404: ..." text on older ones. */
+/** HTTP status of a failed request (`HttpError.status`). */
 export function httpStatus(e: unknown): number | null {
   const status = (e as { status?: unknown } | null)?.status;
-  if (typeof status === "number") return status;
-  const match = /^(\d{3}):/.exec(message(e));
-  return match ? Number(match[1]) : null;
+  return typeof status === "number" ? status : null;
 }
 
 export function uuid(): string {

@@ -45,11 +45,11 @@ function set(next: InboxState) {
 
 export const inboxUnread = (page: InboxPage | null) => (page ? page.unreadCount ?? page.items.filter((i) => i.unread).length : 0);
 
-async function announce(item: InboxEntry, fallback: boolean) {
+async function announce(item: InboxEntry) {
   if (!willNotify()) return;
   let text = item.preview ?? "";
-  // Stored cron sessions list no preview: read the report, but only now that a notification will show it.
-  if (!text && fallback) text = (await readReport(item.sessionId).catch(() => null)) ?? "";
+  // An item without a preview: read the report, but only now that a notification will show it.
+  if (!text) text = (await readReport(item.sessionId).catch(() => null)) ?? "";
   notify(item.title, reportPreview(text) || t.notifyReportDone, `talaria-report-${item.sessionId}`, () => opener?.(item.sessionId));
 }
 
@@ -66,11 +66,11 @@ async function readOnce() {
       again = true;
       return;
     }
-    const { state, fresh } = inboxNews(news, asked, page.items, page.fallback);
+    const { state, fresh } = inboxNews(news, asked, page.items);
     const started = state.pending.some((id) => !news?.pending.includes(id));
     news = state;
     set({ page, error: null });
-    fresh.slice(0, ANNOUNCE_MAX).forEach((item) => void announce(item, page.fallback));
+    fresh.slice(0, ANNOUNCE_MAX).forEach((item) => void announce(item));
     if (started) {
       window.clearTimeout(recheck);
       recheck = window.setTimeout(refreshInbox, RECHECK_MS);

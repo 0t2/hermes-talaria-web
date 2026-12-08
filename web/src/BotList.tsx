@@ -4,6 +4,7 @@ import { avatarInk, botColor, botMeta, botName, botSections, type Bot, type Rost
 import { Skeleton } from "./Skeleton";
 import { t } from "./strings";
 import { message, relativeTime } from "./util";
+import { placeMenu } from "./menuPlace";
 
 export function BotAvatar({ bot, avatars, size = 32 }: { bot: Bot; avatars: Record<string, string>; size?: number }) {
   const src = avatars[bot.name];
@@ -96,7 +97,7 @@ export function BotList({ roster, selectedBot, onOpenBot, onManage, head, footer
           <Icon name="dots-three" />
         </button>
         {menu === bot.name && (
-          <div className="tl-menu" role="menu">
+          <div className="tl-menu" role="menu" ref={placeMenu}>
             <button role="menuitem" onClick={() => pin(bot)}>
               {botMeta(bot).pinned ? t.unpin : t.pin}
             </button>

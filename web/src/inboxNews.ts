@@ -5,10 +5,8 @@
 export interface NewsItem {
   sessionId: string;
   deliveredAt?: number | null;
-  /** Gateway inbox: the run has not ended. */
+  /** The run has not ended. */
   running?: boolean | null;
-  /** Stored cron sessions (a dashboard without `inbox.list`): the session list calls the run active. */
-  active?: boolean | null;
   unread: boolean;
 }
 
@@ -33,9 +31,8 @@ export function inboxNews<T extends NewsItem>(
   prev: NewsState | null,
   profile: string,
   items: readonly T[],
-  fallback: boolean,
 ): { state: NewsState; fresh: T[] } {
-  const busy = (item: T) => (fallback ? item.active === true : item.running === true);
+  const busy = (item: T) => item.running === true;
   const baseline = !prev || prev.profile !== profile;
   const known = new Set(baseline ? [] : prev.seen);
   const waited = new Set(baseline ? [] : prev.pending);
@@ -58,8 +55,7 @@ export function inboxNews<T extends NewsItem>(
     if (baseline || known.has(id)) continue;
     // Older than everything the last read held: "load more" brought it up, it did not just arrive.
     const dugUp = !waited.has(id) && before !== null && typeof at === "number" && at < before;
-    // Stored cron sessions are never unread on arrival, so there a newly finished run is enough.
-    if (!dugUp && (fallback || item.unread)) fresh.push(item);
+    if (!dugUp && item.unread) fresh.push(item);
   }
 
   const seen = finished.concat((baseline ? [] : prev.seen).filter((id) => !finished.includes(id))).slice(0, NEWS_SEEN_MAX);

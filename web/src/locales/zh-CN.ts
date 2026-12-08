@@ -391,7 +391,7 @@ const strings: Strings = {
   scanning: "扫描中…",
   scanBlocked: "服务器的策略不允许从这里安装这个技能。",
   findings: "{n} 项发现",
-  toolsHint: "这个机器人可以使用的工具组。工具组所需的密钥请在 Hermes 控制台中设置。",
+  toolsHint: "这个机器人可以使用的工具组。工具组所需的密钥请在 Hermes 中设置。",
   needsSetup: "需要设置",
   unavailable: "无法使用",
   settingUp: "设置中…",
@@ -586,8 +586,8 @@ const strings: Strings = {
 
   // Plugins, notifications, schedule model
   plugins: "插件",
-  pluginsHint: "控制台运行所用配置文件的插件。启用后，插件的代码会在服务器内运行。",
-  pluginsHintOther: "这是 {dashboard}（控制台所在配置文件）的插件，不受左下角当前的 {bot} 影响。启用后，插件的代码会在服务器内运行。",
+  pluginsHint: "gateway 运行所用配置文件的插件。启用后，插件的代码会在服务器内运行。",
+  pluginsHintOther: "这是 {dashboard}（gateway 所在配置文件）的插件，不受左下角当前的 {bot} 影响。启用后，插件的代码会在服务器内运行。",
   enablePluginConfirm: "要启用 {name} 吗？它的代码会立刻在 Hermes 服务器内开始运行。",
   pluginEnabled: "已启用",
   pluginDisabled: "已停用",
