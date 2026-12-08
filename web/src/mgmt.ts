@@ -279,11 +279,15 @@ export function botIdFrom(title: string): string {
   return RESERVED_IDS.has(id) ? `${id}-bot` : id;
 }
 
-/** A new profile copied from the default one, keys and sign-ins included, so it answers at once. */
-export const createProfile = (id: string, soul: string) =>
+/**
+ * A new profile: a copy of the default one's settings, skills and SOUL.md, or (`blank`) Hermes's own
+ * settings and bundled skills. Either way the server shares the default one's keys and sign-ins
+ * (`mirror_credentials`, `share_auth`, both on unless sent false), so it answers at once.
+ */
+export const createProfile = (id: string, soul: string, blank = false) =>
   sdk.fetchJSON<{ ok: boolean; name: string; warnings?: string[] }>(
     "/api/profiles",
-    json("POST", { name: id, clone_from: "default", ...(soul.trim() ? { soul } : {}) }),
+    json("POST", { name: id, ...(blank ? {} : { clone_from: "default" }), ...(soul.trim() ? { soul } : {}) }),
   );
 
 /** Deletes the profile on the host with its chats, memory, skills and keys. Not `default`. */

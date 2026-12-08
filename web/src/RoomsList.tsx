@@ -125,6 +125,8 @@ export function NewRoomDialog({
   const roomId = useRef(uuid());
 
   const title = (profile: string) => names.name(profile) ?? profile;
+  // The server's list is asked again when the bots change; until it answers, a deleted bot is already out.
+  const seatable = caps.seatable.filter((profile) => !roster.names || roster.names.has(profile));
   const why = (profile: string): string | null => {
     if (RESERVED.has(profile.toLowerCase())) return t.reservedName;
     if (picked.some((p) => p !== profile && p.toLowerCase() === profile.toLowerCase())) return t.sameName;
@@ -174,7 +176,7 @@ export function NewRoomDialog({
           {t.pickMembers} ({picked.length})
         </div>
         <div className="tl-pick-list">
-          {caps.seatable.map((profile) => {
+          {seatable.map((profile) => {
             const bot = names.bot(profile);
             const reason = picked.includes(profile) || RESERVED.has(profile.toLowerCase()) ? why(profile) : null;
             const disabled = RESERVED.has(profile.toLowerCase()) || (!picked.includes(profile) && picked.length >= 6);

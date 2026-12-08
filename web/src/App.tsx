@@ -82,6 +82,13 @@ export function App() {
   const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(readFocusTarget);
   const roster = useRoster(gateway, focus || mode === "bots" || !!chat.bot || !!roomId || !!settings);
   const rooms = useRooms(focus || mode === "bots" || !!roomId);
+  // Who can be seated in a group follows the bots: a new one can join, a deleted one cannot.
+  const knownBots = useRef(roster.names);
+  useEffect(() => {
+    if (knownBots.current && roster.names && knownBots.current !== roster.names) rooms.recheck();
+    knownBots.current = roster.names;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roster.names]);
   const shown: Mode = focus ? away ?? "chats" : mode;
   const showTool = TOOLS.includes(shown);
 
@@ -303,7 +310,7 @@ export function App() {
           onClose={() => setSettings(null)}
           onDeleted={(name) => {
             if (chat.bot === name) chat.newChat();
-            roster.refresh();
+            roster.forget(name);
           }}
         />
         </React.Suspense>

@@ -986,9 +986,11 @@ export interface RoomsState {
   rooms: Room[] | null;
   error: string | null;
   refresh: () => void;
+  /** Asks again which bots can be seated: a bot was made or deleted. */
+  recheck: () => void;
 }
 
-// `groups.capabilities` does not change while a socket stays up: asked once per connection.
+// `groups.capabilities` is asked once per connection, and again when the bots change (`recheck`).
 let capsAsked: Promise<Capabilities> | null = null;
 let capsWatched = false;
 
@@ -1021,9 +1023,13 @@ export function useRooms(visible: boolean): RoomsState {
   const [rooms, setRooms] = useState<Room[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
+  const again = useRef(false);
 
-  const refresh = useCallback(async () => {
-    if (busy.current) return;
+  const refresh: () => Promise<void> = useCallback(async () => {
+    if (busy.current) {
+      again.current = true;
+      return;
+    }
     busy.current = true;
     try {
       await gateway.connect();
@@ -1053,8 +1059,17 @@ export function useRooms(visible: boolean): RoomsState {
       setError(roomError(e));
     } finally {
       busy.current = false;
+      if (again.current) {
+        again.current = false;
+        void refresh();
+      }
     }
   }, []);
+
+  const recheck = useCallback(() => {
+    capsAsked = null;
+    void refresh();
+  }, [refresh]);
 
   useEffect(() => {
     if (!visible) return;
@@ -1081,7 +1096,7 @@ export function useRooms(visible: boolean): RoomsState {
     };
   }, [visible, refresh]);
 
-  return { caps, unsupported, rooms, error, refresh };
+  return { caps, unsupported, rooms, error, refresh, recheck };
 }
 
 const sameCaps = (a: Capabilities, b: Capabilities) =>
