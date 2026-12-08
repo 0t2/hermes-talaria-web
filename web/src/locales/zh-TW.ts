@@ -451,8 +451,7 @@ const strings: Strings = {
   newBotBlankSoulHint: "這個 Bot 是誰、怎麼回答。留空就用 Hermes 預設的。",
   deleteBot: "刪除 Bot",
   deleteBotHint: "會刪除主機上這個 profile：它的對話、記憶、技能和金鑰，無法復原。",
-  deleteBotConfirm: "要刪除 {name} 嗎？它的對話、記憶、技能和金鑰都會從主機上刪除，無法復原。\n\n請輸入 {id} 確認。",
-  deleteBotMismatch: "輸入的 ID 不符，沒有刪除任何東西。",
+  deleteBotType: "請輸入 {id} 確認。",
   deleting: "刪除中…",
 
   // Projects, start folder, files in a chat, file transfers

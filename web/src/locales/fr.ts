@@ -460,8 +460,7 @@ const strings: Strings = {
   newBotBlankSoulHint: "Qui est le bot et comment il répond. Laissez vide pour utiliser la personnalité standard de Hermes.",
   deleteBot: "Supprimer le bot",
   deleteBotHint: "Supprime ce profil sur l’hôte : ses discussions, sa mémoire, ses compétences et ses clés. Cette action est irréversible.",
-  deleteBotConfirm: "Supprimer {name} ? Ses discussions, sa mémoire, ses compétences et ses clés sont retirées de l’hôte et ne pourront pas être récupérées.\n\nSaisissez {id} pour confirmer.",
-  deleteBotMismatch: "L’identifiant ne correspond pas ; rien n’a été supprimé.",
+  deleteBotType: "Saisissez {id} pour confirmer.",
   deleting: "Suppression…",
 
   // Projects, start folder, files in a chat, file transfers

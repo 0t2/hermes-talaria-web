@@ -459,8 +459,7 @@ const en = {
   newBotBlankSoulHint: "Who the bot is and how it answers. Leave empty for Hermes's standard one.",
   deleteBot: "Delete bot",
   deleteBotHint: "Deletes this profile on the host: its chats, memory, skills and keys. This cannot be undone.",
-  deleteBotConfirm: "Delete {name}? Its chats, memory, skills and keys are removed from the host and cannot be recovered.\n\nType {id} to confirm.",
-  deleteBotMismatch: "The id did not match; nothing was deleted.",
+  deleteBotType: "Type {id} to confirm.",
   deleting: "Deleting…",
 
   // Projects, start folder, files in a chat, file transfers

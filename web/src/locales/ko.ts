@@ -460,8 +460,7 @@ const strings: Strings = {
   newBotBlankSoulHint: "봇이 누구이고 어떻게 답변하는지 적으세요. 비워 두면 Hermes 기본 내용을 씁니다.",
   deleteBot: "봇 삭제",
   deleteBotHint: "호스트에서 이 프로필의 채팅, 메모리, 스킬, 키를 삭제합니다. 이 작업은 되돌릴 수 없습니다.",
-  deleteBotConfirm: "{name}을(를) 삭제할까요? 채팅, 메모리, 스킬, 키가 호스트에서 삭제되며 복구할 수 없습니다.\n\n확인하려면 {id}을(를) 입력하세요.",
-  deleteBotMismatch: "ID가 일치하지 않아 아무것도 삭제하지 않았습니다.",
+  deleteBotType: "확인하려면 {id}을(를) 입력하세요.",
   deleting: "삭제하는 중…",
 
   // Projects, start folder, files in a chat, file transfers

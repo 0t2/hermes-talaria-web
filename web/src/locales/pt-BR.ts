@@ -460,8 +460,7 @@ const strings: Strings = {
   newBotBlankSoulHint: "Quem o bot é e como ele responde. Deixe vazio para usar a padrão do Hermes.",
   deleteBot: "Excluir bot",
   deleteBotHint: "Exclui este perfil no host: chats, memória, habilidades e chaves. Não é possível desfazer.",
-  deleteBotConfirm: "Excluir {name}? Os chats, a memória, as habilidades e as chaves dele são removidos do host e não podem ser recuperados.\n\nDigite {id} para confirmar.",
-  deleteBotMismatch: "O ID não confere; nada foi excluído.",
+  deleteBotType: "Digite {id} para confirmar.",
   deleting: "Excluindo…",
 
   // Projects, start folder, files in a chat, file transfers
