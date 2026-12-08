@@ -85,6 +85,14 @@
 
 ## インストール
 
+**TL;DR**：このリポジトリをクローンし、ブラウザで開くアドレスを Hermes に伝え、ゲートウェイの手前に置いたリバースプロキシで `site/` を `/talaria/` 以下に配信します。または、[下のプロンプト](#自分の-hermes-に設定させる)を自分の Hermes に渡してください。環境を調べて、3 つの方法のうちどれが合うかを提案します。
+
+| | TL;DR | 向いている場合 |
+|---|---|---|
+| **独自ドメイン** | 証明書を設定した nginx または Caddy。[手順 3](#3-リバースプロキシを設定する) のとおりです。 | このホストで HTTPS 対応のプロキシをすでに動かしている場合や、VPN なしで Hermes に接続したい場合。 |
+| **[Tailscale](#例tailscale-serve-の後ろに置いた-caddy)** | Caddy をループバックで待ち受けさせ、`tailscale serve` の 1 行で HTTPS にします。証明書の管理もポートの開放も不要です。 | Hermes ホストが tailnet にあり、自分のデバイスからしか開かない場合。 |
+| **1 台のコンピューター** | `http://talaria.localhost:8080` のような名前を使い、HTTPS は使いません。 | Hermes が動いているコンピューターで試したい場合。 |
+
 Talaria は `site/index.html` と `site/app.js` の 2 つのファイルです。リバースプロキシがこれらを `/talaria/` 以下で配信し、それ以外のリクエストは WebSocket も含めてすべて Hermes のゲートウェイに渡します。ブラウザからは Talaria と Hermes が同じアドレスに見えるので、Hermes のログインが両方に有効になります。
 
 必要なもの：
@@ -177,6 +185,93 @@ hermes.example.com {
 `https://hermes.example.com/talaria/` を開きます。初回は Hermes のログインページに移動し、ログイン後に戻ってきます。Hermes の Webapp は引き続き `https://hermes.example.com/` にあり、Talaria の左下にあるボットの切り替えメニューからリンクで移動できます。
 
 更新するには、クローンで `git pull` を実行し、ページを再読み込みしてください。
+
+### 例：tailscale serve の後ろに置いた Caddy
+
+**TL;DR**：Caddy はループバックで待ち受けて `/talaria/` の振り分けを行い、`tailscale serve` が tailnet 内で HTTPS を提供します。コマンド 4 つと小さなファイル 1 つです。
+
+Talaria を実際に使っている構成です。Hermes を Mac に直接インストールし、Caddy は Homebrew で入れ、ブラウザは同じ tailnet の別のデバイスにあります。`<machine>.<tailnet>.ts.net` はそのマシンの tailnet 名（`tailscale status` で確認できます）に、`8446` は `tailscale serve status` にまだ出ていない任意の HTTPS ポートに、`9130` は空いている任意のローカルポートに置き換えてください。
+
+```sh
+hermes config set webapp.enabled true
+hermes config set webapp.public_url https://<machine>.<tailnet>.ts.net:8446
+hermes gateway restart
+```
+
+Caddyfile（Homebrew では `/opt/homebrew/etc/Caddyfile`、多くの Linux システムでは `/etc/caddy/Caddyfile`）：
+
+```caddyfile
+:9130 {
+    bind 127.0.0.1
+    redir /talaria /talaria/
+    handle_path /talaria/* {
+        root * /srv/hermes-talaria-web/site
+        header Cache-Control no-cache
+        file_server
+    }
+    handle {
+        reverse_proxy 127.0.0.1:9120
+    }
+}
+```
+
+```sh
+brew services start caddy          # or: sudo systemctl reload caddy
+tailscale serve --bg --https=8446 http://127.0.0.1:9130
+```
+
+あとは tailnet 内の任意のデバイスで `https://<machine>.<tailnet>.ts.net:8446/talaria/` を開きます。`tailscale serve` は（`tailscale funnel` と違って）tailnet の外には公開せず、証明書は Tailscale が用意します。Caddy はループバックでしか待ち受けないので、ここでは Caddy 自身の証明書は不要です。
+
+元に戻すには、`tailscale serve --https=8446 off` を実行し、Caddyfile からこのブロックを削除します。
+
+### 自分の Hermes に設定させる
+
+**TL;DR**：これを自分の Hermes とのチャットに貼り付けてください。環境を確認し、3 つの方法のうち合うものを勧め、何かを変更する前にあなたの返事を待ちます。プロンプトは英語ですが、どの言語でチャットしていても使えます。
+
+```text
+Set up Talaria for the web beside this Hermes. Read the README at
+https://github.com/0t2/hermes-talaria-web first ("Install"), then work through the steps
+below. Ask me before anything that changes this machine outside Hermes, and before you
+restart the gateway: a restart interrupts the chats that are running, this one included.
+
+1. Check, and tell me what you found:
+   - your Hermes version (0.23.6 or later is needed), and `webapp.enabled`,
+     `webapp.host`, `webapp.port` and `webapp.public_url` as they are now;
+   - whether a sign-in provider is set up for Hermes. Talaria has no sign-in of its own;
+   - whether you run on the host or inside a Docker container;
+   - whether nginx or Caddy is already installed or running here, and what it serves;
+   - whether this machine has Tailscale (`tailscale status`, `tailscale serve status`);
+   - whether an older Talaria is installed as a plugin (`hermes plugins list`).
+
+2. Recommend one way, in two or three sentences that name what you found in step 1,
+   and wait for my answer:
+   - A domain of my own with HTTPS: recommend it when a proxy with a certificate
+     already runs here, or when I want to reach Hermes without a VPN. Ask me for the
+     domain name.
+   - Tailscale: Caddy on loopback and one `tailscale serve` line. Recommend it when
+     this machine is on a tailnet and I only open Hermes from my own devices.
+   - One computer: `http://talaria.localhost:<port>`. Recommend it when I only want to
+     try it on this computer.
+   Use the proxy I already have instead of installing a second one. Never suggest
+   `localhost` or `127.0.0.1` as the public address: Hermes leaves sign-in off for them.
+
+3. Once I have chosen:
+   - clone the repository to a folder you tell me, or use the clone I name;
+   - set `webapp.enabled` and `webapp.public_url`, and restart the gateway when I say so;
+   - show me the proxy configuration before you apply it. Add to an existing
+     configuration; do not replace it. Pick ports that are free, and leave what
+     `tailscale serve status` already lists alone;
+   - if you are inside a container and cannot do these on the host, give me the
+     commands and the configuration filled in for this machine, point out the
+     "Hermes in Docker" note in the README, and wait until I say they ran.
+
+4. Check through the public address: `/talaria/` returns the page and `/api/health`
+   answers. Tell me what each returned.
+
+5. Finish with the address to open, and say that the first visit goes to Hermes's
+   sign-in page. If an older Talaria plugin is installed, offer to remove it with
+   `hermes plugins remove talaria`.
+```
 
 ### 新しいチャットの開始フォルダ
 
