@@ -19,32 +19,91 @@ export class HttpError extends Error {
   }
 }
 
-function authedFetch(url: string, init?: RequestInit): Promise<Response> {
+/** Hermes answers these to anyone, so a reply from one says nothing about the session. */
+const PUBLIC_PATHS = new Set(["/api/status"]);
+
+async function authedFetch(url: string, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers);
   const token = window.__HERMES_SESSION_TOKEN__;
   if (token && !headers.has(TOKEN_HEADER)) headers.set(TOKEN_HEADER, token);
   // After `...init`, so no caller sends the cookie to another origin.
-  return fetch(url, { ...init, headers, credentials: "include", mode: "same-origin" });
+  const response = await fetch(url, { ...init, headers, credentials: "include", mode: "same-origin" });
+  if (response.status === 401) await signIn(response.clone());
+  else if (response.ok && !PUBLIC_PATHS.has(url.split("?")[0])) session.answered();
+  return response;
 }
 
 async function fetchJSON<T = unknown>(url: string, init?: RequestInit): Promise<T> {
   const response = await authedFetch(url, init);
-  if (response.status === 401) await signIn(response.clone());
   if (!response.ok) throw new HttpError(response.status, await response.text().catch(() => response.statusText));
   return response.json();
 }
 
-/** Not signed in, or the sign-in ran out: off to the gateway's sign-in page, and back here after it. */
+/**
+ * Where a 401's `login_url` leads: Hermes's sign-in page at this address, with the way back in
+ * `next`. Null for anything that resolves to another site (`//host`, `/\host`, a full URL elsewhere):
+ * that page would be handed the way back.
+ */
+export function loginTarget(loginUrl: unknown, origin: string, back: string): string | null {
+  if (typeof loginUrl !== "string" || !loginUrl) return null;
+  let url: URL;
+  try {
+    url = new URL(loginUrl, origin);
+  } catch {
+    return null;
+  }
+  if (url.origin !== origin) return null;
+  url.searchParams.set("next", back);
+  return url.toString();
+}
+
+/**
+ * Whether the sign-in is still good. A page that has shown nothing yet goes straight to the
+ * sign-in page; one that has is told instead (`onChange`), so that a poll in the background never
+ * throws away a message being written or a file being edited.
+ */
+export class SessionWatch {
+  /** The sign-in page to offer, once the session is gone. */
+  signedOut: string | null = null;
+  private seen = false;
+  private listeners = new Set<(signedOut: string | null) => void>();
+
+  /** A signed-in call was answered: the session works (again). */
+  answered() {
+    this.seen = true;
+    this.set(null);
+  }
+
+  /** A call was refused for want of a session. True when the page should leave for `target` at once. */
+  refused(target: string): boolean {
+    if (!this.seen) return true;
+    this.set(target);
+    return false;
+  }
+
+  onChange(listener: (signedOut: string | null) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private set(value: string | null) {
+    if (this.signedOut === value) return;
+    this.signedOut = value;
+    this.listeners.forEach((listener) => listener(value));
+  }
+}
+
+export const session = new SessionWatch();
+
+/** Not signed in, or the sign-in ran out: Hermes's sign-in page, at once or when the user asks. */
 async function signIn(response: Response): Promise<void> {
   const body = (await response.json().catch(() => null)) as { error?: string; login_url?: string } | null;
   // Any other 401 is the answer to this one call (a permission, say) and goes to the caller.
   if (!body?.login_url || (body.error !== "unauthenticated" && body.error !== "session_expired")) return;
-  // Only a path of this address: a sign-in page elsewhere would be handed the way back.
-  if (!/^\/(?!\/)/.test(body.login_url)) return;
   const back = window.location.pathname + window.location.search + window.location.hash;
-  const url = new URL(body.login_url, window.location.origin);
-  url.searchParams.set("next", back);
-  window.location.assign(url.toString());
+  const target = loginTarget(body.login_url, window.location.origin, back);
+  if (!target || !session.refused(target)) return;
+  window.location.assign(target);
   // The page is leaving: nothing after this call should run.
   await new Promise(() => {});
 }

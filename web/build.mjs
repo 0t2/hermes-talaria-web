@@ -2,6 +2,7 @@
 // Run from web/. Everything is inside app.js: every language, the stylesheet, KaTeX with its
 // fonts, highlight.js and the licence texts, so the site is two files to serve.
 import * as esbuild from "esbuild";
+import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 
 const version = JSON.parse(await readFile("package.json", "utf8")).version;
@@ -53,7 +54,10 @@ const options = async (rows) => ({
   alias: { entities: "./src/entities-shim.ts" },
 });
 
-const page = `<!doctype html>
+// The page names app.js by what is in it. A browser that has an older app.js then fetches the new
+// one as soon as it has the new page, release or not; the page itself should be served with
+// `Cache-Control: no-cache` (README, "Install").
+const page = (stamp) => `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8">
@@ -63,14 +67,15 @@ const page = `<!doctype html>
 </head>
 <body>
 <div id="root"></div>
-<script type="module" src="app.js?v=${version}"></script>
+<script type="module" src="app.js?v=${stamp}"></script>
 </body>
 </html>
 `;
 
 await mkdir("../site", { recursive: true });
-await writeFile("../site/index.html", page);
 if (watch) {
+  // Rebuilt in place while watching: reload with the cache off.
+  await writeFile("../site/index.html", page("watch"));
   await (await esbuild.context(await options([]))).watch();
 } else {
   // Twice: the first pass only says which packages are in the bundle, the second has their licences in it.
@@ -78,6 +83,8 @@ if (watch) {
   const rows = await licences(Object.keys(dry.metafile.inputs));
   await esbuild.build(await options(rows));
   console.log(`licences: ${rows.length} packages`);
+  const stamp = createHash("sha256").update(await readFile(out)).digest("hex").slice(0, 12);
+  await writeFile("../site/index.html", page(stamp));
 }
 
 // The open-source licences page (src/Licences.tsx): every npm package that has a file in the

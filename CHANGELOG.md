@@ -24,10 +24,24 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Fixed
 
+- A sign-in that runs out while Talaria is open no longer sends the page to the sign-in page by itself, which threw away a message being written, files waiting to be sent and unsaved edits. A banner says you are signed out and opens the sign-in in a new tab; it goes away once Talaria is answered again. A first visit without a sign-in still goes straight to the sign-in page. Uploads and downloads are covered too.
+- The sign-in page Talaria is sent to must be at Talaria's own address. An address written to look like a path but leading elsewhere is refused.
+- Steering, running a command or pressing Stop right after the first message of a new chat no longer makes a second chat. Stop waits until the new chat's message has been taken, then stops it.
+- Opening another bot's chat while a message's files are still uploading no longer sends that message under the wrong bot.
+- The slash menu lists the commands of the bot whose chat is open, not of the bot picked in the switcher.
+- A connection that has gone silent is replaced at once, not only when the browser reports it closed.
+- An approval, an answer or a key given while the connection is down stays on screen with a note, so it can be given again; it used to vanish without being sent.
+- After an update the browser loads the new `app.js` on the next reload: the page names it by its content, and the README's proxy examples tell the browser to check for changes.
+- A downloaded file is always saved as a plain file, whatever type the server gave it.
+
 - Deleting the bot picked in the switcher goes back to the default bot without reloading the page, and settings stay open.
 - A deleted bot leaves the bot list at once, and the list of bots a new group can seat follows bots being made and deleted without a reload.
 - The menu of a row near the bottom of the file, chat or bot list opens above the row, where it can be seen.
 - Numbered lists past 9 show their whole number.
+
+### Security
+
+- The README's proxy examples send `Content-Security-Policy: frame-ancestors 'none'` and `X-Content-Type-Options: nosniff` for `/talaria/`. Add them to a proxy set up earlier.
 
 ## [0.2.0] - 2026-12-05
 

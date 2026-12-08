@@ -145,6 +145,9 @@ server {
     location /talaria/ {
         alias /srv/hermes-talaria-web/site/;
         index index.html;
+        add_header Cache-Control no-cache;
+        add_header Content-Security-Policy "frame-ancestors 'none'";
+        add_header X-Content-Type-Options nosniff;
     }
 
     location / {
@@ -168,6 +171,9 @@ hermes.example.com {
     redir /talaria /talaria/
     handle_path /talaria/* {
         root * /srv/hermes-talaria-web/site
+        header Cache-Control no-cache
+        header Content-Security-Policy "frame-ancestors 'none'"
+        header X-Content-Type-Options nosniff
         file_server
     }
     handle {
@@ -176,7 +182,7 @@ hermes.example.com {
 }
 ```
 
-Any other proxy works the same way: `/talaria/` is a folder of static files, and everything else goes to the gateway with WebSocket upgrades allowed. Keep the gateway's port closed to other machines; only the proxy should reach it.
+Any other proxy works the same way: `/talaria/` is a folder of static files, and everything else goes to the gateway with WebSocket upgrades allowed. The three headers on `/talaria/` do this: `Cache-Control: no-cache` makes the browser ask whether the files changed, so an update shows on the next reload; `frame-ancestors 'none'` keeps other sites from showing Talaria inside a frame; `nosniff` keeps the browser from guessing a file's type. Do not add a `script-src` policy: the previews of pages an agent wrote run inside frames that would inherit it and stop working. Keep the gateway's port closed to other machines; only the proxy should reach it.
 
 **Hermes in Docker.** A gateway that listens on `127.0.0.1` inside its container cannot be reached from another container. Run the proxy in the Hermes container's network (`--network container:<name>`, or `network_mode: "container:<name>"` in Compose) and publish the proxy's port on the Hermes container.
 
@@ -207,6 +213,8 @@ The Caddyfile (`/opt/homebrew/etc/Caddyfile` with Homebrew, `/etc/caddy/Caddyfil
     handle_path /talaria/* {
         root * /srv/hermes-talaria-web/site
         header Cache-Control no-cache
+        header Content-Security-Policy "frame-ancestors 'none'"
+        header X-Content-Type-Options nosniff
         file_server
     }
     handle {

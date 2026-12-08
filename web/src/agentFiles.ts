@@ -4,8 +4,14 @@
 //
 // Agent-written HTML is untrusted: it runs in an iframe sandboxed to scripts only, which gives it
 // an opaque origin (no Hermes cookies, no storage, no way to reach the parent page), and a
-// policy placed before its own content refuses every network request.
+// policy placed before its own content refuses what the page would load or send: scripts, styles,
+// images, media and fonts from the network, fetch and sockets, and forms. One thing is left open,
+// because no policy or sandbox flag closes it while scripts run: the frame can take itself to
+// another address (a script setting `location`, a link, a meta refresh), and that address can
+// carry whatever the page itself holds. It holds only the file it was made from; the frame stays
+// inside its card, and cannot move the Talaria page, open a window or start a download.
 import { Lru } from "./markdown";
+import { downloadFile } from "./ops";
 import { chatProfile, sdk } from "./sdk";
 import { t } from "./strings";
 
@@ -108,14 +114,7 @@ function drawDownload(node: HTMLElement, path: string) {
   button.title = `${t.download} ${path}`;
   button.addEventListener("click", async () => {
     try {
-      const response = await sdk.authedFetch(`/api/fs/download?${query(path)}`);
-      if (!response.ok) throw new Error(String(response.status));
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = button.textContent ?? "file";
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      await downloadFile(path, { profile: chatProfile() });
     } catch {
       markUnavailable(node);
     }
@@ -201,7 +200,8 @@ function onFrameMessage(event: MessageEvent) {
 // Each frame's page, so a theme change can write it again with the new colours.
 const pages = new WeakMap<HTMLIFrameElement, { page: string; measure: boolean }>();
 
-function frameDocument(page: string, measure: boolean): string {
+/** The page as the frame gets it: the policy and the theme first, then the page's own content. */
+export function frameDocument(page: string, measure: boolean): string {
   const head = `<meta http-equiv="Content-Security-Policy" content="${POLICY}"><style>${themeStyle()}</style>`;
   // The policy goes right after the page's doctype so it precedes everything of the page's.
   const doctype = /^\s*<!doctype[^>]*>/i.exec(page);

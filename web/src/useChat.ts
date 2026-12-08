@@ -7,6 +7,7 @@ import { base64Of, type Pending } from "./attachments";
 import { isCommand, parseCatalog, routeCommand, type Catalog } from "./commands";
 import { ConnectionLost, Gateway, RpcError, isShownRequest, type ConnectionState, type GatewayEvent, type ServerRequest } from "./gateway";
 import { BotChatUnsure, resolveBotChat, type Bot } from "./bots";
+import { Flight } from "./flight";
 import { readLastChat, saveLastChat } from "./lastChat";
 import { addLocalUser, applyEvent, applyEvents, BATCHED_EVENTS, emptyLive, liveFromInflight, setTodos, type LiveState } from "./live";
 import { chatProfile, selectedProfile, setChatProfile } from "./sdk";
@@ -78,13 +79,22 @@ function chatCall<T = any>(method: string, params: Record<string, unknown>, time
 }
 
 /**
+ * `chatCall` for work of several steps: the profile is read once, when the work starts, so a step
+ * that runs after another bot's chat was opened still names the chat it began in.
+ */
+function chatCallsFor(profile = chatProfile()): typeof chatCall {
+  return (method, params, timeoutMs) => gateway.call(method, { profile, ...params }, timeoutMs);
+}
+
+/**
  * A change to a stored chat (its model, a compression). The gateway takes it only for the state the
  * caller last saw: both fences are read from one snapshot, and a conflict goes back to the caller.
  */
 async function mutateSession(id: string, operation: string, payload: Record<string, unknown>, timeoutMs = 60_000) {
-  const snapshot = await chatCall("session.resume", { session_id: id, omit_messages: true }, 60_000);
+  const call = chatCallsFor();
+  const snapshot = await call("session.resume", { session_id: id, omit_messages: true }, 60_000);
   if (!isNumber(snapshot?.revision) || !isNumber(snapshot?.execution_generation)) throw new Error("The gateway did not describe this chat");
-  return chatCall(
+  return call(
     "session.mutate",
     {
       session_id: id,
@@ -167,6 +177,10 @@ export function useChat(onListChanged: () => void) {
   const runtimeId = useRef<string | null>(null);
   const storedId = useRef<string | null>(null);
   const openToken = useRef(0);
+  /** Making or attaching the chat's session, shared by everything that needs one while it is under way. */
+  const starting = useRef(new Flight<string>()).current;
+  /** The message on its way to the gateway, from its uploads to the gateway taking the prompt. */
+  const sending = useRef<Promise<unknown> | null>(null);
   const rows = useRef(new Map<number, MessageRow>());
   /** A message whose prompt.submit lost its answer to a dropped connection: sent or not is unknown. */
   const uncertain = useRef<Unsent | null>(null);
@@ -343,7 +357,8 @@ export function useChat(onListChanged: () => void) {
   const attach = useCallback(
     async (id: string, token: number) => {
       infoSeen.current = false;
-      const result = await chatCall("session.resume", { session_id: id, omit_messages: true }, 60_000);
+      const call = chatCallsFor();
+      const result = await call("session.resume", { session_id: id, omit_messages: true }, 60_000);
       if (token !== openToken.current) return;
       runtimeId.current = result.session_id;
       generation.current = isNumber(result.execution_generation) ? result.execution_generation : 0;
@@ -374,7 +389,7 @@ export function useChat(onListChanged: () => void) {
       }
       takeOpenRequests(result.open_requests, result.prompts);
       // Background agents still working come back as cards.
-      chatCall("subagent.list", { session_id: result.session_id }, 30_000)
+      call("subagent.list", { session_id: result.session_id }, 30_000)
         .then((reply) => {
           if (token !== openToken.current) return;
           for (const agent of reply?.subagents ?? []) {
@@ -441,12 +456,27 @@ export function useChat(onListChanged: () => void) {
     }
   }, [attach, decideUncertain, reloadNewest]);
 
+  /** The slash menu is the open chat's: its commands run in that chat's profile, so they are listed from it. */
   const loadCatalog = useCallback(() => {
+    const profile = chatProfile();
     gateway
-      .call("commands.catalog", { profile: selectedProfile() }, 60_000)
-      .then((reply) => setCatalog(parseCatalog(reply)))
+      .call("commands.catalog", { profile }, 60_000)
+      .then((reply) => {
+        // Another bot's chat was opened meanwhile, and asked for its own.
+        if (profile === chatProfile()) setCatalog(parseCatalog(reply));
+      })
       .catch(() => {});
   }, []);
+
+  /** Says whose profile the open chat is in (`null`: the switcher's), and reads that profile's commands. */
+  const enterProfile = useCallback(
+    (profile: string | null) => {
+      const before = chatProfile();
+      setChatProfile(profile);
+      if (chatProfile() !== before) loadCatalog();
+    },
+    [loadCatalog],
+  );
 
   useEffect(
     () =>
@@ -536,17 +566,17 @@ export function useChat(onListChanged: () => void) {
   }, [cancelDeltaFlush, markRunning]);
 
   const leaveBot = useCallback(() => {
-    setChatProfile(null);
+    enterProfile(null);
     botRef.current = null;
     setBot(null);
-  }, []);
+  }, [enterProfile]);
 
   /** Opens a stored chat; `bot` names the bot whose Bot Chat it is (it lives in that profile). */
   const openChat = useCallback(
     async (id: string, bot?: string) => {
       resetChat();
       const token = openToken.current;
-      setChatProfile(bot ?? null);
+      enterProfile(bot ?? null);
       botRef.current = bot ?? null;
       setBot(bot ?? null);
       setSelected(id);
@@ -578,7 +608,7 @@ export function useChat(onListChanged: () => void) {
         if (token === openToken.current) setLoading(false);
       }
     },
-    [attach, reloadNewest, resetChat, leaveBot],
+    [attach, enterProfile, reloadNewest, resetChat, leaveBot],
   );
 
   const newChat = useCallback(
@@ -596,13 +626,13 @@ export function useChat(onListChanged: () => void) {
   const newTopic = useCallback(
     (profile: string) => {
       resetChat();
-      setChatProfile(profile);
+      enterProfile(profile);
       // Stored with the chat so that reopening it later reads the right profile.
       botRef.current = profile;
       setBot(null);
       setSelected(null);
     },
-    [resetChat],
+    [enterProfile, resetChat],
   );
 
   /** Back to the list on a phone; the chat stays the one to reopen next time. */
@@ -620,7 +650,7 @@ export function useChat(onListChanged: () => void) {
     async (bot: Bot) => {
       resetChat();
       const token = openToken.current;
-      setChatProfile(bot.name);
+      enterProfile(bot.name);
       botRef.current = bot.name;
       setBot(bot.name);
       setSelected(null);
@@ -636,7 +666,7 @@ export function useChat(onListChanged: () => void) {
         }
       }
     },
-    [openChat, resetChat],
+    [enterProfile, openChat, resetChat],
   );
 
   useEffect(() => {
@@ -648,14 +678,25 @@ export function useChat(onListChanged: () => void) {
 
   // ---- Sessions -----------------------------------------------------------------------------
 
-  const ensureSession = useCallback(async (): Promise<string> => {
-    if (runtimeId.current) return runtimeId.current;
+  /**
+   * The chat's live session, made or attached when there is none. Callers that ask while that is
+   * under way get the same one: a steer or a command sent right after a new chat's first message
+   * must not make a second chat.
+   */
+  const ensureSession = useCallback((): Promise<string> => {
+    if (runtimeId.current) return Promise.resolve(runtimeId.current);
+    return starting.run(openToken.current, startSession);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [applyInfo, attach]);
+
+  async function startSession(): Promise<string> {
     if (storedId.current) {
       await attach(storedId.current, openToken.current);
       if (!runtimeId.current) throw new ConnectionLost("Chat closed");
       return runtimeId.current;
     }
     const token = openToken.current;
+    const call = chatCallsFor();
     infoSeen.current = false;
     // The default project is the picked bot's: a chat with another bot (Bot Chat, a new topic) starts in its own folder.
     const folder = startRef.current ?? (chatProfile() === selectedProfile() ? defaultRef.current : null);
@@ -665,7 +706,7 @@ export function useChat(onListChanged: () => void) {
       source: "gui",
       ...(folder ? { cwd: folder.cwd, cwd_explicit: true } : {}),
     };
-    const result = await chatCall("session.create", params, 60_000);
+    const result = await call("session.create", params, 60_000);
     if (token !== openToken.current) throw new ConnectionLost("Chat changed");
     runtimeId.current = result.session_id;
     generation.current = isNumber(result.execution_generation) ? result.execution_generation : 0;
@@ -677,7 +718,7 @@ export function useChat(onListChanged: () => void) {
     const info = (result.info ?? {}) as Record<string, unknown>;
     const apply = async (key: string, value: string) => {
       try {
-        const reply = await chatCall("config.set", { session_id: result.session_id, key, value }, 30_000);
+        const reply = await call("config.set", { session_id: result.session_id, key, value }, 30_000);
         if (token !== openToken.current) return;
         setInfo((prev) => ({ ...prev, ...(key === "reasoning" ? { reasoning_effort: isString(reply?.value) ? reply.value : value } : { service_tier: isString(reply?.value) ? reply.value : value }) }));
       } catch {
@@ -690,15 +731,18 @@ export function useChat(onListChanged: () => void) {
     setSelected(result.stored_session_id);
     saveLastChat({ id: result.stored_session_id, bot: botRef.current ?? undefined });
     return result.session_id;
-  }, [applyInfo, attach]);
+  }
 
   /** Runs a call that needs a live session; resumes once if the server forgot the runtime id. */
   const withSession = useCallback(
     async <T,>(call: (sid: string) => Promise<T>): Promise<T> => {
+      const token = openToken.current;
       try {
         return await call(await ensureSession());
       } catch (e) {
         if (e instanceof RpcError && e.code === 4001) {
+          // Another chat is open now: a new session would be that chat's, not the one this call was for.
+          if (token !== openToken.current) throw new ConnectionLost("Chat changed");
           runtimeId.current = null;
           return call(await ensureSession());
         }
@@ -716,8 +760,10 @@ export function useChat(onListChanged: () => void) {
    * means the message cannot have been sent.
    */
   const submit = useCallback(
-    (text: string, attachments: Pending[], queued = false, progress = { submitted: false }) =>
-      withSession(async (sid) => {
+    (text: string, attachments: Pending[], queued = false, progress = { submitted: false }) => {
+      // Files can take a while to upload, and another bot's chat may be opened meanwhile.
+      const chatCall = chatCallsFor();
+      return withSession(async (sid) => {
         // A retry after the server forgot the session starts over.
         progress.submitted = false;
         const staged: { path: string; mime: string }[] = [];
@@ -757,7 +803,8 @@ export function useChat(onListChanged: () => void) {
           for (const { path } of staged) chatCall("image.detach", { session_id: sid, path }).catch(() => {});
           throw e;
         }
-      }),
+      });
+    },
     [withSession],
   );
 
@@ -847,8 +894,10 @@ export function useChat(onListChanged: () => void) {
       const key = showUser(shownText, attachments);
       markRunning(true);
       const progress = { submitted: false };
+      const flight = submit(text, attachments, false, progress);
+      sending.current = flight;
       try {
-        await submit(text, attachments, false, progress);
+        await flight;
         listChanged();
       } catch (e) {
         // Another chat is open now: nothing here belongs to it.
@@ -869,6 +918,8 @@ export function useChat(onListChanged: () => void) {
         giveBack(shownText, attachments);
         setError(message(e));
         return "refused";
+      } finally {
+        if (sending.current === flight) sending.current = null;
       }
       return "sent";
     },
@@ -885,11 +936,24 @@ export function useChat(onListChanged: () => void) {
   }, []);
 
   const stop = useCallback(() => {
-    if (!runtimeId.current) return;
+    const token = openToken.current;
+    // A new chat's first message has no session yet, and no turn until the gateway has taken it.
+    const start = runtimeId.current ? null : starting.pending(token);
+    if (!runtimeId.current && !start) return;
     setStopping(true);
     // Nothing waiting is sent by itself after a Stop.
     setWaitingHeld(true);
-    chatCall("session.interrupt", { session_id: runtimeId.current, execution_generation: generation.current }).catch(() => setStopping(false));
+    const call = chatCallsFor();
+    const interrupt = () => call("session.interrupt", { session_id: runtimeId.current, execution_generation: generation.current });
+    const settled = (work: Promise<unknown> | null) => (work ? work.then(() => {}, () => {}) : Promise.resolve());
+    (start
+      ? settled(start)
+          .then(() => settled(sending.current))
+          // Nothing to stop when the chat was left, never came to be, or the message was refused.
+          .then(() => (token === openToken.current && runtimeId.current && runningRef.current ? interrupt() : undefined))
+      : interrupt()
+    ).catch(() => setStopping(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const steer = useCallback(
@@ -897,9 +961,10 @@ export function useChat(onListChanged: () => void) {
       if (!text.trim()) return;
       setDraft("");
       const token = openToken.current;
+      const call = chatCallsFor();
       const key = showUser(text, [], "steered");
       try {
-        const reply = await withSession((sid) => chatCall("session.steer", { session_id: sid, text, execution_generation: generation.current }));
+        const reply = await withSession((sid) => call("session.steer", { session_id: sid, text, execution_generation: generation.current }));
         if (token !== openToken.current) return;
         if (reply?.status !== "queued") {
           // Refused (idle, or the agent cannot steer): hold it for the next turn instead.
@@ -1073,8 +1138,26 @@ export function useChat(onListChanged: () => void) {
 
   const removeRequest = useCallback((id: string) => setRequests((list) => list.filter((r) => r.id !== id)), []);
 
+  /** An answer that never left: the card comes back, so the request is not left waiting with no way to answer it. */
+  const keepRequest = useCallback((request: ServerRequest, token = openToken.current) => {
+    // Another chat is open now: the card is not its.
+    if (token !== openToken.current) return;
+    setRequests((list) => (list.some((r) => r.id === request.id) ? list : [...list, request]));
+    setError(t.answerNotSent);
+  }, []);
+
+  /** After a call that answers a prompt failed: only a lost connection means the answer may not have arrived. */
+  const answerFailed = useCallback(
+    (request: ServerRequest, e: unknown, token: number) => {
+      if (e instanceof ConnectionLost) keepRequest(request, token);
+      else if (token === openToken.current) setError(message(e));
+    },
+    [keepRequest],
+  );
+
   const answerApproval = useCallback(
     (request: ServerRequest, choice: string) => {
+      const token = openToken.current;
       removeRequest(request.id);
       if (isString(request.params.prompt_id)) {
         chatCall("approval.respond", {
@@ -1082,23 +1165,25 @@ export function useChat(onListChanged: () => void) {
           prompt_id: request.params.prompt_id,
           execution_generation: request.params.generation,
           choice,
-        }).catch((e) => setError(message(e)));
+        }).catch((e) => answerFailed(request, e, token));
         return;
       }
+      const respond = () => {
+        if (!gateway.respond(request.id, { choice })) keepRequest(request, token);
+      };
       const queueId = request.params.request_id;
       if (isString(queueId) && queueId && runtimeId.current) {
-        gateway
-          .call("approval.respond", { session_id: runtimeId.current, request_id: queueId, choice })
-          .catch(() => gateway.respond(request.id, { choice }));
+        gateway.call("approval.respond", { session_id: runtimeId.current, request_id: queueId, choice }).catch(respond);
       } else {
-        gateway.respond(request.id, { choice });
+        respond();
       }
     },
-    [removeRequest],
+    [answerFailed, keepRequest, removeRequest],
   );
 
   const answerClarify = useCallback(
     (request: ServerRequest, answers: Record<string, string | null> | null) => {
+      const token = openToken.current;
       removeRequest(request.id);
       if (isString(request.params.prompt_id)) {
         // One question per prompt; no answer (or a cancel) is the empty answer, which lets the agent go on.
@@ -1107,31 +1192,30 @@ export function useChat(onListChanged: () => void) {
           prompt_id: request.params.prompt_id,
           execution_generation: request.params.generation,
           answer: answers?.[request.params.prompt_id] ?? "",
-        }).catch((e) => setError(message(e)));
+        }).catch((e) => answerFailed(request, e, token));
         return;
       }
-      if (answers) gateway.respond(request.id, { answers, outcome: "submitted" });
-      else gateway.respond(request.id, { outcome: "cancelled" });
+      if (!gateway.respond(request.id, answers ? { answers, outcome: "submitted" } : { outcome: "cancelled" })) keepRequest(request);
     },
-    [removeRequest],
+    [answerFailed, keepRequest, removeRequest],
   );
 
   /** A key the agent asked for. An empty value declines. The value is sent once and never kept. */
   const answerSecret = useCallback(
     (request: ServerRequest, value: string) => {
       removeRequest(request.id);
-      gateway.respond(request.id, { value });
+      if (!gateway.respond(request.id, { value })) keepRequest(request);
     },
-    [removeRequest],
+    [keepRequest, removeRequest],
   );
 
   /** Declines a request Talaria does not answer, so the agent stops waiting for it. */
   const skipRequest = useCallback(
     (request: ServerRequest) => {
       removeRequest(request.id);
-      gateway.respondError(request.id, -32000, "skipped in Talaria");
+      if (!gateway.respondError(request.id, -32000, "skipped in Talaria")) keepRequest(request);
     },
-    [removeRequest],
+    [keepRequest, removeRequest],
   );
 
   // ---- Live events --------------------------------------------------------------------------

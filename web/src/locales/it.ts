@@ -70,6 +70,8 @@ const strings: Strings = {
   branch: "Crea una chat da qui",
   branching: "Creazione della nuova chat…",
   reconnecting: "Connessione persa. Riconnessione…",
+  signedOut: "La sessione è terminata. L’accesso si apre in una nuova scheda, così qui non si perde nulla.",
+  answerNotSent: "La risposta non è stata inviata perché la connessione è interrotta. Riprova quando sarà tornata.",
   unsent: "Questo messaggio potrebbe non essere stato inviato.",
   resend: "Reinserisci",
 

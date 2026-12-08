@@ -400,6 +400,25 @@
   line-height: 1.55;
 }
 
+/* Signed out: over every screen, the dialogs included */
+.tl-signed-out {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1001;
+  padding: 8px 16px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--tl-fg);
+  background: var(--tl-side);
+  border-bottom: 1px solid var(--tl-border);
+}
+.tl-signed-out a {
+  color: inherit;
+  font-weight: 600;
+}
+
 /* Connection banner */
 .tl-banner {
   flex: none;

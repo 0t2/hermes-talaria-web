@@ -118,14 +118,22 @@ export class Gateway {
     return () => this.stateListeners.delete(listener);
   }
 
-  /** Settles a server request with a response frame. */
-  respond(id: string, result: Record<string, unknown>) {
-    this.socket?.send(JSON.stringify({ jsonrpc: "2.0", id, result }));
+  /** Settles a server request with a response frame. False when there is no open socket to send it on. */
+  respond(id: string, result: Record<string, unknown>): boolean {
+    return this.sendFrame({ jsonrpc: "2.0", id, result });
   }
 
-  /** Settles a server request with an error frame (a refused clarify, for one). */
-  respondError(id: string, code: number, message: string) {
-    this.socket?.send(JSON.stringify({ jsonrpc: "2.0", id, error: { code, message } }));
+  /** Settles a server request with an error frame (a refused clarify, for one). False when it could not be sent. */
+  respondError(id: string, code: number, message: string): boolean {
+    return this.sendFrame({ jsonrpc: "2.0", id, error: { code, message } });
+  }
+
+  /** A closing socket takes a frame and drops it without a word, so only an open one counts as sent. */
+  private sendFrame(frame: Record<string, unknown>): boolean {
+    const socket = this.socket;
+    if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+    socket.send(JSON.stringify(frame));
+    return true;
   }
 
   /** Opens the socket if needed and waits for `gateway.ready`. Keeps it open from then on. */
@@ -158,14 +166,29 @@ export class Gateway {
       const socket = new WebSocket(url);
       let ready = false;
       let gaveUp = false;
+      // Given up on after a silence: whatever it still says or does is ignored.
+      let dropped = false;
       let pingTimer = 0;
       const lastInbound = { at: Date.now() };
+      // The browser can take a long time to report the close of a socket whose other end is gone,
+      // so a silent socket is let go of here and now rather than in its onclose.
+      const drop = () => {
+        dropped = true;
+        window.clearInterval(pingTimer);
+        this.failAll(socket, new ConnectionLost("Chat connection went silent"));
+        if (this.socket === socket) {
+          this.socket = null;
+          this.scheduleReconnect();
+        }
+        socket.close();
+      };
       const readyTimer = window.setTimeout(() => {
         gaveUp = true;
         reject(new Error("Chat connection never became ready"));
         socket.close();
       }, READY_DEADLINE_MS);
       socket.onmessage = (message) => {
+        if (dropped) return;
         lastInbound.at = Date.now();
         const frame = safeParse(message.data);
         if (!frame) return;
@@ -196,7 +219,7 @@ export class Gateway {
           const reconnected = this.everOpened;
           this.everOpened = true;
           this.retry = 0;
-          pingTimer = this.pingTimer = this.startPing(socket, lastInbound);
+          pingTimer = this.pingTimer = this.startPing(socket, lastInbound, drop);
           this.setState("open", reconnected);
           resolve();
           return;
@@ -239,11 +262,11 @@ export class Gateway {
   }
 
   /** A socket can die without a close event (sleep, NAT timeout): ping, and drop it on silence. */
-  private startPing(socket: WebSocket, lastInbound: { at: number }) {
+  private startPing(socket: WebSocket, lastInbound: { at: number }, drop: () => void) {
     lastInbound.at = Date.now();
     return window.setInterval(() => {
       if (Date.now() - lastInbound.at > PING_DEADLINE_MS) {
-        socket.close();
+        drop();
         return;
       }
       socket.send(JSON.stringify({ jsonrpc: "2.0", id: this.nextId++, method: "gateway.ping" }));
