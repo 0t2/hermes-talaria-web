@@ -30,7 +30,7 @@ Everything is under `web/src/`. Start with the file for the behavior you are cha
 
 ## Behavior to preserve
 
-- **No server side.** `__init__.py` registers nothing and must stay that way: the agent gets no tools, hooks or middleware. Every feature uses a route or gateway method of the official dashboard. If Hermes has no API for something, Talaria does not do it.
+- **No server side.** `__init__.py` registers nothing and must stay that way: the agent gets no tools, hooks or middleware. Every feature uses a route or gateway method of the official dashboard, so start from what the native API offers. If a feature needs anything beyond it (server-side code, a patch to Hermes, a particular Hermes setting, another service), raise that for discussion before building it.
 - **Auth through the SDK.** Requests go through `sdk.fetchJSON`, `sdk.authedFetch` and `sdk.buildWsUrl`, which handle both the loopback token and the signed-in cookie. Do not read tokens or build an `Authorization` header yourself.
 - **Nothing from other sites.** No CDN scripts, fonts or images, and no telemetry. What the tab needs is bundled into `dashboard/dist/`.
 - **The dashboard's React.** Import hooks and `React` from `./react`, never from `"react"`: the plugin renders inside the host's tree and must not ship a second React.
