@@ -71,6 +71,7 @@ const strings: Strings = {
   branching: "分岐を作成中…",
   reconnecting: "接続が切れました。再接続しています…",
   signedOut: "ログアウトされました。ログインは新しいタブで開くので、ここの内容は失われません。",
+  signedOutError: "ログアウトされています。",
   answerNotSent: "接続が切れているため、回答を送信できませんでした。再接続後にもう一度お試しください。",
   unsent: "このメッセージは送信されていない可能性があります。",
   resend: "入力欄に戻す",

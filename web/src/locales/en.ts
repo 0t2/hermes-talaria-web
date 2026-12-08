@@ -70,6 +70,7 @@ const en = {
   branching: "Making a branch…",
   reconnecting: "Connection lost. Reconnecting…",
   signedOut: "You are signed out. Signing in opens in a new tab, so nothing here is lost.",
+  signedOutError: "You are signed out.",
   answerNotSent: "Your answer was not sent because the connection is down. Try again once it is back.",
   unsent: "This message may not have been sent.",
   resend: "Put it back",

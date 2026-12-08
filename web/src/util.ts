@@ -1,10 +1,13 @@
 import { currentLanguage } from "./languages";
+import { SignedOutError } from "./sdk";
 import { t } from "./strings";
 
 /** The UI language, also used for dates and times so they read like the rest of the text. */
 export const language = currentLanguage();
 
 export function message(e: unknown): string {
+  // The banner explains it; the gate's reply is of no use to the reader.
+  if (e instanceof SignedOutError) return t.signedOutError;
   if (e instanceof Error) return e.message;
   return String(e);
 }

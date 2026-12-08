@@ -71,6 +71,7 @@ const strings: Strings = {
   branching: "Creazione della nuova chat…",
   reconnecting: "Connessione persa. Riconnessione…",
   signedOut: "La sessione è terminata. L’accesso si apre in una nuova scheda, così qui non si perde nulla.",
+  signedOutError: "La sessione è terminata.",
   answerNotSent: "La risposta non è stata inviata perché la connessione è interrotta. Riprova quando sarà tornata.",
   unsent: "Questo messaggio potrebbe non essere stato inviato.",
   resend: "Reinserisci",

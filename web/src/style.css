@@ -23,7 +23,8 @@
   color-scheme: light;
 
   position: fixed;
-  inset: 0;
+  /* Below the signed-out bar while it shows (App.tsx sets its height on the page). */
+  inset: var(--tl-signed-out, 0px) 0 0;
   z-index: 1000;
   display: grid;
   grid-template-columns: 272px minmax(0, 1fr);
@@ -400,7 +401,7 @@
   line-height: 1.55;
 }
 
-/* Signed out: over every screen, the dialogs included */
+/* Signed out: a bar of its own at the top of the window. The page and what opens over it start below. */
 .tl-signed-out {
   position: fixed;
   top: 0;
@@ -2042,7 +2043,7 @@
 }
 .tl-modal-back {
   position: fixed;
-  inset: 0;
+  inset: var(--tl-signed-out, 0px) 0 0;
   z-index: 50;
   display: flex;
   align-items: center;
@@ -2051,7 +2052,7 @@
 }
 .tl-modal {
   width: min(420px, calc(100vw - 32px));
-  max-height: calc(100vh - 64px);
+  max-height: calc(100vh - 64px - var(--tl-signed-out, 0px));
   overflow: auto;
   display: flex;
   flex-direction: column;
@@ -2667,7 +2668,7 @@ button.tl-link:hover {
 }
 .tl-modal.tl-modal-wide {
   width: min(760px, calc(100vw - 32px));
-  height: min(820px, calc(100vh - 48px));
+  height: min(820px, calc(100vh - 48px - var(--tl-signed-out, 0px)));
   max-height: none;
   padding: 0;
   gap: 0;
@@ -3037,7 +3038,7 @@ button.tl-mgmt-row {
 @media (max-width: 720px) {
   .tl-modal.tl-modal-wide {
     width: 100vw;
-    height: 100vh;
+    height: calc(100vh - var(--tl-signed-out, 0px));
     border-radius: 0;
   }
   .tl-mgmt-tabs button {
@@ -3759,7 +3760,7 @@ button.tl-theme-toggle {
 }
 .tl-focus-side {
   position: fixed;
-  top: 0;
+  top: var(--tl-signed-out, 0px);
   bottom: 0;
   left: 0;
   z-index: 40;
@@ -3782,7 +3783,7 @@ button.tl-theme-toggle {
 }
 .tl-focus-scrim {
   position: fixed;
-  inset: 0;
+  inset: var(--tl-signed-out, 0px) 0 0;
   z-index: 39;
   background: rgba(0, 0, 0, 0.28);
 }

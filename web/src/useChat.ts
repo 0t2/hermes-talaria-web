@@ -10,7 +10,7 @@ import { BotChatUnsure, resolveBotChat, type Bot } from "./bots";
 import { Flight } from "./flight";
 import { readLastChat, saveLastChat } from "./lastChat";
 import { addLocalUser, applyEvent, applyEvents, BATCHED_EVENTS, emptyLive, liveFromInflight, setTodos, type LiveState } from "./live";
-import { chatProfile, selectedProfile, setChatProfile } from "./sdk";
+import { chatProfile, selectedProfile, session, setChatProfile } from "./sdk";
 import { notify } from "./notify";
 import { t } from "./strings";
 import { branchSeeds, buildTranscript, type Attachment, type Item, type UserItem } from "./transcript";
@@ -486,6 +486,17 @@ export function useChat(onListChanged: () => void) {
           resync();
           listChanged();
         }
+      }),
+    [resync, listChanged],
+  );
+
+  // Signed in again: what was refused meanwhile (the chat that was being opened, the list) is read again.
+  useEffect(
+    () =>
+      session.onChange((signedOut) => {
+        if (signedOut) return;
+        resync();
+        listChanged();
       }),
     [resync, listChanged],
   );

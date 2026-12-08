@@ -24,7 +24,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Fixed
 
-- A sign-in that runs out while Talaria is open no longer sends the page to the sign-in page by itself, which threw away a message being written, files waiting to be sent and unsaved edits. A banner says you are signed out and opens the sign-in in a new tab; it goes away once Talaria is answered again. A first visit without a sign-in still goes straight to the sign-in page. Uploads and downloads are covered too.
+- A sign-in that runs out while Talaria is open no longer sends the page to the sign-in page by itself, which threw away a message being written, files waiting to be sent and unsaved edits. A bar at the top says you are signed out and opens the sign-in in a new tab; it goes away once Talaria is answered again, and the chat that was open is read again. Talaria checks the sign-in once a minute while its tab is shown, and what could not be loaded meanwhile says "You are signed out." A first visit without a sign-in still goes straight to the sign-in page. Uploads and downloads are covered too.
 - The sign-in page Talaria is sent to must be at Talaria's own address. An address written to look like a path but leading elsewhere is refused.
 - Steering, running a command or pressing Stop right after the first message of a new chat no longer makes a second chat. Stop waits until the new chat's message has been taken, then stops it.
 - Opening another bot's chat while a message's files are still uploading no longer sends that message under the wrong bot.
