@@ -96,7 +96,8 @@ export interface SessionPage {
   total: number;
 }
 
-export async function listSessions(view: ListView, offset = 0): Promise<SessionPage> {
+/** `profile`: another bot's chats than the picked one's. */
+export async function listSessions(view: ListView, offset = 0, profile?: string): Promise<SessionPage> {
   const params: Record<string, string | number | undefined> = {
     limit: 100,
     offset,
@@ -104,7 +105,7 @@ export async function listSessions(view: ListView, offset = 0): Promise<SessionP
     archived: view.kind === "archived" ? "only" : "exclude",
     order: "recent",
     exclude_sources: HIDDEN_SOURCES.join(","),
-    profile: selectedProfile(),
+    profile: profile ?? selectedProfile(),
   };
   if (view.kind === "own") params.sources = OWN_SOURCES.join(",");
   if (view.kind === "platforms") {
@@ -158,20 +159,20 @@ interface Snapshot {
   runtime_generation: number | null;
 }
 
-async function snapshot(id: string): Promise<Snapshot> {
-  return sdk.fetchJSON<Snapshot>(`${sessionPath(id)}/mutation-snapshot?${query({ profile: selectedProfile() })}`);
+async function snapshot(id: string, profile?: string | null): Promise<Snapshot> {
+  return sdk.fetchJSON<Snapshot>(`${sessionPath(id)}/mutation-snapshot?${query({ profile: profile ?? selectedProfile() })}`);
 }
 
 const RETRYABLE = /(revision_conflict|stale_generation|mutation_identity_required)/;
 
 /** Runs a fenced write, once more with a fresh snapshot if the fence moved meanwhile. */
-async function fenced<T>(id: string, write: (snap: Snapshot) => Promise<T>): Promise<T> {
+async function fenced<T>(id: string, write: (snap: Snapshot) => Promise<T>, profile?: string | null): Promise<T> {
   try {
-    return await write(await snapshot(id));
+    return await write(await snapshot(id, profile));
   } catch (e) {
     const error = e as { status?: number; message?: string };
     if (error?.status === 409 && RETRYABLE.test(String(error.message ?? ""))) {
-      return write(await snapshot(id));
+      return write(await snapshot(id, profile));
     }
     throw e;
   }
@@ -179,7 +180,9 @@ async function fenced<T>(id: string, write: (snap: Snapshot) => Promise<T>): Pro
 
 export type SessionChange = { title: string } | { pinned: boolean } | { archived: boolean } | { unread: boolean };
 
-export function updateSession(id: string, change: SessionChange) {
+/** `profile`: the bot whose chat it is, when not the picked one. */
+export function updateSession(id: string, change: SessionChange, profile?: string) {
+  const whose = profile ?? selectedProfile();
   return fenced(id, (snap) =>
     sdk.fetchJSON(sessionPath(id), {
       method: "PATCH",
@@ -188,10 +191,11 @@ export function updateSession(id: string, change: SessionChange) {
         request_id: uuid(),
         expected_revision: snap.runtime_revision,
         ...(snap.runtime_generation !== null ? { expected_generation: snap.runtime_generation } : {}),
-        ...(selectedProfile() ? { profile: selectedProfile() } : {}),
+        ...(whose ? { profile: whose } : {}),
         ...change,
       }),
     }),
+    whose,
   );
 }
 

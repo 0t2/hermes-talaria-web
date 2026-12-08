@@ -359,6 +359,8 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     changeMode("chats");
     setRoomId(null);
     chat.openChat(target.id, mine ? undefined : target.profile);
+    // Another bot's chat is not in the list that marks what is opened as read.
+    if (!mine) void notices.markRead({ kind: "reply", where: "chat", title: target.title, profile: target.profile, id: target.id }).catch(() => {});
   };
 
   // Everything unread in the browser tab's title, like "(2) Hermes": the bell's count.
