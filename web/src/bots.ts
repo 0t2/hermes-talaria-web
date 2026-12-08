@@ -126,6 +126,8 @@ export interface Roster {
   /** Bot names whose Bot Chat waits for the user to approve something. */
   approvals: Set<string>;
   refresh: () => void;
+  /** Drops a bot that was just deleted, at once and from reads already under way. */
+  forget: (name: string) => void;
   setPinned: (bot: Bot, pinned: boolean) => Promise<void>;
   patchMeta: (bot: Bot, patch: Record<string, unknown>) => Promise<void>;
   setAvatar: (name: string, data: string | null) => Promise<void>;
@@ -163,16 +165,29 @@ export function useRoster(gateway: Gateway, visible: boolean): Roster {
   const hot = useRef(false);
   // The last `approval.pending` answer per waiting Bot Chat, under its waitingChats key.
   const asked = useRef(new Map<string, { key: string; asking: boolean }>());
+  // A refresh asked for while one runs: that one may have read before the change, so read again after it.
+  const again = useRef(false);
+  const reads = useRef(0);
+  // Bots deleted here, each with the read count at that moment: a read that began earlier may still list them.
+  const gone = useRef(new Map<string, number>());
 
-  const refresh = useCallback(async () => {
-    if (busy.current) return;
+  const refresh: () => Promise<void> = useCallback(async () => {
+    if (busy.current) {
+      again.current = true;
+      return;
+    }
     busy.current = true;
+    const read = ++reads.current;
     try {
       const [reply, active] = await Promise.all([
         gateway.call("profiles.list", {}, 30_000),
         readActiveList(gateway).catch(() => null),
       ]);
-      const every = (reply?.profiles ?? []) as Bot[];
+      const listed = (reply?.profiles ?? []) as Bot[];
+      for (const [name, at] of gone.current) {
+        if (read > at && !listed.some((bot) => bot.name === name)) gone.current.delete(name);
+      }
+      const every = listed.filter((bot) => !gone.current.has(bot.name));
       const list = every.filter((bot) => !botMeta(bot).hidden);
       setNames((prev) => {
         const next = new Set(every.map((bot) => bot.name));
@@ -235,8 +250,25 @@ export function useRoster(gateway: Gateway, visible: boolean): Roster {
       setError(message(e));
     } finally {
       busy.current = false;
+      if (again.current) {
+        again.current = false;
+        void refresh();
+      }
     }
   }, [gateway]);
+
+  const forget = useCallback(
+    (name: string) => {
+      gone.current.set(name, reads.current);
+      // A later bot of the same id must not wear this one's picture.
+      delete avatarCache[name];
+      setAvatars({ ...avatarCache });
+      setBots((list) => (list?.some((b) => b.name === name) ? list.filter((b) => b.name !== name) : list));
+      setNames((prev) => (prev?.has(name) ? new Set([...prev].filter((n) => n !== name)) : prev));
+      void refresh();
+    },
+    [refresh],
+  );
 
   useEffect(() => {
     if (!visible) return;
@@ -272,6 +304,8 @@ export function useRoster(gateway: Gateway, visible: boolean): Roster {
    */
   const patchMeta = useCallback(
     async (bot: Bot, patch: Record<string, unknown>) => {
+      // Written to, so it exists: an id deleted earlier on this page was made again.
+      gone.current.delete(bot.name);
       const apply = (meta: BotMeta): BotMeta => {
         const next: BotMeta = { ...meta, ...patch };
         for (const [key, value] of Object.entries(patch)) {
@@ -326,7 +360,7 @@ export function useRoster(gateway: Gateway, visible: boolean): Roster {
     [gateway, refresh],
   );
 
-  return { bots, names, error, avatars, running, approvals, refresh, setPinned, patchMeta, setAvatar };
+  return { bots, names, error, avatars, running, approvals, refresh, forget, setPinned, patchMeta, setAvatar };
 }
 
 /** Pinned, then talked to in the last 30 days, then the rest; each in roster order (newest first). */

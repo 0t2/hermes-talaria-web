@@ -1,4 +1,4 @@
-// Making a bot: a new profile cloned from the default one, with the name people see.
+// Making a bot: a new profile, cloned from the default one or blank, with the name people see.
 import React, { useState } from "./react";
 import type { Roster } from "./bots";
 import { botIdFrom, createProfile, isValidBotId } from "./mgmt";
@@ -10,6 +10,7 @@ export function NewBotDialog({ roster, onClose, onCreated }: { roster: Roster; o
   const [id, setId] = useState("");
   const [idTouched, setIdTouched] = useState(false);
   const [soul, setSoul] = useState("");
+  const [blank, setBlank] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -21,7 +22,7 @@ export function NewBotDialog({ roster, onClose, onCreated }: { roster: Roster; o
     setBusy(true);
     setError(null);
     try {
-      await createProfile(id, soul);
+      await createProfile(id, soul, blank);
       try {
         await roster.patchMeta({ name: id }, { title: title.trim() });
       } catch {
@@ -62,15 +63,24 @@ export function NewBotDialog({ roster, onClose, onCreated }: { roster: Roster; o
           }}
         />
         <div className="tl-mgmt-hint">{taken ? t.botIdTaken : id && !isValidBotId(id) ? t.botIdInvalid : t.botIdHint}</div>
+        <div className="tl-popover-label" id="tl-new-bot-from">{t.newBotFrom}</div>
+        <div className="tl-segments" role="radiogroup" aria-labelledby="tl-new-bot-from">
+          <button type="button" role="radio" aria-checked={!blank} className={blank ? "" : "tl-segment-on"} onClick={() => setBlank(false)}>
+            {t.newBotCopy}
+          </button>
+          <button type="button" role="radio" aria-checked={blank} className={blank ? "tl-segment-on" : ""} onClick={() => setBlank(true)}>
+            {t.newBotBlank}
+          </button>
+        </div>
+        <div className="tl-mgmt-hint">{blank ? t.newBotBlankHint : t.newBotHint}</div>
         <label className="tl-popover-label">SOUL.md</label>
         <textarea
           className="tl-field tl-form-area"
           rows={4}
           value={soul}
-          placeholder={t.newBotSoulHint}
+          placeholder={blank ? t.newBotBlankSoulHint : t.newBotSoulHint}
           onChange={(e) => setSoul(e.target.value)}
         />
-        <div className="tl-mgmt-hint">{t.newBotHint}</div>
         {error && <div className="tl-note tl-error">{error}</div>}
         <div className="tl-modal-actions">
           <button className="tl-button" onClick={onClose} disabled={busy}>

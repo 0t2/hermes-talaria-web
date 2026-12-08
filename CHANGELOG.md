@@ -6,6 +6,14 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ## [Unreleased]
 
+### Added
+
+- A new bot can start blank, with Hermes's standard settings and built-in skills, instead of as a copy of the default profile. Either way it uses the default profile's keys and sign-ins.
+
+### Fixed
+
+- A deleted bot leaves the bot list at once, and the list of bots a new group can seat follows bots being made and deleted without a reload.
+
 ## [0.2.0] - 2026-12-05
 
 ### Added
