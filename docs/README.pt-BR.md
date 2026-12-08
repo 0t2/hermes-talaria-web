@@ -78,7 +78,7 @@ Sem servidor extra: ele roda dentro do painel que você já usa.
 ### No navegador
 
 - Temas claro e escuro com contraste WCAG AA, ou igual ao sistema.
-- Notificações do navegador quando uma resposta termina ou algo precisa da sua resposta enquanto a aba está em segundo plano.
+- Notificações do navegador quando uma resposta termina, algo precisa da sua resposta ou uma tarefa agendada entrega seu relatório enquanto a aba está em segundo plano. Quando o painel é servido pelo gateway do Hermes, a aba Agendamentos e o título da aba do navegador também contam os relatórios não lidos; um painel iniciado com `hermes dashboard` não mantém essa contagem.
 - Atalhos de teclado: ⌘K (Ctrl+K) para pesquisar chats, ⇧⌘O (Ctrl+Shift+O) para um novo chat.
 - Um layout para celulares e também para telas largas.
 - Em dez idiomas, os mesmos do app para Android: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch e Italiano. Ele segue os idiomas do navegador ou o que você escolher nas Configurações.

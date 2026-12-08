@@ -17,6 +17,7 @@ import type { SettingsTab } from "./SystemDialog";
 import { selectedProfile, setChatProfile } from "./sdk";
 import { t } from "./strings";
 import { gateway, useChat } from "./useChat";
+import { useInboxWatch } from "./inboxWatch";
 import { readFocusTarget, saveFocusTarget, useFocusMode, type FocusTarget } from "./focus";
 import { FocusMore, FocusSide, FocusSwitcher, useSideCollapsed, useSidePeek } from "./FocusChrome";
 import { Skeleton } from "./Skeleton";
@@ -111,6 +112,8 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   }, [roster.names]);
   const shown: Mode = focus ? away ?? "chats" : mode;
   const showTool = TOOLS.includes(shown);
+  // A scheduled report whose notification was clicked: the Jobs screen opens on it.
+  const [openReport, setOpenReport] = useState<string | null>(null);
 
   // The conversation focus mode shows: the last one chosen, or the bot in use when that one is gone.
   const fallbackBot: FocusTarget = { kind: "bot", profile: selectedProfile() ?? "default" };
@@ -237,11 +240,19 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     if (row && needsRead && pageVisible && chatOnScreen) list.markRead(row.id);
   }, [row?.id, needsRead, pageVisible, chatOnScreen, list.markRead]);
 
-  // Unread chats in the browser tab's title, like "(2) Hermes".
+  // Scheduled reports: read for the whole app, so one arriving on any screen is counted and announced.
+  const inboxUnread = useInboxWatch((sessionId) => {
+    setOpenReport(sessionId);
+    if (focus) setAway("jobs");
+    else changeMode("jobs");
+  });
+
+  // Unread chats and unread scheduled reports in the browser tab's title, like "(2) Hermes".
+  const unreadTotal = list.unreadCount + inboxUnread;
   useEffect(() => {
     const base = document.title.replace(UNREAD_PREFIX, "");
-    document.title = list.unreadCount > 0 ? `(${list.unreadCount}) ${base}` : base;
-  }, [list.unreadCount]);
+    document.title = unreadTotal > 0 ? `(${unreadTotal}) ${base}` : base;
+  }, [unreadTotal]);
   useEffect(() => () => void (document.title = document.title.replace(UNREAD_PREFIX, "")), []);
   const bot = chat.bot ? roster.bots?.find((b) => b.name === chat.bot) : undefined;
   const title = chat.bot
@@ -277,6 +288,11 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
           {kind === "chats" && list.unreadCount > 0 && (
             <span className="tl-count" aria-label={`${list.unreadCount} ${t.unread}`}>
               {list.unreadCount}
+            </span>
+          )}
+          {kind === "jobs" && inboxUnread > 0 && (
+            <span className="tl-count" aria-label={`${inboxUnread} ${t.unread}`}>
+              {inboxUnread}
             </span>
           )}
         </button>
@@ -538,6 +554,8 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
             head={toolHead}
             footer={footer}
             onDetail={setToolDetail}
+            openReport={openReport}
+            onReportOpened={() => setOpenReport(null)}
             onOpenRun={(id, profile) => {
               if (focus) setAway("chats");
               changeMode("chats");

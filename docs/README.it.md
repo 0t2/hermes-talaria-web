@@ -78,7 +78,7 @@ Nessun server aggiuntivo: funziona all’interno della dashboard che usi già.
 ### Nel browser
 
 - Temi chiaro e scuro con contrasto conforme a WCAG AA, oppure come il sistema.
-- Notifiche del browser quando una risposta termina o qualcosa richiede la tua risposta mentre la scheda è in background.
+- Notifiche del browser quando una risposta termina, qualcosa richiede la tua risposta o un’attività pianificata consegna il suo rapporto mentre la scheda è in background. Quando la dashboard è servita dal gateway di Hermes, la scheda Pianificazioni e il titolo della scheda del browser contano anche i rapporti non letti; una dashboard avviata con `hermes dashboard` non tiene questo conteggio.
 - Scorciatoie da tastiera: ⌘K (Ctrl+K) per cercare nelle chat, ⇧⌘O (Ctrl+Shift+O) per una nuova chat.
 - Un layout per i telefoni oltre che per gli schermi larghi.
 - In dieci lingue, le stesse dell’app Android: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch e Italiano. Segue le lingue del browser o quella che scegli nelle Impostazioni.

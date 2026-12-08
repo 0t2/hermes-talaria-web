@@ -14,6 +14,8 @@ export interface SessionRow {
   message_count: number;
   pinned: boolean;
   archived?: boolean;
+  /** List routes only: not ended, and active in the last five minutes. */
+  is_active?: boolean;
   unread?: boolean;
   /** The read watermark; null until a client marks the chat read, and only then can it turn unread. */
   last_read_at?: number | null;
