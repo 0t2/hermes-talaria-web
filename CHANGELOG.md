@@ -15,6 +15,7 @@ Every change a user would notice is listed here, newest first. The format follow
 - Deleting a bot asks for its id in the settings window itself, not in a browser prompt.
 - When Hermes can hold its queue, Stop pauses queued chat messages and Resume lets them run. On Hermes versions that cannot hold the queue, messages wait in the page and are not sent after Stop, as before. An interrupted input that blocks the gateway queue can be discarded in the chat.
 - Schedules refresh while a job is running, including when Hermes answers Run now before the job finishes.
+- **A new look, after the Android app's Airy appearance.** A white page (blue-black at night) whose cards, fields and menus are drawn by a hairline, rounder corners, titles in a lighter weight, and a soft periwinkle for buttons, links, what is selected and your own messages; what waits for you is marked in a clay colour. Light, dark and system work as before.
 
 ### Removed
 

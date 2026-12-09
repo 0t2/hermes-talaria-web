@@ -17,6 +17,6 @@ test("a generated avatar colour carries a white initial at 4.5:1", () => {
 });
 
 test("a light chosen colour gets a dark initial", () => {
-  assert.equal(avatarInk("#f5d76e"), "#18181b");
+  assert.equal(avatarInk("#f5d76e"), "#15161a");
   assert.equal(avatarInk("#1d4ed8"), "#ffffff");
 });

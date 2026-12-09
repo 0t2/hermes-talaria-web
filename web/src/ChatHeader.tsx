@@ -241,7 +241,7 @@ export function UsageMenu({ chat }: { chat: Chat }) {
   return (
     <div className="tl-popover-wrap tl-usage-menu" ref={ref}>
       <button className="tl-chip" onClick={() => setOpen(!open)} title={t.contextUsed}>
-        {percent !== undefined && <span className="tl-meter" style={{ ["--tl-fill" as string]: `${Math.min(100, percent)}%` }} />}
+        {percent !== undefined && <span className="tl-meter" style={{ ["--tl-meter" as string]: `${Math.min(100, percent)}%` }} />}
         <span className="tl-chip-label">{label}</span>
       </button>
       {open && (

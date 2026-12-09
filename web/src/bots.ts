@@ -394,9 +394,9 @@ export function botColor(bot: Bot): string {
 /** The initial's colour on an avatar: white, or near-black when the colour is too light for white. */
 export function avatarInk(background: string): string {
   if (!/^#[0-9a-f]{3,8}$/i.test(background)) return "#ffffff";
-  return contrast(background, "#ffffff") >= 4.5 || contrast(background, "#ffffff") >= contrast(background, "#18181b")
+  return contrast(background, "#ffffff") >= 4.5 || contrast(background, "#ffffff") >= contrast(background, "#15161a")
     ? "#ffffff"
-    : "#18181b";
+    : "#15161a";
 }
 
 function hslHex(h: number, s: number, l: number): string {
