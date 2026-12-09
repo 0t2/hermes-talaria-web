@@ -1,6 +1,6 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { joinPages, listSessionPages } from "../src/api";
+import { joinPages, listSessionPages, listSessions } from "../src/api";
 
 const realFetch = globalThis.fetch;
 afterEach(() => void (globalThis.fetch = realFetch));
@@ -45,4 +45,17 @@ test("a list never scrolled is one read, and reading stops at a page that is not
 
 test("joined pages keep the first of a repeated row, in order", () => {
   assert.deepEqual(joinPages([[{ id: "a" }, { id: "b" }], [{ id: "b" }, { id: "c" }], []]).map((r) => r.id), ["a", "b", "c"]);
+});
+
+test("a chat still on its first reply is one of the reader's own, not a platform's", async () => {
+  const asked: URLSearchParams[] = [];
+  globalThis.fetch = (async (url: string) => {
+    asked.push(new URL(url, "http://x").searchParams);
+    return new Response(JSON.stringify({ sessions: [], total: 0 }));
+  }) as typeof fetch;
+  await listSessions({ kind: "own" });
+  await listSessions({ kind: "platforms" });
+  // Hermes stores a chat made in an app as `gui` until its first reply ends, then as `local`.
+  assert.ok(asked[0].get("sources")!.split(",").includes("gui"));
+  assert.ok(asked[1].get("exclude_sources")!.split(",").includes("gui"));
 });

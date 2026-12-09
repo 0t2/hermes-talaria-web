@@ -340,7 +340,7 @@ export function ChatList({ list, selected, onOpen, onNew, onNewIn, onDeleted, sw
             {row.title || row.preview || t.untitled}
           </span>
           <span className="tl-row-meta">
-            {view.kind !== "own" && row.source && !["tui", "desktop", "cli", "local"].includes(row.source) && (
+            {view.kind !== "own" && row.source && !["tui", "gui", "desktop", "cli", "local"].includes(row.source) && (
               <span className="tl-source">{sourceName(row.source)}</span>
             )}
             {state === "running" ? (
