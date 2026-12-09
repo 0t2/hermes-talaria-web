@@ -129,6 +129,8 @@ gateway 仍然监听 `127.0.0.1:9120`（`webapp.host` 和 `webapp.port`）。`we
 
 **nginx**
 
+压缩可以减少首次访问和更新后的 JavaScript 下载量。
+
 ```nginx
 map $http_upgrade $connection_upgrade {
     default upgrade;
@@ -143,6 +145,9 @@ server {
 
     location = /talaria { return 301 /talaria/; }
     location /talaria/ {
+        gzip on;
+        gzip_types text/javascript application/javascript;
+        gzip_vary on;
         alias /srv/hermes-talaria-web/site/;
         index index.html;
     }
@@ -167,6 +172,7 @@ server {
 hermes.example.com {
     redir /talaria /talaria/
     handle_path /talaria/* {
+        encode zstd gzip
         root * /srv/hermes-talaria-web/site
         file_server
     }
@@ -205,6 +211,7 @@ Caddyfile（Homebrew 下是 `/opt/homebrew/etc/Caddyfile`，大多数 Linux 系�
     bind 127.0.0.1
     redir /talaria /talaria/
     handle_path /talaria/* {
+        encode zstd gzip
         root * /srv/hermes-talaria-web/site
         header Cache-Control no-cache
         file_server

@@ -16,6 +16,12 @@ async function katexCss() {
   const dir = "node_modules/katex/dist";
   let css = await readFile(`${dir}/katex.min.css`, "utf8");
   css = css.replace(/,url\([^)]*\.(?:woff|ttf)\) format\("(?:woff|truetype)"\)/g, "");
+  // Generic device fonts keep typewriter and sans-serif formulas readable. Math alphabets
+  // such as Fraktur and calligraphic need their own glyphs, so keep those faces embedded.
+  css = css
+    .replace(/@font-face\{[^}]*font-family:"?KaTeX_(?:SansSerif|Typewriter)"?(?=[;}])[^}]*\}/g, "")
+    .replace(/font-family:"?KaTeX_SansSerif"?/g, "font-family:sans-serif")
+    .replace(/font-family:"?KaTeX_Typewriter"?/g, "font-family:monospace");
   const fonts = new Set([...css.matchAll(/url\((fonts\/[^)]+\.woff2)\)/g)].map((m) => m[1]));
   for (const font of fonts) {
     const data = (await readFile(`${dir}/${font}`)).toString("base64");
@@ -61,12 +67,24 @@ const options = async (rows) => ({
 // The page's own policy lets no frame in it load an address. The only frames are the previews of
 // pages an agent wrote, built from text (`srcdoc`), which that does not stop; what it stops is such
 // a page taking its frame to another address, and carrying what it holds along (agentFiles.ts).
-// Only `frame-src`: a preview's frame inherits this policy, and a `script-src` here would stop it.
+// A preview's frame inherits this policy. Keep inline styles for previews and KaTeX, and
+// leave scripts to the preview's own sandbox policy. The two Google origins are used only
+// when the reader opts into Google Fonts.
+const policy = [
+  "frame-src 'none'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "connect-src 'self'",
+  "font-src data: https://fonts.gstatic.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "object-src 'none'",
+  "base-uri 'none'",
+].join("; ");
 const page = (stamp) => `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="${policy}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Talaria</title>

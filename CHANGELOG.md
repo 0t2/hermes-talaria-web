@@ -8,6 +8,14 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Changed
 
+- The reverse-proxy examples compress the app download.
+- The KaTeX bundle is smaller and uses device fonts for sans-serif and typewriter formulas.
+- The page limits images, fonts, styles and connections to the sources it uses.
+- Code file previews show plain text first and add syntax colours after the first paint, up to 300,000 characters.
+- Missing pictures in chats are retried when you reload Talaria.
+- Long streamed replies update in fewer steps, and you can select finished text as the reply continues. A code block longer than 4,096 characters is shown without colours while it is still being written and gets them when the block closes or the reply ends.
+- The chat list stays responsive while a reply streams or you type.
+
 - The chat's thinking menu follows the levels Hermes advertises for the selected model and keeps the current level visible.
 - **Talaria is now a web app of its own, served beside the Hermes gateway, and no longer a dashboard plugin.** A reverse proxy serves the two files in `site/` under `/talaria/` and passes everything else to the gateway; the README's Install section has the steps. It needs Hermes 0.23.6 or later with the Webapp on (`webapp.enabled`) and a sign-in provider. Signing in happens on Hermes's own page.
 - The link at the bottom left goes to the Hermes Webapp.

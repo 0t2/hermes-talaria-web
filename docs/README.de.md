@@ -129,6 +129,8 @@ Die Adresse darf weder `localhost` noch `127.0.0.1` sein: Damit lässt Hermes di
 
 **nginx**
 
+Die Komprimierung verkleinert den JavaScript-Download beim ersten Besuch und nach Updates.
+
 ```nginx
 map $http_upgrade $connection_upgrade {
     default upgrade;
@@ -143,6 +145,9 @@ server {
 
     location = /talaria { return 301 /talaria/; }
     location /talaria/ {
+        gzip on;
+        gzip_types text/javascript application/javascript;
+        gzip_vary on;
         alias /srv/hermes-talaria-web/site/;
         index index.html;
     }
@@ -167,6 +172,7 @@ server {
 hermes.example.com {
     redir /talaria /talaria/
     handle_path /talaria/* {
+        encode zstd gzip
         root * /srv/hermes-talaria-web/site
         file_server
     }
@@ -205,6 +211,7 @@ Das Caddyfile (`/opt/homebrew/etc/Caddyfile` mit Homebrew, `/etc/caddy/Caddyfile
     bind 127.0.0.1
     redir /talaria /talaria/
     handle_path /talaria/* {
+        encode zstd gzip
         root * /srv/hermes-talaria-web/site
         header Cache-Control no-cache
         file_server

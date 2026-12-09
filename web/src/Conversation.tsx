@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { reportPreview } from "./reports";
-import { readDataUrl } from "./agentFiles";
+import { readImageDataUrl } from "./agentFiles";
 import type { ServerRequest } from "./gateway";
 import { copyText, Markdown } from "./MarkdownView";
 import { Skeleton } from "./Skeleton";
@@ -264,19 +264,23 @@ function UserView({ item, cls, running, branch, sessionId }: { item: UserItem; c
 }
 
 function AttachmentView({ attachment, sessionId }: { attachment: Attachment; sessionId?: string }) {
-  const [src, setSrc] = useState<string | null>(attachment.ref.startsWith("data:") ? attachment.ref : null);
+  const { kind, ref } = attachment;
+  const inline = ref.startsWith("data:image/") ? ref : null;
+  const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (attachment.kind !== "image" || src) return;
+    setSrc(null);
+    setFailed(false);
+    if (kind !== "image" || inline) return;
     let cancelled = false;
-    readDataUrl(attachment.ref, false, sessionId)
-      .then((url) => !cancelled && url.startsWith("data:image/") && setSrc(url))
+    readImageDataUrl(ref, sessionId)
+      .then((url) => !cancelled && setSrc(url))
       .catch(() => !cancelled && setFailed(true));
     return () => {
       cancelled = true;
     };
-  }, [attachment, src, sessionId]);
-  if (attachment.kind === "image" && src) return <img className="tl-thumb" src={src} alt="" />;
+  }, [kind, ref, inline, sessionId]);
+  if (kind === "image" && (inline || src)) return <img className="tl-thumb" src={inline ?? src ?? undefined} alt="" />;
   const name =
     attachment.kind === "marker"
       ? t.imageMarker

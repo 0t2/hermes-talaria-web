@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "./react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { Brand } from "./BrandMark";
 import {
@@ -209,7 +209,10 @@ export function useChatList() {
     });
   }, []);
 
-  return { view, setView, rows, setRows, total, platforms, error, refresh, loadMore, live, unreadCount, markRead, stamp };
+  return useMemo(
+    () => ({ view, setView, rows, setRows, total, platforms, error, refresh, loadMore, live, unreadCount, markRead, stamp }),
+    [view, rows, total, platforms, error, refresh, loadMore, live, unreadCount, markRead, stamp],
+  );
 }
 
 export type ChatListState = ReturnType<typeof useChatList>;
@@ -225,7 +228,7 @@ interface Props {
   footer: React.ReactNode;
 }
 
-export function ChatList({ list, selected, onOpen, onNew, onNewIn, onDeleted, switcher, footer }: Props) {
+export const ChatList = React.memo(function ChatList({ list, selected, onOpen, onNew, onNewIn, onDeleted, switcher, footer }: Props) {
   const [addingProject, setAddingProject] = useState(false);
   // Other apps and Archive: other ranges of chats, behind the ⋯ by the search field.
   const [viewsOpen, setViewsOpen] = useState(false);
@@ -552,7 +555,7 @@ export function ChatList({ list, selected, onOpen, onNew, onNewIn, onDeleted, sw
       <div className="tl-list-foot">{footer}</div>
     </aside>
   );
-}
+});
 
 /** Search snippets mark matches with `>>>`/`<<<` or similar; show plain text. */
 function cleanSnippet(snippet: string): string {

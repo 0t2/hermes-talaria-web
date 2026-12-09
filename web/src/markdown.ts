@@ -136,9 +136,9 @@ function markOpenFences(state: StateCore) {
  * A code block. `remember` is false for a fence still open: it changes on every delta, so keeping
  * each version would fill the cache with entries never read again and push useful ones out.
  */
-function codeBlock(content: string, lang: string, remember = true): string {
+function codeBlock(content: string, lang: string, remember = true, colour = true): string {
   let code = `<code class="hljs">${escape(content)}</code>`;
-  if (lang) {
+  if (lang && colour) {
     const coloured = highlighter
       ? remember
         ? highlightCached(highlighter, content, lang)
@@ -153,11 +153,14 @@ function codeBlock(content: string, lang: string, remember = true): string {
     `<pre>${code}</pre></div>`
   );
 }
-md.renderer.rules.fence = (tokens, idx) => {
+const LIVE_FENCE_COLOUR_LIMIT = 4 * 1024;
+md.renderer.rules.fence = (tokens, idx, _options, env) => {
   const token = tokens[idx];
   const lang = (token.info.trim().split(/\s+/)[0] ?? "").toLowerCase();
   if (lang === "math") return mathPlaceholder(token.content.trim(), true);
-  return codeBlock(token.content, lang, !token.meta?.open);
+  const open = token.meta?.open === true;
+  const colour = !env?.live || !open || token.content.length <= LIVE_FENCE_COLOUR_LIMIT;
+  return codeBlock(token.content, lang, !open, colour);
 };
 md.core.ruler.after("block", "open_fences", markOpenFences);
 
@@ -437,9 +440,9 @@ md.renderer.rules.agent_file = (tokens, idx) => {
 };
 
 /** A reply the renderer fails on is still shown, as its text: one bad message must not blank the chat. */
-export function renderMarkdown(text: string): string {
+export function renderMarkdown(text: string, live = false): string {
   try {
-    return md.render(text);
+    return md.render(text, { live });
   } catch {
     return plainHtml(text);
   }

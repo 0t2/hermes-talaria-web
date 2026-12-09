@@ -1,5 +1,7 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
+import { readImageDataUrl } from "../src/agentFiles";
+import { setChatProfile } from "../src/sdk";
 import { copyFileTo, downloadFile, probeFile, readDataUrl, readText } from "../src/ops";
 
 const realFetch = globalThis.fetch;
@@ -41,4 +43,31 @@ test("a file saved to the device is read anew as well", async () => {
   // Saving needs a page to click a link in; the read comes first, and is what is checked here.
   await downloadFile("/w/a.txt").catch(() => {});
   assert.deepEqual(asked.map((one) => [one.url, one.cache]), [["/api/fs/download", "no-store"]]);
+});
+
+
+test("a missing chat image is requested once and failures do not cross chats or profiles", async () => {
+  const asked: string[] = [];
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { configurable: true, value: {} });
+  globalThis.fetch = (async (url: string) => {
+    asked.push(url);
+    return new Response("missing", { status: 404 });
+  }) as typeof fetch;
+  try {
+    setChatProfile("review-one");
+    const image = "attachments/deleted.png";
+    const reads = await Promise.allSettled([readImageDataUrl(image, "one"), readImageDataUrl(image, "one")]);
+    assert.ok(reads.every((result) => result.status === "rejected"));
+    await assert.rejects(readImageDataUrl(image, "one"));
+    assert.equal(asked.length, 1);
+    await assert.rejects(readImageDataUrl(image, "two"));
+    setChatProfile("review-two");
+    await assert.rejects(readImageDataUrl(image, "one"));
+    assert.equal(asked.length, 3);
+  } finally {
+    setChatProfile(null);
+    if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
 });
