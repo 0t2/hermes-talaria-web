@@ -44,6 +44,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Fixed
 
+- A chat started in another browser, on a phone or in another Hermes app shows in the chat list as soon as its first message is sent. It used to appear only once Hermes had finished the first reply.
 - On a phone, New chat opens the empty chat with its message box. It used to leave you on the list until a chat was picked.
 - In French, "New group chat" fits on one line ("Nouveau groupe").
 - Testing an MCP server in Settings probes it again so the result reflects the connection now.

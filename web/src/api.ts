@@ -75,8 +75,12 @@ export interface MessageRow {
   tool_call_labels?: Record<string, { text?: string }[]> | null;
 }
 
-/** Sources of chats made in a Hermes client; everything else came in from a messaging platform. */
-export const OWN_SOURCES = ["tui", "desktop", "cli", "local", "acp", "codex", "gateway"];
+/**
+ * Sources of chats made in a Hermes client; everything else came in from a messaging platform.
+ * `gui` is what a chat made here or in another app is stored as while its first reply is written;
+ * Hermes files it as `local` once that reply ends.
+ */
+export const OWN_SOURCES = ["tui", "gui", "desktop", "cli", "local", "acp", "codex", "gateway"];
 const HIDDEN_SOURCES = ["cron", "kanban", "oneshot", "tool"];
 
 export type ListView = { kind: "own" } | { kind: "platforms"; source?: string } | { kind: "archived" };
