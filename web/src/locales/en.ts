@@ -35,7 +35,7 @@ const en = {
   now: "now",
 
   // Conversation
-  pickChat: "Pick a chat, or start a new one.",
+  startHint: "Type a message below to start a new chat.",
   loading: "Loading…",
   loadOlder: "Load earlier messages",
   thinking: "Working…",
@@ -709,6 +709,48 @@ const en = {
   noticeReport: "Scheduled report",
   noticeReply: "Reply",
   noticeRoom: "Group chat",
+  // Tabs: the Chats tab's label, a shorter word than the list's name where that one does not fit the
+  // 272px track; an unread tab carries a dot, named for screen readers
+  tabChats: "Chats",
+  tabHasUnread: "{tab}, unread",
+  // A label with its value, as in a tooltip
+  labelValue: "{label}: {value}",
+  // Scheduled jobs: the schedule in words (jobText.ts)
+  schedEveryMinute: "Every minute",
+  schedEveryMinutes: "Every {n} minutes",
+  schedEveryHour: "Every hour",
+  schedEveryHours: "Every {n} hours",
+  schedEveryDay: "Every day",
+  schedEveryDays: "Every {n} days",
+  schedHourlyAt: "Every hour at :{mm}",
+  schedDailyAt: "Every day at {time}",
+  schedWeekdaysAt: "Weekdays at {time}",
+  schedWeekendsAt: "Weekends at {time}",
+  schedWeeklyAt: "{days} at {time}",
+  schedMonthlyAt: "Day {day} of every month at {time}",
+  schedOnce: "Once, {when}",
+  // Scheduled jobs: how the last run ended (Hermes's last_status)
+  jobLastOk: "Succeeded",
+  jobLastFailed: "Failed",
+  jobLastDeliveryFailed: "Delivery failed",
+  jobLastDelivering: "Delivering",
+  jobLastBlocked: "Needs setup",
+  jobLastStopped: "Stopped",
+  // Scheduled jobs: where a job delivers, and whose it is
+  deliverLocal: "Save only",
+  deliverBot: "The bot chat of {name}",
+  jobProfile: "Profile",
+  // Board: one with no tasks
+  boardEmpty: "This board has no tasks.",
+  boardEmptyHint: "A board holds tasks for Hermes workers. Add a task and it moves from column to column as it is worked on.",
+  // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
+  outcome_completed: "Completed",
+  outcome_crashed: "Crashed",
+  outcome_timed_out: "Timed out",
+  outcome_spawn_failed: "Could not start",
+  outcome_gave_up: "Gave up",
+  outcome_reclaimed: "Taken back",
+  outcome_released: "Released",
 };
 
 export type Strings = typeof en;

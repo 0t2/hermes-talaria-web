@@ -37,6 +37,11 @@ import handPalm from "@phosphor-icons/core/assets/regular/hand-palm.svg";
 import chatCircle from "@phosphor-icons/core/assets/regular/chat-circle.svg";
 import usersThree from "@phosphor-icons/core/assets/regular/users-three.svg";
 import checks from "@phosphor-icons/core/assets/regular/checks.svg";
+import brain from "@phosphor-icons/core/assets/regular/brain.svg";
+import lightning from "@phosphor-icons/core/assets/regular/lightning.svg";
+import uploadSimple from "@phosphor-icons/core/assets/regular/upload-simple.svg";
+import filePlus from "@phosphor-icons/core/assets/regular/file-plus.svg";
+import robot from "@phosphor-icons/core/assets/regular/robot.svg";
 
 const ICONS = {
   "list": list,
@@ -74,6 +79,11 @@ const ICONS = {
   "chat-circle": chatCircle,
   "users-three": usersThree,
   "checks": checks,
+  "brain": brain,
+  "lightning": lightning,
+  "upload-simple": uploadSimple,
+  "file-plus": filePlus,
+  "robot": robot,
 } as const;
 
 export type IconName = keyof typeof ICONS;

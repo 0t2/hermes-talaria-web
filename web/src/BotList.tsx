@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from "./react";
 import { Icon } from "./Icon";
-import { avatarInk, botColor, botMeta, botName, botSections, type Bot, type Roster } from "./bots";
+import { avatarInk, botColor, initialSize, botMeta, botName, botSections, type Bot, type Roster } from "./bots";
 import { Skeleton } from "./Skeleton";
 import { t } from "./strings";
 import { message, relativeTime } from "./util";
 import { placeMenu } from "./menuPlace";
+import { NewEntries, NewEntry } from "./NewEntry";
 
 export function BotAvatar({ bot, avatars, size = 32 }: { bot: Bot; avatars: Record<string, string>; size?: number }) {
   const src = avatars[bot.name];
-  const style = { width: size, height: size, fontSize: Math.round(size * 0.42) };
+  const style = { width: size, height: size, fontSize: initialSize(size) };
   return src ? (
     <img className="tl-avatar" src={src} alt="" style={style} />
   ) : (
@@ -27,9 +28,12 @@ interface Props {
   footer: React.ReactNode;
   /** The group chats, drawn above the bots; filtered by the same search. */
   rooms?: (query: string) => React.ReactNode;
+  onNew: () => void;
+  /** Absent when this Hermes cannot make a group chat. */
+  onNewRoom?: () => void;
 }
 
-export function BotList({ roster, selectedBot, onOpenBot, onManage, head, footer, rooms }: Props) {
+export function BotList({ roster, selectedBot, onOpenBot, onManage, head, footer, rooms, onNew, onNewRoom }: Props) {
   const [query, setQuery] = useState("");
   const [menu, setMenu] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -66,7 +70,7 @@ export function BotList({ roster, selectedBot, onOpenBot, onManage, head, footer
     const preview = bot.canonical_session?.preview?.trim();
     return (
       <div key={bot.name} className={`tl-row-wrap ${bot.name === selectedBot ? "tl-row-selected" : ""}`}>
-        <button className="tl-row tl-bot-row" onClick={() => onOpenBot(bot)}>
+        <button className="tl-row tl-bot-row" aria-current={bot.name === selectedBot ? "true" : undefined} onClick={() => onOpenBot(bot)}>
           <BotAvatar bot={bot} avatars={roster.avatars} />
           <span className="tl-bot-text">
             <span className="tl-row-title">
@@ -88,7 +92,10 @@ export function BotList({ roster, selectedBot, onOpenBot, onManage, head, footer
         </button>
         <button
           className="tl-row-more"
-          aria-label={t.more}
+          aria-label={`${t.more}: ${botName(bot)}`}
+          title={t.more}
+          aria-haspopup="menu"
+          aria-expanded={menu === bot.name}
           onClick={(e) => {
             e.stopPropagation();
             setMenu(menu === bot.name ? null : bot.name);
@@ -126,6 +133,7 @@ export function BotList({ roster, selectedBot, onOpenBot, onManage, head, footer
           className="tl-field"
           type="search"
           placeholder={t.searchBots}
+          aria-label={t.searchBots}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && setQuery("")}
@@ -136,6 +144,12 @@ export function BotList({ roster, selectedBot, onOpenBot, onManage, head, footer
           <div className="tl-note tl-error" onClick={() => setActionError(null)}>
             {actionError}
           </div>
+        )}
+        {!words && (
+          <NewEntries>
+            <NewEntry label={t.newBot} onClick={onNew} />
+            {onNewRoom && <NewEntry label={t.newRoom} onClick={onNewRoom} />}
+          </NewEntries>
         )}
         {rooms?.(words)}
         {roster.bots === null && !roster.error && <Skeleton />}

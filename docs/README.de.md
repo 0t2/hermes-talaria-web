@@ -78,7 +78,7 @@ Zwei statische Dateien und kein eigener Server: Sie spricht mit dem Gateway, das
 ### Im Browser
 
 - Helle und dunkle Designs mit Kontrast nach WCAG AA, oder wie das System.
-- Browserbenachrichtigungen, wenn eine Antwort fertig ist, etwas Ihre Antwort braucht oder ein geplanter Auftrag seinen Bericht liefert, während der Tab im Hintergrund ist. Der Tab „Aufträge“ und der Titel des Browser-Tabs zählen ungelesene Berichte.
+- Browserbenachrichtigungen, wenn eine Antwort fertig ist, etwas Ihre Antwort braucht oder ein geplanter Auftrag seinen Bericht liefert, während der Tab im Hintergrund ist. Der Tab „Aufträge“ zeigt einen Punkt, solange ein Bericht ungelesen ist, und der Titel des Browser-Tabs zählt die ungelesenen Berichte.
 - Tastenkürzel: ⌘K (Ctrl+K) zum Durchsuchen der Chats, ⇧⌘O (Ctrl+Shift+O) für einen neuen Chat.
 - Ein Layout für Smartphones ebenso wie für breite Bildschirme.
 - In zehn Sprachen, denselben wie in der Android-App: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch und Italiano. Es folgt den Sprachen des Browsers oder der Sprache, die Sie in den Einstellungen wählen.

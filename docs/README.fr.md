@@ -78,7 +78,7 @@ Deux fichiers statiques et aucun serveur propre : elle communique avec la passer
 ### Dans le navigateur
 
 - Thèmes clair et sombre conformes au contraste WCAG AA, ou qui suivent le système.
-- Notifications du navigateur quand une réponse se termine, attend votre réponse ou qu’une tâche planifiée remet son rapport pendant que l’onglet est en arrière-plan. L’onglet Tâches et le titre de l’onglet du navigateur comptent les rapports non lus.
+- Notifications du navigateur quand une réponse se termine, attend votre réponse ou qu’une tâche planifiée remet son rapport pendant que l’onglet est en arrière-plan. L’onglet Tâches porte un point tant qu’un rapport n’est pas lu, et le titre de l’onglet du navigateur compte les rapports non lus.
 - Raccourcis clavier : ⌘K (Ctrl+K) pour rechercher dans les discussions, ⇧⌘O (Ctrl+Shift+O) pour une nouvelle discussion.
 - Une mise en page pour les téléphones comme pour les grands écrans.
 - En dix langues, les mêmes que l’app Android : English, 繁體中文, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch et Italiano. Elle suit les langues du navigateur, ou celle que vous choisissez dans les paramètres.

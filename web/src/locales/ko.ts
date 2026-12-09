@@ -36,7 +36,7 @@ const strings: Strings = {
   now: "방금",
 
   // Conversation
-  pickChat: "채팅을 선택하거나 새 채팅을 시작하세요.",
+  startHint: "아래에 메시지를 입력해 새 채팅을 시작하세요.",
   loading: "불러오는 중…",
   loadOlder: "이전 메시지 불러오기",
   thinking: "작업 중…",
@@ -710,6 +710,48 @@ const strings: Strings = {
   noticeReport: "예약 보고서",
   noticeReply: "답장",
   noticeRoom: "그룹 채팅",
+  // Tabs: the Chats tab's label, a shorter word than the list's name where that one does not fit the
+  // 272px track; an unread tab carries a dot, named for screen readers
+  tabChats: "채팅",
+  tabHasUnread: "{tab}, 읽지 않음",
+  // A label with its value, as in a tooltip
+  labelValue: "{label}: {value}",
+  // Scheduled jobs: the schedule in words (jobText.ts)
+  schedEveryMinute: "매분",
+  schedEveryMinutes: "{n}분마다",
+  schedEveryHour: "매시간",
+  schedEveryHours: "{n}시간마다",
+  schedEveryDay: "매일",
+  schedEveryDays: "{n}일마다",
+  schedHourlyAt: "매시 {mm}분",
+  schedDailyAt: "매일 {time}",
+  schedWeekdaysAt: "평일 {time}",
+  schedWeekendsAt: "주말 {time}",
+  schedWeeklyAt: "매주 {days} {time}",
+  schedMonthlyAt: "매월 {day}일 {time}",
+  schedOnce: "한 번만, {when}",
+  // Scheduled jobs: how the last run ended (Hermes's last_status)
+  jobLastOk: "성공",
+  jobLastFailed: "실패",
+  jobLastDeliveryFailed: "전송 실패",
+  jobLastDelivering: "전송 중",
+  jobLastBlocked: "설정 필요",
+  jobLastStopped: "중지됨",
+  // Scheduled jobs: where a job delivers, and whose it is
+  deliverLocal: "저장만",
+  deliverBot: "{name} 봇 채팅",
+  jobProfile: "프로필",
+  // Board: one with no tasks
+  boardEmpty: "이 보드에는 작업이 없습니다.",
+  boardEmptyHint: "보드는 Hermes 워커에게 맡길 작업을 모아 두는 곳입니다. 작업을 추가하면 진행에 따라 열을 옮겨 갑니다.",
+  // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
+  outcome_completed: "완료",
+  outcome_crashed: "비정상 종료",
+  outcome_timed_out: "시간 초과",
+  outcome_spawn_failed: "시작 실패",
+  outcome_gave_up: "포기",
+  outcome_reclaimed: "회수됨",
+  outcome_released: "해제됨",
 };
 
 export default strings;

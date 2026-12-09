@@ -178,6 +178,8 @@ export interface CronJob {
   no_agent?: boolean;
   schedule: { kind: string; expr?: string; minutes?: number; run_at?: string; display?: string };
   schedule_display: string;
+  /** An IANA zone name when the job's clock times are pinned to one; otherwise they are the profile's. */
+  timezone?: string | null;
   repeat?: { times: number | null; completed: number };
   enabled: boolean;
   state: "scheduled" | "paused" | "completed" | "error" | string;

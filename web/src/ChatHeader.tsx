@@ -127,10 +127,11 @@ export function ModelMenu({ chat }: { chat: Chat }) {
 
   return (
     <div className="tl-popover-wrap" ref={ref}>
-      <button className="tl-chip" onClick={() => setOpen(!open)} title={t.model}>
+      <button className="tl-chip" onClick={() => setOpen(!open)} aria-expanded={open} title={chipSummary(chip)} aria-label={chipSummary(chip)}>
         <span className="tl-chip-label">{chip.label}</span>
-        {chip.effort && <span className="tl-chip-sub">{chip.effort}</span>}
-        {chip.speed !== "normal" && <span className="tl-chip-sub" title={speedLabel(chip.speed)}>⚡</span>}
+        {/* The brain marks the word after it as the thinking level; the tooltip says so in full. */}
+        {chip.effort && <span className="tl-chip-sub tl-chip-effort"><Icon name="brain" />{chip.effort}</span>}
+        {chip.speed !== "normal" && <span className="tl-chip-sub tl-chip-speed"><Icon name="lightning" /></span>}
         <span className="tl-chevron"><Icon name="caret-down" /></span>
       </button>
       {open && (
@@ -234,15 +235,18 @@ export function UsageMenu({ chat }: { chat: Chat }) {
 
   if (!chat.selected) return null;
   const percent = usage?.context_percent;
-  const label =
-    percent !== undefined && percent !== null ? `${usage?.context_estimated ? "~" : ""}${Math.round(percent)}%` : t.usage;
+  // One shape whether or not Hermes has reported the context yet: the word, the meter, the figure.
+  const known = percent !== undefined && percent !== null;
+  const figure = known ? `${usage?.context_estimated ? "~" : ""}${Math.round(percent)}%` : "–";
+  const said = labelValue(t.contextUsed, known ? figure : t.unknownYet);
   const cost = row?.actual_cost_usd ?? row?.estimated_cost_usd;
 
   return (
     <div className="tl-popover-wrap tl-usage-menu" ref={ref}>
-      <button className="tl-chip" onClick={() => setOpen(!open)} title={t.contextUsed}>
-        {percent !== undefined && <span className="tl-meter" style={{ ["--tl-meter" as string]: `${Math.min(100, percent)}%` }} />}
-        <span className="tl-chip-label">{label}</span>
+      <button className="tl-chip tl-usage-chip" onClick={() => setOpen(!open)} aria-expanded={open} title={said} aria-label={said}>
+        <span className="tl-chip-label">{t.usage}</span>
+        <span className="tl-meter" style={{ ["--tl-meter" as string]: `${known ? Math.min(100, percent) : 0}%` }} />
+        <span className="tl-chip-sub tl-usage-figure">{figure}</span>
       </button>
       {open && (
         <div className="tl-popover tl-usage">
@@ -304,6 +308,7 @@ export function UsageMenu({ chat }: { chat: Chat }) {
             <input
               className="tl-field"
               placeholder={t.compressFocus}
+              aria-label={t.compressFocus}
               value={focus}
               onChange={(e) => setFocus(e.target.value)}
             />
@@ -315,4 +320,18 @@ export function UsageMenu({ chat }: { chat: Chat }) {
       )}
     </div>
   );
+}
+
+/** "Label: value", with the punctuation of the page's language. */
+const labelValue = (label: string, value: string) => t.labelValue.replace("{label}", label).replace("{value}", value);
+
+/** The model chip in full, for its tooltip and for a screen reader: the chip itself shows the level as a bare word. */
+function chipSummary(chip: { label: string; effort: string | null; speed: string }): string {
+  return [
+    labelValue(t.model, chip.label),
+    chip.effort ? labelValue(t.thinkingLevel, chip.effort) : "",
+    chip.speed !== "normal" ? labelValue(t.replySpeed, speedLabel(chip.speed)) : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }

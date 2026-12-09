@@ -78,7 +78,7 @@ Dois arquivos estáticos e nenhum servidor próprio: ele se comunica com o gatew
 ### No navegador
 
 - Temas claro e escuro com contraste WCAG AA, ou igual ao sistema.
-- Notificações do navegador quando uma resposta termina, algo precisa da sua resposta ou uma tarefa agendada entrega seu relatório enquanto a aba está em segundo plano. A aba Agendamentos e o título da aba do navegador contam os relatórios não lidos.
+- Notificações do navegador quando uma resposta termina, algo precisa da sua resposta ou uma tarefa agendada entrega seu relatório enquanto a aba está em segundo plano. A aba Agenda mostra um ponto enquanto houver um relatório não lido, e o título da aba do navegador conta os relatórios não lidos.
 - Atalhos de teclado: ⌘K (Ctrl+K) para pesquisar chats, ⇧⌘O (Ctrl+Shift+O) para um novo chat.
 - Um layout para celulares e também para telas largas.
 - Em dez idiomas, os mesmos do app para Android: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch e Italiano. Ele segue os idiomas do navegador ou o que você escolher nas Configurações.

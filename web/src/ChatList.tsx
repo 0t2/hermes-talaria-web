@@ -20,6 +20,7 @@ import { t } from "./strings";
 import { gateway } from "./useChat";
 import { message, relativeTime } from "./util";
 import { placeMenu } from "./menuPlace";
+import { NewEntries, NewEntry } from "./NewEntry";
 
 export type LiveState = "running" | "waiting";
 /** How often to look again while a reply runs, so its mark clears when it ends. */
@@ -329,12 +330,12 @@ export function ChatList({ list, selected, onOpen, onNew, onNewIn, onDeleted, sw
           />
         </form>
       ) : (
-        <button className="tl-row" onClick={() => onOpen(row.id)}>
+        <button className="tl-row" aria-current={row.id === selected ? "true" : undefined} onClick={() => onOpen(row.id)}>
           <span className="tl-row-title">
             {state === "waiting" ? (
-              <span className="tl-dot tl-dot-waiting" aria-label={t.needsYou} title={t.needsYou} />
+              <span className="tl-dot tl-dot-waiting" role="img" aria-label={t.needsYou} title={t.needsYou} />
             ) : (
-              row.unread && state !== "running" && <span className="tl-dot" aria-label={t.unread} />
+              row.unread && state !== "running" && <span className="tl-dot" role="img" aria-label={t.unread} title={t.unread} />
             )}
             {row.title || row.preview || t.untitled}
           </span>
@@ -357,7 +358,10 @@ export function ChatList({ list, selected, onOpen, onNew, onNewIn, onDeleted, sw
       )}
       <button
         className="tl-row-more"
-        aria-label={t.more}
+        aria-label={`${t.more}: ${row.title || row.preview || t.untitled}`}
+        title={t.more}
+        aria-haspopup="menu"
+        aria-expanded={menu === row.id}
         onClick={(e) => {
           e.stopPropagation();
           setMenu(menu === row.id ? null : row.id);
@@ -398,6 +402,7 @@ export function ChatList({ list, selected, onOpen, onNew, onNewIn, onDeleted, sw
           className="tl-field"
           type="search"
           placeholder={t.search}
+          aria-label={t.search}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && setQuery("")}
@@ -407,6 +412,7 @@ export function ChatList({ list, selected, onOpen, onNew, onNewIn, onDeleted, sw
             className={`tl-views-button ${view.kind !== "own" ? "tl-views-on" : ""}`}
             aria-label={`${t.viewPlatforms} · ${t.viewArchived}`}
             title={`${t.viewPlatforms} · ${t.viewArchived}`}
+            aria-haspopup="menu"
             aria-expanded={viewsOpen}
             onClick={() => setViewsOpen(!viewsOpen)}
           >
@@ -478,6 +484,7 @@ export function ChatList({ list, selected, onOpen, onNew, onNewIn, onDeleted, sw
               <button
                 key={hit.session_id}
                 className={`tl-row tl-hit ${hit.session_id === selected ? "tl-row-selected" : ""}`}
+                aria-current={hit.session_id === selected ? "true" : undefined}
                 onClick={() => onOpen(hit.session_id)}
               >
                 <span className="tl-row-title">
@@ -491,21 +498,10 @@ export function ChatList({ list, selected, onOpen, onNew, onNewIn, onDeleted, sw
         ) : (
           <>
             {view.kind === "own" && (
-              <div className="tl-new-row">
-                <button className="tl-row tl-new-chat" onClick={onNew}>
-                  <Icon name="plus" />
-                  <span className="tl-row-title">{t.newChat}</span>
-                </button>
-                <button
-                  className={`tl-new-project ${addingProject ? "tl-new-project-on" : ""}`}
-                  title={t.newProject}
-                  aria-label={t.newProject}
-                  aria-pressed={addingProject}
-                  onClick={() => setAddingProject(!addingProject)}
-                >
-                  <Icon name="folder-plus" />
-                </button>
-              </div>
+              <NewEntries>
+                <NewEntry label={t.newChat} onClick={onNew} />
+                <NewEntry label={t.newProject} icon="folder-plus" pressed={addingProject} onClick={() => setAddingProject(!addingProject)} />
+              </NewEntries>
             )}
             {view.kind === "own" && addingProject && (
               <ProjectDialog

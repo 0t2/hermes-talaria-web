@@ -89,6 +89,8 @@ export function Conversation({ chat }: { chat: Chat }) {
         if (el.scrollTop < 120 && chat.hasOlder && !chat.loadingOlder) loadOlder();
       }}
     >
+      {/* Said once when a reply starts and when it ends; the line below changes too often to be read out. */}
+      <div className="tl-sr" role="status">{chat.compressing ? t.compressing : chat.running ? t.replying : ""}</div>
       <div className="tl-thread" ref={thread}>
         {chat.hasOlder && (
           <button className="tl-more" onClick={loadOlder} disabled={chat.loadingOlder}>
@@ -96,7 +98,7 @@ export function Conversation({ chat }: { chat: Chat }) {
           </button>
         )}
         {chat.loading && <Skeleton kind="chat" />}
-        {!chat.loading && !chat.selected && items.length === 0 && <div className="tl-hint">{t.pickChat}</div>}
+        {!chat.loading && !chat.selected && items.length === 0 && <div className="tl-hint">{t.startHint}</div>}
         {rows.map(({ item, day, skippable }) => (
           <React.Fragment key={item.key}>
             {day && (

@@ -36,7 +36,7 @@ const strings: Strings = {
   now: "agora",
 
   // Conversation
-  pickChat: "Escolha um chat ou inicie um novo.",
+  startHint: "Escreva uma mensagem abaixo para iniciar um novo chat.",
   loading: "Carregando…",
   loadOlder: "Carregar mensagens anteriores",
   thinking: "Trabalhando…",
@@ -262,7 +262,7 @@ const strings: Strings = {
 
   // Tools
   viewFiles: "Arquivos",
-  viewJobs: "Agendamentos",
+  viewJobs: "Agenda",
   viewBoards: "Quadros",
   files: "Arquivos",
   pickFile: "Escolha um arquivo para visualizá-lo.",
@@ -618,7 +618,7 @@ const strings: Strings = {
   shortcuts: "Atalhos de teclado",
   shortcutNewChat: "Novo chat",
   shortcutSearch: "Pesquisar chats ou bots",
-  shortcutTabs: "Alternar entre Chats, Bots, Arquivos, Agendamentos e Quadros",
+  shortcutTabs: "Alternar entre Chats, Bots, Arquivos, Agenda e Quadros",
   shortcutSend: "Enviar / nova linha",
   shortcutClose: "Fechar uma janela ou sair do campo de pesquisa",
 
@@ -710,6 +710,48 @@ const strings: Strings = {
   noticeReport: "Relatório agendado",
   noticeReply: "Resposta",
   noticeRoom: "Chat em grupo",
+  // Tabs: the Chats tab's label, a shorter word than the list's name where that one does not fit the
+  // 272px track; an unread tab carries a dot, named for screen readers
+  tabChats: "Chats",
+  tabHasUnread: "{tab}, não lido",
+  // A label with its value, as in a tooltip
+  labelValue: "{label}: {value}",
+  // Scheduled jobs: the schedule in words (jobText.ts)
+  schedEveryMinute: "A cada minuto",
+  schedEveryMinutes: "A cada {n} minutos",
+  schedEveryHour: "A cada hora",
+  schedEveryHours: "A cada {n} horas",
+  schedEveryDay: "Todos os dias",
+  schedEveryDays: "A cada {n} dias",
+  schedHourlyAt: "A cada hora, no minuto {mm}",
+  schedDailyAt: "Todos os dias às {time}",
+  schedWeekdaysAt: "De segunda a sexta às {time}",
+  schedWeekendsAt: "Sábados e domingos às {time}",
+  schedWeeklyAt: "{days}, às {time}",
+  schedMonthlyAt: "No dia {day} de cada mês às {time}",
+  schedOnce: "Uma vez, {when}",
+  // Scheduled jobs: how the last run ended (Hermes's last_status)
+  jobLastOk: "Concluída",
+  jobLastFailed: "Falhou",
+  jobLastDeliveryFailed: "Falha na entrega",
+  jobLastDelivering: "Entregando",
+  jobLastBlocked: "Requer configuração",
+  jobLastStopped: "Interrompida",
+  // Scheduled jobs: where a job delivers, and whose it is
+  deliverLocal: "Apenas salvar",
+  deliverBot: "Chat do bot {name}",
+  jobProfile: "Perfil",
+  // Board: one with no tasks
+  boardEmpty: "Este quadro não tem tarefas.",
+  boardEmptyHint: "Um quadro reúne tarefas para os executores do Hermes. Adicione uma tarefa e ela passa de coluna em coluna conforme é feita.",
+  // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
+  outcome_completed: "Concluída",
+  outcome_crashed: "Travou",
+  outcome_timed_out: "Tempo esgotado",
+  outcome_spawn_failed: "Não foi possível iniciar",
+  outcome_gave_up: "Desistiu",
+  outcome_reclaimed: "Retomada",
+  outcome_released: "Liberada",
 };
 
 export default strings;

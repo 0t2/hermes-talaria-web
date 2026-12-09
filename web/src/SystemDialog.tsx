@@ -119,7 +119,7 @@ export function SystemDialog({
       <div ref={dialog} tabIndex={-1} className="tl-modal tl-modal-wide" role="dialog" aria-modal="true" aria-label={t.system}>
         <div className="tl-mgmt-head">
           <span className="tl-modal-title">{t.system}</span>
-          <button className="tl-mgmt-close" aria-label={t.close} onClick={onClose}>
+          <button className="tl-mgmt-close" aria-label={t.close} title={t.close} onClick={onClose}>
             <Icon name="x" />
           </button>
         </div>

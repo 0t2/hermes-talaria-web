@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useState } from "./react";
+import { sourceName } from "./ChatList";
 import { Icon } from "./Icon";
+import { deliverLabel, describeSchedule, jobStateLabel, lastStatusLabel, runPreview, scheduleZone } from "./jobText";
 import { modelChoices, type ProviderModels } from "./mgmt";
+import { NewEntries, NewEntry } from "./NewEntry";
 import { selectedProfile } from "./sdk";
 import { gateway } from "./useChat";
 import {
@@ -32,6 +35,19 @@ interface Props {
   openReport?: string | null;
   onReportOpened?: () => void;
 }
+
+/** The browser's own clock, to tell when a job's times are another zone's. */
+const localClock = {
+  zone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? null,
+  offset: (ms: number) => -new Date(ms).getTimezoneOffset(),
+};
+
+/** A job's schedule in words; null when its shape is not one jobText knows, and Hermes's own line is shown. */
+const scheduleWords = (job: CronJob) =>
+  describeSchedule(job.schedule, { words: t, locale: language, when: shortDateTime, zone: scheduleZone(job, localClock) });
+
+/** A thinking level as the model menu names it; one this app has no word for as written. */
+const effortLabel = (level: string) => String(t[`level_${level}` as keyof typeof t] ?? level);
 
 type Selection = { kind: "job"; id: string; note?: string } | { kind: "new" } | { kind: "report"; id: string } | null;
 type Pane = "jobs" | "inbox";
@@ -134,6 +150,8 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
   const job = selection?.kind === "job" ? jobs?.find((j) => j.id === selection.id) : undefined;
   const report = selection?.kind === "report" ? inbox?.items.find((i) => i.sessionId === selection.id) : undefined;
   const unread = inboxUnread(inbox);
+  // What each delivered run reported, for the run list of a job: the inbox is already held here.
+  const reports = new Map((inbox?.items ?? []).filter((entry) => entry.preview).map((entry) => [entry.sessionId, entry.preview ?? ""] as const));
   const sorted = [...(jobs ?? [])].sort(
     (a, b) => (toSeconds(a.next_run_at) ?? Infinity) - (toSeconds(b.next_run_at) ?? Infinity) || a.name.localeCompare(b.name),
   );
@@ -144,19 +162,15 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
         {head}
         <div className="tl-section-bar">
           <span className="tl-segments tl-pane-switch">
-            <button className={pane === "jobs" ? "tl-segment-on" : ""} onClick={() => setPane("jobs")}>
+            <button className={pane === "jobs" ? "tl-segment-on" : ""} aria-pressed={pane === "jobs"} onClick={() => setPane("jobs")}>
               {t.schedules}
             </button>
-            <button className={pane === "inbox" ? "tl-segment-on" : ""} onClick={() => setPane("inbox")}>
+            <button className={pane === "inbox" ? "tl-segment-on" : ""} aria-pressed={pane === "inbox"} onClick={() => setPane("inbox")}>
               {t.inbox}
-              {unread > 0 && <span className="tl-count">{unread}</span>}
+              {/* This view's own list, so its number stays here (style.css, "What waits for the reader"). */}
+              {unread > 0 && <span className="tl-count" aria-label={`${unread} ${t.unread}`}>{unread}</span>}
             </button>
           </span>
-          {pane === "jobs" && (
-            <button className="tl-inline-action" onClick={() => select({ kind: "new" })}>
-              <Icon name="plus" /> {t.newJob}
-            </button>
-          )}
         </div>
         {pane === "inbox" ? (
           <div className="tl-list-body">
@@ -168,11 +182,15 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
                 key={entry.sessionId}
                 className={`tl-row-wrap ${selection?.kind === "report" && selection.id === entry.sessionId ? "tl-row-selected" : ""}`}
               >
-                <button className="tl-row tl-bot-row" onClick={() => select({ kind: "report", id: entry.sessionId })}>
+                <button
+                  className="tl-row tl-bot-row"
+                  aria-current={selection?.kind === "report" && selection.id === entry.sessionId ? "true" : undefined}
+                  onClick={() => select({ kind: "report", id: entry.sessionId })}
+                >
                   <span className="tl-bot-text">
                     <span className="tl-row-title">
                       <span className="tl-bot-name">
-                        {entry.unread && <span className="tl-dot" aria-label={t.unread} />}
+                        {entry.unread && <span className="tl-dot" role="img" aria-label={t.unread} />}
                         {entry.title}
                       </span>
                       {entry.running && <span className="tl-badge tl-badge-live">{t.jobRunning}</span>}
@@ -191,21 +209,29 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
           </div>
         ) : (
         <div className="tl-list-body">
+          <NewEntries>
+            <NewEntry label={t.newJob} pressed={selection?.kind === "new"} onClick={() => select(selection?.kind === "new" ? null : { kind: "new" })} />
+          </NewEntries>
           {error && <div className="tl-note tl-error">{error}</div>}
           {jobs === null && !error && <Skeleton />}
           {jobs?.length === 0 && <div className="tl-note">{t.noJobs}</div>}
           {sorted.map((j) => (
             <div key={j.id} className={`tl-row-wrap ${selection?.kind === "job" && selection.id === j.id ? "tl-row-selected" : ""}`}>
-              <button className="tl-row tl-bot-row" onClick={() => select({ kind: "job", id: j.id })}>
+              <button
+                className="tl-row tl-bot-row"
+                aria-current={selection?.kind === "job" && selection.id === j.id ? "true" : undefined}
+                onClick={() => select({ kind: "job", id: j.id })}
+              >
                 <span className="tl-bot-text">
                   <span className="tl-row-title">
                     <span className="tl-bot-name">{j.name}</span>
                     <JobState job={j} />
                   </span>
-                  <span className="tl-snippet">
-                    {j.schedule_display}
-                    {j.next_run_at && j.enabled ? ` · ${t.nextRun} ${shortDateTime(toSeconds(j.next_run_at))}` : ""}
-                  </span>
+                  <span className="tl-snippet">{scheduleWords(j) ?? j.schedule_display}</span>
+                  {/* On a line of its own: a schedule in words leaves no room for it beside. */}
+                  {j.next_run_at && j.enabled && (
+                    <span className="tl-snippet">{`${t.nextRun} ${shortDateTime(toSeconds(j.next_run_at))}`}</span>
+                  )}
                 </span>
               </button>
             </div>
@@ -250,6 +276,7 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
               onChanged={refresh}
               onDeleted={() => (select(null), refresh())}
               onOpenRun={onOpenRun}
+              reports={reports}
             />
           ) : (
             <div className="tl-hint">{t.pickJob}</div>
@@ -307,9 +334,7 @@ function ReportDetail({ entry, busy, onMark, onOpen }: { entry: InboxEntry; busy
 
 function JobState({ job }: { job: CronJob }) {
   if (jobIsRunning(job)) return <span className="tl-badge tl-badge-live">{t.jobRunning}</span>;
-  const label =
-    job.state === "paused" ? t.jobPaused : job.state === "completed" ? t.jobDone : job.state === "error" ? t.jobError : t.jobScheduled;
-  return <span className={`tl-badge tl-badge-${job.state}`}>{label}</span>;
+  return <span className={`tl-badge tl-badge-${job.state}`}>{jobStateLabel(job.state, t)}</span>;
 }
 
 function JobDetail({
@@ -318,8 +343,11 @@ function JobDetail({
   onChanged,
   onDeleted,
   onOpenRun,
+  reports,
 }: {
   job: CronJob;
+  /** The first words of the reports the inbox holds, by the session of the run that wrote them. */
+  reports: ReadonlyMap<string, string>;
   /** A problem from creating the job, shown until the next action. */
   note?: string;
   onChanged: () => void;
@@ -385,6 +413,7 @@ function JobDetail({
 
   const lastRun = toSeconds(job.last_run_at);
   const nextRun = toSeconds(job.next_run_at);
+  const schedule = scheduleWords(job);
   return (
     <div className="tl-detail">
       <div className="tl-detail-actions">
@@ -436,24 +465,28 @@ function JobDetail({
           {job.paused_reason ? ` ${job.paused_reason}` : ""}
         </dd>
         <dt>{t.schedule}</dt>
-        <dd>{job.schedule_display}</dd>
+        <dd>
+          {schedule ?? job.schedule_display}
+          {/* A cron line keeps its own text beside the words: it is what the editor takes. */}
+          {schedule && job.schedule.kind === "cron" && job.schedule.expr && <code className="tl-field-raw">{job.schedule.expr}</code>}
+        </dd>
         {nextRun && job.enabled && (
           <>
             <dt>{t.nextRun}</dt>
-            <dd>{new Date(nextRun * 1000).toLocaleString(language)}</dd>
+            <dd>{shortDateTime(nextRun)}</dd>
           </>
         )}
         {lastRun && (
           <>
             <dt>{t.lastRun}</dt>
             <dd>
-              {new Date(lastRun * 1000).toLocaleString(language)}
-              {job.last_status ? ` · ${job.last_status}` : ""}
+              {shortDateTime(lastRun)}
+              {job.last_status ? ` · ${lastStatusLabel(job.last_status, t)}` : ""}
             </dd>
           </>
         )}
         <dt>{t.deliverTo}</dt>
-        <dd>{job.deliver}</dd>
+        <dd>{deliverLabel(job.deliver, t, sourceName)}</dd>
         {job.repeat && (
           <>
             <dt>{t.repeat}</dt>
@@ -471,7 +504,7 @@ function JobDetail({
         {job.reasoning_effort && (
           <>
             <dt>{t.thinkingLevel}</dt>
-            <dd>{job.reasoning_effort}</dd>
+            <dd>{effortLabel(job.reasoning_effort)}</dd>
           </>
         )}
         {job.skills && job.skills.length > 0 && (
@@ -488,7 +521,7 @@ function JobDetail({
         )}
         {job.profile && (
           <>
-            <dt>Profile</dt>
+            <dt>{t.jobProfile}</dt>
             <dd>{job.profile}</dd>
           </>
         )}
@@ -509,6 +542,7 @@ function JobDetail({
       <div className="tl-runs">
         {runs?.map((run) => {
           const openable = run.source !== "cron_output";
+          const preview = runPreview(run, reports);
           return (
             <button
               key={run.id}
@@ -520,7 +554,7 @@ function JobDetail({
                 {run.is_active && <span className="tl-spinner" />} {run.title || shortDateTime(run.started_at)}
               </span>
               <span className="tl-run-meta">{relativeTime(run.last_active ?? run.started_at)}</span>
-              {run.preview && <span className="tl-snippet">{run.preview}</span>}
+              {preview && <span className="tl-snippet">{preview}</span>}
             </button>
           );
         })}
@@ -546,7 +580,7 @@ function JobEditor({
     deliver: job?.deliver ?? "local",
     repeat: job?.repeat?.times ? String(job.repeat.times) : "",
   });
-  const [targets, setTargets] = useState<{ id: string; name: string }[]>([{ id: "local", name: "Local" }]);
+  const [targets, setTargets] = useState<{ id: string; name: string }[]>([{ id: "local", name: t.deliverLocal }]);
   // The model pin: empty provider and model run the job on the bot's own model.
   const [provider, setProvider] = useState(job?.model ? job.provider ?? "" : "");
   const [model, setModel] = useState(job?.model ?? "");
@@ -663,10 +697,10 @@ function JobEditor({
         <option value="">{t.thinkingDefault}</option>
         {EFFORTS.map((level) => (
           <option key={level} value={level}>
-            {level}
+            {effortLabel(level)}
           </option>
         ))}
-        {effort && !EFFORTS.includes(effort) && <option value={effort}>{effort}</option>}
+        {effort && !EFFORTS.includes(effort) && <option value={effort}>{effortLabel(effort)}</option>}
       </select>
       {error && <div className="tl-note tl-error">{error}</div>}
       <div className="tl-modal-actions">

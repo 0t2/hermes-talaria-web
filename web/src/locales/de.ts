@@ -36,7 +36,7 @@ const strings: Strings = {
   now: "jetzt",
 
   // Conversation
-  pickChat: "Wählen Sie einen Chat aus oder beginnen Sie einen neuen.",
+  startHint: "Schreiben Sie unten eine Nachricht, um einen neuen Chat zu beginnen.",
   loading: "Wird geladen…",
   loadOlder: "Frühere Nachrichten laden",
   thinking: "In Arbeit…",
@@ -710,6 +710,48 @@ const strings: Strings = {
   noticeReport: "Geplanter Bericht",
   noticeReply: "Antwort",
   noticeRoom: "Gruppenchat",
+  // Tabs: the Chats tab's label, a shorter word than the list's name where that one does not fit the
+  // 272px track; an unread tab carries a dot, named for screen readers
+  tabChats: "Chats",
+  tabHasUnread: "{tab}, ungelesen",
+  // A label with its value, as in a tooltip
+  labelValue: "{label}: {value}",
+  // Scheduled jobs: the schedule in words (jobText.ts)
+  schedEveryMinute: "Jede Minute",
+  schedEveryMinutes: "Alle {n} Minuten",
+  schedEveryHour: "Jede Stunde",
+  schedEveryHours: "Alle {n} Stunden",
+  schedEveryDay: "Jeden Tag",
+  schedEveryDays: "Alle {n} Tage",
+  schedHourlyAt: "Jede Stunde um :{mm}",
+  schedDailyAt: "Jeden Tag um {time}",
+  schedWeekdaysAt: "Montags bis freitags um {time}",
+  schedWeekendsAt: "Am Wochenende um {time}",
+  schedWeeklyAt: "{days} um {time}",
+  schedMonthlyAt: "Am {day}. jedes Monats um {time}",
+  schedOnce: "Einmalig, {when}",
+  // Scheduled jobs: how the last run ended (Hermes's last_status)
+  jobLastOk: "Erfolgreich",
+  jobLastFailed: "Fehlgeschlagen",
+  jobLastDeliveryFailed: "Zustellung fehlgeschlagen",
+  jobLastDelivering: "Wird zugestellt",
+  jobLastBlocked: "Einrichtung nötig",
+  jobLastStopped: "Gestoppt",
+  // Scheduled jobs: where a job delivers, and whose it is
+  deliverLocal: "Nur speichern",
+  deliverBot: "Bot-Chat von {name}",
+  jobProfile: "Profil",
+  // Board: one with no tasks
+  boardEmpty: "Dieses Board enthält keine Aufgaben.",
+  boardEmptyHint: "Ein Board sammelt Aufgaben für Hermes-Worker. Eine neue Aufgabe wandert von Spalte zu Spalte, während sie bearbeitet wird.",
+  // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
+  outcome_completed: "Abgeschlossen",
+  outcome_crashed: "Abgestürzt",
+  outcome_timed_out: "Zeitlimit überschritten",
+  outcome_spawn_failed: "Start fehlgeschlagen",
+  outcome_gave_up: "Aufgegeben",
+  outcome_reclaimed: "Zurückgenommen",
+  outcome_released: "Freigegeben",
 };
 
 export default strings;

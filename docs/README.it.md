@@ -78,7 +78,7 @@ Due file statici e nessun server proprio: comunica con il gateway che usi già.
 ### Nel browser
 
 - Temi chiaro e scuro con contrasto conforme a WCAG AA, oppure come il sistema.
-- Notifiche del browser quando una risposta termina, qualcosa richiede la tua risposta o un’attività pianificata consegna il suo rapporto mentre la scheda è in background. La scheda Pianificazioni e il titolo della scheda del browser contano i rapporti non letti.
+- Notifiche del browser quando una risposta termina, qualcosa richiede la tua risposta o un’attività pianificata consegna il suo rapporto mentre la scheda è in background. La scheda Pianificazioni mostra un punto finché c’è un rapporto non letto, e il titolo della scheda del browser conta i rapporti non letti.
 - Scorciatoie da tastiera: ⌘K (Ctrl+K) per cercare nelle chat, ⇧⌘O (Ctrl+Shift+O) per una nuova chat.
 - Un layout per i telefoni oltre che per gli schermi larghi.
 - In dieci lingue, le stesse dell’app Android: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch e Italiano. Segue le lingue del browser o quella che scegli nelle Impostazioni.

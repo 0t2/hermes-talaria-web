@@ -966,6 +966,24 @@
 .tl-field::placeholder {
   color: var(--tl-faint);
 }
+/* A native select, drawn as the other fields are: the same edge and corners, and the page's own
+   mark for "opens a list" where the system's arrow was. */
+.tl-root select.tl-field {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 30px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--tl-muted) 50%),
+    linear-gradient(135deg, var(--tl-muted) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.tl-root select.tl-field:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
 .tl-tabs {
   flex: none;
   display: flex;
@@ -979,7 +997,7 @@
 .tl-tabs button,
 .tl-segments button {
   flex: 1;
-  height: 28px;
+  height: 32px;
   border: 0;
   border-radius: calc(var(--tl-radius-sm) - 3px);
   background: transparent;
@@ -999,7 +1017,7 @@
   padding: 2px 12px 8px;
 }
 .tl-chips button {
-  height: 26px;
+  height: 32px;
   padding: 0 10px;
   border: 1px solid var(--tl-border);
   border-radius: var(--tl-radius-pill);
@@ -1011,13 +1029,22 @@
   border-color: transparent;
   color: var(--tl-on-primary-container) !important;
 }
+/* Section labels. Every fixed label over a part of a list or a detail ("Pinned", "Recent", "Boards",
+   "Filter", "Unread", a report card's "Scheduled report", a popover's "Thinking") is set the same
+   way: 12px, medium weight, the quiet tone, written as the translation has it. Nothing is put in
+   capitals by the stylesheet, so a name the user gave (a project, a board) reads as they wrote it
+   wherever it stands beside these. */
+.tl-group,
+.tl-notices-section,
+.tl-report-card-label,
+.tl-popover-label,
+.tl-project-group-toggle {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--tl-muted);
+}
 .tl-group {
   padding: 10px 10px 4px;
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--tl-faint);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .tl-row-wrap {
   position: relative;
@@ -1059,8 +1086,8 @@
 }
 .tl-row-more {
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   margin-right: 4px;
   border: 0;
   border-radius: var(--tl-radius-xs);
@@ -1117,21 +1144,65 @@
   flex: 1;
   padding: 3px 4px;
 }
+/* ---- What waits for the reader ---------------------------------------------------------------
+   Three marks, each with one job, so that the same thing is never counted twice on screen:
+
+   .tl-count    A number in a clay pill. The bell has the one count of everything that wants the
+                reader, across the tabs. Inside a view, a count may stand on that view's own list
+                (the Inbox segment of Jobs counts the reports listed under it) and nowhere else.
+   .tl-tab-dot  A clay dot on a tab's icon: something in that tab is unread. Never a number: the
+                bell has it. The dot on the button that unfolds the list (.tl-side-expand-dot)
+                is the same mark, standing for the bell while it is folded away.
+   .tl-dot      A dot before a row's title: this row is unread (periwinkle), or, with
+                .tl-dot-waiting, it is waiting for an answer (clay, with "Waiting for you" beside).
+
+   The dots are one size, 8px; each has a name for screen readers where it is drawn. */
+.tl-dot,
+.tl-tab-dot,
+.tl-side-expand-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
 .tl-dot {
   display: inline-block;
-  width: 7px;
-  height: 7px;
   margin-right: 6px;
-  border-radius: 50%;
   background: var(--tl-primary);
   vertical-align: 1px;
+}
+.tl-tab-dot {
+  position: absolute;
+  top: -2px;
+  right: -6px;
+  background: var(--tl-notice);
+  /* A ring of the ground it sits on keeps it clear of the icon's strokes. */
+  box-shadow: 0 0 0 2px var(--tl-bg);
+}
+.tl-mode button:hover .tl-tab-dot {
+  box-shadow: 0 0 0 2px var(--tl-hover);
+}
+.tl-mode .tl-mode-on .tl-tab-dot {
+  box-shadow: 0 0 0 2px var(--tl-primary-container);
+}
+.tl-count {
+  flex: none;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: var(--tl-radius-pill);
+  background: var(--tl-notice);
+  color: var(--tl-on-notice);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 .tl-source {
   margin-right: 6px;
   padding: 0 6px;
   border-radius: var(--tl-radius-xs);
   background: var(--tl-hover);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--tl-muted);
 }
 .tl-row-title .tl-source {
@@ -1183,8 +1254,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
-  max-width: 240px;
+  height: 32px;
+  max-width: 260px;
   padding: 0 10px;
   border: 1px solid var(--tl-border);
   border-radius: var(--tl-radius-sm);
@@ -1200,14 +1271,36 @@
   white-space: nowrap;
 }
 .tl-chip-sub {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   color: var(--tl-muted);
   font-size: 12px;
+  white-space: nowrap;
+}
+/* The thinking level and the speed, each behind its own mark, so the bare word "Low" after a
+   model's name reads as a setting and not as part of the name. */
+.tl-chip-sub .tl-icon {
+  font-size: 14px;
+}
+.tl-chip-effort {
+  padding-left: 6px;
+  border-left: 1px solid var(--tl-border);
+}
+/* The usage chip is one shape in both its states: the word, the meter, the figure. A figure not
+   yet reported is a dash in the same room, so the header does not shift when it arrives. */
+.tl-usage-figure {
+  justify-content: flex-end;
+  min-width: 4ch;
+  font-variant-numeric: tabular-nums;
 }
 .tl-chevron {
   color: var(--tl-faint);
   font-size: 11px;
 }
 .tl-meter {
+  flex: none;
   width: 22px;
   height: 6px;
   border-radius: var(--tl-radius-pill);
@@ -1237,9 +1330,6 @@
   display: flex;
   justify-content: space-between;
   margin-bottom: 8px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--tl-muted);
 }
 .tl-popover-label .tl-inline-action {
   font-weight: 400;
@@ -1251,6 +1341,18 @@
   border: 1px solid var(--tl-border);
   border-radius: var(--tl-radius-sm);
   background: transparent;
+}
+/* The model menu's levels come from the model: two of them, or eight. A level's name is never
+   broken ("Extra High" stays on one line): a button is as wide as its name, the row shares what is
+   left, and when the names do not fit one row, whole buttons go on to the next. */
+.tl-model-menu .tl-segments {
+  flex-wrap: wrap;
+}
+.tl-model-menu .tl-segments button {
+  flex: 1 1 auto;
+  /* 6px keeps the six fixed levels on one row in English, measured at the menu's 320px. */
+  padding: 0 6px;
+  white-space: nowrap;
 }
 .tl-model-list {
   padding: 12px 6px 8px;
@@ -1369,7 +1471,7 @@
   text-decoration: line-through;
 }
 .tl-tag {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--tl-muted);
 }
 .tl-actions {
@@ -1404,7 +1506,7 @@
 }
 .tl-time {
   margin-left: 4px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--tl-faint);
   font-variant-numeric: tabular-nums;
 }
@@ -1585,7 +1687,7 @@
   align-items: center;
   justify-content: space-between;
   margin: 8px 0 4px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--tl-muted);
 }
@@ -1758,7 +1860,7 @@
   font-size: 12.5px;
 }
 .tl-todos,
-.tl-waiting {
+.tl-queue {
   margin-top: 8px;
   border: 1px solid var(--tl-border);
   border-radius: var(--tl-radius-md);
@@ -1803,22 +1905,22 @@
 .tl-todo-in_progress {
   font-weight: 500;
 }
-.tl-waiting {
+.tl-queue {
   padding: 6px 6px 6px 12px;
 }
-.tl-waiting-head {
+.tl-queue-head {
   display: flex;
   justify-content: space-between;
   padding: 2px 6px 4px 0;
   font-size: 12px;
   color: var(--tl-muted);
 }
-.tl-waiting-item {
+.tl-queue-item {
   display: flex;
   align-items: center;
   gap: 4px;
 }
-.tl-waiting-text {
+.tl-queue-text {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -1840,30 +1942,61 @@
   pointer-events: none;
 }
 
-/* ---- Bots ---------------------------------------------------------------------------------- */
+/* ---- The five views: Chats, Bots, Files, Jobs, Boards ---------------------------------------
+   Five tabs in the list's 272px, each an icon over its label. A tab is as wide as its label and
+   the five share what is left, so the labels of every language fit at 12px with nothing cut: the
+   track holds 220px of label (250px inside its edge, less 3px each side of a tab), and the widest
+   set measured in the page's own font is 204px (AGENTS.md, "Style", says how the figures are
+   taken). A language whose words were wider has a shorter word on its tab. The label's "…" is
+   only for a font wider than those measured; the whole name is the tab's title. A tab carries no
+   number: see "What waits for the reader" for its dot. */
 .tl-mode {
+  flex: none;
   display: flex;
-  gap: 2px;
-  margin: 0 12px 8px;
+  /* Out to the rows' own edge: every pixel of the track is room for a label. */
+  margin: 0 8px 8px;
   padding: 2px;
   border: 1px solid var(--tl-border);
   border-radius: var(--tl-radius-sm);
   background: transparent;
 }
 .tl-mode button {
-  flex: 1;
-  padding: 5px 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 40px;
+  padding: 4px 3px;
   border: 0;
   border-radius: calc(var(--tl-radius-sm) - 3px);
   background: transparent;
   color: var(--tl-muted);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: nowrap;
 }
-/* Tab rows fit every language: a tab takes room by its label, and when the row is still too narrow
-   a label ends in "…" (the whole name is the tab's title). */
-.tl-mode button,
+.tl-mode button:hover {
+  background: var(--tl-hover);
+}
+.tl-tab-icon {
+  position: relative;
+  display: inline-flex;
+  font-size: 17px;
+}
+.tl-tab-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tl-mode .tl-mode-on {
+  background: var(--tl-primary-container);
+  color: var(--tl-on-primary-container);
+}
+/* The settings' tab rows: a tab takes room by its label, and when the row is still too narrow a
+   label ends in "…". */
 .tl-tabs button {
   flex: 1 1 auto;
   min-width: 0;
@@ -1871,21 +2004,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.tl-mode button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-}
-.tl-tab-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.tl-mode .tl-mode-on {
-  background: var(--tl-primary-container);
-  color: var(--tl-on-primary-container);
 }
 .tl-avatar {
   flex: none;
@@ -1954,14 +2072,6 @@
 }
 
 /* ---- Rooms --------------------------------------------------------------------------------- */
-.tl-group-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.tl-group-row .tl-inline-action {
-  font-size: 12px;
-}
 .tl-discs {
   display: inline-flex;
   flex: none;
@@ -1970,6 +2080,9 @@
   gap: 1px;
   justify-content: center;
 }
+/* A group's members as four discs in the place of one avatar. A disc is a mark of colour: its
+   letter is drawn, not read (the avatar is hidden from screen readers and the group's name is
+   beside it), which is why it alone stays under the page's 12px. */
 .tl-discs .tl-avatar {
   width: 15px !important;
   height: 15px !important;
@@ -2049,7 +2162,7 @@
 .tl-notice-detail pre {
   white-space: pre-wrap;
   word-break: break-word;
-  font-size: 11.5px;
+  font-size: 12px;
   max-height: 240px;
   overflow: auto;
 }
@@ -2150,7 +2263,7 @@
   padding: 0;
   background: transparent;
   color: var(--tl-faint);
-  font: 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
   cursor: copy;
 }
 .tl-danger-button {
@@ -2234,20 +2347,18 @@
 }
 
 /* ---- Tools: files, jobs, boards ------------------------------------------------------------- */
-.tl-mode button {
-  font-size: 12.5px;
-  padding: 5px 2px;
-  white-space: nowrap;
-}
 .tl-section-bar,
 .tl-files-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 2px 16px 6px;
+  padding: 2px 12px 6px;
   font-size: 12.5px;
   color: var(--tl-muted);
+}
+.tl-section-bar .tl-pane-switch {
+  flex: 1;
 }
 .tl-files-bar {
   flex-direction: column;
@@ -2263,7 +2374,7 @@
 .tl-crumb {
   border: 0;
   background: transparent;
-  padding: 1px 3px;
+  padding: 1px 6px;
   border-radius: var(--tl-radius-xs);
   font-size: 12.5px;
 }
@@ -2272,10 +2383,6 @@
 }
 .tl-crumb-sep {
   color: var(--tl-faint);
-}
-.tl-files-actions {
-  display: flex;
-  gap: 12px;
 }
 .tl-row.tl-file-row {
   display: flex;
@@ -2298,7 +2405,7 @@
 }
 .tl-file-row .tl-row-meta {
   flex: none;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 /* A dialog takes focus itself when it opens, so that Tab starts inside it: no ring around the whole box. */
 .tl-modal:focus,
@@ -2310,7 +2417,7 @@
   padding: 0 6px;
   border: 1px solid var(--tl-border);
   border-radius: var(--tl-radius-pill);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--tl-muted);
 }
 .tl-file-view,
@@ -2331,7 +2438,7 @@
 }
 .tl-file-path {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--tl-faint);
   word-break: break-all;
 }
@@ -2384,7 +2491,7 @@
   padding: 0 7px;
   border-radius: var(--tl-radius-pill);
   border: 1px solid var(--tl-border);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 18px;
   color: var(--tl-muted);
 }
@@ -2432,6 +2539,16 @@
   font: inherit;
   font-size: 13.5px;
 }
+/* What Hermes holds, beside the words for it: a cron line after "Weekdays at 09:00". */
+.tl-field-raw {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: var(--tl-radius-xs);
+  background: var(--tl-hover);
+  color: var(--tl-muted);
+  font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
+}
 .tl-runs {
   display: flex;
   flex-direction: column;
@@ -2468,7 +2585,7 @@
   min-width: 0;
 }
 .tl-run-meta {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--tl-faint);
 }
 .tl-form {
@@ -2497,11 +2614,16 @@
   gap: 8px;
   padding: 0 8px;
 }
-.tl-check {
+/* A setting with its switch: the words, then the page's own switch (a native checkbox). */
+.tl-filter-switch {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+  padding: 0 2px;
   font-size: 13px;
+  cursor: pointer;
 }
 
 /* Board */
@@ -2516,8 +2638,41 @@
   padding: 12px 14px;
   overflow-x: auto;
 }
+.tl-board[hidden] {
+  display: none;
+}
 .tl-board-error {
   margin: 8px 14px 0;
+}
+/* A view with nothing in it yet: what it is, and the way to put the first thing in. */
+.tl-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+}
+.tl-empty-icon {
+  font-size: 32px;
+  color: var(--tl-muted);
+}
+.tl-empty-title {
+  font-size: 16px;
+  font-weight: 500;
+}
+.tl-empty-text {
+  max-width: 380px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: var(--tl-muted);
+}
+.tl-empty .tl-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .tl-column {
   flex: 0 0 248px;
@@ -2591,7 +2746,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--tl-faint);
 }
 .tl-card-assignee {
@@ -2623,7 +2778,7 @@
   border-bottom: 1px solid var(--tl-border);
 }
 .tl-drawer-id {
-  font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
   color: var(--tl-faint);
 }
 .tl-drawer-body {
@@ -2788,7 +2943,9 @@
 }
 .tl-foot-actions {
   display: flex;
-  gap: 12px;
+  align-items: center;
+  /* The theme button is a 32px box around its icon, so the icon still stands 12px from the word. */
+  gap: 4px;
 }
 button.tl-link {
   border: 0;
@@ -2803,8 +2960,9 @@ button.tl-link:hover {
   color: var(--tl-fg) !important;
 }
 .tl-head-icon {
-  width: 30px;
-  height: 30px;
+  flex: none;
+  width: 32px;
+  height: 32px;
   border: 0;
   border-radius: var(--tl-radius-sm);
   background: transparent;
@@ -2835,8 +2993,8 @@ button.tl-link:hover {
 }
 .tl-mgmt-close {
   margin-left: auto;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border: 0;
   border-radius: var(--tl-radius-sm);
   background: transparent;
@@ -2920,7 +3078,7 @@ button.tl-link:hover {
   border-radius: var(--tl-radius-pill);
   background: var(--tl-hover);
   color: var(--tl-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -3161,7 +3319,7 @@ button.tl-mgmt-row {
 .tl-bars-axis {
   display: flex;
   justify-content: space-between;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--tl-faint);
 }
 .tl-table {
@@ -3251,7 +3409,6 @@ button.tl-mgmt-row {
   background: transparent;
   text-align: left;
   font-size: 12px !important;
-  font-weight: 500;
   color: var(--tl-muted) !important;
 }
 .tl-project-group-toggle .tl-icon {
@@ -3279,8 +3436,8 @@ button.tl-mgmt-row {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   border: 0;
   border-radius: var(--tl-radius-xs);
   background: transparent;
@@ -3346,46 +3503,54 @@ button.tl-mgmt-row {
 .tl-views-current {
   font-weight: 500;
 }
+/* The way to make a new thing, the same in every list (NewEntry.tsx): a row across the top of the
+   list, an icon and the words, in the list's own row shape. One entry fills the row; where a list
+   has several (New chat and New project, the files' three) they share it, and one that does not
+   fit goes whole to the next line. Never a link in a heading. */
 .tl-new-row {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 2px;
   margin-bottom: 4px;
 }
-.tl-new-row .tl-new-chat {
-  margin-bottom: 0;
-}
-.tl-new-project {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: var(--tl-radius-sm);
-  background: transparent;
-  color: var(--tl-faint) !important;
-  font-size: 16px;
-}
-.tl-new-project:hover,
-.tl-new-project-on {
-  background: var(--tl-hover);
-  color: var(--tl-fg) !important;
-}
-.tl-view-bar {
-  padding: 0 12px 6px 10px;
-}
-.tl-new-chat {
+.tl-row.tl-new-entry {
+  flex: 1 1 auto;
+  width: auto;
   align-items: center;
   gap: 8px;
-  margin-bottom: 4px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
   font-weight: 500;
 }
-.tl-new-chat .tl-icon {
+/* A label is never cut. Entries share a row while their labels fit side by side; one too long
+   for a row of its own takes a second line. */
+.tl-new-entry .tl-row-title {
+  flex: 0 1 auto;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+}
+.tl-new-entry .tl-icon {
   flex: none;
   color: var(--tl-muted);
   font-size: 16px;
+}
+.tl-new-entry .tl-row-title {
+  flex: 0 1 auto;
+}
+.tl-new-entry-on {
+  background: var(--tl-hover);
+}
+.tl-new-entry:disabled {
+  color: var(--tl-muted);
+  cursor: default;
+}
+.tl-new-entry:disabled:hover {
+  background: transparent;
+}
+.tl-view-bar {
+  padding: 0 12px 6px 10px;
 }
 
 /* New project and project editor */
@@ -3439,8 +3604,8 @@ button.tl-mgmt-row {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   border: 0;
   border-radius: var(--tl-radius-xs);
   background: transparent;
@@ -3581,7 +3746,7 @@ button.tl-mgmt-row {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--tl-faint);
 }
 .tl-start-tag {
@@ -3589,7 +3754,7 @@ button.tl-mgmt-row {
   padding: 0 6px;
   border-radius: var(--tl-radius-pill);
   background: var(--tl-fill);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 17px;
   color: var(--tl-muted);
@@ -3708,7 +3873,7 @@ button.tl-theme-toggle {
 }
 .tl-popover-hint {
   padding: 0 12px 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--tl-faint);
 }
 
@@ -4075,16 +4240,6 @@ button.tl-theme-toggle {
   padding: 0 10px;
   white-space: nowrap;
 }
-.tl-count {
-  min-width: 17px;
-  padding: 0 5px;
-  border-radius: var(--tl-radius-pill);
-  background: var(--tl-notice);
-  color: var(--tl-on-notice);
-  font-size: 11px;
-  line-height: 17px;
-  text-align: center;
-}
 .tl-report .tl-detail-actions {
   align-items: center;
 }
@@ -4206,10 +4361,6 @@ button.tl-theme-toggle {
 }
 .tl-report-card-label {
   flex: none;
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--tl-muted);
-  text-transform: uppercase;
 }
 .tl-report-card-job {
   flex: 1;
@@ -4399,28 +4550,17 @@ button.tl-theme-toggle {
   }
 }
 
-/* ---- Chat list activity: replying, waiting, unread count ------------------------------------- */
+/* ---- Chat list activity: replying, waiting --------------------------------------------------- */
 .tl-dot-waiting {
   background: var(--tl-notice);
 }
-/* The chat list's "needs you"; the composer's queue box has the same class name and keeps its text. */
-span.tl-waiting {
+/* The chat list's "Waiting for you". The composer's boxes of held messages are .tl-queue: the two
+   once shared this name, and the clay meant for this line coloured the queued messages too. */
+.tl-waiting {
   color: var(--tl-notice);
 }
 .tl-row-meta .tl-running {
   font-size: inherit;
-}
-.tl-mode button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-}
-.tl-mode .tl-count {
-  min-width: 15px;
-  padding: 0 4px;
-  font-size: 10px;
-  line-height: 15px;
 }
 
 /* The name in a header is a button back to the chats. */
@@ -4487,9 +4627,8 @@ button.tl-brand:focus-visible {
 }
 .tl-bell-count {
   position: absolute;
-  top: -3px;
-  right: -6px;
-  font-weight: 600;
+  top: -4px;
+  right: -7px;
   pointer-events: none;
 }
 .tl-bell:focus-visible,
@@ -4502,9 +4641,6 @@ button.tl-brand:focus-visible {
   position: absolute;
   top: 3px;
   right: 3px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
   background: var(--tl-notice);
 }
 /* Over the list, under the header it was opened from; the conversation beside it stays in view. */
@@ -4555,8 +4691,6 @@ button.tl-brand:focus-visible {
   justify-content: space-between;
   gap: 8px;
   padding: 8px 8px 2px;
-  font-size: 12px;
-  color: var(--tl-muted);
 }
 .tl-notices-recent {
   margin-top: 8px;
@@ -4640,7 +4774,7 @@ button.tl-brand:focus-visible {
 }
 .tl-nitem-time {
   flex: none;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.6;
   color: var(--tl-faint);
   font-variant-numeric: tabular-nums;
@@ -4662,8 +4796,6 @@ button.tl-brand:focus-visible {
   position: absolute;
   top: 5px;
   right: 4px;
-  width: 26px;
-  height: 26px;
   opacity: 0;
   background: var(--tl-field);
 }
@@ -4717,5 +4849,115 @@ button.tl-brand:focus-visible {
   }
   .tl-nitem-mark {
     background: transparent;
+  }
+}
+
+/* ---- Read out, not shown ----------------------------------------------------------------------
+   Lines for a screen reader only: "Replying" when a reply starts, the state of the held messages. */
+.tl-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---- Targets ----------------------------------------------------------------------------------
+   Whatever can be clicked is at least 32px in its smaller dimension for a mouse, and 44px for a
+   finger (`pointer: coarse`). Controls drawn at that size are set so where they are defined (tabs,
+   fields, buttons, rows, icon buttons). The small ones below keep their look, a word in a line or
+   a mark in a corner, and take the rest as a clear area that is part of the button. */
+.tl-inline-action,
+.tl-action,
+.tl-link,
+.tl-back,
+.tl-reply-chip button,
+.tl-file-chip button {
+  position: relative;
+}
+.tl-inline-action::before,
+.tl-action::before,
+.tl-link::before,
+.tl-back::before,
+.tl-pending-remove::before,
+.tl-reply-chip button::before,
+.tl-file-chip button::before,
+.tl-switch::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  height: 100%;
+  min-width: var(--tl-target, 32px);
+  min-height: var(--tl-target, 32px);
+  transform: translate(-50%, -50%);
+}
+/* The folder path's steps and the footer's theme button are drawn at the size itself. */
+.tl-crumb,
+.tl-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tl-target, 32px);
+  min-height: var(--tl-target, 32px);
+}
+.tl-brand,
+.tl-profile-button,
+.tl-project-group-toggle {
+  min-height: var(--tl-target, 32px);
+}
+@media (pointer: coarse) {
+  .tl-root {
+    --tl-target: 44px;
+  }
+  .tl-mode button,
+  .tl-row.tl-new-entry,
+  .tl-run,
+  .tl-menu button,
+  .tl-provider-head,
+  .tl-model,
+  .tl-more,
+  .tl-todos-head,
+  .tl-filter-switch,
+  .tl-project-group-toggle {
+    min-height: 44px;
+  }
+  .tl-run {
+    align-content: center;
+  }
+  /* A row's text sits on its baseline, so the room goes above and below it. */
+  .tl-row {
+    padding-top: 11px;
+    padding-bottom: 11px;
+  }
+  .tl-button,
+  .tl-field,
+  .tl-chip,
+  .tl-tabs button,
+  .tl-segments button,
+  .tl-chips button {
+    height: 44px;
+  }
+  .tl-root textarea.tl-field {
+    height: auto;
+  }
+  /* A short level ("Off", "Low") is still a finger wide; the model menu's row wraps when that
+     takes more than its width. */
+  .tl-segments button {
+    min-width: 44px;
+  }
+  .tl-row-more,
+  .tl-head-icon,
+  .tl-mgmt-close,
+  .tl-views-button,
+  .tl-project-group-action,
+  .tl-project-edit {
+    width: 44px;
+    height: 44px;
   }
 }

@@ -78,7 +78,7 @@ Dos archivos estáticos y ningún servidor propio: se comunica con la pasarela q
 ### En el navegador
 
 - Temas claro y oscuro con contraste WCAG AA, o según el sistema.
-- Notificaciones del navegador cuando termina una respuesta, algo necesita tu respuesta o una tarea programada entrega su informe mientras la pestaña está en segundo plano. La pestaña Programación y el título de la pestaña del navegador cuentan los informes sin leer.
+- Notificaciones del navegador cuando termina una respuesta, algo necesita tu respuesta o una tarea programada entrega su informe mientras la pestaña está en segundo plano. La pestaña Agenda muestra un punto mientras haya un informe sin leer, y el título de la pestaña del navegador cuenta los informes sin leer.
 - Atajos de teclado: ⌘K (Ctrl+K) para buscar chats, ⇧⌘O (Ctrl+Shift+O) para un chat nuevo.
 - Un diseño para teléfonos y también para pantallas anchas.
 - En diez idiomas, los mismos que la app Android: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch e Italiano. Sigue los idiomas del navegador o el que elijas en Ajustes.

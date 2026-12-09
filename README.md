@@ -78,7 +78,7 @@ Two static files and no server of its own: it talks to the gateway you already r
 ### In the browser
 
 - Light and dark themes that meet WCAG AA contrast, or follow the system.
-- Browser notifications when a reply finishes, something needs your answer or a scheduled job delivers its report while the tab is in the background. The Jobs tab and the browser tab's title count unread reports.
+- Browser notifications when a reply finishes, something needs your answer or a scheduled job delivers its report while the tab is in the background. The Jobs tab carries a dot while a report is unread, and the browser tab's title counts the unread ones.
 - Keyboard shortcuts: ⌘K (Ctrl+K) to search chats, ⇧⌘O (Ctrl+Shift+O) for a new chat.
 - A layout for phones as well as wide screens.
 - In ten languages, the same as the Android app: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch and Italiano. It follows the browser's languages, or the one you pick in Settings.

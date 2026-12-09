@@ -16,6 +16,15 @@ Every change a user would notice is listed here, newest first. The format follow
 - When Hermes can hold its queue, Stop pauses queued chat messages and Resume lets them run. On Hermes versions that cannot hold the queue, messages wait in the page and are not sent after Stop, as before. An interrupted input that blocks the gateway queue can be discarded in the chat.
 - Schedules refresh while a job is running, including when Hermes answers Run now before the job finishes.
 - **A new look, after the Android app's Airy appearance.** A white page (blue-black at night) whose cards, fields and menus are drawn by a hairline, rounder corners, titles in a lighter weight, and a soft periwinkle for buttons, links, what is selected and your own messages; what waits for you is marked in a clay colour. Light, dark and system work as before.
+- The five tabs show an icon over a short word and fit the sidebar in every language. A tab with something unread carries a dot; the number of things that wait for you is on the bell alone. In Spanish and Portuguese the Jobs tab reads "Agenda", and in French the Chats tab reads "Chats".
+- Every "new" entry is a row at the top of its list and looks the same: New chat and New project, New bot and New group chat, New job, New task, and the Files tab's Upload, New file and New folder.
+- A new chat's empty screen invites you to type, and the message box is ready for it.
+- A scheduled job says when it runs in words ("Weekdays at 09:00", "Every 30 minutes") with the cron expression beside it, and its time zone when that is not yours. Its last run reads "Succeeded", "Failed", "Delivery failed" and so on, where it goes reads "Save only" or the platform's name, and every time in the Jobs tab is written the same way, without seconds.
+- A job's runs show the first lines of the report where Hermes has them, and no longer the instructions Hermes puts in front of every scheduled prompt.
+- The model chip marks the thinking level with an icon and says in its tooltip what each part is. The usage chip keeps one shape, a label and a meter, whether or not Hermes has reported usage yet.
+- A board with no tasks says so, explains what a board is for and offers New task. The board filter's list and switch look like the page's other controls.
+- Section headings in lists and menus share one style, and names you gave (projects, boards, bots) are shown as written.
+- Everything that can be clicked is at least 32px high and wide, 44px on a touch screen, and no text is smaller than 12px.
 
 ### Removed
 
@@ -25,11 +34,15 @@ Every change a user would notice is listed here, newest first. The format follow
 
 - A notification bell beside the name, on every tab. It counts what waits for you and opens a panel with two lists. **Unread**: chats that wait for your answer (of every bot shown, where the gateway serves them together), unread scheduled reports of the picked bot and of every other bot shown, unread chats of the picked bot and of every other bot shown, and group chats that moved since you last looked. A report of another bot opens by switching to that bot; a chat of another bot opens where it is. A row can be marked read, and so can all of them. **Recent**: what happened while this tab was open (a reply finished, something needed an answer, a job reported, a group chat moved), kept in this browser for thirty days: a title and where it leads, never the words of a reply or a report. The browser tab's title counts the same as the bell.
 - A new bot can start blank, with Hermes's standard settings and built-in skills, instead of as a copy of the default profile. Either way it uses the default profile's keys and sign-ins.
-- A scheduled job that delivers its report sends a browser notification while the tab is in the background, and clicking it opens the report. The Jobs tab and the browser tab's title count unread reports.
+- A scheduled job that delivers its report sends a browser notification while the tab is in the background, and clicking it opens the report. The Jobs tab carries a dot while a report is unread, and the browser tab's title counts the unread ones.
 
 ### Fixed
 
 - Testing an MCP server in Settings probes it again so the result reflects the connection now.
+- A message waiting in the queue is no longer drawn in the warning colour.
+- The thinking levels in the model menu go on to a second row when they do not fit; a level's name ("Extra High") is never broken across two lines.
+- Buttons that are only an icon have a name for screen readers and a tooltip. The open chat, job, board, file and tab are announced as the current one, and "Replying", "Compressing" and the queue are read out as they change.
+- A task's attempts on a board read "Completed", "Timed out", "Could not start" and so on, not Hermes's own codes.
 - Files are read from Hermes every time, never from a copy the browser kept: a file copied, moved, downloaded or opened right after it changed is the file as it is now.
 - A sign-in that runs out while Talaria is open no longer sends the page to the sign-in page by itself, which threw away a message being written, files waiting to be sent and unsaved edits. A bar at the top says you are signed out and opens the sign-in in a new tab; it goes away once Talaria is answered again, and the chat that was open is read again. Talaria checks the sign-in once a minute while its tab is shown, and what could not be loaded meanwhile says "You are signed out." A first visit without a sign-in still goes straight to the sign-in page. Uploads and downloads are covered too.
 - The sign-in page Talaria is sent to must be at Talaria's own address. An address written to look like a path but leading elsewhere is refused.

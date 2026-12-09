@@ -34,7 +34,7 @@ const strings: Strings = {
   switchBot: "切換 Bot",
   now: "剛剛",
 
-  pickChat: "選一個對話，或開始新對話。",
+  startHint: "在下方輸入訊息，開始新對話。",
   loading: "載入中…",
   loadOlder: "載入更早的訊息",
   thinking: "處理中…",
@@ -701,6 +701,48 @@ const strings: Strings = {
   noticeReport: "排程回報",
   noticeReply: "回覆",
   noticeRoom: "群組",
+  // Tabs: the Chats tab's label, a shorter word than the list's name where that one does not fit the
+  // 272px track; an unread tab carries a dot, named for screen readers
+  tabChats: "對話",
+  tabHasUnread: "{tab}，有未讀",
+  // A label with its value, as in a tooltip
+  labelValue: "{label}：{value}",
+  // Scheduled jobs: the schedule in words (jobText.ts)
+  schedEveryMinute: "每分鐘",
+  schedEveryMinutes: "每 {n} 分鐘",
+  schedEveryHour: "每小時",
+  schedEveryHours: "每 {n} 小時",
+  schedEveryDay: "每天",
+  schedEveryDays: "每 {n} 天",
+  schedHourlyAt: "每小時的第 {mm} 分",
+  schedDailyAt: "每天 {time}",
+  schedWeekdaysAt: "週一至週五 {time}",
+  schedWeekendsAt: "週六、週日 {time}",
+  schedWeeklyAt: "每{days} {time}",
+  schedMonthlyAt: "每月 {day} 日 {time}",
+  schedOnce: "只執行一次：{when}",
+  // Scheduled jobs: how the last run ended (Hermes's last_status)
+  jobLastOk: "成功",
+  jobLastFailed: "失敗",
+  jobLastDeliveryFailed: "傳送失敗",
+  jobLastDelivering: "傳送中",
+  jobLastBlocked: "需要設定",
+  jobLastStopped: "已停止",
+  // Scheduled jobs: where a job delivers, and whose it is
+  deliverLocal: "只儲存，不傳送",
+  deliverBot: "{name} 的 bot 對話",
+  jobProfile: "Profile",
+  // Board: one with no tasks
+  boardEmpty: "這個看板沒有任務。",
+  boardEmptyHint: "看板用來放交給 Hermes worker 的任務。新增任務後，它會隨著處理進度在各欄之間移動。",
+  // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
+  outcome_completed: "完成",
+  outcome_crashed: "當掉",
+  outcome_timed_out: "逾時",
+  outcome_spawn_failed: "無法啟動",
+  outcome_gave_up: "已放棄",
+  outcome_reclaimed: "已收回",
+  outcome_released: "已釋出",
 };
 
 export default strings;

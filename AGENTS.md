@@ -24,7 +24,8 @@ Everything is under `web/src/`. Start with the file for the behavior you are cha
 | Chat list and projects | `ChatList.tsx`, `activeList.ts`, `Projects.tsx`, `startFolder.tsx`. |
 | Bots and groups | `bots.ts` and `BotList.tsx`; `groups.ts`, `RoomsList.tsx` and `RoomView.tsx`; `ProfileSwitch.tsx` picks whose chats are shown. |
 | Settings | `SystemDialog.tsx` is the window. `ProfileDialog.tsx` and `Providers.tsx` manage a bot's skills, tools, MCP servers, keys and models. `BotAdmin.tsx` makes a bot. |
-| Files, schedules, boards | `FilesView.tsx`, `JobsView.tsx`, `BoardView.tsx`, over `ops.ts`. |
+| Files, schedules, boards | `FilesView.tsx`, `JobsView.tsx`, `BoardView.tsx`, over `ops.ts`. `jobText.ts` puts a job's schedule, last status and delivery into words and picks a run's preview; `boardText.ts` names a task run's outcome. |
+| Shared pieces | `NewEntry.tsx` is the "new" row at the top of every list. `Icon.tsx` holds the icons. |
 | Rendering replies | `markdown.ts` and `MarkdownView.tsx`; `extras/` holds KaTeX and highlight.js, which run on first use. `agentFiles.ts` and `Artifacts.tsx` show files the agent wrote. |
 | Text, theme, style | `strings.ts` and `locales/`; `languages.ts`; `theme.ts`; `style.css`. |
 
@@ -41,7 +42,14 @@ Everything is under `web/src/`. Start with the file for the behavior you are cha
 - **Secrets.** A request that carried a key and was refused may repeat the key in its body: show `SecretRefused`'s fixed text, not the response. Talaria never asks for the administrator password; a `sudo` request shows the command and a way to skip it.
 - **Text is read when drawing.** `t.someKey` inside a component or function, not in a module-level constant: the language's table arrives after modules load.
 - **One file.** The build writes a single `app.js` with no chunks, so the site is two files to serve. KaTeX and highlight.js are inside it and only run on first use. Think before adding a large dependency: everything is downloaded on the first visit.
-- **Style.** Class names start with `tl-`. The look follows the Android app's Airy appearance: surfaces are told apart by the hairline (`--tl-border`), not by shadow or grey fills; `--tl-primary` is for what acts and its container tints what is selected; `--tl-notice` is for what waits for the user; `--tl-shadow` is only for what floats. Colours come from the `--tl-*` variables in `style.css`, which have a light and a dark value each, and text must keep WCAG AA contrast in both. Corners come from the `--tl-radius-*` scale there.
+- **Style.** Class names start with `tl-`. The look follows the Android app's Airy appearance: surfaces are told apart by the hairline (`--tl-border`), not by shadow or grey fills; `--tl-primary` is for what acts and its container tints what is selected; `--tl-notice` is for what waits for the user; `--tl-shadow` is only for what floats. Colours come from the `--tl-*` variables in `style.css`, which have a light and a dark value each, and text must keep WCAG AA contrast in both. Corners come from the `--tl-radius-*` scale there. Further rules, each with its comment in `style.css`:
+  - **What waits for the reader.** A number is for the bell (`.tl-count`), and for a view counting its own list (the Inbox segment). A tab carries a dot (`.tl-tab-dot`) and so does a row (`.tl-dot`, clay when it waits for an answer); do not add counts to tabs.
+  - **Tab labels are measured, not guessed.** The five labels must fit the 272px list at 12px in every language: at most 220px for the five together, and leave room for a wider system font (the widest set is 204px on macOS). After changing a `view*` or `tabChats` string, measure the real page (`.tl-tab-label` widths, and `scrollWidth > clientWidth` must be false) in each language; a language whose word is too wide gets a shorter word on the tab, as French does with `tabChats`.
+  - **"New" entries** are `NewEntry` rows inside `NewEntries` at the top of the list, never a link or a header button.
+  - **Section labels** (`.tl-group`, `.tl-popover-label` and the others listed in `style.css`) share one style and are not transformed; names the user gave are shown as written.
+  - **Sizes.** Nothing clickable is under 32px in its smaller dimension, 44px under `@media (pointer: coarse)` (the "Targets" section at the end of `style.css`), and no text is under 12px.
+  - **Names.** A button that is only an icon has `aria-label` and `title`. The open row has `aria-current`, a tab `aria-selected`, a pressed segment `aria-pressed`; states that change by themselves are said in a `.tl-sr` element with `role="status"`.
+  - **Raw values from Hermes** (a status, a schedule, a delivery target) get words from a tested plain function, and fall back to the raw value when Hermes sends one the function does not know.
 
 For how Hermes behaves, check the route or event in the Android repository's [API notes](https://github.com/0t2/hermes-talaria-android/tree/main/docs/api); the web client follows the same rules for talking to Hermes, and the [feature notes](https://github.com/0t2/hermes-talaria-android/tree/main/docs/features) there describe what each feature should do.
 

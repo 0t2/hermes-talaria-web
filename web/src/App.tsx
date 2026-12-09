@@ -8,7 +8,7 @@ import { botName, useRoster, type Bot } from "./bots";
 import { ChatList, useChatList } from "./ChatList";
 import { useRooms } from "./groups";
 import { readLastChat, saveLastChat } from "./lastChat";
-import { NewRoomDialog, RoomsSection } from "./RoomsList";
+import { canCreateRoom, NewRoomDialog, RoomsSection } from "./RoomsList";
 import { ModelMenu, UsageMenu } from "./ChatHeader";
 import { Composer, useAddFiles } from "./Composer";
 import { Conversation } from "./Conversation";
@@ -388,34 +388,34 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     <div className="tl-mode" role="tablist">
       {(
         [
-          ["chats", t.viewChats],
-          ["bots", t.viewBots],
-          ["files", t.viewFiles],
-          ["jobs", t.viewJobs],
-          ["boards", t.viewBoards],
+          // The word on the tab, its icon, and the view's whole name where the tab's word is a shorter one.
+          ["chats", t.tabChats, "chats", t.viewChats],
+          ["bots", t.viewBots, "robot", t.viewBots],
+          ["files", t.viewFiles, "folder", t.viewFiles],
+          ["jobs", t.viewJobs, "clock", t.viewJobs],
+          ["boards", t.viewBoards, "kanban", t.viewBoards],
         ] as const
-      ).map(([kind, label]) => (
-        <button
-          key={kind}
-          role="tab"
-          aria-selected={shown === kind}
-          className={shown === kind ? "tl-mode-on" : ""}
-          title={label}
-          onClick={() => (focus ? setAway(kind) : changeMode(kind))}
-        >
-          <span className="tl-tab-label">{label}</span>
-          {kind === "chats" && list.unreadCount > 0 && (
-            <span className="tl-count" aria-label={`${list.unreadCount} ${t.unread}`}>
-              {list.unreadCount}
+      ).map(([kind, label, icon, name]) => {
+        // A tab says only that something in it is unread: the number is the bell's (style.css, "What waits for the reader").
+        const unread = (kind === "chats" && list.unreadCount > 0) || (kind === "jobs" && inboxUnread > 0);
+        return (
+          <button
+            key={kind}
+            role="tab"
+            aria-selected={shown === kind}
+            aria-label={unread ? t.tabHasUnread.replace("{tab}", name) : name}
+            className={shown === kind ? "tl-mode-on" : ""}
+            title={name}
+            onClick={() => (focus ? setAway(kind) : changeMode(kind))}
+          >
+            <span className="tl-tab-icon">
+              <Icon name={icon} />
+              {unread && <span className="tl-tab-dot" />}
             </span>
-          )}
-          {kind === "jobs" && inboxUnread > 0 && (
-            <span className="tl-count" aria-label={`${inboxUnread} ${t.unread}`}>
-              {inboxUnread}
-            </span>
-          )}
-        </button>
-      ))}
+            <span className="tl-tab-label">{label}</span>
+          </button>
+        );
+      })}
     </div>
     </>
   );
@@ -731,16 +731,14 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
               query={query}
               selected={roomId}
               onOpen={(room) => openRoom(room.room_id)}
-              onNew={() => setCreatingRoom(true)}
             />
           )}
+          onNew={() => setCreatingBot(true)}
+          onNewRoom={canCreateRoom(rooms) ? () => setCreatingRoom(true) : undefined}
           head={
             <>
               <div className="tl-list-head">
                 <Brand />
-                <button className="tl-button" onClick={() => setCreatingBot(true)}>
-                  {t.newBot}
-                </button>
               </div>
               {switcher}
             </>
