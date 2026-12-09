@@ -195,6 +195,10 @@ export interface CronJob {
   latest_execution?: Execution | null;
 }
 
+/** Trigger replies may precede completion. Job listings also expose the active execution. */
+export const jobIsRunning = (job: Pick<CronJob, "state" | "live_execution">) =>
+  job.state === "running" || !!job.live_execution;
+
 export interface CronRun {
   id: string;
   title?: string | null;

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { afterRelease, mayRelease, newestRow, settleLive, storedSince, unstoredSame } from "../src/chatFlow";
+import { afterRelease, interruptParams, mayRelease, newestRow, queueAction, readServerQueue, routeMessage, settleLive, storedSince, unstoredSame, type ServerQueue } from "../src/chatFlow";
 import { ownChatOf } from "../src/lastChat";
 import { emptyLive, type LiveState } from "../src/live";
 import type { Item } from "../src/transcript";
@@ -94,4 +94,61 @@ test("a bot's own chat is told from its other chats, and chats remembered before
   assert.equal(ownChatOf({ id: "a", bot: "kai" }), true);
   assert.equal(ownChatOf({ id: "a", bot: "kai", topic: true }), false);
   assert.equal(ownChatOf({ id: "a" }), false);
+});
+
+test("Stop includes hold_queue only after its session announces queue_held", () => {
+  const empty: ServerQueue = { pending: [] };
+  const older = readServerQueue(empty, { pending: [] });
+  assert.deepEqual(interruptParams("s", 4, older), { session_id: "s", execution_generation: 4 });
+  const supported = readServerQueue(empty, { queue_held: false, pending: [] });
+  assert.deepEqual(interruptParams("s", 4, supported), { session_id: "s", execution_generation: 4, hold_queue: true });
+  assert.strictEqual(readServerQueue(supported, { model: "new" }), supported);
+});
+
+test("a message during a reply queues at the gateway only with authority and an announcement of queue holding", () => {
+  const running = { running: true, compressing: false, hasRuntime: true, sessionAuthority: true, queue: { pending: [] } };
+  const supported: ServerQueue = { held: false, pending: [] };
+  assert.equal(routeMessage({ ...running, sessionAuthority: false, queue: supported }), "local");
+  assert.equal(routeMessage(running), "local");
+  assert.equal(routeMessage({ ...running, queue: supported }), "gateway");
+  assert.equal(routeMessage({ ...running, queue: { ...supported, held: true } }), "gateway");
+  assert.equal(routeMessage({ ...running, compressing: true, queue: supported }), "local");
+  assert.equal(routeMessage({ ...running, hasRuntime: false, queue: supported }), "local");
+});
+
+test("an unknown input still routes new messages to the gateway even without a queue holding announcement", () => {
+  const idle = { running: false, compressing: false, hasRuntime: true, sessionAuthority: true, queue: { pending: [] } };
+  const queue = readServerQueue(idle.queue, {
+    pending: [{ status: "unknown", admission_id: "a", execution_generation: 2, text: "interrupted" }],
+  });
+  assert.equal(routeMessage(idle), "now");
+  assert.equal(routeMessage({ ...idle, queue }), "gateway");
+  assert.equal(routeMessage({ ...idle, running: true, queue }), "gateway");
+  assert.equal(routeMessage({ ...idle, compressing: true, queue }), "local");
+});
+
+test("the gateway reports held inputs and the original generation of an unknown execution", () => {
+  const queue = readServerQueue({ pending: [] }, {
+    queue_held: true,
+    pending: [
+      { status: "unknown", admission_id: "a", execution_generation: 2, text: "interrupted" },
+      { status: "queued", admission_id: "b", input_id: "submit-b", execution_generation: null, text: "next" },
+      { status: "started", admission_id: "c", execution_generation: 4 },
+      { status: "unknown", admission_id: "invalid" },
+      null,
+    ],
+  });
+  assert.equal(queue.held, true);
+  assert.deepEqual(queue.pending.map(({ id, status, text }) => ({ id, status, text })), [
+    { id: "a", status: "unknown", text: "interrupted" },
+    { id: "b", status: "queued", text: "next" },
+  ]);
+  assert.equal(queue.pending[1].inputId, "submit-b");
+  const lost = queue.pending.find((row) => row.status === "unknown");
+  assert.ok(lost);
+  assert.deepEqual(queueAction("s", lost), {
+    method: "prompt.resolve_unknown", params: { session_id: "s", admission_id: "a", execution_generation: 2 },
+  });
+  assert.deepEqual(queueAction("s"), { method: "prompt.resume_queue", params: { session_id: "s" } });
+  assert.deepEqual(readServerQueue(queue, { queue_held: false, pending: [] }), { held: false, pending: [] });
 });

@@ -74,3 +74,63 @@ export function mayRelease(state: { running: boolean; compressing: boolean; held
 export function afterRelease(outcome: SendOutcome): { requeue: boolean; hold: boolean } {
   return { requeue: outcome === "refused", hold: outcome === "refused" || outcome === "unsure" };
 }
+
+export type PendingInput = {
+  id: string;
+  inputId?: string;
+  text: string;
+} & ({ status: "queued" } | { status: "unknown"; generation: number });
+
+export interface ServerQueue {
+  /** Undefined until this session announces support for holding the queue. */
+  held?: boolean;
+  pending: PendingInput[];
+}
+
+/** Where the composer's next message goes. */
+export function routeMessage(state: {
+  running: boolean;
+  compressing: boolean;
+  hasRuntime: boolean;
+  sessionAuthority: boolean;
+  queue: ServerQueue;
+}): "now" | "local" | "gateway" {
+  const { running, compressing, hasRuntime, sessionAuthority, queue } = state;
+  if (compressing || (running && (!hasRuntime || !sessionAuthority))) return "local";
+  if (queue.pending.some((input) => input.status === "unknown")) return "gateway";
+  if (!running) return "now";
+  return queue.held === undefined ? "local" : "gateway";
+}
+
+export function readServerQueue(queue: ServerQueue, info: Record<string, unknown>): ServerQueue {
+  if (typeof info.queue_held !== "boolean" && !Array.isArray(info.pending)) return queue;
+  const pending = Array.isArray(info.pending)
+    ? info.pending.flatMap((row): PendingInput[] => {
+        if ((row?.status !== "queued" && row?.status !== "unknown") ||
+            typeof row.admission_id !== "string" || !row.admission_id) return [];
+        const input = {
+          id: row.admission_id,
+          inputId: typeof row.input_id === "string" ? row.input_id : undefined,
+          text: typeof row.text === "string" ? row.text : "",
+        };
+        if (row.status === "queued") return [{ ...input, status: "queued" }];
+        if (!Number.isSafeInteger(row.execution_generation)) return [];
+        return [{ ...input, status: "unknown", generation: row.execution_generation }];
+      })
+    : queue.pending;
+  return { held: typeof info.queue_held === "boolean" ? info.queue_held : queue.held, pending };
+}
+
+export function interruptParams(sessionId: string, generation: number, queue: ServerQueue) {
+  return {
+    session_id: sessionId,
+    execution_generation: generation,
+    ...(queue.held !== undefined ? { hold_queue: true } : {}),
+  };
+}
+
+export function queueAction(sessionId: string, input?: Extract<PendingInput, { status: "unknown" }>) {
+  return input
+    ? { method: "prompt.resolve_unknown", params: { session_id: sessionId, admission_id: input.id, execution_generation: input.generation } }
+    : { method: "prompt.resume_queue", params: { session_id: sessionId } };
+}

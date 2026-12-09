@@ -244,6 +244,7 @@ export function deleteSession(id: string) {
 export interface ModelCapabilities {
   reasoning?: boolean;
   can_disable_reasoning?: boolean;
+  reasoning_efforts?: string[];
   fast?: boolean;
   ultrafast?: boolean;
 }

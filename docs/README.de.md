@@ -97,7 +97,7 @@ Talaria besteht aus zwei Dateien, `site/index.html` und `site/app.js`. Ein Rever
 
 Sie benötigen:
 
-- Hermes 0.23.6 oder neuer, wobei das Gateway die Webapp bereitstellt: `hermes config set webapp.enabled true`.
+- Talaria unterstützt Hermes 0.23.6 und 1.0.0 und wird mit beiden Versionen getestet. Aktiviere die Webapp des Gateways mit `hermes config set webapp.enabled true`. Wenn Hermes seine Warteschlange im Gateway anhalten kann, pausiert „Stoppen“ die wartenden Nachrichten. Auf Servern ohne diese Funktion warten die Nachrichten auf der Seite.
 - Einen Anmeldeanbieter für Hermes. Talaria hat keine eigene Anmeldung und schickt Sie zur Anmeldeseite von Hermes. Siehe [Authentifizierung](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard#authentication-gated-mode) in der Hermes-Dokumentation.
 - Einen Reverse-Proxy, den Sie auf dem Hermes-Host oder daneben betreiben, etwa nginx oder Caddy.
 
@@ -235,7 +235,7 @@ below. Ask me before anything that changes this machine outside Hermes, and befo
 restart the gateway: a restart interrupts the chats that are running, this one included.
 
 1. Check, and tell me what you found:
-   - your Hermes version (0.23.6 or later is needed), and `webapp.enabled`,
+   - your Hermes version (Talaria is tested on 0.23.6 and 1.0.0), and `webapp.enabled`,
      `webapp.host`, `webapp.port` and `webapp.public_url` as they are now;
    - whether a sign-in provider is set up for Hermes. Talaria has no sign-in of its own;
    - whether you run on the host or inside a Docker container;

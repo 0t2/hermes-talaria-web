@@ -183,8 +183,8 @@ export const listMcp = (profile: string) => sdk.fetchJSON<{ servers: McpServer[]
 export const toggleMcp = (profile: string, name: string, enabled: boolean) =>
   sdk.fetchJSON(`/api/mcp/servers/${enc(name)}/enabled${query({ profile })}`, json("PUT", { enabled, profile }));
 export const testMcp = (profile: string, name: string) =>
-  sdk.fetchJSON<{ ok: boolean; error?: string; tools: { name: string; description?: string }[] }>(
-    `/api/mcp/servers/${enc(name)}/test${query({ profile })}`,
+  sdk.fetchJSON<{ ok: boolean; error?: string; tools: { name: string; description?: string }[]; prompts?: number; resources?: number }>(
+    `/api/mcp/servers/${enc(name)}/test${query({ profile, refresh: true })}`,
     { method: "POST" },
   );
 export const removeMcp = (profile: string, name: string) =>

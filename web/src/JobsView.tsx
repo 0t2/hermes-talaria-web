@@ -7,7 +7,7 @@ import {
   createJob,
   deleteJob,
   deliveryTargets,
-  jobAction,
+  jobAction, jobIsRunning,
   jobRuns,
   listJobs,
   updateJob,
@@ -118,6 +118,13 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
       window.clearInterval(timer);
     };
   }, [refresh]);
+
+  const hasRunningJob = jobs?.some(jobIsRunning);
+  useEffect(() => {
+    if (!hasRunningJob) return;
+    const timer = window.setInterval(() => document.visibilityState === "visible" && refresh(), 1500);
+    return () => window.clearInterval(timer);
+  }, [hasRunningJob, refresh]);
 
   const select = (next: Selection) => {
     setSelection(next);
@@ -299,7 +306,7 @@ function ReportDetail({ entry, busy, onMark, onOpen }: { entry: InboxEntry; busy
 }
 
 function JobState({ job }: { job: CronJob }) {
-  if (job.live_execution) return <span className="tl-badge tl-badge-live">{t.jobRunning}</span>;
+  if (jobIsRunning(job)) return <span className="tl-badge tl-badge-live">{t.jobRunning}</span>;
   const label =
     job.state === "paused" ? t.jobPaused : job.state === "completed" ? t.jobDone : job.state === "error" ? t.jobError : t.jobScheduled;
   return <span className={`tl-badge tl-badge-${job.state}`}>{label}</span>;
@@ -330,7 +337,7 @@ function JobDetail({
       .catch(() => setRuns([]));
   }, [job]);
 
-  useEffect(loadRuns, [job.id, job.last_run_at, !!job.live_execution]);
+  useEffect(loadRuns, [job.id, job.last_run_at, jobIsRunning(job)]);
 
   const act = async (label: string, action: () => Promise<unknown>) => {
     setBusy(label);
@@ -346,9 +353,10 @@ function JobDetail({
     }
   };
 
-  // "Run now" is answered only when the run ends. It is kept apart from `busy`, so that the Stop
-  // button the job gets once it shows as running can be pressed while the request is still open.
+  // Older servers keep this request open until the job ends. The Stop button is available
+  // as soon as the job list shows the run, including when the trigger request is still open.
   const [triggering, setTriggering] = useState(false);
+  const active = jobIsRunning(job);
   const trigger = async () => {
     setTriggering(true);
     setError(null);
@@ -362,7 +370,7 @@ function JobDetail({
       const now = await listJobs()
         .then((list) => list.find((j) => j.id === job.id && j.profile === job.profile))
         .catch(() => undefined);
-      if (!now?.live_execution) setError(errorText(e));
+      if (!now || !jobIsRunning(now)) setError(errorText(e));
     } finally {
       window.clearTimeout(soon);
       setTriggering(false);
@@ -382,12 +390,12 @@ function JobDetail({
       <div className="tl-detail-actions">
         <button
           className="tl-button tl-primary"
-          disabled={!!busy || triggering || !!job.live_execution}
+          disabled={!!busy || triggering || active}
           onClick={trigger}
         >
-          {triggering ? t.runningNow : t.runNow}
+          {triggering || active ? t.runningNow : t.runNow}
         </button>
-        {job.live_execution && (
+        {active && (
           <button className="tl-button" disabled={!!busy} onClick={() => act(t.stop, () => jobAction(job, "cancel"))}>
             {t.stop}
           </button>

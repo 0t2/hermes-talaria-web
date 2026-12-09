@@ -78,6 +78,31 @@ export function Composer({ chat }: { chat: Chat }) {
         </div>
       )}
 
+      {(chat.serverQueue.pending.length > 0 || chat.serverQueue.held) && (
+        <div className="tl-waiting">
+          <div className="tl-waiting-head">
+            <span>{chat.lostInput ? t.unknownTurn : chat.serverQueue.held ? t.queuePaused : t.tag_queued}</span>
+            {chat.lostInput ? (
+              <button className="tl-inline-action" disabled={chat.actingOnQueue || chat.connection !== "open"}
+                onClick={() => chat.actOnQueue(chat.lostInput)}>
+                {t.discard}
+              </button>
+            ) : chat.serverQueue.held && (
+              <button className="tl-inline-action" disabled={running || chat.actingOnQueue || chat.connection !== "open"}
+                onClick={() => chat.actOnQueue()}>
+                {t.resume}
+              </button>
+            )}
+          </div>
+          {chat.serverQueue.pending.map((input) => (
+            <div key={input.id} className="tl-waiting-item">
+              <span className="tl-waiting-text">{input.text || t.attachmentsOnly}</span>
+              <span>{input.status === "unknown" ? t.interrupted : t.tag_queued}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
       {chat.waiting.length > 0 && (
         <div className="tl-waiting">
           <div className="tl-waiting-head">
