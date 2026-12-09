@@ -30,6 +30,7 @@ Everything is under `web/src/`. Start with the file for the behavior you are cha
 
 ## Behavior to preserve
 
+- **Hermes compatibility.** Talaria supports and is tested on Hermes 0.23.6 and 1.0.0. Choose behavior from what the server announces, never from its version string. Stop pauses queued messages when Hermes can hold its gateway queue. On servers without that capability, queued messages wait in the page.
 - **No server side, and nothing inside Hermes.** Talaria is static files. It is not a dashboard plugin or a Webapp plugin, and it adds no tools, hooks or middleware to the agent. Every feature uses a REST route or gateway method that Hermes serves to its own clients, so start from what the native API offers. If a feature needs anything beyond it (server-side code, a patch to Hermes, a particular Hermes setting, another service), raise that for discussion before building it.
 - **Same origin, Hermes's sign-in.** Requests go through `sdk.fetchJSON`, `sdk.authedFetch` and `sdk.buildWsUrl`: same-origin requests that carry the signed-in cookie, and a ticket for the socket. A 401 that names a sign-in page of this address sends the browser there and back when the page has shown nothing yet; once it has, the page stays and offers the sign-in in a banner (`sdk.session`), so nothing being written is lost, and the call fails with `SignedOutError`, which `util.message` and `errorText` turn into a short sentence. Calls made with `authedFetch` get the same handling. Do not read cookies or tokens, do not build an `Authorization` header, and never call another origin.
 - **The gateway's chat rules.** The socket speaks the gateway's session-authority dialect only: prompts carry a `submission_id`, interrupts and steers the `execution_generation`, approvals and questions are answered by `prompt_id`, and model, reasoning and compression changes go through `session.mutate`. Renaming, archiving and deleting a chat use the two-step REST path. The Android repository's API notes describe each.
@@ -55,7 +56,9 @@ npm test           # bundles test/*.test.ts with esbuild and runs node --test
 npm run build      # writes ../site/
 ```
 
-The unit tests cover logic that needs no browser: React hooks are not available in them, so keep what you want to test in plain functions. For anything on screen, serve `site/` beside a Hermes gateway you can throw away, the way the README's Install section describes, reload the page and try it. Remove the bots, groups and chats you made for the test.
+The unit tests cover logic that needs no browser: React hooks are not available in them, so keep what you want to test in plain functions.
+
+Before opening a PR with any code change, run `npm test`, build `site/`, and verify the change in a browser on both the Hermes 1.0.0 and 0.23.6 development dashboards. Serve the built site beside each gateway as described in the README's Install section, and use each version's expected behavior when checking the change. Restore the development dashboard's test data after each check. Take README pictures on the newest supported Hermes version only.
 
 Every pull request and every push to `main` runs `.github/workflows/check.yml`: the type check, the tests, and a build that must leave `site/` as it was committed.
 

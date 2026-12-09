@@ -1,10 +1,20 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { checkKey, fillDays, SecretRefused, setKey, submitSignIn, type UsageDay } from "../src/mgmt";
+import { checkKey, fillDays, SecretRefused, setKey, submitSignIn, testMcp, type UsageDay } from "../src/mgmt";
 import { HttpError } from "../src/sdk";
 
 const realFetch = globalThis.fetch;
 afterEach(() => void (globalThis.fetch = realFetch));
+
+test("MCP Test requests a fresh probe and accepts a tools-only response", async () => {
+  const reply = { ok: true, tools: [{ name: "search" }] };
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    assert.equal(url, "/api/mcp/servers/local%20search/test?profile=kai&refresh=true");
+    assert.equal(init?.method, "POST");
+    return Response.json(reply);
+  }) as typeof fetch;
+  assert.deepEqual(await testMcp("kai", "local search"), reply);
+});
 
 /** Every call is answered with this status, the request's own body echoed back as a server would. */
 function answer(status: number) {

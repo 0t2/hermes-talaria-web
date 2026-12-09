@@ -97,7 +97,7 @@ Talaria는 `site/index.html`과 `site/app.js`, 파일 두 개입니다. 리버�
 
 필요한 것:
 
-- Hermes 0.23.6 이상. 게이트웨이가 Webapp을 제공하도록 켜 두어야 합니다: `hermes config set webapp.enabled true`.
+- Talaria는 Hermes 0.23.6과 1.0.0을 지원하며 두 버전에서 모두 테스트합니다. `hermes config set webapp.enabled true`로 게이트웨이의 Webapp을 활성화하세요. Hermes가 게이트웨이 대기열을 일시 중지할 수 있으면 ‘중지’를 눌렀을 때 대기 중인 메시지가 일시 중지됩니다. 이 기능이 없는 서버에서는 메시지가 페이지에서 대기합니다.
 - Hermes용 로그인 제공자. Talaria에는 자체 로그인이 없으며 Hermes의 로그인 페이지로 보냅니다. Hermes 문서의 [Authentication](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard#authentication-gated-mode)을 참고하세요.
 - Hermes 호스트나 그 옆에서 직접 운영하는 리버스 프록시(예: nginx, Caddy).
 
@@ -235,7 +235,7 @@ below. Ask me before anything that changes this machine outside Hermes, and befo
 restart the gateway: a restart interrupts the chats that are running, this one included.
 
 1. Check, and tell me what you found:
-   - your Hermes version (0.23.6 or later is needed), and `webapp.enabled`,
+   - your Hermes version (Talaria is tested on 0.23.6 and 1.0.0), and `webapp.enabled`,
      `webapp.host`, `webapp.port` and `webapp.public_url` as they are now;
    - whether a sign-in provider is set up for Hermes. Talaria has no sign-in of its own;
    - whether you run on the host or inside a Docker container;

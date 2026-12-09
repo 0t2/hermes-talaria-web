@@ -8,6 +8,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Changed
 
+- The chat's thinking menu follows the levels Hermes advertises for the selected model and keeps the current level visible.
 - **Talaria is now a web app of its own, served beside the Hermes gateway, and no longer a dashboard plugin.** A reverse proxy serves the two files in `site/` under `/talaria/` and passes everything else to the gateway; the README's Install section has the steps. It needs Hermes 0.23.6 or later with the Webapp on (`webapp.enabled`) and a sign-in provider. Signing in happens on Hermes's own page.
 - The link at the bottom left goes to the Hermes Webapp.
 - The page is two files, `index.html` and `app.js`, with every language, KaTeX and highlight.js inside.
@@ -27,6 +28,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Fixed
 
+- Testing an MCP server in Settings probes it again so the result reflects the connection now.
 - Files are read from Hermes every time, never from a copy the browser kept: a file copied, moved, downloaded or opened right after it changed is the file as it is now.
 - A sign-in that runs out while Talaria is open no longer sends the page to the sign-in page by itself, which threw away a message being written, files waiting to be sent and unsaved edits. A bar at the top says you are signed out and opens the sign-in in a new tab; it goes away once Talaria is answered again, and the chat that was open is read again. Talaria checks the sign-in once a minute while its tab is shown, and what could not be loaded meanwhile says "You are signed out." A first visit without a sign-in still goes straight to the sign-in page. Uploads and downloads are covered too.
 - The sign-in page Talaria is sent to must be at Talaria's own address. An address written to look like a path but leading elsewhere is refused.

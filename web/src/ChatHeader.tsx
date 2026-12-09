@@ -1,14 +1,13 @@
 import React, { useEffect, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { getSession, modelOptions, type ModelOptions, type SessionRow } from "./api";
+import { reasoningChoices } from "./reasoning";
 import { Skeleton } from "./Skeleton";
 import { t } from "./strings";
 import { speedWord, type Chat } from "./useChat";
 import type { AgentDefaults } from "./mgmt";
 import { chatProfile, selectedProfile } from "./sdk";
 import { formatTokens, message } from "./util";
-
-const LEVELS = ["none", "minimal", "low", "medium", "high", "xhigh"];
 
 /** Closes a popover on a click outside it or Escape. */
 export function useDismiss(open: boolean, close: () => void, ref: React.RefObject<HTMLElement | null>) {
@@ -92,6 +91,12 @@ export function ModelMenu({ chat }: { chat: Chat }) {
     };
   }, [open, fresh, defaultsProfile]);
   const effort = chat.info.reasoning_effort ?? (fresh ? defaults?.reasoning : undefined);
+  const efforts = reasoningChoices(capabilities, effort);
+  const hasMax = efforts.some(({ level }) => level === "max");
+  const effortLabel = (level: string) => {
+    if (level === "xhigh" && !hasMax) return t.level_max;
+    return String(t[`level_${level}` as keyof typeof t] ?? level);
+  };
   const speed = speedWord(chat.info.service_tier ?? (fresh ? defaults?.speed : undefined));
   const showThinking = capabilities?.reasoning !== false;
   const showSpeed = capabilities?.fast === true || speed !== "normal";
@@ -113,7 +118,7 @@ export function ModelMenu({ chat }: { chat: Chat }) {
   }, [settled, chat.selected]);
   const chipNow = {
     label: model ? shortModel(model) : t.model,
-    effort: effort && effort !== "none" ? String(t[`level_${effort}` as keyof typeof t] ?? effort) : null,
+    effort: effort && effort !== "none" ? effortLabel(effort) : null,
     speed,
   };
   const chipShown = useRef(chipNow);
@@ -134,13 +139,14 @@ export function ModelMenu({ chat }: { chat: Chat }) {
             <div className="tl-popover-section">
               <div className="tl-popover-label">{t.thinkingLevel}</div>
               <div className="tl-segments">
-                {LEVELS.filter((level) => level !== "none" || capabilities?.can_disable_reasoning !== false).map((level) => (
+                {efforts.map(({ level, available }) => (
                   <button
                     key={level}
-                    className={(effort || "") === level ? "tl-segment-on" : ""}
+                    className={effort === level ? "tl-segment-on" : ""}
+                    disabled={!available}
                     onClick={() => chat.setReasoning(level)}
                   >
-                    {t[`level_${level}` as keyof typeof t] ?? level}
+                    {effortLabel(level)}
                   </button>
                 ))}
               </div>
