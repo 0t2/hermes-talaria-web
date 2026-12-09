@@ -3,6 +3,7 @@
 // and talks to that gateway the way the Android app does.
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { startGoogleFont } from "./googleFont";
 import { currentLanguage, type Language } from "./languages";
 import { addStyle } from "./lazy";
 import de from "./locales/de";
@@ -26,4 +27,7 @@ const table = tables[language];
 if (table) setStrings(table);
 document.documentElement.lang = language;
 addStyle("app", __TALARIA_CSS__);
+// A font from Google Fonts, only if the reader turned that on in Settings: the link goes in before
+// the first drawing, and the page does not wait for it.
+startGoogleFont();
 createRoot(document.getElementById("root") as HTMLElement).render(<App />);

@@ -34,7 +34,7 @@ const strings: Strings = {
   switchBot: "切換 Bot",
   now: "剛剛",
 
-  pickChat: "選一個對話，或開始新對話。",
+  startHint: "在下方輸入訊息，開始新對話。",
   loading: "載入中…",
   loadOlder: "載入更早的訊息",
   thinking: "處理中…",
@@ -618,6 +618,30 @@ const strings: Strings = {
   themeSystem: "跟隨系統",
   themeLight: "淺色",
   themeDark: "深色",
+  // Text size, under the theme in Settings, General
+  textSize: "文字大小",
+  textSizeSmall: "小",
+  textSizeDefault: "預設",
+  textSizeLarge: "大",
+  // Font, under the text size: one menu of presets, fonts found on the device and Google Fonts families (loaded only with the switch on)
+  font: "字型",
+  fontSystem: "系統",
+  fontSerif: "襯線",
+  fontMono: "等寬",
+  fontGroupDevice: "這台裝置上的字型",
+  fontAllLocal: "顯示所有已安裝的字型…",
+  fontOther: "這台裝置上的其他字型…",
+  fontCustomName: "字型名稱",
+  fontCustomHint: "這台電腦上已安裝的字型名稱。如果沒有安裝，就使用系統字型。",
+  fontNameInvalid: "只能使用文字、數字、空格、連字號、撇號和句點，最多 64 個字元。",
+  fontGoogle: "從 Google Fonts 載入字型",
+  fontGoogleNotice: "開啟後，每次打開頁面，瀏覽器都會從 Google（fonts.googleapis.com 和 fonts.gstatic.com）下載字型，因此 Google 會看到你瀏覽器的位址，以及開啟這個頁面所用的位址。關閉時不會從 Google 載入任何東西。",
+  fontGoogleFamily: "Google Fonts 上的字型家族名稱",
+  fontGoogleHint: "照 Google 列出的寫法填寫家族名稱，例如 Noto Serif TC。",
+  fontGoogleFailed: "無法從 Google 載入字型。頁面維持原本的字型。",
+  fontGoogleOther: "Google Fonts 的其他字型家族…",
+  fontGoogleTurnOn: "{font} 來自 Google Fonts。要使用它，請打開下面的開關。",
+  fontGoogleTurnOnOther: "要使用 Google Fonts 的字型家族，請打開下面的開關。",
   language: "語言",
   languageBrowser: "跟隨瀏覽器（{name}）",
   replySpeed: "速度",
@@ -701,6 +725,48 @@ const strings: Strings = {
   noticeReport: "排程回報",
   noticeReply: "回覆",
   noticeRoom: "群組",
+  // Tabs: the Chats tab's label, a shorter word than the list's name where that one does not fit the
+  // 272px track; an unread tab carries a dot, named for screen readers
+  tabChats: "對話",
+  tabHasUnread: "{tab}，有未讀",
+  // A label with its value, as in a tooltip
+  labelValue: "{label}：{value}",
+  // Scheduled jobs: the schedule in words (jobText.ts)
+  schedEveryMinute: "每分鐘",
+  schedEveryMinutes: "每 {n} 分鐘",
+  schedEveryHour: "每小時",
+  schedEveryHours: "每 {n} 小時",
+  schedEveryDay: "每天",
+  schedEveryDays: "每 {n} 天",
+  schedHourlyAt: "每小時的第 {mm} 分",
+  schedDailyAt: "每天 {time}",
+  schedWeekdaysAt: "週一至週五 {time}",
+  schedWeekendsAt: "週六、週日 {time}",
+  schedWeeklyAt: "每{days} {time}",
+  schedMonthlyAt: "每月 {day} 日 {time}",
+  schedOnce: "只執行一次：{when}",
+  // Scheduled jobs: how the last run ended (Hermes's last_status)
+  jobLastOk: "成功",
+  jobLastFailed: "失敗",
+  jobLastDeliveryFailed: "傳送失敗",
+  jobLastDelivering: "傳送中",
+  jobLastBlocked: "需要設定",
+  jobLastStopped: "已停止",
+  // Scheduled jobs: where a job delivers, and whose it is
+  deliverLocal: "只儲存，不傳送",
+  deliverBot: "{name} 的 bot 對話",
+  jobProfile: "Profile",
+  // Board: one with no tasks
+  boardEmpty: "這個看板沒有任務。",
+  boardEmptyHint: "看板用來放交給 Hermes worker 的任務。新增任務後，它會隨著處理進度在各欄之間移動。",
+  // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
+  outcome_completed: "完成",
+  outcome_crashed: "當掉",
+  outcome_timed_out: "逾時",
+  outcome_spawn_failed: "無法啟動",
+  outcome_gave_up: "已放棄",
+  outcome_reclaimed: "已收回",
+  outcome_released: "已釋出",
 };
 
 export default strings;

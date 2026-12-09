@@ -498,7 +498,7 @@ export function RoomView({
                 {reply && (
                   <span className="tl-reply-chip">
                     {reply.name ? t.replyingTo.replace("{name}", reply.name) : t.reply}
-                    <button aria-label={t.remove} onClick={() => setReply(null)}>
+                    <button aria-label={t.remove} title={t.remove} onClick={() => setReply(null)}>
                       <Icon name="x" />
                     </button>
                   </span>
@@ -510,7 +510,7 @@ export function RoomView({
                 {files.map((f) => (
                   <span key={f.attachment_id} className="tl-file-chip">
                     {f.name}
-                    <button aria-label={t.remove} onClick={() => changeFiles((prev) => prev.filter((x) => x !== f))}>
+                    <button aria-label={`${t.remove}: ${f.name}`} title={t.remove} onClick={() => changeFiles((prev) => prev.filter((x) => x !== f))}>
                       <Icon name="x" />
                     </button>
                   </span>
@@ -521,7 +521,7 @@ export function RoomView({
             <div className="tl-input-row">
               {canAttach && (
                 <>
-                  <button className="tl-icon-button tl-room-attach" aria-label={t.attach} onClick={() => filePicker.current?.click()}>
+                  <button className="tl-icon-button tl-room-attach" aria-label={t.attach} title={t.attach} onClick={() => filePicker.current?.click()}>
                     <Icon name="plus" />
                   </button>
                   <input

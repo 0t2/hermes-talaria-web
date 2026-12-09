@@ -1,6 +1,6 @@
 // The host: version, gateway and platforms, disk and memory, restarting the gateway, and usage.
 // Shapes: hermes-talaria docs/api/05-tasks-ops.md (status, gateway restart, analytics).
-import React, { useCallback, useEffect, useRef, useState } from "./react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import * as m from "./mgmt";
 import { notifyPermission, requestNotify, notifyEnabled, setNotifyEnabled } from "./notify";
@@ -8,8 +8,25 @@ import { ProfilePanel, Switch } from "./ProfileDialog";
 import { BotAvatar } from "./BotList";
 import { botName, type Bot, type Roster } from "./bots";
 import { dashboardProfile, selectedProfile } from "./sdk";
-import { browserLanguage, LANGUAGE_KEY, LANGUAGES, pickedLanguage } from "./languages";
+import { browserLanguage, currentLanguage, LANGUAGE_KEY, LANGUAGES, pickedLanguage } from "./languages";
 import { setThemeChoice, useTheme, themeLabel, type ThemeChoice } from "./theme";
+import { setTextSize, TEXT_SIZES, textSizeLabel, useTextSize } from "./textSize";
+import { cssString, FONT_NAME_MAX, fontName, googleFamilyOf, setFontChoice, useFontChoice } from "./fontChoice";
+import {
+  allLocalFonts,
+  applyFontPick,
+  canListLocalFonts,
+  deviceFontsFor,
+  devicePick,
+  fontPickOf,
+  googleGroups,
+  googlePick,
+  isGooglePick,
+  PICK_GOOGLE_OTHER,
+  PICK_OTHER,
+  scriptOf,
+} from "./fontList";
+import { useGoogleFontState } from "./googleFont";
 import { Skeleton } from "./Skeleton";
 import { LicencesView, appVersion } from "./Licences";
 import { BrandMark } from "./BrandMark";
@@ -119,7 +136,7 @@ export function SystemDialog({
       <div ref={dialog} tabIndex={-1} className="tl-modal tl-modal-wide" role="dialog" aria-modal="true" aria-label={t.system}>
         <div className="tl-mgmt-head">
           <span className="tl-modal-title">{t.system}</span>
-          <button className="tl-mgmt-close" aria-label={t.close} onClick={onClose}>
+          <button className="tl-mgmt-close" aria-label={t.close} title={t.close} onClick={onClose}>
             <Icon name="x" />
           </button>
         </div>
@@ -502,6 +519,7 @@ function ShortcutsPanel() {
 
 function AppearancePanel() {
   const { choice } = useTheme();
+  const size = useTextSize();
   const choices: ThemeChoice[] = ["system", "light", "dark"];
   return (
     <section className="tl-panel">
@@ -509,16 +527,212 @@ function AppearancePanel() {
         <div className="tl-mgmt-main">
           <span className="tl-mgmt-name">{t.appearance}</span>
         </div>
-        <span className="tl-segments tl-theme-segments">
+        <span className="tl-segments tl-theme-segments" role="group" aria-label={t.appearance}>
           {choices.map((c) => (
-            <button key={c} className={choice === c ? "tl-segment-on" : ""} onClick={() => setThemeChoice(c)}>
+            <button key={c} className={choice === c ? "tl-segment-on" : ""} aria-pressed={choice === c} onClick={() => setThemeChoice(c)}>
               {themeLabel(c)}
             </button>
           ))}
         </span>
       </div>
+      <div className="tl-mgmt-row tl-row-flat">
+        <div className="tl-mgmt-main">
+          <span className="tl-mgmt-name">{t.textSize}</span>
+        </div>
+        <span className="tl-segments tl-theme-segments" role="group" aria-label={t.textSize}>
+          {TEXT_SIZES.map((s) => (
+            <button key={s} className={size === s ? "tl-segment-on" : ""} aria-pressed={size === s} onClick={() => setTextSize(s)}>
+              {textSizeLabel(s)}
+            </button>
+          ))}
+        </span>
+      </div>
+      <FontRows />
       <LanguageRow />
     </section>
+  );
+}
+
+const GOOGLE_FONTS = "Google Fonts";
+/** The menu's entry that asks the browser for every installed font. It is an action, never a choice. */
+const PICK_ALL_LOCAL = "all-local";
+
+/**
+ * The font, as one menu: the three presets, the fonts found on this device, families from Google
+ * Fonts, and two entries that open a field for a name the menu does not list. An entry shows in its
+ * own face where the browser draws a menu's entries itself.
+ *
+ * Nothing is asked of Google until the reader turns on the switch under the menu, whose notice says
+ * what that means. Picking a Google family while it is off changes nothing: the menu keeps the pick,
+ * a line says the switch has to be on, and turning the switch on is the reader's own step.
+ */
+function FontRows() {
+  const choice = useFontChoice();
+  const google = useGoogleFontState();
+  const own = scriptOf(currentLanguage());
+  // Every installed font, once the reader asked the browser for the list. Not kept after the page.
+  const [local, setLocal] = useState<string[] | null>(null);
+  const [canList, setCanList] = useState(canListLocalFonts);
+  // A pick the stored choice cannot say by itself: a field that is open before a name is typed, or
+  // a Google entry picked while the switch is off.
+  const [open, setOpen] = useState<string | null>(null);
+  const device = useMemo(() => local ?? deviceFontsFor(own), [local, own]);
+
+  const waiting = open && isGooglePick(open) && !choice.google ? open : null;
+  let value = fontPickOf(choice, device);
+  if (waiting) value = waiting;
+  else if (open === PICK_OTHER && choice.face === "custom" && !googleFamilyOf(choice)) value = PICK_OTHER;
+  else if (open === PICK_GOOGLE_OTHER && choice.google) value = PICK_GOOGLE_OTHER;
+
+  const pick = async (picked: string) => {
+    if (picked === PICK_ALL_LOCAL) {
+      // The browser asks the reader itself. A "no", or a browser that refuses, takes the entry away.
+      const names = await allLocalFonts();
+      if (names) setLocal(names);
+      else setCanList(false);
+      return;
+    }
+    const next = applyFontPick(choice, picked);
+    setOpen(picked === PICK_OTHER || picked === PICK_GOOGLE_OTHER || !next ? picked : null);
+    if (next && next !== choice) setFontChoice(next);
+  };
+  const turnGoogle = (on: boolean) => {
+    // Turned on with a Google entry waiting: that entry is what the reader turned it on for.
+    const allowed = { ...choice, google: on };
+    setFontChoice((on && waiting && applyFontPick(allowed, waiting)) || allowed);
+    // The field for an installed font's name stays open; a Google entry that was waiting is settled.
+    setOpen(on && waiting === PICK_GOOGLE_OTHER ? PICK_GOOGLE_OTHER : open === PICK_OTHER ? open : null);
+  };
+
+  const asked = !waiting ? "" : waiting === PICK_GOOGLE_OTHER ? t.fontGoogleTurnOnOther : t.fontGoogleTurnOn.replace("{font}", waiting.slice("google:".length));
+  const failed = google === "failed" ? t.fontGoogleFailed : "";
+  const loaded = google === "loaded" ? googleFamilyOf(choice) : null;
+  return (
+    <>
+      <div className="tl-mgmt-row tl-row-flat">
+        <div className="tl-mgmt-main">
+          <span className="tl-mgmt-name">{t.font}</span>
+        </div>
+        <select className="tl-field tl-font-select" aria-label={t.font} value={value} onChange={(e) => void pick(e.target.value)}>
+          <option value="system" style={{ fontFamily: "var(--tl-font-system)" }}>
+            {t.fontSystem}
+          </option>
+          <option value="serif" style={{ fontFamily: "var(--tl-font-serif), var(--tl-font-system)" }}>
+            {t.fontSerif}
+          </option>
+          <option value="mono" style={{ fontFamily: "var(--tl-font-mono)" }}>
+            {t.fontMono}
+          </option>
+          {(device.length > 0 || canList) && (
+            <optgroup label={t.fontGroupDevice}>
+              {device.map((name) => (
+                <option key={name} value={devicePick(name)} style={{ fontFamily: `${cssString(name)}, var(--tl-font-system)` }}>
+                  {name}
+                </option>
+              ))}
+              {canList && !local && <option value={PICK_ALL_LOCAL}>{t.fontAllLocal}</option>}
+            </optgroup>
+          )}
+          {googleGroups(own).map((group) => (
+            <optgroup key={group.label} label={group.label ? `${GOOGLE_FONTS} · ${group.label}` : GOOGLE_FONTS}>
+              {group.families.map((family) => (
+                // Not in its own face unless it is the one loaded: showing the others would mean asking Google for them.
+                <option key={family} value={googlePick(family)} style={{ fontFamily: family === loaded ? `${cssString(family)}, var(--tl-font-system)` : "var(--tl-font-system)" }}>
+                  {family}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+          <option value={PICK_OTHER} style={{ fontFamily: "var(--tl-font-system)" }}>
+            {t.fontOther}
+          </option>
+          <option value={PICK_GOOGLE_OTHER} style={{ fontFamily: "var(--tl-font-system)" }}>
+            {t.fontGoogleOther}
+          </option>
+        </select>
+      </div>
+      {value === PICK_OTHER && (
+        <FontNameField label={t.fontCustomName} hint={t.fontCustomHint} example="LXGW WenKai" value={choice.custom} onCommit={(custom) => setFontChoice({ ...choice, custom })} />
+      )}
+      {asked && (
+        <div className="tl-font-name">
+          <span className="tl-mgmt-sub tl-font-say">{asked}</span>
+        </div>
+      )}
+      <div className="tl-mgmt-row tl-row-flat tl-font-google">
+        <div className="tl-mgmt-main">
+          <span className="tl-mgmt-name">{t.fontGoogle}</span>
+          <span className="tl-mgmt-sub">{t.fontGoogleNotice}</span>
+        </div>
+        <Switch on={choice.google} label={t.fontGoogle} onChange={turnGoogle} />
+      </div>
+      {value === PICK_GOOGLE_OTHER && choice.google && (
+        <FontNameField
+          label={t.fontGoogleFamily}
+          hint={t.fontGoogleHint}
+          example="Noto Serif TC"
+          value={choice.googleFamily}
+          onCommit={(googleFamily) => setFontChoice({ ...choice, googleFamily })}
+        />
+      )}
+      {failed && (
+        <div className="tl-font-name">
+          <span className="tl-mgmt-sub tl-font-say">{failed}</span>
+        </div>
+      )}
+      {/* Said to a screen reader when it appears: the switch is wanted, or the font did not load. */}
+      <span className="tl-sr" role="status">
+        {asked || failed}
+      </span>
+    </>
+  );
+}
+
+/**
+ * A font's name, taken when the field is left or Enter is pressed, so a half-typed name is never
+ * used (or asked of Google). A name with anything but letters, digits, spaces, hyphens, apostrophes
+ * and periods is not taken, and the line under the field says why.
+ */
+function FontNameField({ label, hint, example, value, onCommit }: { label: string; hint: string; example: string; value: string; onCommit: (name: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  const [invalid, setInvalid] = useState(false);
+  // The stored name changed elsewhere (another tab): show that one.
+  useEffect(() => setDraft(value), [value]);
+  const commit = () => {
+    if (!draft.trim()) {
+      setInvalid(false);
+      if (value) onCommit("");
+      return;
+    }
+    const name = fontName(draft);
+    setInvalid(!name);
+    if (name && name !== value) onCommit(name);
+    if (name) setDraft(name);
+  };
+  return (
+    <div className="tl-font-name">
+      <input
+        className="tl-field"
+        aria-label={label}
+        aria-invalid={invalid}
+        placeholder={example}
+        maxLength={FONT_NAME_MAX * 2}
+        spellCheck={false}
+        autoCapitalize="off"
+        autoCorrect="off"
+        value={draft}
+        onChange={(e) => (setDraft(e.target.value), setInvalid(false))}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === "Enter" && commit()}
+      />
+      {invalid ? (
+        <span className="tl-mgmt-sub tl-danger-text" role="alert">
+          {t.fontNameInvalid}
+        </span>
+      ) : (
+        <span className="tl-mgmt-sub">{hint}</span>
+      )}
+    </div>
   );
 }
 

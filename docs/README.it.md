@@ -78,7 +78,7 @@ Due file statici e nessun server proprio: comunica con il gateway che usi già.
 ### Nel browser
 
 - Temi chiaro e scuro con contrasto conforme a WCAG AA, oppure come il sistema.
-- Notifiche del browser quando una risposta termina, qualcosa richiede la tua risposta o un’attività pianificata consegna il suo rapporto mentre la scheda è in background. La scheda Pianificazioni e il titolo della scheda del browser contano i rapporti non letti.
+- Notifiche del browser quando una risposta termina, qualcosa richiede la tua risposta o un’attività pianificata consegna il suo rapporto mentre la scheda è in background. La scheda Pianificazioni mostra un punto finché c’è un rapporto non letto, e il titolo della scheda del browser conta i rapporti non letti.
 - Scorciatoie da tastiera: ⌘K (Ctrl+K) per cercare nelle chat, ⇧⌘O (Ctrl+Shift+O) per una nuova chat.
 - Un layout per i telefoni oltre che per gli schermi larghi.
 - In dieci lingue, le stesse dell’app Android: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch e Italiano. Segue le lingue del browser o quella che scegli nelle Impostazioni.
@@ -284,9 +284,9 @@ La scheda File riapre l’ultima cartella che hai visto in questo browser. Quand
 ## Che cosa fa sul tuo host
 
 - Funziona nel tuo browser. Non è un plugin di Hermes: in Hermes non viene installato nulla, l’agente non riceve strumenti, hook né middleware, e nulla viene eseguito nel processo di Hermes.
-- Comunica solo con l’indirizzo da cui viene caricato, tramite le route REST e il socket del gateway stesso, con il tuo accesso. Non carica nulla da altri siti e non invia telemetria.
+- Comunica solo con l’indirizzo da cui viene caricato, tramite le route REST e il socket del gateway stesso, con il tuo accesso. Non carica nulla da altri siti e non invia telemetria. L’unica eccezione è un carattere che chiedi tu: finché «Carica un carattere da Google Fonts» è attivo nelle Impostazioni (di norma è disattivato), il browser scarica da Google il foglio di stile e i file di quel carattere a ogni apertura della pagina.
 - Legge e scrive file sull’host Hermes solo quando usi la scheda File o alleghi un file, tramite le route dei file del gateway, che decidono che cosa è raggiungibile.
-- Conserva alcune impostazioni nella memoria locale di questo browser (tema, ultima chat e scheda, modalità Focus, cartella della scheda File, notifiche). L’accesso resta gestito da Hermes.
+- Conserva alcune impostazioni nella memoria locale di questo browser (tema, dimensione del testo, carattere, ultima chat e scheda, modalità Focus, cartella della scheda File, notifiche). L’accesso resta gestito da Hermes.
 - Non chiede mai la tua password di amministratore. Quando l’agente ne ha bisogno per un comando, Talaria mostra il comando e ti permette di saltare la richiesta; se vuoi, esegui tu il comando. Per permettere all’agente di usare `sudo` da solo, dai invece la password a Hermes: aggiungi `SUDO_PASSWORD` al file `.env` nella tua home di Hermes (`~/.hermes/.env`) e riavvia il gateway. Hermes la userà senza chiedere, e non passerà mai dal browser.
 - Le notifiche del browser restano disattivate finché non le attivi.
 

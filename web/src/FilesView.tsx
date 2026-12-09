@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "./react";
 import { Icon, type IconName } from "./Icon";
 import { Markdown } from "./MarkdownView";
+import { NewEntries, NewEntry } from "./NewEntry";
 import { highlighter } from "./lazy";
 import {
   MAX_UPLOAD,
@@ -240,33 +241,13 @@ export function FilesView({ head, footer, onDetail }: Props) {
               </React.Fragment>
             ))}
           </div>
-          <div className="tl-files-actions">
-            <button className="tl-inline-action" onClick={() => picker.current?.click()} disabled={!!busy}>
-              {t.upload}
-            </button>
-            <button className="tl-inline-action" onClick={newFile} disabled={!!busy}>
-              {t.newFile}
-            </button>
-            <button className="tl-inline-action" onClick={newFolder} disabled={!!busy}>
-              {t.newFolder}
-            </button>
-            <input
-              ref={picker}
-              type="file"
-              multiple
-              hidden
-              onChange={(e) => {
-                upload(Array.from(e.currentTarget.files ?? []));
-                e.currentTarget.value = "";
-              }}
-            />
-          </div>
         </div>
         <div className="tl-search">
           <input
             className="tl-field"
             type="search"
             placeholder={t.filterFiles}
+            aria-label={t.filterFiles}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
           />
@@ -281,6 +262,21 @@ export function FilesView({ head, footer, onDetail }: Props) {
             if (e.dataTransfer.files.length) upload(Array.from(e.dataTransfer.files));
           }}
         >
+          <NewEntries>
+            <NewEntry label={t.upload} icon="upload-simple" onClick={() => picker.current?.click()} disabled={!!busy} />
+            <NewEntry label={t.newFile} icon="file-plus" onClick={newFile} disabled={!!busy} />
+            <NewEntry label={t.newFolder} icon="folder-plus" onClick={newFolder} disabled={!!busy} />
+            <input
+              ref={picker}
+              type="file"
+              multiple
+              hidden
+              onChange={(e) => {
+                upload(Array.from(e.currentTarget.files ?? []));
+                e.currentTarget.value = "";
+              }}
+            />
+          </NewEntries>
           {busy && <div className="tl-note">{busy}</div>}
           {error && (
             <div className="tl-note tl-error" onClick={() => setError(null)}>
@@ -301,6 +297,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
             <div key={`${entry.name}\n${entry.path}`} className={`tl-row-wrap ${selected?.path === entry.path ? "tl-row-selected" : ""}`}>
               <button
                 className="tl-row tl-file-row"
+                aria-current={selected?.path === entry.path ? "true" : undefined}
                 onClick={() => (entry.is_directory ? open(entry.path) : select(entry))}
                 title={link === null ? entry.path : `${t.fileLink}: ${link}`}
               >
@@ -313,7 +310,10 @@ export function FilesView({ head, footer, onDetail }: Props) {
               </button>
               <button
                 className="tl-row-more"
-                aria-label={t.more}
+                aria-label={`${t.more}: ${entry.name}`}
+                title={t.more}
+                aria-haspopup="menu"
+                aria-expanded={menu === entry.name}
                 onClick={(e) => {
                   e.stopPropagation();
                   setMenu(menu === entry.name ? null : entry.name);

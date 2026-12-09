@@ -136,7 +136,7 @@ export function ArtifactsPanel({
       <div ref={dialog} tabIndex={-1} className="tl-modal tl-artifacts" role="dialog" aria-modal="true" aria-label={t.chatFiles}>
         <div className="tl-mgmt-head">
           <span className="tl-modal-title">{t.chatFiles}</span>
-          <button className="tl-mgmt-close" aria-label={t.close} onClick={onClose}>
+          <button className="tl-mgmt-close" aria-label={t.close} title={t.close} onClick={onClose}>
             <Icon name="x" />
           </button>
         </div>

@@ -39,8 +39,15 @@ export function Composer({ chat }: { chat: Chat }) {
     el.style.height = `${Math.min(el.scrollHeight, window.innerHeight / 3)}px`;
   }, [draft]);
 
+  // A chat opening, and the start screen, put the caret in the box: typing is the next thing to do.
+  // Not while something else is being typed in or a dialog is open, which would lose its place.
   useEffect(() => {
-    input.current?.focus();
+    const active = document.activeElement;
+    const elsewhere =
+      active instanceof HTMLElement &&
+      active !== input.current &&
+      (active.matches("input, textarea, select, [contenteditable]") || !!active.closest("[role=dialog], [role=menu], .tl-modal"));
+    if (!elsewhere) input.current?.focus();
   }, [chat.selected]);
 
   // Focus the box when something else (a quote, /undo) puts text in it.
@@ -54,9 +61,19 @@ export function Composer({ chat }: { chat: Chat }) {
   const hasContent = draft.trim().length > 0 || chat.pending.length > 0;
   const done = chat.todos.filter((todo) => todo.status === "completed").length;
   const activeTodo = chat.todos.find((todo) => todo.status === "in_progress");
+  // What the two boxes of held messages show, as one line for a screen reader when it changes.
+  const queueSaid = [
+    chat.serverQueue.pending.length > 0 || chat.serverQueue.held
+      ? `${chat.lostInput ? t.unknownTurn : chat.serverQueue.held ? t.queuePaused : t.tag_queued} (${chat.serverQueue.pending.length})`
+      : "",
+    chat.waiting.length > 0 ? `${chat.waitingHeld ? t.waitingHeld : t.waitingNext} (${chat.waiting.length})` : "",
+  ]
+    .filter(Boolean)
+    .join(". ");
 
   return (
     <div className="tl-composer-wrap">
+      <div className="tl-sr" role="status">{queueSaid}</div>
       {chat.todos.length > 0 && (
         <div className="tl-todos">
           <button className="tl-todos-head" onClick={() => setTodosOpen(!todosOpen)}>
@@ -79,8 +96,8 @@ export function Composer({ chat }: { chat: Chat }) {
       )}
 
       {(chat.serverQueue.pending.length > 0 || chat.serverQueue.held) && (
-        <div className="tl-waiting">
-          <div className="tl-waiting-head">
+        <div className="tl-queue">
+          <div className="tl-queue-head">
             <span>{chat.lostInput ? t.unknownTurn : chat.serverQueue.held ? t.queuePaused : t.tag_queued}</span>
             {chat.lostInput ? (
               <button className="tl-inline-action" disabled={chat.actingOnQueue || chat.connection !== "open"}
@@ -95,8 +112,8 @@ export function Composer({ chat }: { chat: Chat }) {
             )}
           </div>
           {chat.serverQueue.pending.map((input) => (
-            <div key={input.id} className="tl-waiting-item">
-              <span className="tl-waiting-text">{input.text || t.attachmentsOnly}</span>
+            <div key={input.id} className="tl-queue-item">
+              <span className="tl-queue-text">{input.text || t.attachmentsOnly}</span>
               <span>{input.status === "unknown" ? t.interrupted : t.tag_queued}</span>
             </div>
           ))}
@@ -104,8 +121,8 @@ export function Composer({ chat }: { chat: Chat }) {
       )}
 
       {chat.waiting.length > 0 && (
-        <div className="tl-waiting">
-          <div className="tl-waiting-head">
+        <div className="tl-queue">
+          <div className="tl-queue-head">
             <span>{chat.waitingHeld ? t.waitingHeld : t.waitingNext}</span>
             {chat.waitingHeld && !running && (
               <button className="tl-inline-action" onClick={chat.releaseWaiting}>
@@ -114,8 +131,8 @@ export function Composer({ chat }: { chat: Chat }) {
             )}
           </div>
           {chat.waiting.map((item) => (
-            <div key={item.id} className="tl-waiting-item">
-              <span className="tl-waiting-text">
+            <div key={item.id} className="tl-queue-item">
+              <span className="tl-queue-text">
                 {item.text || t.attachmentsOnly}
                 {item.attachments.length > 0 && (
                   <>
@@ -169,7 +186,8 @@ export function Composer({ chat }: { chat: Chat }) {
                 )}
                 <button
                   className="tl-pending-remove"
-                  aria-label={t.remove}
+                  aria-label={`${t.remove}: ${file.name}`}
+                  title={t.remove}
                   onClick={() => chat.setPending((list) => list.filter((p) => p.id !== file.id))}
                 >
                   <Icon name="x" />
@@ -198,6 +216,7 @@ export function Composer({ chat }: { chat: Chat }) {
             className="tl-input"
             rows={1}
             placeholder={running ? t.placeholderRunning : t.placeholder}
+            aria-label={running ? t.placeholderRunning : t.placeholder}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onPaste={(e) => {

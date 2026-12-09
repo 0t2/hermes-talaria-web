@@ -36,7 +36,7 @@ const strings: Strings = {
   now: "à l’instant",
 
   // Conversation
-  pickChat: "Choisissez une discussion ou commencez-en une nouvelle.",
+  startHint: "Écrivez un message ci-dessous pour commencer une nouvelle discussion.",
   loading: "Chargement…",
   loadOlder: "Charger les messages précédents",
   thinking: "En cours…",
@@ -172,7 +172,7 @@ const strings: Strings = {
 
   // Rooms
   groupChats: "Discussions de groupe",
-  newRoom: "Nouvelle discussion de groupe",
+  newRoom: "Nouveau groupe",
   noWorker: "Le service des discussions de groupe ne tourne pas sur ce Hermes.",
   roomsStale: "Impossible d’actualiser les discussions de groupe.",
   members: "{count} membres",
@@ -627,6 +627,30 @@ const strings: Strings = {
   themeSystem: "Comme le système",
   themeLight: "Clair",
   themeDark: "Sombre",
+  // Text size, under the theme in Settings, General
+  textSize: "Taille du texte",
+  textSizeSmall: "Petite",
+  textSizeDefault: "Normale",
+  textSizeLarge: "Grande",
+  // Font, under the text size: one menu of presets, fonts found on the device and Google Fonts families (loaded only with the switch on)
+  font: "Police",
+  fontSystem: "Système",
+  fontSerif: "Serif",
+  fontMono: "Monospace",
+  fontGroupDevice: "Sur cet appareil",
+  fontAllLocal: "Afficher toutes les polices installées…",
+  fontOther: "Autre police de cet appareil…",
+  fontCustomName: "Nom de la police",
+  fontCustomHint: "Le nom d’une police installée sur cet ordinateur. Si elle n’est pas installée, la police du système est utilisée.",
+  fontNameInvalid: "Uniquement des lettres, chiffres, espaces, traits d’union, apostrophes et points, 64 caractères au plus.",
+  fontGoogle: "Charger une police depuis Google Fonts",
+  fontGoogleNotice: "Tant que cette option est activée, votre navigateur télécharge la police chez Google (fonts.googleapis.com et fonts.gstatic.com) à chaque ouverture de la page ; Google voit donc l’adresse de votre navigateur et l’adresse à laquelle cette page est ouverte. Rien n’est chargé depuis Google tant qu’elle est désactivée.",
+  fontGoogleFamily: "Nom de la famille sur Google Fonts",
+  fontGoogleHint: "Le nom de la famille tel que Google l’indique, par exemple Noto Serif TC.",
+  fontGoogleFailed: "La police n’a pas pu être chargée depuis Google. La page garde la police qu’elle avait.",
+  fontGoogleOther: "Autre famille de Google Fonts…",
+  fontGoogleTurnOn: "{font} vient de Google Fonts. Pour l’utiliser, activez l’interrupteur ci-dessous.",
+  fontGoogleTurnOnOther: "Pour utiliser une famille de Google Fonts, activez l’interrupteur ci-dessous.",
   language: "Langue",
   languageBrowser: "Comme le navigateur ({name})",
   replySpeed: "Vitesse",
@@ -710,6 +734,48 @@ const strings: Strings = {
   noticeReport: "Rapport planifié",
   noticeReply: "Réponse",
   noticeRoom: "Discussion de groupe",
+  // Tabs: the Chats tab's label, a shorter word than the list's name where that one does not fit the
+  // 272px track; an unread tab carries a dot, named for screen readers
+  tabChats: "Chats",
+  tabHasUnread: "{tab}, non lu",
+  // A label with its value, as in a tooltip
+  labelValue: "{label} : {value}",
+  // Scheduled jobs: the schedule in words (jobText.ts)
+  schedEveryMinute: "Chaque minute",
+  schedEveryMinutes: "Toutes les {n} minutes",
+  schedEveryHour: "Chaque heure",
+  schedEveryHours: "Toutes les {n} heures",
+  schedEveryDay: "Chaque jour",
+  schedEveryDays: "Tous les {n} jours",
+  schedHourlyAt: "Chaque heure, à la minute {mm}",
+  schedDailyAt: "Chaque jour à {time}",
+  schedWeekdaysAt: "Du lundi au vendredi à {time}",
+  schedWeekendsAt: "Le samedi et le dimanche à {time}",
+  schedWeeklyAt: "{days} à {time}",
+  schedMonthlyAt: "Le {day} de chaque mois à {time}",
+  schedOnce: "Une fois, {when}",
+  // Scheduled jobs: how the last run ended (Hermes's last_status)
+  jobLastOk: "Réussie",
+  jobLastFailed: "Échec",
+  jobLastDeliveryFailed: "Échec de l’envoi",
+  jobLastDelivering: "Envoi en cours",
+  jobLastBlocked: "Configuration requise",
+  jobLastStopped: "Arrêtée",
+  // Scheduled jobs: where a job delivers, and whose it is
+  deliverLocal: "Enregistrer uniquement",
+  deliverBot: "Discussion avec le bot {name}",
+  jobProfile: "Profil",
+  // Board: one with no tasks
+  boardEmpty: "Ce tableau ne contient aucune tâche.",
+  boardEmptyHint: "Un tableau regroupe des tâches pour les agents d’exécution de Hermes. Ajoutez une tâche : elle passe de colonne en colonne à mesure qu’elle avance.",
+  // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
+  outcome_completed: "Terminée",
+  outcome_crashed: "Plantée",
+  outcome_timed_out: "Délai dépassé",
+  outcome_spawn_failed: "Démarrage impossible",
+  outcome_gave_up: "Abandonnée",
+  outcome_reclaimed: "Reprise",
+  outcome_released: "Libérée",
 };
 
 export default strings;

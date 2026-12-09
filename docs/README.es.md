@@ -78,7 +78,7 @@ Dos archivos estáticos y ningún servidor propio: se comunica con la pasarela q
 ### En el navegador
 
 - Temas claro y oscuro con contraste WCAG AA, o según el sistema.
-- Notificaciones del navegador cuando termina una respuesta, algo necesita tu respuesta o una tarea programada entrega su informe mientras la pestaña está en segundo plano. La pestaña Programación y el título de la pestaña del navegador cuentan los informes sin leer.
+- Notificaciones del navegador cuando termina una respuesta, algo necesita tu respuesta o una tarea programada entrega su informe mientras la pestaña está en segundo plano. La pestaña Agenda muestra un punto mientras haya un informe sin leer, y el título de la pestaña del navegador cuenta los informes sin leer.
 - Atajos de teclado: ⌘K (Ctrl+K) para buscar chats, ⇧⌘O (Ctrl+Shift+O) para un chat nuevo.
 - Un diseño para teléfonos y también para pantallas anchas.
 - En diez idiomas, los mismos que la app Android: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch e Italiano. Sigue los idiomas del navegador o el que elijas en Ajustes.
@@ -284,9 +284,9 @@ La pestaña Archivos vuelve a abrir la última carpeta que viste en este navegad
 ## Qué hace en tu host
 
 - Se ejecuta en tu navegador. No es un complemento de Hermes: no se instala nada en Hermes, el agente no recibe herramientas, hooks ni middleware, y nada se ejecuta en el proceso de Hermes.
-- Solo se comunica con la dirección desde la que se carga, a través de las rutas REST y el socket de la propia pasarela, con tu sesión. No carga nada de otros sitios y no envía telemetría.
+- Solo se comunica con la dirección desde la que se carga, a través de las rutas REST y el socket de la propia pasarela, con tu sesión. No carga nada de otros sitios y no envía telemetría. La única excepción es una fuente que pidas tú: mientras «Cargar una fuente de Google Fonts» esté activado en Ajustes (viene desactivado), el navegador descarga de Google la hoja de estilos y los archivos de esa fuente cada vez que se abre la página.
 - Lee y escribe archivos en el host de Hermes solo cuando usas la pestaña Archivos o adjuntas un archivo, a través de las rutas de archivos de la pasarela, que deciden a qué se puede acceder.
-- Guarda unos pocos ajustes en el almacenamiento local de este navegador (tema, el último chat y la última pestaña, el modo enfoque, la carpeta de la pestaña Archivos, las notificaciones). El inicio de sesión queda en manos de Hermes.
+- Guarda unos pocos ajustes en el almacenamiento local de este navegador (tema, tamaño del texto, fuente, el último chat y la última pestaña, el modo enfoque, la carpeta de la pestaña Archivos, las notificaciones). El inicio de sesión queda en manos de Hermes.
 - Nunca te pide tu contraseña de administrador. Cuando el agente la necesita para un comando, Talaria muestra el comando y te deja omitir la solicitud; si quieres ejecutarlo, lo haces tú mismo. Para que el agente use `sudo` por su cuenta, dale la contraseña a Hermes: añade `SUDO_PASSWORD` al `.env` de tu directorio de Hermes (`~/.hermes/.env`) y reinicia la pasarela. Así Hermes la usa sin preguntar, y nunca pasa por el navegador.
 - Las notificaciones del navegador están desactivadas hasta que las actives.
 

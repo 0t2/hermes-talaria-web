@@ -36,7 +36,7 @@ const strings: Strings = {
   now: "jetzt",
 
   // Conversation
-  pickChat: "Wählen Sie einen Chat aus oder beginnen Sie einen neuen.",
+  startHint: "Schreiben Sie unten eine Nachricht, um einen neuen Chat zu beginnen.",
   loading: "Wird geladen…",
   loadOlder: "Frühere Nachrichten laden",
   thinking: "In Arbeit…",
@@ -627,6 +627,30 @@ const strings: Strings = {
   themeSystem: "Wie System",
   themeLight: "Hell",
   themeDark: "Dunkel",
+  // Text size, under the theme in Settings, General
+  textSize: "Textgröße",
+  textSizeSmall: "Klein",
+  textSizeDefault: "Standard",
+  textSizeLarge: "Groß",
+  // Font, under the text size: one menu of presets, fonts found on the device and Google Fonts families (loaded only with the switch on)
+  font: "Schrift",
+  fontSystem: "System",
+  fontSerif: "Serif",
+  fontMono: "Monospace",
+  fontGroupDevice: "Auf diesem Gerät",
+  fontAllLocal: "Alle installierten Schriften anzeigen…",
+  fontOther: "Andere Schrift auf diesem Gerät…",
+  fontCustomName: "Schriftname",
+  fontCustomHint: "Der Name einer Schrift, die auf diesem Computer installiert ist. Ist sie nicht installiert, wird die Systemschrift verwendet.",
+  fontNameInvalid: "Nur Buchstaben, Ziffern, Leerzeichen, Bindestriche, Apostrophe und Punkte, höchstens 64 Zeichen.",
+  fontGoogle: "Schrift von Google Fonts laden",
+  fontGoogleNotice: "Solange dies eingeschaltet ist, lädt Ihr Browser die Schrift bei jedem Öffnen der Seite von Google (fonts.googleapis.com und fonts.gstatic.com); Google sieht dabei die Adresse Ihres Browsers und die Adresse, unter der diese Seite geöffnet ist. Ist es ausgeschaltet, wird nichts von Google geladen.",
+  fontGoogleFamily: "Name der Schriftfamilie bei Google Fonts",
+  fontGoogleHint: "Der Name der Familie, wie Google ihn führt, zum Beispiel Noto Serif TC.",
+  fontGoogleFailed: "Die Schrift konnte nicht von Google geladen werden. Die Seite behält ihre bisherige Schrift.",
+  fontGoogleOther: "Andere Familie von Google Fonts…",
+  fontGoogleTurnOn: "{font} kommt von Google Fonts. Um sie zu verwenden, schalten Sie den Schalter unten ein.",
+  fontGoogleTurnOnOther: "Um eine Familie von Google Fonts zu verwenden, schalten Sie den Schalter unten ein.",
   language: "Sprache",
   languageBrowser: "Wie Browser ({name})",
   replySpeed: "Geschwindigkeit",
@@ -710,6 +734,48 @@ const strings: Strings = {
   noticeReport: "Geplanter Bericht",
   noticeReply: "Antwort",
   noticeRoom: "Gruppenchat",
+  // Tabs: the Chats tab's label, a shorter word than the list's name where that one does not fit the
+  // 272px track; an unread tab carries a dot, named for screen readers
+  tabChats: "Chats",
+  tabHasUnread: "{tab}, ungelesen",
+  // A label with its value, as in a tooltip
+  labelValue: "{label}: {value}",
+  // Scheduled jobs: the schedule in words (jobText.ts)
+  schedEveryMinute: "Jede Minute",
+  schedEveryMinutes: "Alle {n} Minuten",
+  schedEveryHour: "Jede Stunde",
+  schedEveryHours: "Alle {n} Stunden",
+  schedEveryDay: "Jeden Tag",
+  schedEveryDays: "Alle {n} Tage",
+  schedHourlyAt: "Jede Stunde um :{mm}",
+  schedDailyAt: "Jeden Tag um {time}",
+  schedWeekdaysAt: "Montags bis freitags um {time}",
+  schedWeekendsAt: "Am Wochenende um {time}",
+  schedWeeklyAt: "{days} um {time}",
+  schedMonthlyAt: "Am {day}. jedes Monats um {time}",
+  schedOnce: "Einmalig, {when}",
+  // Scheduled jobs: how the last run ended (Hermes's last_status)
+  jobLastOk: "Erfolgreich",
+  jobLastFailed: "Fehlgeschlagen",
+  jobLastDeliveryFailed: "Zustellung fehlgeschlagen",
+  jobLastDelivering: "Wird zugestellt",
+  jobLastBlocked: "Einrichtung nötig",
+  jobLastStopped: "Gestoppt",
+  // Scheduled jobs: where a job delivers, and whose it is
+  deliverLocal: "Nur speichern",
+  deliverBot: "Bot-Chat von {name}",
+  jobProfile: "Profil",
+  // Board: one with no tasks
+  boardEmpty: "Dieses Board enthält keine Aufgaben.",
+  boardEmptyHint: "Ein Board sammelt Aufgaben für Hermes-Worker. Eine neue Aufgabe wandert von Spalte zu Spalte, während sie bearbeitet wird.",
+  // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
+  outcome_completed: "Abgeschlossen",
+  outcome_crashed: "Abgestürzt",
+  outcome_timed_out: "Zeitlimit überschritten",
+  outcome_spawn_failed: "Start fehlgeschlagen",
+  outcome_gave_up: "Aufgegeben",
+  outcome_reclaimed: "Zurückgenommen",
+  outcome_released: "Freigegeben",
 };
 
 export default strings;

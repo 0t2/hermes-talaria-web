@@ -29,8 +29,13 @@ test("dayLabel matches toLocaleDateString, with the year only for other years", 
 test("shortDateTime matches the per-call forms", () => {
   assert.equal(shortDateTime(now), new Date(now * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
   // 0 is "no time" there and gives an empty string.
+  const thisYear = new Date().getFullYear();
   for (const s of samples.filter((s) => s && Math.abs(now - s) > 86400 * 2)) {
-    const expected = new Date(s * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    const date = new Date(s * 1000);
+    // The year is named only when it is not this one.
+    const year = date.getFullYear() === thisYear ? undefined : "numeric";
+    const expected = date.toLocaleString([], { year, month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
     assert.equal(shortDateTime(s), expected);
+    assert.equal(/\d{4}/.test(shortDateTime(s)), date.getFullYear() !== thisYear);
   }
 });

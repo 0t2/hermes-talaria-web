@@ -36,7 +36,7 @@ const strings: Strings = {
   now: "ahora",
 
   // Conversation
-  pickChat: "Elige un chat o inicia uno nuevo.",
+  startHint: "Escribe un mensaje abajo para iniciar un chat nuevo.",
   loading: "Cargando…",
   loadOlder: "Cargar mensajes anteriores",
   thinking: "Trabajando…",
@@ -262,7 +262,7 @@ const strings: Strings = {
 
   // Tools
   viewFiles: "Archivos",
-  viewJobs: "Programación",
+  viewJobs: "Agenda",
   viewBoards: "Tableros",
   files: "Archivos",
   pickFile: "Elige un archivo para previsualizarlo.",
@@ -618,7 +618,7 @@ const strings: Strings = {
   shortcuts: "Atajos de teclado",
   shortcutNewChat: "Nuevo chat",
   shortcutSearch: "Buscar chats o bots",
-  shortcutTabs: "Cambiar entre Chats, Bots, Archivos, Programación y Tableros",
+  shortcutTabs: "Cambiar entre Chats, Bots, Archivos, Agenda y Tableros",
   shortcutSend: "Enviar / nueva línea",
   shortcutClose: "Cerrar una ventana o salir del campo de búsqueda",
 
@@ -627,6 +627,30 @@ const strings: Strings = {
   themeSystem: "Según el sistema",
   themeLight: "Claro",
   themeDark: "Oscuro",
+  // Text size, under the theme in Settings, General
+  textSize: "Tamaño del texto",
+  textSizeSmall: "Pequeño",
+  textSizeDefault: "Normal",
+  textSizeLarge: "Grande",
+  // Font, under the text size: one menu of presets, fonts found on the device and Google Fonts families (loaded only with the switch on)
+  font: "Fuente",
+  fontSystem: "Sistema",
+  fontSerif: "Serif",
+  fontMono: "Monoespaciada",
+  fontGroupDevice: "En este dispositivo",
+  fontAllLocal: "Mostrar todas las fuentes instaladas…",
+  fontOther: "Otra fuente de este dispositivo…",
+  fontCustomName: "Nombre de la fuente",
+  fontCustomHint: "El nombre de una fuente instalada en este ordenador. Si no está instalada, se usa la fuente del sistema.",
+  fontNameInvalid: "Usa solo letras, dígitos, espacios, guiones, apóstrofos y puntos, 64 caracteres como máximo.",
+  fontGoogle: "Cargar una fuente de Google Fonts",
+  fontGoogleNotice: "Mientras esté activado, tu navegador descarga la fuente de Google (fonts.googleapis.com y fonts.gstatic.com) cada vez que se abre la página, por lo que Google ve la dirección de tu navegador y la dirección en la que está abierta esta página. Mientras esté desactivado, no se carga nada de Google.",
+  fontGoogleFamily: "Nombre de la familia en Google Fonts",
+  fontGoogleHint: "El nombre de la familia tal como aparece en Google, por ejemplo Noto Serif TC.",
+  fontGoogleFailed: "No se pudo cargar la fuente de Google. La página conserva la fuente que tenía.",
+  fontGoogleOther: "Otra familia de Google Fonts…",
+  fontGoogleTurnOn: "{font} viene de Google Fonts. Para usarla, activa el interruptor de abajo.",
+  fontGoogleTurnOnOther: "Para usar una familia de Google Fonts, activa el interruptor de abajo.",
   language: "Idioma",
   languageBrowser: "Según el navegador ({name})",
   replySpeed: "Velocidad",
@@ -710,6 +734,48 @@ const strings: Strings = {
   noticeReport: "Informe programado",
   noticeReply: "Respuesta",
   noticeRoom: "Chat de grupo",
+  // Tabs: the Chats tab's label, a shorter word than the list's name where that one does not fit the
+  // 272px track; an unread tab carries a dot, named for screen readers
+  tabChats: "Chats",
+  tabHasUnread: "{tab}, sin leer",
+  // A label with its value, as in a tooltip
+  labelValue: "{label}: {value}",
+  // Scheduled jobs: the schedule in words (jobText.ts)
+  schedEveryMinute: "Cada minuto",
+  schedEveryMinutes: "Cada {n} minutos",
+  schedEveryHour: "Cada hora",
+  schedEveryHours: "Cada {n} horas",
+  schedEveryDay: "Cada día",
+  schedEveryDays: "Cada {n} días",
+  schedHourlyAt: "Cada hora, en el minuto {mm}",
+  schedDailyAt: "Cada día a las {time}",
+  schedWeekdaysAt: "De lunes a viernes a las {time}",
+  schedWeekendsAt: "Sábados y domingos a las {time}",
+  schedWeeklyAt: "{days}, a las {time}",
+  schedMonthlyAt: "El día {day} de cada mes a las {time}",
+  schedOnce: "Una vez, {when}",
+  // Scheduled jobs: how the last run ended (Hermes's last_status)
+  jobLastOk: "Correcta",
+  jobLastFailed: "Falló",
+  jobLastDeliveryFailed: "Falló la entrega",
+  jobLastDelivering: "Entregando",
+  jobLastBlocked: "Falta configuración",
+  jobLastStopped: "Detenida",
+  // Scheduled jobs: where a job delivers, and whose it is
+  deliverLocal: "Solo guardar",
+  deliverBot: "Chat del bot {name}",
+  jobProfile: "Perfil",
+  // Board: one with no tasks
+  boardEmpty: "Este tablero no tiene tareas.",
+  boardEmptyHint: "Un tablero reúne tareas para los ejecutores de Hermes. Añade una tarea y pasará de columna en columna mientras se trabaja en ella.",
+  // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
+  outcome_completed: "Completada",
+  outcome_crashed: "Falló inesperadamente",
+  outcome_timed_out: "Tiempo agotado",
+  outcome_spawn_failed: "No se pudo iniciar",
+  outcome_gave_up: "Abandonada",
+  outcome_reclaimed: "Recuperada",
+  outcome_released: "Liberada",
 };
 
 export default strings;

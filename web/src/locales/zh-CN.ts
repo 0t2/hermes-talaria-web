@@ -36,7 +36,7 @@ const strings: Strings = {
   now: "刚刚",
 
   // Conversation
-  pickChat: "选择一个对话，或开始新对话。",
+  startHint: "在下方输入消息，开始新对话。",
   loading: "加载中…",
   loadOlder: "加载更早的消息",
   thinking: "处理中…",
@@ -627,6 +627,30 @@ const strings: Strings = {
   themeSystem: "跟随系统",
   themeLight: "浅色",
   themeDark: "深色",
+  // Text size, under the theme in Settings, General
+  textSize: "文字大小",
+  textSizeSmall: "小",
+  textSizeDefault: "默认",
+  textSizeLarge: "大",
+  // Font, under the text size: one menu of presets, fonts found on the device and Google Fonts families (loaded only with the switch on)
+  font: "字体",
+  fontSystem: "系统",
+  fontSerif: "衬线",
+  fontMono: "等宽",
+  fontGroupDevice: "这台设备上的字体",
+  fontAllLocal: "显示所有已安装的字体…",
+  fontOther: "这台设备上的其他字体…",
+  fontCustomName: "字体名称",
+  fontCustomHint: "这台电脑上已安装的字体的名称。如果没有安装，则使用系统字体。",
+  fontNameInvalid: "只能使用字母、数字、空格、连字符、撇号和句点，最多 64 个字符。",
+  fontGoogle: "从 Google Fonts 加载字体",
+  fontGoogleNotice: "开启后，每次打开页面，浏览器都会从 Google（fonts.googleapis.com 和 fonts.gstatic.com）下载字体，因此 Google 会看到你浏览器的地址，以及打开此页面所用的地址。关闭时不会从 Google 加载任何内容。",
+  fontGoogleFamily: "Google Fonts 上的字体系列名称",
+  fontGoogleHint: "按 Google 列出的写法填写系列名称，例如 Noto Serif TC。",
+  fontGoogleFailed: "无法从 Google 加载字体。页面保持原来的字体。",
+  fontGoogleOther: "Google Fonts 的其他字体系列…",
+  fontGoogleTurnOn: "{font} 来自 Google Fonts。要使用它，请打开下面的开关。",
+  fontGoogleTurnOnOther: "要使用 Google Fonts 的字体系列，请打开下面的开关。",
   language: "语言",
   languageBrowser: "跟随浏览器（{name}）",
   replySpeed: "速度",
@@ -710,6 +734,48 @@ const strings: Strings = {
   noticeReport: "定时报告",
   noticeReply: "回复",
   noticeRoom: "群聊",
+  // Tabs: the Chats tab's label, a shorter word than the list's name where that one does not fit the
+  // 272px track; an unread tab carries a dot, named for screen readers
+  tabChats: "对话",
+  tabHasUnread: "{tab}，有未读",
+  // A label with its value, as in a tooltip
+  labelValue: "{label}：{value}",
+  // Scheduled jobs: the schedule in words (jobText.ts)
+  schedEveryMinute: "每分钟",
+  schedEveryMinutes: "每 {n} 分钟",
+  schedEveryHour: "每小时",
+  schedEveryHours: "每 {n} 小时",
+  schedEveryDay: "每天",
+  schedEveryDays: "每 {n} 天",
+  schedHourlyAt: "每小时的第 {mm} 分",
+  schedDailyAt: "每天 {time}",
+  schedWeekdaysAt: "周一至周五 {time}",
+  schedWeekendsAt: "周六、周日 {time}",
+  schedWeeklyAt: "每{days} {time}",
+  schedMonthlyAt: "每月 {day} 日 {time}",
+  schedOnce: "仅一次：{when}",
+  // Scheduled jobs: how the last run ended (Hermes's last_status)
+  jobLastOk: "成功",
+  jobLastFailed: "失败",
+  jobLastDeliveryFailed: "发送失败",
+  jobLastDelivering: "发送中",
+  jobLastBlocked: "需要设置",
+  jobLastStopped: "已停止",
+  // Scheduled jobs: where a job delivers, and whose it is
+  deliverLocal: "只保存，不发送",
+  deliverBot: "{name} 的机器人对话",
+  jobProfile: "配置文件",
+  // Board: one with no tasks
+  boardEmpty: "这个看板没有任务。",
+  boardEmptyHint: "看板用来放交给 Hermes 工作者的任务。添加任务后，它会随着处理进度在各列之间移动。",
+  // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
+  outcome_completed: "完成",
+  outcome_crashed: "崩溃",
+  outcome_timed_out: "超时",
+  outcome_spawn_failed: "无法启动",
+  outcome_gave_up: "已放弃",
+  outcome_reclaimed: "已收回",
+  outcome_released: "已释放",
 };
 
 export default strings;

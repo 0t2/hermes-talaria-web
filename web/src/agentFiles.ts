@@ -174,7 +174,7 @@ function themeStyle(): string {
   const value = (name: string) => style.getPropertyValue(name).trim();
   return (
     `:root{--foreground:${value("--tl-fg")};--muted-foreground:${value("--tl-muted")};` +
-    `--accent:${value("--tl-primary")};--border:${value("--tl-border")};--card:${value("--tl-bubble")};` +
+    `--accent:${value("--tl-primary")};--border:${value("--tl-border")};--card:${value("--tl-surface")};` +
     `color-scheme:light dark}` +
     `html,body{margin:0;background:transparent;color:var(--foreground);` +
     `font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}`

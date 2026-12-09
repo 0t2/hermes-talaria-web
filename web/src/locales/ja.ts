@@ -36,7 +36,7 @@ const strings: Strings = {
   now: "たった今",
 
   // Conversation
-  pickChat: "チャットを選ぶか、新しいチャットを始めてください。",
+  startHint: "下の入力欄にメッセージを書くと、新しいチャットが始まります。",
   loading: "読み込み中…",
   loadOlder: "以前のメッセージを読み込む",
   thinking: "処理中…",
@@ -627,6 +627,30 @@ const strings: Strings = {
   themeSystem: "システムに合わせる",
   themeLight: "ライト",
   themeDark: "ダーク",
+  // Text size, under the theme in Settings, General
+  textSize: "文字サイズ",
+  textSizeSmall: "小",
+  textSizeDefault: "標準",
+  textSizeLarge: "大",
+  // Font, under the text size: one menu of presets, fonts found on the device and Google Fonts families (loaded only with the switch on)
+  font: "フォント",
+  fontSystem: "システム",
+  fontSerif: "セリフ",
+  fontMono: "等幅",
+  fontGroupDevice: "このデバイスのフォント",
+  fontAllLocal: "インストール済みのフォントをすべて表示…",
+  fontOther: "このデバイスのほかのフォント…",
+  fontCustomName: "フォント名",
+  fontCustomHint: "このコンピューターにインストールされているフォントの名前です。インストールされていない場合は、システムのフォントが使われます。",
+  fontNameInvalid: "使えるのは文字、数字、スペース、ハイフン、アポストロフィ、ピリオドだけで、64 文字までです。",
+  fontGoogle: "Google Fonts からフォントを読み込む",
+  fontGoogleNotice: "オンのあいだ、ページを開くたびにブラウザが Google（fonts.googleapis.com と fonts.gstatic.com）からフォントをダウンロードするため、Google にブラウザのアドレスと、このページを開いているアドレスが伝わります。オフのあいだは Google から何も読み込みません。",
+  fontGoogleFamily: "Google Fonts でのファミリー名",
+  fontGoogleHint: "Google に掲載されているとおりのファミリー名です。例：Noto Serif TC",
+  fontGoogleFailed: "Google からフォントを読み込めませんでした。ページはこれまでのフォントのままです。",
+  fontGoogleOther: "Google Fonts のほかのファミリー…",
+  fontGoogleTurnOn: "{font} は Google Fonts のフォントです。使うには、下のスイッチをオンにしてください。",
+  fontGoogleTurnOnOther: "Google Fonts のファミリーを使うには、下のスイッチをオンにしてください。",
   language: "言語",
   languageBrowser: "ブラウザに合わせる（{name}）",
   replySpeed: "速度",
@@ -710,6 +734,48 @@ const strings: Strings = {
   noticeReport: "スケジュールのレポート",
   noticeReply: "返信",
   noticeRoom: "グループチャット",
+  // Tabs: the Chats tab's label, a shorter word than the list's name where that one does not fit the
+  // 272px track; an unread tab carries a dot, named for screen readers
+  tabChats: "チャット",
+  tabHasUnread: "{tab}、未読あり",
+  // A label with its value, as in a tooltip
+  labelValue: "{label}：{value}",
+  // Scheduled jobs: the schedule in words (jobText.ts)
+  schedEveryMinute: "毎分",
+  schedEveryMinutes: "{n}分ごと",
+  schedEveryHour: "毎時",
+  schedEveryHours: "{n}時間ごと",
+  schedEveryDay: "毎日",
+  schedEveryDays: "{n}日ごと",
+  schedHourlyAt: "毎時 {mm}分",
+  schedDailyAt: "毎日 {time}",
+  schedWeekdaysAt: "平日 {time}",
+  schedWeekendsAt: "土日 {time}",
+  schedWeeklyAt: "毎週{days} {time}",
+  schedMonthlyAt: "毎月{day}日 {time}",
+  schedOnce: "1回のみ：{when}",
+  // Scheduled jobs: how the last run ended (Hermes's last_status)
+  jobLastOk: "成功",
+  jobLastFailed: "失敗",
+  jobLastDeliveryFailed: "配信に失敗",
+  jobLastDelivering: "配信中",
+  jobLastBlocked: "設定が必要",
+  jobLastStopped: "停止",
+  // Scheduled jobs: where a job delivers, and whose it is
+  deliverLocal: "保存のみ",
+  deliverBot: "{name} のボットチャット",
+  jobProfile: "プロファイル",
+  // Board: one with no tasks
+  boardEmpty: "ボードにタスクはありません。",
+  boardEmptyHint: "ボードは Hermes のワーカーに任せるタスクをまとめる場所です。タスクを追加すると、進み具合に合わせて列を移動します。",
+  // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
+  outcome_completed: "完了",
+  outcome_crashed: "クラッシュ",
+  outcome_timed_out: "タイムアウト",
+  outcome_spawn_failed: "開始できませんでした",
+  outcome_gave_up: "断念",
+  outcome_reclaimed: "回収",
+  outcome_released: "解放",
 };
 
 export default strings;

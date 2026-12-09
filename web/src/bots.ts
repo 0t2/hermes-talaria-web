@@ -391,12 +391,17 @@ export function botColor(bot: Bot): string {
   return hslHex(hue, 45, 20);
 }
 
+/** The size of the initial in an avatar `size` px across: 42% of it, and never under the page's 12px. */
+export function initialSize(size: number): number {
+  return Math.max(12, Math.round(size * 0.42));
+}
+
 /** The initial's colour on an avatar: white, or near-black when the colour is too light for white. */
 export function avatarInk(background: string): string {
   if (!/^#[0-9a-f]{3,8}$/i.test(background)) return "#ffffff";
-  return contrast(background, "#ffffff") >= 4.5 || contrast(background, "#ffffff") >= contrast(background, "#18181b")
+  return contrast(background, "#ffffff") >= 4.5 || contrast(background, "#ffffff") >= contrast(background, "#15161a")
     ? "#ffffff"
-    : "#18181b";
+    : "#15161a";
 }
 
 function hslHex(h: number, s: number, l: number): string {

@@ -15,6 +15,19 @@ Every change a user would notice is listed here, newest first. The format follow
 - Deleting a bot asks for its id in the settings window itself, not in a browser prompt.
 - When Hermes can hold its queue, Stop pauses queued chat messages and Resume lets them run. On Hermes versions that cannot hold the queue, messages wait in the page and are not sent after Stop, as before. An interrupted input that blocks the gateway queue can be discarded in the chat.
 - Schedules refresh while a job is running, including when Hermes answers Run now before the job finishes.
+- **A new look, after the Android app's Airy appearance.** A white page (blue-black at night) whose cards, fields and menus are drawn by a hairline, rounder corners, titles in a lighter weight, and a soft periwinkle for buttons, links, what is selected and your own messages; what waits for you is marked in a clay colour. Light, dark and system work as before.
+- The five tabs show an icon over a short word and fit the sidebar in every language. A tab with something unread carries a dot; the number of things that wait for you is on the bell alone. In Spanish and Portuguese the Jobs tab reads "Agenda", and in French the Chats tab reads "Chats".
+- Every "new" entry is a row at the top of its list and looks the same: New chat and New project, New bot and New group chat, New job, New task, and the Files tab's Upload, New file and New folder.
+- A new chat's empty screen invites you to type, and the message box is ready for it.
+- A scheduled job says when it runs in words ("Weekdays at 09:00", "Every 30 minutes") with the cron expression beside it, and its time zone when that is not yours. Its last run reads "Succeeded", "Failed", "Delivery failed" and so on, where it goes reads "Save only" or the platform's name, and every time in the Jobs tab is written the same way, without seconds.
+- A job's runs show the first lines of the report where Hermes has them, and no longer the instructions Hermes puts in front of every scheduled prompt.
+- The model chip marks the thinking level with an icon and says in its tooltip what each part is. The usage chip keeps one shape, a label and a meter, whether or not Hermes has reported usage yet.
+- A board with no tasks says so, explains what a board is for and offers New task. The board filter's list and switch look like the page's other controls.
+- Section headings in lists and menus share one style, and names you gave (projects, boards, bots) are shown as written.
+- Everything that can be clicked is at least 32px high and wide, 44px on a touch screen, and no text is smaller than 11px.
+- On a touch screen, Back, the links at the foot of the list and the actions under a message have 44px to hit as well.
+- **Text is a little smaller by default.** Body text is 14px where it was 15px, and titles, labels and small print step down with it. The size it had is still there as "Large" (see Added).
+- A segmented control (Appearance, Interface, Default thinking and the others) never breaks a label across two lines: when its choices do not fit beside the setting's name it moves under the name, and when they do not fit one row, whole choices move to the next.
 
 ### Removed
 
@@ -22,13 +35,22 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Added
 
+- **Text size**, in Settings, General, under Appearance: Small (13px), Default (14px) or Large (15px). It changes text only; buttons, spacing and the layout keep their size. It is kept in this browser, like the theme.
+- **Font**, in the same place, picked from one menu: System, Serif (the system's serif face, and a serif face for Chinese, Japanese and Korean text) and Monospace; then the fonts found on your device, from a list of common macOS, Windows, Linux and Android faces, with the ones for your language first; then families from Google Fonts. Finding the device's fonts asks nothing of the network. Where the browser can list every installed font (Chrome and Edge on a computer), "Show all installed fonts…" asks the browser for them, after its own permission prompt. "Another font on this device…" takes a typed name, so any installed font still works; if that font is not installed, the page stays in the system font. Where the browser allows it (Chrome and Edge with a mouse), each font in the menu shows in its own face. Code keeps its own monospace font whatever you choose. A font chosen before this menu existed stays chosen.
+- **A font from Google Fonts**, if you turn it on: with "Load a font from Google Fonts" on, a family picked in the Font menu (or typed under "Another Google Fonts family…") is the one the page shows in. The menu's list of families is part of the page, so showing it asks nothing of Google. The switch is off by default and nothing is requested from Google while it is off: picking a Google family then only says the switch must be turned on, and the family is used once you turn it on yourself. While it is on, the browser downloads the font's stylesheet and files from Google (fonts.googleapis.com and fonts.gstatic.com) each time the page opens, so Google sees the browser's address and the address the page is opened at; the request carries no cookies and no referrer. If the font cannot be loaded, the page keeps the font it had and Settings says so.
 - A notification bell beside the name, on every tab. It counts what waits for you and opens a panel with two lists. **Unread**: chats that wait for your answer (of every bot shown, where the gateway serves them together), unread scheduled reports of the picked bot and of every other bot shown, unread chats of the picked bot and of every other bot shown, and group chats that moved since you last looked. A report of another bot opens by switching to that bot; a chat of another bot opens where it is. A row can be marked read, and so can all of them. **Recent**: what happened while this tab was open (a reply finished, something needed an answer, a job reported, a group chat moved), kept in this browser for thirty days: a title and where it leads, never the words of a reply or a report. The browser tab's title counts the same as the bell.
 - A new bot can start blank, with Hermes's standard settings and built-in skills, instead of as a copy of the default profile. Either way it uses the default profile's keys and sign-ins.
-- A scheduled job that delivers its report sends a browser notification while the tab is in the background, and clicking it opens the report. The Jobs tab and the browser tab's title count unread reports.
+- A scheduled job that delivers its report sends a browser notification while the tab is in the background, and clicking it opens the report. The Jobs tab carries a dot while a report is unread, and the browser tab's title counts the unread ones.
 
 ### Fixed
 
+- On a phone, New chat opens the empty chat with its message box. It used to leave you on the list until a chat was picked.
+- In French, "New group chat" fits on one line ("Nouveau groupe").
 - Testing an MCP server in Settings probes it again so the result reflects the connection now.
+- A message waiting in the queue is no longer drawn in the warning colour.
+- The thinking levels in the model menu go on to a second row when they do not fit; a level's name ("Extra High") is never broken across two lines.
+- Buttons that are only an icon have a name for screen readers and a tooltip. The open chat, job, board, file and tab are announced as the current one, and "Replying", "Compressing" and the queue are read out as they change.
+- A task's attempts on a board read "Completed", "Timed out", "Could not start" and so on, not Hermes's own codes.
 - Files are read from Hermes every time, never from a copy the browser kept: a file copied, moved, downloaded or opened right after it changed is the file as it is now.
 - A sign-in that runs out while Talaria is open no longer sends the page to the sign-in page by itself, which threw away a message being written, files waiting to be sent and unsaved edits. A bar at the top says you are signed out and opens the sign-in in a new tab; it goes away once Talaria is answered again, and the chat that was open is read again. Talaria checks the sign-in once a minute while its tab is shown, and what could not be loaded meanwhile says "You are signed out." A first visit without a sign-in still goes straight to the sign-in page. Uploads and downloads are covered too.
 - The sign-in page Talaria is sent to must be at Talaria's own address. An address written to look like a path but leading elsewhere is refused.

@@ -78,7 +78,7 @@ Dois arquivos estáticos e nenhum servidor próprio: ele se comunica com o gatew
 ### No navegador
 
 - Temas claro e escuro com contraste WCAG AA, ou igual ao sistema.
-- Notificações do navegador quando uma resposta termina, algo precisa da sua resposta ou uma tarefa agendada entrega seu relatório enquanto a aba está em segundo plano. A aba Agendamentos e o título da aba do navegador contam os relatórios não lidos.
+- Notificações do navegador quando uma resposta termina, algo precisa da sua resposta ou uma tarefa agendada entrega seu relatório enquanto a aba está em segundo plano. A aba Agenda mostra um ponto enquanto houver um relatório não lido, e o título da aba do navegador conta os relatórios não lidos.
 - Atalhos de teclado: ⌘K (Ctrl+K) para pesquisar chats, ⇧⌘O (Ctrl+Shift+O) para um novo chat.
 - Um layout para celulares e também para telas largas.
 - Em dez idiomas, os mesmos do app para Android: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch e Italiano. Ele segue os idiomas do navegador ou o que você escolher nas Configurações.
@@ -284,9 +284,9 @@ A aba Arquivos reabre a última pasta que você viu neste navegador. Quando a pa
 ## O que ele faz no seu host
 
 - Ele roda no seu navegador. Não é um plugin do Hermes: nada é instalado no Hermes, o agente não ganha ferramentas, hooks nem middleware, e nada roda no processo do Hermes.
-- Ele se comunica só com o endereço de onde foi carregado, pelas rotas REST e pelo socket do próprio gateway, conectado como você. Não carrega nada de outros sites e não envia telemetria.
+- Ele se comunica só com o endereço de onde foi carregado, pelas rotas REST e pelo socket do próprio gateway, conectado como você. Não carrega nada de outros sites e não envia telemetria. A única exceção é uma fonte que você mesmo pede: enquanto “Carregar uma fonte do Google Fonts” estiver ativado nas Configurações (vem desativado), o navegador baixa do Google a folha de estilos e os arquivos dessa fonte cada vez que a página é aberta.
 - Ele lê e grava arquivos no host do Hermes só quando você usa a aba Arquivos ou anexa um arquivo, pelas rotas de arquivos do gateway, que decidem o que pode ser acessado.
-- Ele guarda algumas configurações no armazenamento local deste navegador (tema, o último chat e a última aba, o modo foco, a pasta da aba Arquivos, as notificações). O login fica com o Hermes.
+- Ele guarda algumas configurações no armazenamento local deste navegador (tema, tamanho do texto, fonte, o último chat e a última aba, o modo foco, a pasta da aba Arquivos, as notificações). O login fica com o Hermes.
 - Ele nunca pede sua senha de administrador. Quando o agente precisa de uma para um comando, o Talaria mostra o comando e deixa você pular o pedido; você mesmo executa o comando, se quiser. Para deixar o agente usar `sudo` por conta própria, dê a senha ao Hermes: adicione `SUDO_PASSWORD` ao `.env` na pasta base do Hermes (`~/.hermes/.env`) e reinicie o gateway. O Hermes passa a usá-la sem perguntar, e ela nunca passa pelo navegador.
 - As notificações do navegador ficam desativadas até você ativá-las.
 

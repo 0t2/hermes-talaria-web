@@ -78,7 +78,7 @@ Two static files and no server of its own: it talks to the gateway you already r
 ### In the browser
 
 - Light and dark themes that meet WCAG AA contrast, or follow the system.
-- Browser notifications when a reply finishes, something needs your answer or a scheduled job delivers its report while the tab is in the background. The Jobs tab and the browser tab's title count unread reports.
+- Browser notifications when a reply finishes, something needs your answer or a scheduled job delivers its report while the tab is in the background. The Jobs tab carries a dot while a report is unread, and the browser tab's title counts the unread ones.
 - Keyboard shortcuts: ⌘K (Ctrl+K) to search chats, ⇧⌘O (Ctrl+Shift+O) for a new chat.
 - A layout for phones as well as wide screens.
 - In ten languages, the same as the Android app: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch and Italiano. It follows the browser's languages, or the one you pick in Settings.
@@ -292,9 +292,9 @@ The Files tab reopens the folder you last looked at in this browser. When the de
 ## What it does on your host
 
 - It runs in your browser. It is not a Hermes plugin: nothing is installed into Hermes, the agent gets no tools, hooks or middleware, and nothing runs in the Hermes process.
-- It talks only to the address it is loaded from, through the gateway's own REST routes and socket, signed in as you. It loads nothing from other sites and sends no telemetry.
+- It talks only to the address it is loaded from, through the gateway's own REST routes and socket, signed in as you. It loads nothing from other sites and sends no telemetry. The one exception is a font you ask for: while "Load a font from Google Fonts" is on in Settings (it is off by default), the browser downloads that font's stylesheet and font files from Google each time the page opens.
 - It reads and writes files on the Hermes host only when you use the Files tab or attach a file, through the gateway's file routes, which decide what may be reached.
-- It keeps a few settings in this browser's local storage (theme, the last chat and tab, focus mode, the Files tab's folder, notifications). Sign-in stays with Hermes.
+- It keeps a few settings in this browser's local storage (theme, text size, font, the last chat and tab, focus mode, the Files tab's folder, notifications). Sign-in stays with Hermes.
 - It never asks for your administrator password. When the agent needs one for a command, Talaria shows the command and lets you skip the request; you run the command yourself if you want it. To let the agent use `sudo` on its own, give the password to Hermes instead: add `SUDO_PASSWORD` to the `.env` in your Hermes home (`~/.hermes/.env`) and restart the gateway. Hermes then uses it without asking, and it never passes through the browser.
 - Browser notifications are off until you turn them on.
 

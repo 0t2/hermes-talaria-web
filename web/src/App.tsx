@@ -1,4 +1,6 @@
 import { setThemeChoice, themeLabel, useTheme } from "./theme";
+import { fontStyle, useFontChoice } from "./fontChoice";
+import { textSizeStyle, useTextSize } from "./textSize";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { Brand, setBrandHome, setSideCollapse } from "./BrandMark";
@@ -8,7 +10,7 @@ import { botName, useRoster, type Bot } from "./bots";
 import { ChatList, useChatList } from "./ChatList";
 import { useRooms } from "./groups";
 import { readLastChat, saveLastChat } from "./lastChat";
-import { NewRoomDialog, RoomsSection } from "./RoomsList";
+import { canCreateRoom, NewRoomDialog, RoomsSection } from "./RoomsList";
 import { ModelMenu, UsageMenu } from "./ChatHeader";
 import { Composer, useAddFiles } from "./Composer";
 import { Conversation } from "./Conversation";
@@ -138,6 +140,12 @@ export function App() {
 function Screens({ initialSettings, onRestart }: { initialSettings: Settings | null; onRestart: (settings: Settings | null) => void }) {
   const root = useRef<HTMLDivElement | null>(null);
   const theme = useTheme();
+  // How large the text is and which font it is set in: two properties on the root that style.css
+  // hangs every font size and the text's family on.
+  const font = useFontChoice();
+  const textStyle = { ...textSizeStyle(useTextSize()), ...fontStyle(font) };
+  // The monospace preset is a third wider than the others; style.css gives its tab labels room.
+  const fontClass = font.face === "mono" ? "tl-font-mono" : "";
   const list = useChatList();
   const chat = useChat(list.refresh);
   useDefaultProject(chat.setDefaultStart);
@@ -148,6 +156,9 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     return (MODES as readonly string[]).includes(saved ?? "") ? (saved as Mode) : "chats";
   });
   const [toolDetail, setToolDetail] = useState(false);
+  // A new chat asked for from the list: on a phone, where one pane shows at a time, this is what
+  // brings the empty conversation and its composer forward before anything is selected.
+  const [composing, setComposing] = useState(false);
   const [roomId, setRoomId] = useState<string | null>(() => {
     const last = readLastChat();
     return last?.room ? last.id : null;
@@ -388,34 +399,34 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     <div className="tl-mode" role="tablist">
       {(
         [
-          ["chats", t.viewChats],
-          ["bots", t.viewBots],
-          ["files", t.viewFiles],
-          ["jobs", t.viewJobs],
-          ["boards", t.viewBoards],
+          // The word on the tab, its icon, and the view's whole name where the tab's word is a shorter one.
+          ["chats", t.tabChats, "chats", t.viewChats],
+          ["bots", t.viewBots, "robot", t.viewBots],
+          ["files", t.viewFiles, "folder", t.viewFiles],
+          ["jobs", t.viewJobs, "clock", t.viewJobs],
+          ["boards", t.viewBoards, "kanban", t.viewBoards],
         ] as const
-      ).map(([kind, label]) => (
-        <button
-          key={kind}
-          role="tab"
-          aria-selected={shown === kind}
-          className={shown === kind ? "tl-mode-on" : ""}
-          title={label}
-          onClick={() => (focus ? setAway(kind) : changeMode(kind))}
-        >
-          <span className="tl-tab-label">{label}</span>
-          {kind === "chats" && list.unreadCount > 0 && (
-            <span className="tl-count" aria-label={`${list.unreadCount} ${t.unread}`}>
-              {list.unreadCount}
+      ).map(([kind, label, icon, name]) => {
+        // A tab says only that something in it is unread: the number is the bell's (style.css, "What waits for the reader").
+        const unread = (kind === "chats" && list.unreadCount > 0) || (kind === "jobs" && inboxUnread > 0);
+        return (
+          <button
+            key={kind}
+            role="tab"
+            aria-selected={shown === kind}
+            aria-label={unread ? t.tabHasUnread.replace("{tab}", name) : name}
+            className={shown === kind ? "tl-mode-on" : ""}
+            title={name}
+            onClick={() => (focus ? setAway(kind) : changeMode(kind))}
+          >
+            <span className="tl-tab-icon">
+              <Icon name={icon} />
+              {unread && <span className="tl-tab-dot" />}
             </span>
-          )}
-          {kind === "jobs" && inboxUnread > 0 && (
-            <span className="tl-count" aria-label={`${inboxUnread} ${t.unread}`}>
-              {inboxUnread}
-            </span>
-          )}
-        </button>
-      ))}
+            <span className="tl-tab-label">{label}</span>
+          </button>
+        );
+      })}
     </div>
     </>
   );
@@ -573,7 +584,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
         <div className="tl-chat-head">
           {lead ?? (
             <>
-              <button className="tl-back" onClick={chat.closeChat}>
+              <button className="tl-back" onClick={() => (setComposing(false), chat.closeChat())}>
                 <Icon name="caret-left" /> {t.back}
               </button>
               {bot && chat.bot ? (
@@ -655,7 +666,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
       />
     );
     return (
-      <div ref={root} onMouseOver={onPeekOver} className={`tl-root tl-focus ${folded} ${theme.dark ? "tl-dark" : ""} tl-has-chat`}>
+      <div ref={root} onMouseOver={onPeekOver} style={textStyle} className={`tl-root tl-focus ${folded} ${theme.dark ? "tl-dark" : ""} ${fontClass} tl-has-chat`}>
         <FocusSide
           open={sideOpen}
           onClose={() => setSideOpen(false)}
@@ -672,7 +683,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
 
   if (showTool && !inFocus) {
     return (
-      <div ref={root} onMouseOver={onPeekOver} className={`tl-root ${folded} ${theme.dark ? "tl-dark" : ""} tl-tool-${shown} ${toolDetail ? "tl-has-chat" : ""}`}>
+      <div ref={root} onMouseOver={onPeekOver} style={textStyle} className={`tl-root ${folded} ${theme.dark ? "tl-dark" : ""} ${fontClass} tl-tool-${shown} ${toolDetail ? "tl-has-chat" : ""}`}>
         {sideExpand}
         <ScreenBoundary resetKey={shown}>
         <React.Suspense fallback={<ToolLoading head={toolHead} footer={footer} />}>
@@ -704,7 +715,8 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     <div
       ref={root}
       onMouseOver={onPeekOver}
-      className={`tl-root ${folded} ${theme.dark ? "tl-dark" : ""} ${roomId || chat.selected || chat.bot || chat.items.length ? "tl-has-chat" : ""}`}
+      style={textStyle}
+      className={`tl-root ${folded} ${theme.dark ? "tl-dark" : ""} ${fontClass} ${roomId || chat.selected || chat.bot || chat.items.length || composing ? "tl-has-chat" : ""}`}
     >
       {sideExpand}
       {shown === "chats" ? (
@@ -712,8 +724,8 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
           list={list}
           selected={chat.bot ? null : chat.selected}
           onOpen={(id) => (setRoomId(null), chat.openChat(id))}
-          onNew={() => (setRoomId(null), chat.newChat())}
-          onNewIn={(cwd, label) => (setRoomId(null), chat.newChat({ cwd, label }))}
+          onNew={() => (setRoomId(null), setComposing(true), chat.newChat())}
+          onNewIn={(cwd, label) => (setRoomId(null), setComposing(true), chat.newChat({ cwd, label }))}
           onDeleted={(id) => id === chat.selected && chat.newChat()}
           switcher={switcher}
           footer={footer}
@@ -731,16 +743,14 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
               query={query}
               selected={roomId}
               onOpen={(room) => openRoom(room.room_id)}
-              onNew={() => setCreatingRoom(true)}
             />
           )}
+          onNew={() => setCreatingBot(true)}
+          onNewRoom={canCreateRoom(rooms) ? () => setCreatingRoom(true) : undefined}
           head={
             <>
               <div className="tl-list-head">
                 <Brand />
-                <button className="tl-button" onClick={() => setCreatingBot(true)}>
-                  {t.newBot}
-                </button>
               </div>
               {switcher}
             </>

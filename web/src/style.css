@@ -1,25 +1,93 @@
 /* Talaria covers the whole window with its own look; only sign-in comes from Hermes. */
 .tl-root {
+  /* The look is the Android app's "Airy": a white page whose cards, fields and menus are told apart
+     by a hairline, a soft periwinkle for what acts and for the user's own messages, and a clay for
+     what is to be noticed. Every colour has a light and a dark value. */
   --tl-bg: #ffffff;
-  --tl-side: #f7f7f8;
-  --tl-fg: #18181b;
-  /* Text tiers meet WCAG AA (4.5:1) on every surface, the selected row included. */
-  --tl-muted: #55555e;
-  --tl-faint: #66666f;
-  --tl-border: #e7e7ea;
-  /* A field's edge: 3:1 against the page and the side panel (WCAG 1.4.11). */
-  --tl-field-border: #8e8e96;
-  --tl-hover: #efeff1;
-  --tl-selected: #e9e9ec;
-  --tl-bubble: #f1f1f3;
+  /* Quiet containers, from the faintest up: code blocks and banners, a pointed-at row, small fills. */
+  --tl-surface: #f8f8fa;
+  --tl-hover: #f2f3f6;
+  --tl-fill: #ecedf1;
+  --tl-fg: #15161a;
+  /* Quiet text meets WCAG AA (4.5:1) on every surface, the selected row included. Airy has one
+     quiet tone; --tl-faint stays a name of its own for the least important text. */
+  --tl-muted: #63646b;
+  --tl-faint: #63646b;
+  /* The hairline. */
+  --tl-border: #e3e4e8;
+  /* A field's edge: 3:1 against the page and the quiet containers (WCAG 1.4.11). */
+  --tl-field-border: #7e7f86;
   --tl-field: #ffffff;
-  --tl-primary: #18181b;
+  /* What acts: buttons, links, switches, the focus ring. Its container tints what is selected. */
+  --tl-primary: #5262c2;
   --tl-on-primary: #ffffff;
-  --tl-danger: #d93036;
+  --tl-primary-container: #e1e4f6;
+  --tl-on-primary-container: #2b3478;
+  --tl-selected: var(--tl-primary-container);
+  /* The user's own messages: the same periwinkle by day and at night. */
+  --tl-bubble: #5262c2;
+  --tl-on-bubble: #ffffff;
+  /* Code and marks inside that bubble: a deeper shade, so the white text on it still reads. */
+  --tl-bubble-inset: #4350a8;
+  /* What is to be noticed: something waiting for the user, unread counts, the signed-out bar. */
+  --tl-notice: #a2481f;
+  --tl-on-notice: #ffffff;
+  --tl-notice-container: #f4e1d6;
+  --tl-on-notice-container: #5a2309;
+  --tl-danger: #c81e1e;
   --tl-on-danger: #ffffff;
-  --tl-ok: #15803d;
-  --tl-warn: #b45309;
-  --tl-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.04);
+  --tl-ok: #12733a;
+  /* Only for what floats over the page: menus, popovers, dialogs, the toast. */
+  --tl-shadow: 0 8px 28px rgba(21, 22, 26, 0.1);
+  --tl-scrim: rgba(21, 22, 26, 0.32);
+  /* Corners in five steps, after Airy's 10 / 14 / 20 / 24 / 28 but a step tighter at the small end,
+     where a desktop's controls are: marks and inline buttons, controls and rows, cards and menus,
+     bubbles and the composer, dialogs. The user's bubble has a small corner at its tail. */
+  --tl-radius-xs: 6px;
+  --tl-radius-sm: 10px;
+  --tl-radius-md: 14px;
+  --tl-radius-lg: 20px;
+  --tl-radius-xl: 28px;
+  --tl-radius-tail: 6px;
+  --tl-radius-pill: 999px;
+  /* Fonts. Text is set in `--tl-font`, and nothing sets a family of its own: the reader picks the
+     font (Settings, General; fontChoice.ts), App.tsx writes the choice here, and it always ends in
+     `--tl-font-system`, the list the page has always used. Code is the exception: it is set in
+     `--tl-font-mono` whatever the choice. The serif list starts with the system's own and then
+     names a serif for Chinese, Japanese and Korean, in the order of the page's language (below). */
+  --tl-font-system: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang TC", "Noto Sans TC",
+    "Microsoft JhengHei", system-ui, sans-serif;
+  --tl-font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --tl-font-serif-latin: ui-serif, "New York", Georgia, "Times New Roman";
+  --tl-font-serif-tc: "Songti TC", "Noto Serif TC", "Noto Serif CJK TC", PMingLiU;
+  --tl-font-serif-sc: "Songti SC", "Noto Serif SC", "Noto Serif CJK SC", SimSun;
+  --tl-font-serif-jp: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP";
+  --tl-font-serif-kr: AppleMyungjo, Batang, "Noto Serif KR", "Noto Serif CJK KR";
+  --tl-font-serif: var(--tl-font-serif-latin), var(--tl-font-serif-tc), var(--tl-font-serif-sc),
+    var(--tl-font-serif-jp), var(--tl-font-serif-kr), serif;
+  --tl-font: var(--tl-font-system);
+  /* Text sizes. The reader picks how large the text is (Settings, General; textSize.ts), and that
+     is this one number: App.tsx sets it on this element, and the value here is the default choice,
+     14px of body text where the steps are written for 15px. A font size is never a px figure of
+     its own: it is one of the steps below, named for its size at a scale of 1, so that all text,
+     and the icons set in it, follow the choice. No step goes under 11px. Spacing, corners and the
+     sizes of what is clicked do not scale. */
+  --tl-text-scale: calc(14 / 15);
+  --tl-text-11: max(11px, calc(11px * var(--tl-text-scale)));
+  --tl-text-12: max(11px, calc(12px * var(--tl-text-scale)));
+  --tl-text-12-5: max(11px, calc(12.5px * var(--tl-text-scale)));
+  --tl-text-13: max(11px, calc(13px * var(--tl-text-scale)));
+  --tl-text-13-5: max(11px, calc(13.5px * var(--tl-text-scale)));
+  --tl-text-14: max(11px, calc(14px * var(--tl-text-scale)));
+  --tl-text-14-5: max(11px, calc(14.5px * var(--tl-text-scale)));
+  --tl-text-15: max(11px, calc(15px * var(--tl-text-scale)));
+  --tl-text-16: max(11px, calc(16px * var(--tl-text-scale)));
+  --tl-text-17: max(11px, calc(17px * var(--tl-text-scale)));
+  --tl-text-18: max(11px, calc(18px * var(--tl-text-scale)));
+  --tl-text-19: max(11px, calc(19px * var(--tl-text-scale)));
+  --tl-text-20: max(11px, calc(20px * var(--tl-text-scale)));
+  --tl-text-22: max(11px, calc(22px * var(--tl-text-scale)));
+  --tl-text-32: max(11px, calc(32px * var(--tl-text-scale)));
   color-scheme: light;
 
   position: fixed;
@@ -30,34 +98,61 @@
   grid-template-columns: 272px minmax(0, 1fr);
   background: var(--tl-bg);
   color: var(--tl-fg);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang TC", "Noto Sans TC",
-    "Microsoft JhengHei", system-ui, sans-serif;
-  font-size: 15px;
+  font-family: var(--tl-font);
+  font-size: var(--tl-text-15);
   line-height: 1.6;
   letter-spacing: normal;
   text-transform: none;
   -webkit-font-smoothing: antialiased;
 }
 
+/* The same characters are drawn differently in Chinese, Japanese and Korean, so the serif of the
+   page's language comes first (main.tsx sets `lang` on the document). */
+.tl-root:lang(zh-CN) {
+  --tl-font-serif: var(--tl-font-serif-latin), var(--tl-font-serif-sc), var(--tl-font-serif-tc),
+    var(--tl-font-serif-jp), var(--tl-font-serif-kr), serif;
+}
+.tl-root:lang(ja) {
+  --tl-font-serif: var(--tl-font-serif-latin), var(--tl-font-serif-jp), var(--tl-font-serif-tc),
+    var(--tl-font-serif-sc), var(--tl-font-serif-kr), serif;
+}
+.tl-root:lang(ko) {
+  --tl-font-serif: var(--tl-font-serif-latin), var(--tl-font-serif-kr), var(--tl-font-serif-tc),
+    var(--tl-font-serif-sc), var(--tl-font-serif-jp), serif;
+}
+/* A field takes the page's font, not the browser's own for fields. Any rule with a class wins
+   over this one, so a field set in monospace stays so. */
+:where(.tl-root) :where(input, textarea, select) {
+  font-family: inherit;
+}
+
 .tl-root.tl-dark {
-  --tl-bg: #0f0f10;
-  --tl-side: #141415;
-  --tl-fg: #ececee;
-  --tl-muted: #a9a9b1;
-  --tl-faint: #8b8b93;
-  --tl-border: #232326;
-  --tl-field-border: #68686f;
-  --tl-hover: #1c1c1f;
-  --tl-selected: #232327;
-  --tl-bubble: #1f1f22;
-  --tl-field: #18181a;
-  --tl-primary: #ececee;
-  --tl-on-primary: #0f0f10;
-  --tl-danger: #ff6369;
-  --tl-on-danger: #0f0f10;
+  --tl-bg: #0e0f12;
+  --tl-surface: #16171b;
+  --tl-hover: #1f2025;
+  --tl-fill: #2a2b31;
+  --tl-fg: #f2f2f4;
+  --tl-muted: #9a9ba3;
+  --tl-faint: #9a9ba3;
+  --tl-border: #26272d;
+  --tl-field-border: #74757c;
+  --tl-field: #16171b;
+  --tl-primary: #8c98e8;
+  --tl-on-primary: #0e0f12;
+  --tl-primary-container: #262b48;
+  --tl-on-primary-container: #d3d8fa;
+  --tl-bubble: #5262c2;
+  --tl-on-bubble: #ffffff;
+  --tl-bubble-inset: #4350a8;
+  --tl-notice: #f0ad86;
+  --tl-on-notice: #2a1206;
+  --tl-notice-container: #3b2820;
+  --tl-on-notice-container: #f7d4bf;
+  --tl-danger: #f87171;
+  --tl-on-danger: #450a0a;
   --tl-ok: #4ade80;
-  --tl-warn: #f0b672;
-  --tl-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.25);
+  --tl-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  --tl-scrim: rgba(0, 0, 0, 0.55);
   color-scheme: dark;
 }
 
@@ -74,7 +169,17 @@
   cursor: pointer;
 }
 .tl-root ::selection {
-  background: color-mix(in srgb, var(--tl-fg) 18%, transparent);
+  background: color-mix(in srgb, var(--tl-primary) 28%, transparent);
+}
+/* Keyboard focus: one ring in the colour of what acts. Fields darken their edge instead. */
+.tl-root button:focus-visible,
+.tl-root a:focus-visible,
+.tl-root summary:focus-visible,
+.tl-root select:focus-visible,
+.tl-root input[type="checkbox"]:focus-visible,
+.tl-root input[type="radio"]:focus-visible {
+  outline: 2px solid var(--tl-primary);
+  outline-offset: 2px;
 }
 
 /* Chat list */
@@ -82,7 +187,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--tl-side);
+  background: var(--tl-bg);
   border-right: 1px solid var(--tl-border);
 }
 .tl-list-head,
@@ -99,8 +204,9 @@
 }
 .tl-brand {
   flex: 1;
-  font-weight: 600;
-  font-size: 16px;
+  font-weight: 500;
+  font-size: var(--tl-text-16);
+  letter-spacing: -0.01em;
 }
 .tl-list-body {
   flex: 1;
@@ -114,10 +220,10 @@
   width: 100%;
   padding: 8px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--tl-radius-sm);
   background: transparent;
   text-align: left;
-  font-size: 14px;
+  font-size: var(--tl-text-14);
 }
 .tl-row:hover {
   background: var(--tl-hover);
@@ -135,7 +241,7 @@
 }
 .tl-row-meta {
   flex: none;
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   color: var(--tl-faint);
   font-variant-numeric: tabular-nums;
 }
@@ -145,7 +251,7 @@
   border-top: 1px solid var(--tl-border);
 }
 .tl-link {
-  font-size: 13px;
+  font-size: var(--tl-text-13);
   color: var(--tl-muted);
   text-decoration: none;
 }
@@ -163,7 +269,8 @@
 .tl-chat-title {
   flex: 1;
   min-width: 0;
-  font-weight: 600;
+  font-weight: 500;
+  letter-spacing: -0.01em;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -195,8 +302,37 @@
   align-self: flex-end;
   max-width: 82%;
   padding: 9px 15px;
-  border-radius: 18px;
+  border-radius: var(--tl-radius-lg) var(--tl-radius-lg) var(--tl-radius-tail) var(--tl-radius-lg);
   background: var(--tl-bubble);
+  color: var(--tl-on-bubble);
+}
+/* What can stand inside the user's bubble is drawn in the bubble's own text colour. */
+.tl-user ::selection,
+.tl-user::selection {
+  background: var(--tl-on-bubble);
+  color: var(--tl-bubble);
+}
+.tl-user a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--tl-on-bubble) 70%, transparent);
+  text-underline-offset: 2px;
+}
+.tl-user a:focus-visible {
+  outline-color: var(--tl-on-bubble);
+}
+.tl-user code,
+.tl-user pre,
+.tl-user kbd,
+.tl-user mark,
+.tl-user .tl-file-chip {
+  border-color: transparent;
+  background: var(--tl-bubble-inset);
+  color: inherit;
+}
+.tl-user blockquote {
+  border-left-color: color-mix(in srgb, var(--tl-on-bubble) 45%, transparent);
+  color: inherit;
 }
 .tl-assistant {
   align-self: stretch;
@@ -218,18 +354,18 @@
 }
 .tl-tool {
   align-self: flex-start;
-  font-size: 12.5px;
+  font-size: var(--tl-text-12-5);
   color: var(--tl-muted);
   padding: 3px 10px;
   border: 1px solid var(--tl-border);
-  border-radius: 999px;
+  border-radius: var(--tl-radius-pill);
 }
 .tl-tool-live {
   animation: tl-pulse 1.4s ease-in-out infinite;
 }
 .tl-note {
   color: var(--tl-muted);
-  font-size: 13.5px;
+  font-size: var(--tl-text-13-5);
   padding: 6px 2px;
 }
 .tl-hint {
@@ -268,18 +404,22 @@
 .tl-md h3,
 .tl-md h4 {
   margin: 20px 0 8px;
-  font-weight: 650;
+  font-weight: 400;
   line-height: 1.35;
+  letter-spacing: -0.02em;
 }
 .tl-md h1 {
-  font-size: 1.35em;
+  font-size: 1.5em;
 }
 .tl-md h2 {
-  font-size: 1.2em;
+  font-size: 1.28em;
 }
+/* The small headings are the size of the text around them, so their weight is what marks them. */
 .tl-md h3,
 .tl-md h4 {
   font-size: 1.05em;
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 .tl-md ul,
 .tl-md ol {
@@ -305,9 +445,9 @@
   margin-top: 3px;
 }
 .tl-md a {
-  color: inherit;
+  color: var(--tl-primary);
   text-decoration: underline;
-  text-decoration-color: var(--tl-faint);
+  text-decoration-color: color-mix(in srgb, var(--tl-primary) 45%, transparent);
   text-underline-offset: 2px;
 }
 .tl-md a:hover {
@@ -323,9 +463,81 @@
   border-top: 1px solid var(--tl-border);
   margin: 18px 0;
 }
-.tl-language {
+.tl-language,
+.tl-font-select {
   width: auto;
   max-width: 60%;
+}
+/* The Font menu. A system menu draws every entry in the system's font, so where the browser lets
+   a page draw a select's list itself (`appearance: base-select`, Chromium), and there is a mouse,
+   the list is drawn here, like the page's other menus, and each font shows in its own face. On a
+   touch screen and in other browsers it stays the system's own picker. */
+.tl-font-select {
+  min-width: min(240px, 100%);
+}
+@supports (appearance: base-select) {
+  @media (pointer: fine) {
+    .tl-root select.tl-field.tl-font-select,
+    .tl-root select.tl-field.tl-font-select::picker(select) {
+      appearance: base-select;
+    }
+    .tl-root select.tl-field.tl-font-select {
+      align-items: center;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .tl-root select.tl-field.tl-font-select::picker-icon {
+      display: none;
+    }
+    .tl-root select.tl-field.tl-font-select::picker(select) {
+      box-sizing: border-box;
+      min-width: anchor-size(width);
+      max-height: min(60vh, 440px);
+      margin: 4px 0;
+      padding: 4px;
+      overflow-y: auto;
+      border: 1px solid var(--tl-border);
+      border-radius: var(--tl-radius-md);
+      background: var(--tl-field);
+      color: var(--tl-fg);
+      box-shadow: var(--tl-shadow);
+    }
+    .tl-font-select option {
+      min-height: 32px;
+      padding: 0 10px;
+      border-radius: var(--tl-radius-sm);
+      font-size: var(--tl-text-14);
+      color: var(--tl-fg);
+      cursor: pointer;
+    }
+    .tl-font-select option::checkmark {
+      display: none;
+    }
+    .tl-font-select option:hover,
+    .tl-font-select option:focus-visible {
+      background: var(--tl-hover);
+    }
+    .tl-font-select option:focus-visible {
+      outline: 2px solid var(--tl-primary);
+      outline-offset: -2px;
+    }
+    .tl-font-select option:checked {
+      background: var(--tl-primary-container);
+      color: var(--tl-on-primary-container);
+    }
+    /* A group's name, as the page's other section labels are. */
+    .tl-font-select optgroup {
+      margin-top: 4px;
+      padding-top: 6px;
+      border-top: 1px solid var(--tl-border);
+      font-size: var(--tl-text-12);
+      font-weight: 400;
+      color: var(--tl-muted);
+    }
+    .tl-font-select optgroup + option {
+      margin-top: 4px;
+    }
+  }
 }
 
 /* Code takes the text colour around it. */
@@ -333,11 +545,11 @@
   color: inherit;
 }
 .tl-md code {
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-family: var(--tl-font-mono);
   font-size: 0.88em;
   padding: 1px 5px;
-  border-radius: 5px;
-  background: var(--tl-bubble);
+  border-radius: var(--tl-radius-xs);
+  background: var(--tl-hover);
 }
 .tl-md table {
   display: block;
@@ -353,8 +565,8 @@
   text-align: left;
 }
 .tl-md th {
-  background: var(--tl-side);
-  font-weight: 600;
+  background: var(--tl-surface);
+  font-weight: 500;
 }
 .tl-md-image {
   color: var(--tl-muted);
@@ -362,9 +574,9 @@
 }
 .tl-code {
   border: 1px solid var(--tl-border);
-  border-radius: 10px;
+  border-radius: var(--tl-radius-md);
   overflow: hidden;
-  background: var(--tl-side);
+  background: var(--tl-surface);
 }
 .tl-code-head {
   display: flex;
@@ -373,16 +585,16 @@
   height: 32px;
   padding: 0 6px 0 12px;
   border-bottom: 1px solid var(--tl-border);
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   color: var(--tl-muted);
 }
 .tl-copy {
   height: 24px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--tl-radius-xs);
   background: transparent;
-  font-size: 12px !important;
+  font-size: var(--tl-text-12) !important;
   color: var(--tl-muted) !important;
 }
 .tl-copy:hover {
@@ -397,7 +609,7 @@
 .tl-code pre code {
   padding: 0;
   background: none;
-  font-size: 13px;
+  font-size: var(--tl-text-13);
   line-height: 1.55;
 }
 
@@ -409,25 +621,29 @@
   right: 0;
   z-index: 1001;
   padding: 8px 16px;
-  font-size: 13px;
+  font-size: var(--tl-text-13);
   text-align: center;
-  color: var(--tl-fg);
-  background: var(--tl-side);
-  border-bottom: 1px solid var(--tl-border);
+  color: var(--tl-on-notice-container);
+  background: var(--tl-notice-container);
+  border-bottom: 1px solid color-mix(in srgb, var(--tl-notice) 30%, var(--tl-notice-container));
 }
 .tl-signed-out a {
   color: inherit;
-  font-weight: 600;
+  font-weight: 500;
+}
+.tl-signed-out a:focus-visible {
+  outline: 2px solid var(--tl-on-notice-container);
+  outline-offset: 2px;
 }
 
 /* Connection banner */
 .tl-banner {
   flex: none;
   padding: 7px 16px;
-  font-size: 13px;
+  font-size: var(--tl-text-13);
   text-align: center;
   color: var(--tl-muted);
-  background: var(--tl-side);
+  background: var(--tl-surface);
   border-bottom: 1px solid var(--tl-border);
 }
 .tl-inline-action {
@@ -438,29 +654,41 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+.tl-root .tl-inline-action {
+  color: var(--tl-primary);
+}
+.tl-root .tl-inline-action:disabled {
+  color: var(--tl-muted);
+  cursor: default;
+}
+/* On the clay's container the action takes the text's colour: the periwinkle is too faint there. */
+.tl-root .tl-attention .tl-inline-action,
+.tl-root .tl-signed-out .tl-inline-action {
+  color: inherit;
+}
 
 /* Approval card */
 .tl-approval {
   padding: 16px 18px;
-  border: 1px solid var(--tl-border);
-  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--tl-notice) 45%, var(--tl-border));
+  border-radius: var(--tl-radius-lg);
   background: var(--tl-field);
-  box-shadow: var(--tl-shadow);
 }
 .tl-approval-title {
-  font-weight: 600;
+  font-weight: 500;
+  color: var(--tl-notice);
 }
 .tl-approval-desc {
   color: var(--tl-muted);
-  font-size: 13.5px;
+  font-size: var(--tl-text-13-5);
 }
 .tl-approval-command {
   margin: 10px 0 14px;
   padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--tl-bubble);
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 12.5px;
+  border-radius: var(--tl-radius-sm);
+  background: var(--tl-hover);
+  font-family: var(--tl-font-mono);
+  font-size: var(--tl-text-12-5);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -498,18 +726,17 @@
   max-height: 33vh;
   padding: 11px 16px;
   border: 1px solid var(--tl-border);
-  border-radius: 14px;
+  border-radius: var(--tl-radius-lg);
   background: var(--tl-field);
   color: inherit;
   font: inherit;
   outline: none;
-  box-shadow: var(--tl-shadow);
 }
 .tl-input::placeholder {
   color: var(--tl-faint);
 }
 .tl-input:focus {
-  border-color: color-mix(in srgb, var(--tl-fg) 30%, var(--tl-border));
+  border-color: var(--tl-primary);
 }
 
 .tl-button {
@@ -517,9 +744,9 @@
   height: 32px;
   padding: 0 13px;
   border: 1px solid var(--tl-border);
-  border-radius: 8px;
+  border-radius: var(--tl-radius-sm);
   background: var(--tl-field);
-  font-size: 13.5px !important;
+  font-size: var(--tl-text-13-5) !important;
   white-space: nowrap;
 }
 .tl-button:hover {
@@ -532,7 +759,7 @@
 .tl-composer .tl-button {
   height: 46px;
   padding: 0 18px;
-  border-radius: 14px;
+  border-radius: var(--tl-radius-lg);
 }
 .tl-primary {
   border-color: transparent;
@@ -540,7 +767,7 @@
   color: var(--tl-on-primary) !important;
 }
 .tl-primary:hover {
-  background: color-mix(in srgb, var(--tl-primary) 85%, var(--tl-bg));
+  background: color-mix(in srgb, var(--tl-primary) 88%, var(--tl-fg));
 }
 .tl-primary:disabled:hover {
   background: var(--tl-primary);
@@ -589,19 +816,19 @@
 /* Syntax highlighting: a quiet palette that follows the light and dark themes. */
 .tl-root {
   --tl-hl-keyword: #7c3aed;
-  --tl-hl-string: #15803d;
-  --tl-hl-number: #b45309;
-  --tl-hl-comment: #66666f;
-  --tl-hl-title: #1d4ed8;
+  --tl-hl-string: #12733a;
+  --tl-hl-number: #a2481f;
+  --tl-hl-comment: #63646b;
+  --tl-hl-title: #5262c2;
   --tl-hl-type: #0e7490;
   --tl-hl-deletion: #b91c1c;
 }
 .tl-root.tl-dark {
   --tl-hl-keyword: #c4a5ff;
   --tl-hl-string: #86d39a;
-  --tl-hl-number: #f0b672;
-  --tl-hl-comment: #93939b;
-  --tl-hl-title: #8ab4ff;
+  --tl-hl-number: #f0ad86;
+  --tl-hl-comment: #9a9ba3;
+  --tl-hl-title: #8c98e8;
   --tl-hl-type: #6fd3e3;
   --tl-hl-deletion: #ff8a8a;
 }
@@ -662,7 +889,7 @@
   padding: 2px 0;
 }
 .tl-md .tl-math:not([data-drawn]) {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--tl-font-mono);
   font-size: 0.9em;
   color: var(--tl-muted);
 }
@@ -685,7 +912,7 @@
 .tl-md details {
   margin: 0 0 12px;
   border: 1px solid var(--tl-border);
-  border-radius: 10px;
+  border-radius: var(--tl-radius-md);
   padding: 8px 12px;
 }
 .tl-md details > summary {
@@ -697,18 +924,18 @@
   margin-bottom: 8px;
 }
 .tl-md kbd {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--tl-font-mono);
   font-size: 0.85em;
   padding: 1px 5px;
   border: 1px solid var(--tl-border);
   border-bottom-width: 2px;
-  border-radius: 5px;
+  border-radius: var(--tl-radius-xs);
   background: var(--tl-field);
 }
 .tl-md mark {
   background: rgba(250, 204, 21, 0.35);
   color: inherit;
-  border-radius: 3px;
+  border-radius: var(--tl-radius-xs);
   padding: 0 2px;
 }
 
@@ -720,7 +947,7 @@
   max-width: 100%;
   padding: 3px 10px;
   border: 1px solid var(--tl-border);
-  border-radius: 999px;
+  border-radius: var(--tl-radius-pill);
   background: var(--tl-field);
   color: var(--tl-fg);
   font: inherit;
@@ -754,7 +981,7 @@
   max-width: min(100%, 420px);
   max-height: 420px;
   margin: 4px 0;
-  border-radius: 12px;
+  border-radius: var(--tl-radius-md);
   border: 1px solid var(--tl-border);
   cursor: zoom-in;
 }
@@ -762,7 +989,7 @@
   display: block;
   margin: 4px 0 12px;
   border: 1px solid var(--tl-border);
-  border-radius: 12px;
+  border-radius: var(--tl-radius-md);
   overflow: hidden;
 }
 .tl-preview-head {
@@ -821,7 +1048,7 @@
   border: 1px solid var(--tl-border);
   background: var(--tl-field);
   color: var(--tl-fg);
-  border-radius: 8px;
+  border-radius: var(--tl-radius-sm);
   padding: 5px 12px;
   font: inherit;
   cursor: pointer;
@@ -855,18 +1082,36 @@
   height: 34px;
   padding: 0 12px;
   border: 1px solid var(--tl-border);
-  border-radius: 9px;
+  border-radius: var(--tl-radius-sm);
   background: var(--tl-field);
   color: inherit;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--tl-text-14);
   outline: none;
 }
 .tl-field:focus {
-  border-color: color-mix(in srgb, var(--tl-fg) 30%, var(--tl-border));
+  border-color: var(--tl-primary);
 }
 .tl-field::placeholder {
   color: var(--tl-faint);
+}
+/* A native select, drawn as the other fields are: the same edge and corners, and the page's own
+   mark for "opens a list" where the system's arrow was. */
+.tl-root select.tl-field {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 30px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--tl-muted) 50%),
+    linear-gradient(135deg, var(--tl-muted) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.tl-root select.tl-field:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 .tl-tabs {
   flex: none;
@@ -874,24 +1119,24 @@
   gap: 2px;
   margin: 0 12px 6px;
   padding: 2px;
-  border-radius: 9px;
-  background: var(--tl-hover);
+  border: 1px solid var(--tl-border);
+  border-radius: var(--tl-radius-sm);
+  background: transparent;
 }
 .tl-tabs button,
 .tl-segments button {
   flex: 1;
-  height: 28px;
+  height: 32px;
   border: 0;
-  border-radius: 7px;
+  border-radius: calc(var(--tl-radius-sm) - 3px);
   background: transparent;
-  font-size: 12.5px !important;
+  font-size: var(--tl-text-12-5) !important;
   color: var(--tl-muted) !important;
 }
 .tl-tabs .tl-tab-on,
 .tl-segments .tl-segment-on {
-  background: var(--tl-field);
-  color: var(--tl-fg) !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  background: var(--tl-primary-container);
+  color: var(--tl-on-primary-container) !important;
 }
 .tl-chips {
   flex: none;
@@ -901,31 +1146,57 @@
   padding: 2px 12px 8px;
 }
 .tl-chips button {
-  height: 26px;
+  height: 32px;
   padding: 0 10px;
   border: 1px solid var(--tl-border);
-  border-radius: 999px;
+  border-radius: var(--tl-radius-pill);
   background: transparent;
-  font-size: 12.5px !important;
+  font-size: var(--tl-text-12-5) !important;
 }
 .tl-chips .tl-chip-on {
-  background: var(--tl-primary);
+  background: var(--tl-primary-container);
   border-color: transparent;
-  color: var(--tl-on-primary) !important;
+  color: var(--tl-on-primary-container) !important;
+}
+/* Section labels. Every fixed label over a part of a list or a detail ("Pinned", "Recent", "Boards",
+   "Filter", "Unread", a report card's "Scheduled report", a popover's "Thinking") is set the same
+   way: 12px, medium weight, the quiet tone, written as the translation has it. Nothing is put in
+   capitals by the stylesheet, so a name the user gave (a project, a board) reads as they wrote it
+   wherever it stands beside these. */
+.tl-group,
+.tl-notices-section,
+.tl-report-card-label,
+.tl-popover-label,
+.tl-project-group-toggle {
+  font-size: var(--tl-text-12);
+  font-weight: 500;
+  color: var(--tl-muted);
 }
 .tl-group {
   padding: 10px 10px 4px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--tl-faint);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .tl-row-wrap {
   position: relative;
   display: flex;
   align-items: center;
-  border-radius: 8px;
+  border-radius: var(--tl-radius-sm);
+}
+/* A hairline between rows, as in Airy's lists; it steps aside for a pointed-at or selected row. */
+.tl-row-wrap + .tl-row-wrap::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 10px;
+  right: 10px;
+  height: 1px;
+  background: var(--tl-border);
+  pointer-events: none;
+}
+.tl-row-wrap:hover::before,
+.tl-row-wrap.tl-row-selected::before,
+.tl-row-wrap:hover + .tl-row-wrap::before,
+.tl-row-wrap.tl-row-selected + .tl-row-wrap::before {
+  background: transparent;
 }
 .tl-row-wrap:hover {
   background: var(--tl-hover);
@@ -944,11 +1215,11 @@
 }
 .tl-row-more {
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   margin-right: 4px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--tl-radius-xs);
   background: transparent;
   color: var(--tl-muted) !important;
   opacity: 0;
@@ -959,7 +1230,7 @@
   opacity: 1;
 }
 .tl-row-more:hover {
-  background: var(--tl-selected);
+  background: color-mix(in srgb, var(--tl-fg) 10%, transparent);
 }
 @media (hover: none) {
   .tl-row-more {
@@ -976,9 +1247,9 @@
   min-width: 150px;
   padding: 4px;
   border: 1px solid var(--tl-border);
-  border-radius: 10px;
+  border-radius: var(--tl-radius-md);
   background: var(--tl-field);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+  box-shadow: var(--tl-shadow);
 }
 .tl-menu-up {
   top: auto;
@@ -987,10 +1258,10 @@
 .tl-menu button {
   padding: 7px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--tl-radius-sm);
   background: transparent;
   text-align: left;
-  font-size: 13.5px !important;
+  font-size: var(--tl-text-13-5) !important;
 }
 .tl-menu button:hover {
   background: var(--tl-hover);
@@ -1002,21 +1273,65 @@
   flex: 1;
   padding: 3px 4px;
 }
+/* ---- What waits for the reader ---------------------------------------------------------------
+   Three marks, each with one job, so that the same thing is never counted twice on screen:
+
+   .tl-count    A number in a clay pill. The bell has the one count of everything that wants the
+                reader, across the tabs. Inside a view, a count may stand on that view's own list
+                (the Inbox segment of Jobs counts the reports listed under it) and nowhere else.
+   .tl-tab-dot  A clay dot on a tab's icon: something in that tab is unread. Never a number: the
+                bell has it. The dot on the button that unfolds the list (.tl-side-expand-dot)
+                is the same mark, standing for the bell while it is folded away.
+   .tl-dot      A dot before a row's title: this row is unread (periwinkle), or, with
+                .tl-dot-waiting, it is waiting for an answer (clay, with "Waiting for you" beside).
+
+   The dots are one size, 8px; each has a name for screen readers where it is drawn. */
+.tl-dot,
+.tl-tab-dot,
+.tl-side-expand-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
 .tl-dot {
   display: inline-block;
-  width: 7px;
-  height: 7px;
   margin-right: 6px;
-  border-radius: 50%;
-  background: var(--tl-fg);
+  background: var(--tl-primary);
   vertical-align: 1px;
+}
+.tl-tab-dot {
+  position: absolute;
+  top: -2px;
+  right: -6px;
+  background: var(--tl-notice);
+  /* A ring of the ground it sits on keeps it clear of the icon's strokes. */
+  box-shadow: 0 0 0 2px var(--tl-bg);
+}
+.tl-mode button:hover .tl-tab-dot {
+  box-shadow: 0 0 0 2px var(--tl-hover);
+}
+.tl-mode .tl-mode-on .tl-tab-dot {
+  box-shadow: 0 0 0 2px var(--tl-primary-container);
+}
+.tl-count {
+  flex: none;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: var(--tl-radius-pill);
+  background: var(--tl-notice);
+  color: var(--tl-on-notice);
+  font-size: var(--tl-text-12);
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 .tl-source {
   margin-right: 6px;
   padding: 0 6px;
-  border-radius: 4px;
+  border-radius: var(--tl-radius-xs);
   background: var(--tl-hover);
-  font-size: 11px;
+  font-size: var(--tl-text-12);
   color: var(--tl-muted);
 }
 .tl-row-title .tl-source {
@@ -1028,7 +1343,7 @@
   gap: 2px;
 }
 .tl-snippet {
-  font-size: 12.5px;
+  font-size: var(--tl-text-12-5);
   color: var(--tl-muted);
   overflow: hidden;
   display: -webkit-box;
@@ -1041,10 +1356,10 @@
   margin: 6px 0;
   padding: 7px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--tl-radius-sm);
   background: transparent;
   color: var(--tl-muted) !important;
-  font-size: 13px !important;
+  font-size: var(--tl-text-13) !important;
 }
 .tl-more:hover {
   background: var(--tl-hover);
@@ -1055,11 +1370,22 @@
 }
 
 /* ---- Header controls ---- */
+/* The controls keep their size while the header has room. On a phone, where a back button with a
+   long word ("Discussions") shares the row, the model chip gives way: its name is cut with "…"
+   so the row, and the menu that hangs from the chip, stay on the screen. */
 .tl-head-controls {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.tl-head-controls > * {
   flex: none;
+}
+.tl-head-controls > .tl-popover-wrap:not(.tl-usage-menu) {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 .tl-popover-wrap {
   position: relative;
@@ -1068,13 +1394,14 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
-  max-width: 240px;
+  height: 32px;
+  min-width: 0;
+  max-width: min(260px, 100%);
   padding: 0 10px;
   border: 1px solid var(--tl-border);
-  border-radius: 8px;
+  border-radius: var(--tl-radius-sm);
   background: var(--tl-field);
-  font-size: 13px !important;
+  font-size: var(--tl-text-13) !important;
 }
 .tl-chip:hover {
   background: var(--tl-hover);
@@ -1085,19 +1412,40 @@
   white-space: nowrap;
 }
 .tl-chip-sub {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   color: var(--tl-muted);
-  font-size: 12px;
+  font-size: var(--tl-text-12);
+  white-space: nowrap;
+}
+/* The thinking level and the speed, each behind its own mark, so the bare word "Low" after a
+   model's name reads as a setting and not as part of the name. */
+.tl-chip-sub .tl-icon {
+  font-size: var(--tl-text-14);
+}
+.tl-chip-effort {
+  padding-left: 6px;
+  border-left: 1px solid var(--tl-border);
+}
+/* The usage chip is one shape in both its states: the word, the meter, the figure. A figure not
+   yet reported is a dash in the same room, so the header does not shift when it arrives. */
+.tl-usage-figure {
+  justify-content: flex-end;
+  min-width: 4ch;
+  font-variant-numeric: tabular-nums;
 }
 .tl-chevron {
   color: var(--tl-faint);
-  font-size: 11px;
+  font-size: var(--tl-text-11);
 }
 .tl-meter {
+  flex: none;
   width: 22px;
   height: 6px;
-  border-radius: 3px;
-  background: linear-gradient(90deg, var(--tl-fg) var(--tl-fill), var(--tl-border) var(--tl-fill));
-  opacity: 0.75;
+  border-radius: var(--tl-radius-pill);
+  background: linear-gradient(90deg, var(--tl-primary) var(--tl-meter), var(--tl-border) var(--tl-meter));
 }
 .tl-popover {
   position: absolute;
@@ -1108,9 +1456,9 @@
   max-height: min(70vh, 560px);
   overflow-y: auto;
   border: 1px solid var(--tl-border);
-  border-radius: 12px;
+  border-radius: var(--tl-radius-lg);
   background: var(--tl-field);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.16);
+  box-shadow: var(--tl-shadow);
 }
 .tl-popover-section {
   padding: 12px 14px;
@@ -1123,19 +1471,32 @@
   display: flex;
   justify-content: space-between;
   margin-bottom: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--tl-muted);
 }
 .tl-popover-label .tl-inline-action {
   font-weight: 400;
 }
+/* Segments: one choice among a few, side by side. A label is never broken ("Match system" and
+   "Extra High" stay on one line), in any language and at any text size: a button is as wide as its
+   label, the row shares what is left, and when the labels do not fit one row, whole buttons go on
+   to the next. */
 .tl-segments {
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
   padding: 2px;
-  border-radius: 9px;
-  background: var(--tl-hover);
+  border: 1px solid var(--tl-border);
+  border-radius: var(--tl-radius-sm);
+  background: transparent;
+}
+.tl-segments button {
+  flex: 1 1 auto;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+/* The model menu's levels come from the model: two of them, or eight. 6px keeps the six fixed
+   levels on one row in English, measured at the menu's 320px and the largest text. */
+.tl-model-menu .tl-segments button {
+  padding: 0 6px;
 }
 .tl-model-list {
   padding: 12px 6px 8px;
@@ -1151,10 +1512,10 @@
   width: 100%;
   padding: 6px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--tl-radius-sm);
   background: transparent;
   text-align: left;
-  font-size: 13.5px !important;
+  font-size: var(--tl-text-13-5) !important;
 }
 .tl-provider-head {
   font-weight: 500;
@@ -1176,8 +1537,9 @@
   margin-left: 8px;
 }
 .tl-usage-big {
-  font-size: 20px;
-  font-weight: 600;
+  font-size: var(--tl-text-22);
+  font-weight: 400;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 .tl-usage-grid {
@@ -1187,7 +1549,7 @@
   margin: 0;
   padding: 12px 14px;
   border-bottom: 1px solid var(--tl-border);
-  font-size: 13.5px;
+  font-size: var(--tl-text-13-5);
 }
 .tl-usage-grid dt {
   color: var(--tl-muted);
@@ -1209,11 +1571,11 @@
   transform: translateX(-50%);
   max-width: min(90%, 520px);
   padding: 8px 14px;
-  border-radius: 10px;
-  background: var(--tl-primary);
-  color: var(--tl-on-primary);
-  font-size: 13.5px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  border-radius: var(--tl-radius-md);
+  background: var(--tl-fg);
+  color: var(--tl-bg);
+  font-size: var(--tl-text-13-5);
+  box-shadow: var(--tl-shadow);
   cursor: pointer;
 }
 .tl-chat {
@@ -1243,15 +1605,17 @@
 .tl-turn-user .tl-user {
   max-width: 82%;
 }
+/* Not sent yet, or never sent: the tint instead of the full colour, and still readable. */
 .tl-tag-queued .tl-user,
 .tl-tag-dropped .tl-user {
-  opacity: 0.6;
+  background: var(--tl-primary-container);
+  color: var(--tl-on-primary-container);
 }
 .tl-tag-dropped .tl-user {
   text-decoration: line-through;
 }
 .tl-tag {
-  font-size: 11.5px;
+  font-size: var(--tl-text-12);
   color: var(--tl-muted);
 }
 .tl-actions {
@@ -1275,10 +1639,10 @@
   height: 24px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--tl-radius-xs);
   background: transparent;
   color: var(--tl-muted) !important;
-  font-size: 12px !important;
+  font-size: var(--tl-text-12) !important;
 }
 .tl-action:hover {
   background: var(--tl-hover);
@@ -1286,7 +1650,7 @@
 }
 .tl-time {
   margin-left: 4px;
-  font-size: 11.5px;
+  font-size: var(--tl-text-12);
   color: var(--tl-faint);
   font-variant-numeric: tabular-nums;
 }
@@ -1294,7 +1658,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   color: var(--tl-faint);
 }
 .tl-day::before,
@@ -1307,13 +1671,13 @@
 .tl-notice {
   align-self: center;
   max-width: 90%;
-  font-size: 12.5px;
+  font-size: var(--tl-text-12-5);
   color: var(--tl-muted);
   text-align: center;
   white-space: pre-wrap;
 }
 .tl-status {
-  font-size: 13.5px;
+  font-size: var(--tl-text-13-5);
   color: var(--tl-muted);
 }
 .tl-attachments {
@@ -1327,12 +1691,12 @@
 .tl-thumb {
   max-width: 200px;
   max-height: 160px;
-  border-radius: 12px;
+  border-radius: var(--tl-radius-md);
   border: 1px solid var(--tl-border);
   object-fit: cover;
 }
 .tl-reasoning {
-  font-size: 13.5px;
+  font-size: var(--tl-text-13-5);
   color: var(--tl-muted);
 }
 .tl-reasoning > summary {
@@ -1342,7 +1706,7 @@
 }
 .tl-reasoning > summary::before {
   content: "▸ ";
-  font-size: 11px;
+  font-size: var(--tl-text-11);
 }
 .tl-reasoning[open] > summary::before {
   content: "▾ ";
@@ -1362,12 +1726,13 @@
 .tl-reaction {
   padding: 0 6px;
   border: 1px solid var(--tl-border);
-  border-radius: 999px;
-  font-size: 13px;
+  border-radius: var(--tl-radius-pill);
+  font-size: var(--tl-text-13);
 }
 .tl-reaction-mine {
-  border-color: color-mix(in srgb, var(--tl-fg) 40%, var(--tl-border));
-  background: var(--tl-hover);
+  border-color: color-mix(in srgb, var(--tl-primary) 55%, var(--tl-border));
+  background: var(--tl-primary-container);
+  color: var(--tl-on-primary-container);
 }
 .tl-react-wrap {
   position: relative;
@@ -1381,9 +1746,9 @@
   gap: 2px;
   padding: 4px;
   border: 1px solid var(--tl-border);
-  border-radius: 999px;
+  border-radius: var(--tl-radius-pill);
   background: var(--tl-field);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--tl-shadow);
 }
 .tl-react-picker button {
   width: 30px;
@@ -1391,7 +1756,7 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  font-size: 16px;
+  font-size: var(--tl-text-16);
 }
 .tl-react-picker button:hover {
   background: var(--tl-hover);
@@ -1402,8 +1767,8 @@
 .tl-subagent,
 .tl-output {
   border: 1px solid var(--tl-border);
-  border-radius: 10px;
-  font-size: 13px;
+  border-radius: var(--tl-radius-md);
+  font-size: var(--tl-text-13);
   min-width: 0;
 }
 .tl-toolcard-head,
@@ -1420,14 +1785,14 @@
 }
 .tl-toolcard-head:hover {
   background: var(--tl-hover);
-  border-radius: 10px;
+  border-radius: var(--tl-radius-md);
 }
 .tl-tool-state {
   flex: none;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #22a06b;
+  background: var(--tl-ok);
 }
 .tl-toolcard-running .tl-tool-state,
 .tl-subagent-running .tl-tool-state {
@@ -1447,14 +1812,14 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--tl-muted);
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 12px;
+  font-family: var(--tl-font-mono);
+  font-size: var(--tl-text-12);
 }
 .tl-tool-progress,
 .tl-tool-duration {
   flex: none;
   color: var(--tl-faint);
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   font-variant-numeric: tabular-nums;
 }
 .tl-toolcard-body {
@@ -1466,8 +1831,8 @@
   align-items: center;
   justify-content: space-between;
   margin: 8px 0 4px;
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: var(--tl-text-12);
+  font-weight: 500;
   color: var(--tl-muted);
 }
 .tl-toolcard-body pre,
@@ -1476,10 +1841,10 @@
   max-height: 320px;
   overflow: auto;
   padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--tl-bubble);
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 12px;
+  border-radius: var(--tl-radius-sm);
+  background: var(--tl-hover);
+  font-family: var(--tl-font-mono);
+  font-size: var(--tl-text-12);
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1487,7 +1852,7 @@
 .tl-subagent-body {
   padding: 0 12px 8px 25px;
   color: var(--tl-muted);
-  font-size: 12.5px;
+  font-size: var(--tl-text-12-5);
   white-space: pre-wrap;
 }
 .tl-output {
@@ -1498,14 +1863,14 @@
   justify-content: space-between;
   align-items: center;
   margin-bottom: 6px;
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 12px;
+  font-family: var(--tl-font-mono);
+  font-size: var(--tl-text-12);
   color: var(--tl-muted);
 }
 .tl-output-warning {
   margin-top: 6px;
   color: var(--tl-danger);
-  font-size: 12.5px;
+  font-size: var(--tl-text-12-5);
 }
 
 /* Prompts */
@@ -1532,9 +1897,9 @@
 .tl-choice {
   padding: 5px 12px;
   border: 1px solid var(--tl-border);
-  border-radius: 999px;
+  border-radius: var(--tl-radius-pill);
   background: transparent;
-  font-size: 13.5px !important;
+  font-size: var(--tl-text-13-5) !important;
 }
 .tl-choice:hover {
   background: var(--tl-hover);
@@ -1551,9 +1916,9 @@
   width: 46px;
   height: 46px;
   border: 1px solid var(--tl-border);
-  border-radius: 14px;
+  border-radius: var(--tl-radius-lg);
   background: var(--tl-field);
-  font-size: 22px !important;
+  font-size: var(--tl-text-22) !important;
   line-height: 1;
   color: var(--tl-muted) !important;
 }
@@ -1575,7 +1940,7 @@
   width: 64px;
   height: 64px;
   object-fit: cover;
-  border-radius: 10px;
+  border-radius: var(--tl-radius-md);
   border: 1px solid var(--tl-border);
 }
 .tl-pending-remove {
@@ -1587,9 +1952,9 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--tl-primary);
-  color: var(--tl-on-primary) !important;
-  font-size: 13px !important;
+  background: var(--tl-fg);
+  color: var(--tl-bg) !important;
+  font-size: var(--tl-text-13) !important;
   line-height: 20px;
 }
 .tl-slash {
@@ -1602,9 +1967,9 @@
   overflow-y: auto;
   padding: 4px;
   border: 1px solid var(--tl-border);
-  border-radius: 12px;
+  border-radius: var(--tl-radius-md);
   background: var(--tl-field);
-  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--tl-shadow);
 }
 .tl-slash button {
   display: flex;
@@ -1613,17 +1978,21 @@
   width: 100%;
   padding: 6px 10px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--tl-radius-sm);
   background: transparent;
   text-align: left;
 }
 .tl-slash .tl-slash-on {
-  background: var(--tl-hover);
+  background: var(--tl-primary-container);
+  color: var(--tl-on-primary-container);
+}
+.tl-slash .tl-slash-on .tl-slash-desc {
+  color: inherit;
 }
 .tl-slash-name {
   flex: none;
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 13px;
+  font-family: var(--tl-font-mono);
+  font-size: var(--tl-text-13);
 }
 .tl-slash-desc {
   flex: 1;
@@ -1632,14 +2001,14 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--tl-muted);
-  font-size: 12.5px;
+  font-size: var(--tl-text-12-5);
 }
 .tl-todos,
-.tl-waiting {
+.tl-queue {
   margin-top: 8px;
   border: 1px solid var(--tl-border);
-  border-radius: 12px;
-  font-size: 13px;
+  border-radius: var(--tl-radius-md);
+  font-size: var(--tl-text-13);
 }
 .tl-todos-head {
   display: flex;
@@ -1680,22 +2049,22 @@
 .tl-todo-in_progress {
   font-weight: 500;
 }
-.tl-waiting {
+.tl-queue {
   padding: 6px 6px 6px 12px;
 }
-.tl-waiting-head {
+.tl-queue-head {
   display: flex;
   justify-content: space-between;
   padding: 2px 6px 4px 0;
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   color: var(--tl-muted);
 }
-.tl-waiting-item {
+.tl-queue-item {
   display: flex;
   align-items: center;
   gap: 4px;
 }
-.tl-waiting-text {
+.tl-queue-text {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -1709,37 +2078,80 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px dashed var(--tl-muted);
-  border-radius: 16px;
+  border: 2px dashed var(--tl-primary);
+  border-radius: var(--tl-radius-lg);
   background: color-mix(in srgb, var(--tl-bg) 85%, transparent);
-  color: var(--tl-muted);
-  font-size: 15px;
+  color: var(--tl-primary);
+  font-size: var(--tl-text-15);
   pointer-events: none;
 }
 
-/* ---- Bots ---------------------------------------------------------------------------------- */
+/* ---- The five views: Chats, Bots, Files, Jobs, Boards ---------------------------------------
+   Five tabs in the list's 272px, each an icon over its label. A tab is as wide as its label and
+   the five share what is left, so the labels of every language fit at 12px with nothing cut: the
+   track holds 220px of label (250px inside its edge, less 3px each side of a tab), and the widest
+   set measured in the page's own font is 204px (AGENTS.md, "Style", says how the figures are
+   taken). A language whose words were wider has a shorter word on its tab. The label's "…" is
+   only for a font wider than those measured; the whole name is the tab's title. A tab carries no
+   number: see "What waits for the reader" for its dot. */
 .tl-mode {
+  flex: none;
   display: flex;
-  gap: 2px;
-  margin: 0 12px 8px;
+  /* Out to the rows' own edge: every pixel of the track is room for a label. */
+  margin: 0 8px 8px;
   padding: 2px;
-  border-radius: 9px;
-  background: var(--tl-hover);
+  border: 1px solid var(--tl-border);
+  border-radius: var(--tl-radius-sm);
+  background: transparent;
 }
 .tl-mode button {
-  flex: 1;
-  padding: 5px 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 40px;
+  padding: 4px 3px;
   border: 0;
-  border-radius: 7px;
+  border-radius: calc(var(--tl-radius-sm) - 3px);
   background: transparent;
   color: var(--tl-muted);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
+  font-size: var(--tl-text-12);
+  line-height: 1.3;
+  white-space: nowrap;
 }
-/* Tab rows fit every language: a tab takes room by its label, and when the row is still too narrow
-   a label ends in "…" (the whole name is the tab's title). */
-.tl-mode button,
+.tl-mode button:hover {
+  background: var(--tl-hover);
+}
+.tl-tab-icon {
+  position: relative;
+  display: inline-flex;
+  font-size: var(--tl-text-17);
+}
+.tl-tab-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The monospace preset: every letter is as wide as an "m", which makes the five labels a third
+   wider. They are set at the smallest step and the tabs give up their side room, so the labels
+   still fit in the languages measured (AGENTS.md, "Style"). A font the reader names may be wider
+   still; then the label's "…" and the tab's title do the work. */
+.tl-font-mono .tl-mode button {
+  padding-left: 1px;
+  padding-right: 1px;
+}
+.tl-font-mono .tl-tab-label {
+  font-size: var(--tl-text-11);
+}
+.tl-mode .tl-mode-on {
+  background: var(--tl-primary-container);
+  color: var(--tl-on-primary-container);
+}
+/* The settings' tab rows: a tab takes room by its label, and when the row is still too narrow a
+   label ends in "…". */
 .tl-tabs button {
   flex: 1 1 auto;
   min-width: 0;
@@ -1748,22 +2160,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.tl-mode button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-}
-.tl-tab-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.tl-mode .tl-mode-on {
-  background: var(--tl-bg);
-  color: var(--tl-fg);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
-}
 .tl-avatar {
   flex: none;
   display: inline-flex;
@@ -1771,8 +2167,8 @@
   justify-content: center;
   border-radius: 50%;
   object-fit: cover;
-  color: #fff;
-  font-weight: 600;
+  color: var(--tl-on-bubble);
+  font-weight: 500;
 }
 .tl-row.tl-bot-row {
   display: flex;
@@ -1807,7 +2203,11 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--tl-hl-title);
+  color: var(--tl-primary);
+}
+/* On the tint of a selected row the periwinkle alone is too close to its ground. */
+.tl-row-selected .tl-running {
+  color: var(--tl-on-primary-container);
 }
 .tl-spinner {
   width: 10px;
@@ -1827,14 +2227,6 @@
 }
 
 /* ---- Rooms --------------------------------------------------------------------------------- */
-.tl-group-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.tl-group-row .tl-inline-action {
-  font-size: 12px;
-}
 .tl-discs {
   display: inline-flex;
   flex: none;
@@ -1843,6 +2235,9 @@
   gap: 1px;
   justify-content: center;
 }
+/* A group's members as four discs in the place of one avatar. A disc is a mark of colour: its
+   letter is drawn, not read (the avatar is hidden from screen readers and the group's name is
+   beside it), which is why it alone stays under the page's 12px. */
 .tl-discs .tl-avatar {
   width: 15px !important;
   height: 15px !important;
@@ -1862,8 +2257,8 @@
   gap: 5px;
   padding: 2px 9px;
   border: 1px solid var(--tl-border);
-  border-radius: 999px;
-  font-size: 12px;
+  border-radius: var(--tl-radius-pill);
+  font-size: var(--tl-text-12);
   color: var(--tl-muted);
 }
 .tl-pill-dot {
@@ -1886,7 +2281,7 @@
 .tl-pill-stop {
   margin-left: auto;
   padding: 3px 12px;
-  font-size: 12px;
+  font-size: var(--tl-text-12);
 }
 .tl-turn-member {
   align-items: flex-start;
@@ -1899,17 +2294,17 @@
   align-items: center;
   gap: 6px;
   margin-bottom: 4px;
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: var(--tl-text-12-5);
+  font-weight: 500;
 }
 .tl-member-bubble {
   max-width: min(680px, 88%);
   padding: 9px 13px;
-  border-radius: 14px;
-  border-top-left-radius: 4px;
+  border-radius: var(--tl-radius-lg);
+  border-top-left-radius: var(--tl-radius-tail);
 }
 .tl-reply-to {
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   color: var(--tl-muted);
   margin-bottom: 3px;
   border-left: 2px solid var(--tl-border);
@@ -1922,20 +2317,24 @@
 .tl-notice-detail pre {
   white-space: pre-wrap;
   word-break: break-word;
-  font-size: 11.5px;
+  font-size: var(--tl-text-12);
   max-height: 240px;
   overflow: auto;
 }
 .tl-attention {
   margin: 0 0 8px;
   padding: 10px 12px;
-  border: 1px solid var(--tl-border);
-  border-radius: 10px;
-  background: var(--tl-side);
-  font-size: 13px;
+  border: 1px solid color-mix(in srgb, var(--tl-notice) 30%, var(--tl-notice-container));
+  border-radius: var(--tl-radius-md);
+  background: var(--tl-notice-container);
+  color: var(--tl-on-notice-container);
+  font-size: var(--tl-text-13);
 }
 .tl-attention .tl-inline-action {
   margin-left: 8px;
+}
+.tl-attention .tl-unconfirmed-row {
+  color: inherit;
 }
 .tl-unconfirmed-text {
   white-space: pre-wrap;
@@ -1947,7 +2346,7 @@
   align-items: center;
   gap: 4px 10px;
   color: var(--tl-muted);
-  font-size: 12.5px;
+  font-size: var(--tl-text-12-5);
 }
 .tl-mention-row {
   display: flex;
@@ -1958,11 +2357,11 @@
 .tl-mention {
   padding: 1px 8px;
   border: 1px solid var(--tl-border);
-  border-radius: 999px;
+  border-radius: var(--tl-radius-pill);
   background: transparent;
   color: var(--tl-muted);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   cursor: pointer;
 }
 .tl-mention:hover {
@@ -1974,16 +2373,16 @@
   align-items: center;
   gap: 4px;
   padding: 1px 4px 1px 8px;
-  border-radius: 999px;
-  background: var(--tl-selected);
-  font-size: 12px;
+  border-radius: var(--tl-radius-pill);
+  background: var(--tl-fill);
+  font-size: var(--tl-text-12);
 }
 .tl-reply-chip button {
   border: 0;
   background: transparent;
   color: var(--tl-muted);
   cursor: pointer;
-  font-size: 14px;
+  font-size: var(--tl-text-14);
   line-height: 1;
 }
 .tl-room-details {
@@ -1996,18 +2395,18 @@
   align-items: center;
   gap: 7px;
   padding: 4px 0;
-  font-size: 13px;
+  font-size: var(--tl-text-13);
 }
 .tl-detail-field {
   display: flex;
   flex-direction: column;
   gap: 2px;
   margin-bottom: 8px;
-  font-size: 13px;
+  font-size: var(--tl-text-13);
   white-space: pre-wrap;
 }
 .tl-detail-meta {
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   color: var(--tl-muted);
   display: flex;
   flex-direction: column;
@@ -2019,7 +2418,7 @@
   padding: 0;
   background: transparent;
   color: var(--tl-faint);
-  font: 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: var(--tl-text-12) var(--tl-font-mono);
   cursor: copy;
 }
 .tl-danger-button {
@@ -2034,12 +2433,12 @@
 }
 .tl-pick-sub {
   color: var(--tl-faint);
-  font-size: 12px;
+  font-size: var(--tl-text-12);
 }
 .tl-pick-why {
   margin-left: auto;
   color: var(--tl-danger);
-  font-size: 12px;
+  font-size: var(--tl-text-12);
 }
 .tl-modal-back {
   position: fixed;
@@ -2048,7 +2447,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgb(0 0 0 / 0.35);
+  background: var(--tl-scrim);
 }
 .tl-modal {
   width: min(420px, calc(100vw - 32px));
@@ -2058,20 +2457,22 @@
   flex-direction: column;
   gap: 8px;
   padding: 18px;
-  border-radius: 14px;
+  border-radius: var(--tl-radius-xl);
+  border: 1px solid var(--tl-border);
   background: var(--tl-bg);
-  box-shadow: 0 10px 40px rgb(0 0 0 / 0.25);
+  box-shadow: var(--tl-shadow);
 }
 .tl-modal-title {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: var(--tl-text-18);
+  font-weight: 400;
+  letter-spacing: -0.015em;
   margin-bottom: 4px;
 }
 .tl-pick-list {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--tl-border);
-  border-radius: 10px;
+  border-radius: var(--tl-radius-md);
   max-height: 300px;
   overflow: auto;
 }
@@ -2080,7 +2481,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
-  font-size: 13.5px;
+  font-size: var(--tl-text-13-5);
   cursor: pointer;
 }
 .tl-pick + .tl-pick {
@@ -2101,20 +2502,18 @@
 }
 
 /* ---- Tools: files, jobs, boards ------------------------------------------------------------- */
-.tl-mode button {
-  font-size: 12.5px;
-  padding: 5px 2px;
-  white-space: nowrap;
-}
 .tl-section-bar,
 .tl-files-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 2px 16px 6px;
-  font-size: 12.5px;
+  padding: 2px 12px 6px;
+  font-size: var(--tl-text-12-5);
   color: var(--tl-muted);
+}
+.tl-section-bar .tl-pane-switch {
+  flex: 1;
 }
 .tl-files-bar {
   flex-direction: column;
@@ -2130,19 +2529,15 @@
 .tl-crumb {
   border: 0;
   background: transparent;
-  padding: 1px 3px;
-  border-radius: 5px;
-  font-size: 12.5px;
+  padding: 1px 6px;
+  border-radius: var(--tl-radius-xs);
+  font-size: var(--tl-text-12-5);
 }
 .tl-crumb:hover {
   background: var(--tl-hover);
 }
 .tl-crumb-sep {
   color: var(--tl-faint);
-}
-.tl-files-actions {
-  display: flex;
-  gap: 12px;
 }
 .tl-row.tl-file-row {
   display: flex;
@@ -2165,7 +2560,7 @@
 }
 .tl-file-row .tl-row-meta {
   flex: none;
-  font-size: 11.5px;
+  font-size: var(--tl-text-12);
 }
 /* A dialog takes focus itself when it opens, so that Tab starts inside it: no ring around the whole box. */
 .tl-modal:focus,
@@ -2176,8 +2571,8 @@
   flex: none;
   padding: 0 6px;
   border: 1px solid var(--tl-border);
-  border-radius: 999px;
-  font-size: 11px;
+  border-radius: var(--tl-radius-pill);
+  font-size: var(--tl-text-12);
   color: var(--tl-muted);
 }
 .tl-file-view,
@@ -2193,18 +2588,18 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   color: var(--tl-muted);
 }
 .tl-file-path {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
+  font-family: var(--tl-font-mono);
+  font-size: var(--tl-text-12);
   color: var(--tl-faint);
   word-break: break-all;
 }
 .tl-file-image {
   max-width: 100%;
-  border-radius: 8px;
+  border-radius: var(--tl-radius-md);
   border: 1px solid var(--tl-border);
   align-self: flex-start;
 }
@@ -2214,16 +2609,16 @@
   align-items: center;
 }
 .tl-file-sub {
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   color: var(--tl-muted);
 }
 .tl-file-code {
   margin: 0;
   padding: 14px 16px;
   border: 1px solid var(--tl-border);
-  border-radius: 10px;
-  background: var(--tl-side);
-  font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+  border-radius: var(--tl-radius-md);
+  background: var(--tl-surface);
+  font: var(--tl-text-12-5)/1.55 var(--tl-font-mono);
   overflow: auto;
   white-space: pre;
 }
@@ -2239,24 +2634,24 @@
   min-height: 60vh;
   padding: 14px 16px;
   border: 1px solid var(--tl-border);
-  border-radius: 10px;
+  border-radius: var(--tl-radius-md);
   background: var(--tl-field);
   color: var(--tl-fg);
-  font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: var(--tl-text-12-5)/1.55 var(--tl-font-mono);
   resize: vertical;
   tab-size: 2;
 }
 .tl-badge {
   flex: none;
   padding: 0 7px;
-  border-radius: 999px;
+  border-radius: var(--tl-radius-pill);
   border: 1px solid var(--tl-border);
-  font-size: 11px;
+  font-size: var(--tl-text-12);
   line-height: 18px;
   color: var(--tl-muted);
 }
 .tl-badge-live {
-  color: var(--tl-hl-title);
+  color: var(--tl-primary);
   border-color: currentColor;
 }
 .tl-badge-paused {
@@ -2280,7 +2675,7 @@
   grid-template-columns: max-content 1fr;
   gap: 6px 16px;
   margin: 6px 0;
-  font-size: 13.5px;
+  font-size: var(--tl-text-13-5);
 }
 .tl-fields dt {
   color: var(--tl-muted);
@@ -2292,18 +2687,28 @@
 .tl-prompt {
   margin: 0;
   padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--tl-side);
+  border-radius: var(--tl-radius-md);
+  background: var(--tl-surface);
   border: 1px solid var(--tl-border);
   white-space: pre-wrap;
   font: inherit;
-  font-size: 13.5px;
+  font-size: var(--tl-text-13-5);
+}
+/* What Hermes holds, beside the words for it: a cron line after "Weekdays at 09:00". */
+.tl-field-raw {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: var(--tl-radius-xs);
+  background: var(--tl-hover);
+  color: var(--tl-muted);
+  font: var(--tl-text-12) var(--tl-font-mono);
+  white-space: nowrap;
 }
 .tl-runs {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--tl-border);
-  border-radius: 10px;
+  border-radius: var(--tl-radius-md);
   overflow: hidden;
 }
 .tl-run {
@@ -2314,7 +2719,7 @@
   border: 0;
   background: transparent;
   text-align: left;
-  font-size: 13px;
+  font-size: var(--tl-text-13);
 }
 .tl-run + .tl-run {
   border-top: 1px solid var(--tl-border);
@@ -2335,7 +2740,7 @@
   min-width: 0;
 }
 .tl-run-meta {
-  font-size: 11.5px;
+  font-size: var(--tl-text-12);
   color: var(--tl-faint);
 }
 .tl-form {
@@ -2352,11 +2757,11 @@
   min-height: 80px;
 }
 .tl-form-hint {
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   color: var(--tl-muted);
 }
 .tl-form-accent {
-  color: var(--tl-hl-title);
+  color: var(--tl-primary);
 }
 .tl-filter {
   display: flex;
@@ -2364,11 +2769,16 @@
   gap: 8px;
   padding: 0 8px;
 }
-.tl-check {
+/* A setting with its switch: the words, then the page's own switch (a native checkbox). */
+.tl-filter-switch {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 13px;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+  padding: 0 2px;
+  font-size: var(--tl-text-13);
+  cursor: pointer;
 }
 
 /* Board */
@@ -2383,16 +2793,49 @@
   padding: 12px 14px;
   overflow-x: auto;
 }
+.tl-board[hidden] {
+  display: none;
+}
 .tl-board-error {
   margin: 8px 14px 0;
+}
+/* A view with nothing in it yet: what it is, and the way to put the first thing in. */
+.tl-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+}
+.tl-empty-icon {
+  font-size: var(--tl-text-32);
+  color: var(--tl-muted);
+}
+.tl-empty-title {
+  font-size: var(--tl-text-16);
+  font-weight: 500;
+}
+.tl-empty-text {
+  max-width: 380px;
+  margin-bottom: 8px;
+  font-size: var(--tl-text-14);
+  color: var(--tl-muted);
+}
+.tl-empty .tl-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .tl-column {
   flex: 0 0 248px;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-radius: 12px;
-  background: var(--tl-side);
+  border-radius: var(--tl-radius-lg);
+  background: var(--tl-surface);
   border: 1px solid transparent;
   transition: opacity 0.12s, border-color 0.12s;
 }
@@ -2403,14 +2846,14 @@
   opacity: 0.45;
 }
 .tl-column-over {
-  border-color: var(--tl-fg);
+  border-color: var(--tl-primary);
 }
 .tl-column-head {
   display: flex;
   justify-content: space-between;
   padding: 10px 12px 6px;
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: var(--tl-text-12-5);
+  font-weight: 500;
 }
 .tl-column-count {
   color: var(--tl-faint);
@@ -2430,22 +2873,24 @@
   gap: 4px;
   padding: 9px 10px;
   border: 1px solid var(--tl-border);
-  border-radius: 9px;
+  border-radius: var(--tl-radius-md);
   background: var(--tl-bg);
   text-align: left;
-  font-size: 13px;
+  font-size: var(--tl-text-13);
   cursor: grab;
 }
-.tl-card:hover,
+.tl-card:hover {
+  border-color: var(--tl-field-border);
+}
 .tl-card-open {
-  border-color: var(--tl-muted);
+  border-color: var(--tl-primary);
 }
 .tl-card-title {
   font-weight: 500;
   word-break: break-word;
 }
 .tl-card-summary {
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   color: var(--tl-muted);
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -2456,7 +2901,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 8px;
-  font-size: 11.5px;
+  font-size: var(--tl-text-12);
   color: var(--tl-faint);
 }
 .tl-card-assignee {
@@ -2478,7 +2923,6 @@
   flex-direction: column;
   background: var(--tl-bg);
   border-left: 1px solid var(--tl-border);
-  box-shadow: -12px 0 30px rgb(0 0 0 / 0.08);
   z-index: 20;
 }
 .tl-drawer-head {
@@ -2489,7 +2933,7 @@
   border-bottom: 1px solid var(--tl-border);
 }
 .tl-drawer-id {
-  font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: var(--tl-text-12) var(--tl-font-mono);
   color: var(--tl-faint);
 }
 .tl-drawer-body {
@@ -2501,8 +2945,10 @@
   gap: 10px;
 }
 .tl-task-title {
-  font-size: 17px;
-  font-weight: 600;
+  font-size: var(--tl-text-20);
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
   word-break: break-word;
 }
 .tl-drawer-body > .tl-inline-action {
@@ -2528,11 +2974,11 @@
   border-top: 1px solid var(--tl-border);
 }
 .tl-task-md {
-  font-size: 13.5px;
+  font-size: var(--tl-text-13-5);
 }
 .tl-task-link,
 .tl-task-run {
-  font-size: 13px;
+  font-size: var(--tl-text-13);
 }
 .tl-task-run {
   display: flex;
@@ -2549,11 +2995,11 @@
 }
 .tl-comment {
   padding: 8px 10px;
-  border-radius: 9px;
-  background: var(--tl-side);
+  border-radius: var(--tl-radius-sm);
+  background: var(--tl-surface);
 }
 .tl-comment-head {
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   margin-bottom: 2px;
 }
 .tl-task-danger .tl-danger-button {
@@ -2590,10 +3036,10 @@
   margin-left: -6px;
   padding: 4px 6px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--tl-radius-sm);
   background: transparent;
   color: var(--tl-fg) !important;
-  font-size: 13px !important;
+  font-size: var(--tl-text-13) !important;
   cursor: pointer;
 }
 .tl-profile-button:hover {
@@ -2602,7 +3048,7 @@
 .tl-profile-button .tl-icon {
   flex: none;
   color: var(--tl-muted);
-  font-size: 12px;
+  font-size: var(--tl-text-12);
 }
 .tl-profile-name {
   min-width: 0;
@@ -2637,9 +3083,9 @@
   align-items: center;
   gap: 8px;
   padding: 7px 10px;
-  border-radius: 6px;
+  border-radius: var(--tl-radius-sm);
   color: var(--tl-muted);
-  font-size: 13.5px;
+  font-size: var(--tl-text-13-5);
   text-decoration: none;
 }
 .tl-profile-dashboard:hover {
@@ -2652,14 +3098,16 @@
 }
 .tl-foot-actions {
   display: flex;
-  gap: 12px;
+  align-items: center;
+  /* The theme button is a 32px box around its icon, so the icon still stands 12px from the word. */
+  gap: 4px;
 }
 button.tl-link {
   border: 0;
   padding: 0;
   background: none;
   cursor: pointer;
-  font-size: 13px !important;
+  font-size: var(--tl-text-13) !important;
   font-weight: 400 !important;
   color: var(--tl-muted) !important;
 }
@@ -2667,13 +3115,14 @@ button.tl-link:hover {
   color: var(--tl-fg) !important;
 }
 .tl-head-icon {
-  width: 30px;
-  height: 30px;
+  flex: none;
+  width: 32px;
+  height: 32px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--tl-radius-sm);
   background: transparent;
   color: var(--tl-muted) !important;
-  font-size: 16px !important;
+  font-size: var(--tl-text-16) !important;
 }
 .tl-head-icon:hover {
   background: var(--tl-hover);
@@ -2699,13 +3148,13 @@ button.tl-link:hover {
 }
 .tl-mgmt-close {
   margin-left: auto;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--tl-radius-sm);
   background: transparent;
   color: var(--tl-muted) !important;
-  font-size: 20px !important;
+  font-size: var(--tl-text-20) !important;
   line-height: 1;
 }
 .tl-mgmt-close:hover {
@@ -2739,15 +3188,15 @@ button.tl-link:hover {
   gap: 8px;
   padding: 14px;
   border: 1px solid var(--tl-border);
-  border-radius: 12px;
+  border-radius: var(--tl-radius-lg);
   background: var(--tl-bg);
 }
 .tl-panel-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 600;
-  font-size: 14px;
+  font-weight: 500;
+  font-size: var(--tl-text-14);
 }
 .tl-panel-actions {
   display: flex;
@@ -2762,10 +3211,10 @@ button.tl-link:hover {
   margin-left: auto;
   font-weight: 400;
 }
+/* The range beside a panel's title. Its buttons keep the segments' 32px: a target, not a tag. */
 .tl-soul-mode button {
   flex: none;
   padding: 0 10px;
-  height: 24px;
 }
 .tl-avatar-edit {
   display: flex;
@@ -2781,10 +3230,10 @@ button.tl-link:hover {
   align-items: center;
   height: 18px;
   padding: 0 7px;
-  border-radius: 999px;
+  border-radius: var(--tl-radius-pill);
   background: var(--tl-hover);
   color: var(--tl-muted);
-  font-size: 11px;
+  font-size: var(--tl-text-12);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -2793,21 +3242,21 @@ button.tl-link:hover {
   color: var(--tl-ok);
 }
 .tl-modal .tl-tag-warn {
-  background: color-mix(in srgb, var(--tl-warn) 14%, transparent);
-  color: var(--tl-warn);
+  background: var(--tl-notice-container);
+  color: var(--tl-on-notice-container);
 }
 .tl-model-facts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
-  font-size: 12.5px;
+  font-size: var(--tl-text-12-5);
   color: var(--tl-muted);
 }
 .tl-soul {
   min-height: 260px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 13px !important;
+  font-family: var(--tl-font-mono);
+  font-size: var(--tl-text-13) !important;
   line-height: 1.55;
   resize: vertical;
 }
@@ -2816,13 +3265,13 @@ button.tl-link:hover {
   max-height: 420px;
   overflow: auto;
   padding: 4px 2px;
-  font-size: 14px;
+  font-size: var(--tl-text-14);
 }
 .tl-mgmt-list {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--tl-border);
-  border-radius: 12px;
+  border-radius: var(--tl-radius-lg);
   overflow: hidden;
 }
 .tl-mgmt-item + .tl-mgmt-item {
@@ -2866,7 +3315,7 @@ button.tl-mgmt-row {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 14px;
+  font-size: var(--tl-text-14);
   font-weight: 500;
 }
 .tl-mgmt-main .tl-snippet {
@@ -2877,7 +3326,7 @@ button.tl-mgmt-row {
   overflow: hidden;
 }
 .tl-mgmt-sub {
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   color: var(--tl-faint);
   overflow-wrap: anywhere;
 }
@@ -2889,7 +3338,7 @@ button.tl-mgmt-row {
 .tl-mgmt-detail {
   padding: 4px 14px 12px;
   border-top: 1px dashed var(--tl-border);
-  font-size: 14px;
+  font-size: var(--tl-text-14);
   max-height: 420px;
   overflow: auto;
 }
@@ -2907,8 +3356,8 @@ button.tl-mgmt-row {
   width: 36px;
   height: 20px;
   margin: 0;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--tl-fg) 18%, transparent);
+  border-radius: var(--tl-radius-pill);
+  background: var(--tl-field-border);
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -2920,7 +3369,7 @@ button.tl-mgmt-row {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--tl-on-bubble);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
   transition: transform 0.15s;
 }
@@ -2929,7 +3378,7 @@ button.tl-mgmt-row {
 }
 .tl-switch:checked::after {
   transform: translateX(16px);
-  background: var(--tl-bg);
+  background: var(--tl-on-primary);
 }
 .tl-switch:disabled {
   opacity: 0.45;
@@ -2939,23 +3388,23 @@ button.tl-mgmt-row {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--tl-text-13);
 }
 .tl-action-log pre {
   margin: 0;
   max-height: 180px;
   overflow: auto;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--tl-radius-sm);
   background: var(--tl-hover);
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   white-space: pre-wrap;
 }
 .tl-action-done {
   font-weight: 500;
 }
 .tl-scan-allow {
-  border-color: color-mix(in srgb, #16a34a 40%, var(--tl-border));
+  border-color: color-mix(in srgb, var(--tl-ok) 40%, var(--tl-border));
 }
 .tl-scan-block,
 .tl-scan-ask {
@@ -2964,7 +3413,7 @@ button.tl-mgmt-row {
 .tl-findings {
   margin: 6px 0 0;
   padding-left: 18px;
-  font-size: 13px;
+  font-size: var(--tl-text-13);
 }
 .tl-stat-grid {
   display: grid;
@@ -2972,16 +3421,17 @@ button.tl-mgmt-row {
   gap: 12px;
 }
 .tl-stat-label {
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   color: var(--tl-muted);
 }
 .tl-stat-value {
-  font-size: 18px;
-  font-weight: 600;
+  font-size: var(--tl-text-20);
+  font-weight: 400;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 .tl-stat-sub {
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   color: var(--tl-faint);
 }
 .tl-tone-ok {
@@ -3006,7 +3456,7 @@ button.tl-mgmt-row {
 .tl-bar-fill {
   width: 100%;
   min-height: 0;
-  border-radius: 6px 6px 2px 2px;
+  border-radius: var(--tl-radius-xs) var(--tl-radius-xs) 2px 2px;
   background: var(--tl-primary);
   opacity: 0.75;
   transform-origin: bottom;
@@ -3024,13 +3474,13 @@ button.tl-mgmt-row {
 .tl-bars-axis {
   display: flex;
   justify-content: space-between;
-  font-size: 11.5px;
+  font-size: var(--tl-text-12);
   color: var(--tl-faint);
 }
 .tl-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--tl-text-13);
   font-variant-numeric: tabular-nums;
 }
 .tl-table th,
@@ -3055,19 +3505,19 @@ button.tl-mgmt-row {
     border-radius: 0;
   }
   .tl-mgmt-tabs button {
-    font-size: 12px !important;
+    font-size: var(--tl-text-12) !important;
   }
 }
 .tl-mgmt-hint {
-  font-size: 12.5px;
+  font-size: var(--tl-text-12-5);
   color: var(--tl-muted);
 }
 .tl-frontmatter {
   margin: 8px 0;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--tl-radius-sm);
   background: var(--tl-hover);
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   line-height: 1.5;
   color: var(--tl-muted);
   white-space: pre-wrap;
@@ -3086,7 +3536,7 @@ button.tl-mgmt-row {
   gap: 2px;
   margin-top: 8px;
   padding-right: 4px;
-  background: var(--tl-side);
+  background: var(--tl-bg);
 }
 .tl-project-group .tl-start-tag {
   flex: none;
@@ -3097,7 +3547,7 @@ button.tl-mgmt-row {
   align-items: flex-start;
   gap: 8px;
   margin-top: 6px;
-  font-size: 13.5px;
+  font-size: var(--tl-text-13-5);
   cursor: pointer;
 }
 .tl-project-default input {
@@ -3113,13 +3563,12 @@ button.tl-mgmt-row {
   border: 0;
   background: transparent;
   text-align: left;
-  font-size: 12px !important;
-  font-weight: 600;
+  font-size: var(--tl-text-12) !important;
   color: var(--tl-muted) !important;
 }
 .tl-project-group-toggle .tl-icon {
   flex: none;
-  font-size: 11px;
+  font-size: var(--tl-text-11);
   color: var(--tl-faint);
   transition: transform 0.15s ease;
 }
@@ -3142,13 +3591,13 @@ button.tl-mgmt-row {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--tl-radius-xs);
   background: transparent;
   color: var(--tl-faint) !important;
-  font-size: 13px;
+  font-size: var(--tl-text-13);
   opacity: 0;
 }
 .tl-project-group:hover .tl-project-group-action,
@@ -3165,7 +3614,7 @@ button.tl-mgmt-row {
   }
 }
 .tl-project-group-more {
-  font-size: 12.5px !important;
+  font-size: var(--tl-text-12-5) !important;
 }
 .tl-project-group-empty {
   padding-top: 2px;
@@ -3186,10 +3635,10 @@ button.tl-mgmt-row {
   width: 34px;
   height: 34px;
   border: 1px solid var(--tl-border);
-  border-radius: 9px;
+  border-radius: var(--tl-radius-sm);
   background: var(--tl-field);
   color: var(--tl-muted) !important;
-  font-size: 18px;
+  font-size: var(--tl-text-18);
 }
 .tl-views-button:hover,
 .tl-views-on {
@@ -3207,48 +3656,56 @@ button.tl-mgmt-row {
   gap: 12px;
 }
 .tl-views-current {
-  font-weight: 600;
+  font-weight: 500;
 }
+/* The way to make a new thing, the same in every list (NewEntry.tsx): a row across the top of the
+   list, an icon and the words, in the list's own row shape. One entry fills the row; where a list
+   has several (New chat and New project, the files' three) they share it, and one that does not
+   fit goes whole to the next line. Never a link in a heading. */
 .tl-new-row {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 2px;
   margin-bottom: 4px;
 }
-.tl-new-row .tl-new-chat {
-  margin-bottom: 0;
-}
-.tl-new-project {
-  flex: none;
-  display: inline-flex;
+.tl-row.tl-new-entry {
+  flex: 1 1 auto;
+  width: auto;
   align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--tl-faint) !important;
-  font-size: 16px;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+  font-weight: 500;
 }
-.tl-new-project:hover,
-.tl-new-project-on {
+/* A label is never cut. Entries share a row while their labels fit side by side; one too long
+   for a row of its own takes a second line. */
+.tl-new-entry .tl-row-title {
+  flex: 0 1 auto;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+}
+.tl-new-entry .tl-icon {
+  flex: none;
+  color: var(--tl-muted);
+  font-size: var(--tl-text-16);
+}
+.tl-new-entry .tl-row-title {
+  flex: 0 1 auto;
+}
+.tl-new-entry-on {
   background: var(--tl-hover);
-  color: var(--tl-fg) !important;
+}
+.tl-new-entry:disabled {
+  color: var(--tl-muted);
+  cursor: default;
+}
+.tl-new-entry:disabled:hover {
+  background: transparent;
 }
 .tl-view-bar {
   padding: 0 12px 6px 10px;
-}
-.tl-new-chat {
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
-  font-weight: 500;
-}
-.tl-new-chat .tl-icon {
-  flex: none;
-  color: var(--tl-muted);
-  font-size: 16px;
 }
 
 /* New project and project editor */
@@ -3258,7 +3715,7 @@ button.tl-mgmt-row {
   gap: 4px;
 }
 .tl-project-label > span {
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   font-weight: 500;
   color: var(--tl-muted);
 }
@@ -3295,20 +3752,20 @@ button.tl-mgmt-row {
   flex: 1;
   min-width: 0;
   text-align: right;
-  font-size: 14.5px;
+  font-size: var(--tl-text-14-5);
 }
 .tl-project-edit {
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--tl-radius-xs);
   background: transparent;
   color: var(--tl-faint) !important;
-  font-size: 13px;
+  font-size: var(--tl-text-13);
 }
 .tl-project-edit:hover {
   background: var(--tl-hover);
@@ -3328,8 +3785,8 @@ button.tl-mgmt-row {
   gap: 2px;
 }
 .tl-project-name {
-  font-weight: 600;
-  font-size: 16px;
+  font-weight: 500;
+  font-size: var(--tl-text-16);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3341,7 +3798,7 @@ button.tl-mgmt-row {
   gap: 6px;
   height: 28px;
   padding: 0 10px;
-  font-size: 13px !important;
+  font-size: var(--tl-text-13) !important;
 }
 .tl-folder-picker {
   max-height: min(640px, 88vh);
@@ -3360,14 +3817,14 @@ button.tl-mgmt-row {
 .tl-folder-path .tl-field {
   flex: 1;
   min-width: 0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12.5px;
+  font-family: var(--tl-font-mono);
+  font-size: var(--tl-text-12-5);
 }
 .tl-start-folder {
   align-self: center;
   width: min(760px, calc(100% - 32px));
   margin: 0 auto 6px;
-  font-size: 12.5px;
+  font-size: var(--tl-text-12-5);
   color: var(--tl-muted);
 }
 .tl-start-folder .tl-inline-action {
@@ -3404,10 +3861,10 @@ button.tl-mgmt-row {
   width: 100%;
   padding: 7px 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--tl-radius-sm);
   background: transparent;
   text-align: left;
-  font-size: 13.5px !important;
+  font-size: var(--tl-text-13-5) !important;
   color: var(--tl-fg) !important;
 }
 .tl-start-section > .tl-start-pick:hover {
@@ -3421,7 +3878,7 @@ button.tl-mgmt-row {
 .tl-start-pick > .tl-icon:first-child {
   flex: none;
   color: var(--tl-faint);
-  font-size: 16px;
+  font-size: var(--tl-text-16);
 }
 .tl-start-text {
   flex: 1;
@@ -3438,28 +3895,28 @@ button.tl-mgmt-row {
   text-overflow: ellipsis;
 }
 .tl-start-on .tl-start-name {
-  font-weight: 600;
+  font-weight: 500;
 }
 .tl-start-path {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 11.5px;
+  font-size: var(--tl-text-12);
   color: var(--tl-faint);
 }
 .tl-start-tag {
   flex: none;
   padding: 0 6px;
-  border-radius: 999px;
-  background: var(--tl-bubble);
-  font-size: 10.5px;
+  border-radius: var(--tl-radius-pill);
+  background: var(--tl-fill);
+  font-size: var(--tl-text-12);
   font-weight: 500;
   line-height: 17px;
   color: var(--tl-muted);
 }
 .tl-start-note {
   padding: 4px 8px 6px;
-  font-size: 12.5px;
+  font-size: var(--tl-text-12-5);
   color: var(--tl-muted);
 }
 .tl-artifacts {
@@ -3487,7 +3944,7 @@ button.tl-mgmt-row {
   border: 0;
   background: none;
   color: var(--tl-muted);
-  font-size: 14px;
+  font-size: var(--tl-text-14);
   line-height: 1;
   cursor: pointer;
 }
@@ -3530,27 +3987,26 @@ button.tl-file-chip-link:hover {
 }
 .tl-device-code code {
   padding: 4px 10px;
-  border-radius: 8px;
+  border-radius: var(--tl-radius-sm);
   background: var(--tl-hover);
-  font-size: 18px;
+  font-size: var(--tl-text-18);
   font-weight: 600;
   letter-spacing: 0.12em;
   user-select: all;
 }
 .tl-mgmt-sub code {
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   user-select: all;
 }
 .tl-mgmt-links a.tl-inline-action {
-  color: inherit;
-  font-size: 13px;
+  font-size: var(--tl-text-13);
 }
 .tl-shortcuts {
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: 8px 16px;
   margin: 0;
-  font-size: 13px;
+  font-size: var(--tl-text-13);
 }
 .tl-shortcuts dd {
   margin: 0;
@@ -3560,19 +4016,19 @@ button.tl-file-chip-link:hover {
   padding: 1px 6px;
   border: 1px solid var(--tl-border);
   border-bottom-width: 2px;
-  border-radius: 6px;
+  border-radius: var(--tl-radius-xs);
   background: var(--tl-field);
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--tl-text-12);
 }
 button.tl-theme-toggle {
-  font-size: 15px;
+  font-size: var(--tl-text-15);
   line-height: 1;
   text-decoration: none;
 }
 .tl-popover-hint {
   padding: 0 12px 8px;
-  font-size: 11.5px;
+  font-size: var(--tl-text-12);
   color: var(--tl-faint);
 }
 
@@ -3615,15 +4071,36 @@ button.tl-theme-toggle {
   gap: 8px;
   padding: 10px 12px;
   border: 1px solid color-mix(in srgb, var(--tl-danger) 30%, var(--tl-border));
-  border-radius: 10px;
+  border-radius: var(--tl-radius-md);
 }
 .tl-row-flat {
   padding: 0;
 }
-.tl-theme-segments {
-  flex: none;
+/* A setting that is a few segments: beside its name while both fit, and on a line of its own
+   under the name when they do not (a long label, a narrow window, a larger text). */
+.tl-mgmt-row.tl-row-flat {
+  flex-wrap: wrap;
+}
+.tl-row-flat > .tl-mgmt-main {
+  flex: 1 1 9em;
+}
+/* A font's name, under the row that asks for it: the field, then what it is for or what is wrong. */
+.tl-font-name {
   display: flex;
-  width: 240px;
+  flex-direction: column;
+  gap: 4px;
+}
+/* The Google switch has to be on for the font picked, or loading from Google did not work: said
+   quietly, in the colour of what wants a look. */
+.tl-font-say {
+  color: var(--tl-notice);
+}
+.tl-theme-segments {
+  flex: 0 1 auto;
+  display: flex;
+  min-width: min(240px, 100%);
+  max-width: 100%;
+  margin-left: auto;
 }
 .tl-bot-picker {
   display: flex;
@@ -3655,7 +4132,7 @@ button.tl-theme-toggle {
 .tl-sk {
   display: block;
   height: 11px;
-  border-radius: 6px;
+  border-radius: var(--tl-radius-xs);
   background: linear-gradient(
       100deg,
       transparent 20%,
@@ -3710,10 +4187,11 @@ button.tl-theme-toggle {
   margin: 0 auto 18px;
 }
 .tl-sk-bubble {
+  background-color: var(--tl-primary-container);
   align-self: flex-end;
   width: 38%;
   height: 34px;
-  border-radius: 16px;
+  border-radius: var(--tl-radius-lg) var(--tl-radius-lg) var(--tl-radius-tail) var(--tl-radius-lg);
   margin-bottom: 6px;
 }
 .tl-sk-stats {
@@ -3738,7 +4216,7 @@ button.tl-theme-toggle {
 .tl-sk-bar {
   flex: 1;
   height: auto;
-  border-radius: 6px 6px 2px 2px;
+  border-radius: var(--tl-radius-xs) var(--tl-radius-xs) 2px 2px;
   transform-origin: bottom;
   animation:
     tl-shimmer 1.4s ease-in-out infinite,
@@ -3751,7 +4229,7 @@ button.tl-theme-toggle {
 }
 .tl-sk-field {
   height: 34px;
-  border-radius: 9px;
+  border-radius: var(--tl-radius-sm);
 }
 .tl-skeleton-text .tl-sk {
   height: 10px;
@@ -3782,14 +4260,14 @@ button.tl-theme-toggle {
   flex-direction: column;
   gap: 2px;
   padding: 0 8px 12px;
-  background: var(--tl-side);
+  background: var(--tl-bg);
   border-right: 1px solid var(--tl-border);
   transform: translateX(-100%);
   transition: transform 0.18s ease;
 }
 .tl-focus-side-open {
   transform: none;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--tl-shadow);
 }
 .tl-focus-side .tl-list-head {
   padding-left: 8px;
@@ -3798,7 +4276,7 @@ button.tl-theme-toggle {
   position: fixed;
   inset: var(--tl-signed-out, 0px) 0 0;
   z-index: 39;
-  background: rgba(0, 0, 0, 0.28);
+  background: var(--tl-scrim);
 }
 .tl-focus-side-item {
   display: flex;
@@ -3806,10 +4284,10 @@ button.tl-theme-toggle {
   gap: 10px;
   padding: 8px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--tl-radius-sm);
   background: transparent;
   text-align: left;
-  font-size: 14px;
+  font-size: var(--tl-text-14);
 }
 .tl-focus-side-item:hover {
   background: var(--tl-hover);
@@ -3850,7 +4328,7 @@ button.tl-theme-toggle {
   padding: 4px 8px;
   margin-left: -8px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--tl-radius-sm);
   background: transparent;
 }
 .tl-focus-title:hover {
@@ -3866,7 +4344,7 @@ button.tl-theme-toggle {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--tl-danger);
+  background: var(--tl-notice);
   border: 2px solid var(--tl-bg);
 }
 .tl-focus-popover {
@@ -3899,10 +4377,10 @@ button.tl-theme-toggle {
   height: 24px;
   flex: none;
   border-radius: 50%;
-  background: var(--tl-bubble);
+  background: var(--tl-fill);
   color: var(--tl-muted);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--tl-text-13);
+  font-weight: 500;
 }
 .tl-focus-start {
   flex: 1;
@@ -3913,16 +4391,17 @@ button.tl-theme-toggle {
   gap: 12px;
 }
 .tl-focus-start-name {
-  font-size: 18px;
-  font-weight: 600;
+  font-size: var(--tl-text-22);
+  font-weight: 400;
+  letter-spacing: -0.02em;
 }
 .tl-focus-return {
   margin: 0 16px 6px;
   padding: 6px 10px;
   border: 1px solid var(--tl-border);
-  border-radius: 8px;
+  border-radius: var(--tl-radius-sm);
   background: var(--tl-field);
-  font-size: 13px;
+  font-size: var(--tl-text-13);
   text-align: left;
 }
 .tl-focus-return:hover {
@@ -3936,16 +4415,6 @@ button.tl-theme-toggle {
   gap: 5px;
   padding: 0 10px;
   white-space: nowrap;
-}
-.tl-count {
-  min-width: 17px;
-  padding: 0 5px;
-  border-radius: 9px;
-  background: var(--tl-danger);
-  color: var(--tl-on-danger);
-  font-size: 11px;
-  line-height: 17px;
-  text-align: center;
 }
 .tl-report .tl-detail-actions {
   align-items: center;
@@ -3974,7 +4443,7 @@ button.tl-theme-toggle {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--tl-border);
-  border-radius: 12px;
+  border-radius: var(--tl-radius-lg);
   overflow: hidden;
 }
 .tl-licence-row {
@@ -3996,7 +4465,7 @@ button.tl-theme-toggle {
   border: 0;
   background: transparent;
   text-align: left;
-  border-radius: 8px;
+  border-radius: var(--tl-radius-sm);
 }
 .tl-licence-head {
   display: flex;
@@ -4008,9 +4477,9 @@ button.tl-theme-toggle {
   padding: 12px 14px;
   max-height: 60vh;
   overflow: auto;
-  border-radius: 10px;
-  background: var(--tl-bubble);
-  font-size: 12px;
+  border-radius: var(--tl-radius-md);
+  background: var(--tl-surface);
+  font-size: var(--tl-text-12);
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
@@ -4018,7 +4487,7 @@ button.tl-theme-toggle {
 }
 .tl-root .tl-focus-pick {
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--tl-radius-sm);
   background: transparent;
   text-align: left;
 }
@@ -4033,6 +4502,7 @@ button.tl-theme-toggle {
   flex-direction: row;
   align-items: center;
   gap: 12px;
+  min-height: var(--tl-target, 32px);
 }
 .tl-licence-row .tl-mgmt-main {
   flex-direction: row;
@@ -4057,7 +4527,7 @@ button.tl-theme-toggle {
   gap: 6px;
   padding: 12px 14px;
   border: 1px solid var(--tl-border);
-  border-radius: 12px;
+  border-radius: var(--tl-radius-lg);
   background: var(--tl-field);
 }
 .tl-report-card-head {
@@ -4068,22 +4538,18 @@ button.tl-theme-toggle {
 }
 .tl-report-card-label {
   flex: none;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--tl-muted);
-  text-transform: uppercase;
 }
 .tl-report-card-job {
   flex: 1;
   min-width: 0;
-  font-weight: 600;
+  font-weight: 500;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 .tl-report-card-preview {
   color: var(--tl-muted);
-  font-size: 14px;
+  font-size: var(--tl-text-14);
   white-space: pre-line;
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -4104,8 +4570,8 @@ button.tl-theme-toggle {
   left: 0;
   height: 2px;
   width: 30%;
-  background: var(--tl-muted);
-  opacity: 0.5;
+  background: var(--tl-primary);
+  opacity: 0.7;
   animation: tl-boot 1.1s ease-in-out infinite;
 }
 @keyframes tl-boot {
@@ -4131,7 +4597,7 @@ button.tl-theme-toggle {
 .tl-brand-mark {
   flex: none;
   display: block;
-  border-radius: 6px;
+  border-radius: var(--tl-radius-xs);
 }
 .tl-about-version {
   display: inline-flex;
@@ -4164,18 +4630,18 @@ button.tl-theme-toggle {
 }
 .tl-head-icon .tl-icon,
 .tl-mgmt-close .tl-icon {
-  font-size: 19px;
+  font-size: var(--tl-text-19);
 }
 .tl-row-more .tl-icon {
-  font-size: 18px;
+  font-size: var(--tl-text-18);
 }
 .tl-focus-side-icon {
   display: inline-flex;
-  font-size: 18px;
+  font-size: var(--tl-text-18);
 }
 .tl-theme-toggle .tl-icon,
 .tl-link .tl-icon {
-  font-size: 15px;
+  font-size: var(--tl-text-15);
 }
 /* Folding is for wide screens: a narrow one already shows one pane at a time (full mode) or slides
    the panel in (focus mode). */
@@ -4209,7 +4675,7 @@ button.tl-theme-toggle {
     display: flex;
     position: fixed;
     width: 240px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+    box-shadow: var(--tl-shadow);
     animation: tl-peek-in 0.16s ease-out;
   }
 }
@@ -4251,7 +4717,7 @@ button.tl-theme-toggle {
     left: 0;
     z-index: 30;
     width: 272px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+    box-shadow: var(--tl-shadow);
     animation: tl-peek-in 0.16s ease-out;
   }
 }
@@ -4261,27 +4727,17 @@ button.tl-theme-toggle {
   }
 }
 
-/* ---- Chat list activity: replying, waiting, unread count ------------------------------------- */
+/* ---- Chat list activity: replying, waiting --------------------------------------------------- */
 .tl-dot-waiting {
-  background: var(--tl-danger);
+  background: var(--tl-notice);
 }
+/* The chat list's "Waiting for you". The composer's boxes of held messages are .tl-queue: the two
+   once shared this name, and the clay meant for this line coloured the queued messages too. */
 .tl-waiting {
-  color: var(--tl-danger);
+  color: var(--tl-notice);
 }
 .tl-row-meta .tl-running {
   font-size: inherit;
-}
-.tl-mode button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-}
-.tl-mode .tl-count {
-  min-width: 15px;
-  padding: 0 4px;
-  font-size: 10px;
-  line-height: 15px;
 }
 
 /* The name in a header is a button back to the chats. */
@@ -4293,15 +4749,14 @@ button.tl-brand {
   background: none;
   color: inherit;
   font: inherit;
-  font-weight: 600;
-  font-size: 16px;
+  font-weight: 500;
+  font-size: var(--tl-text-16);
   text-align: left;
   cursor: pointer;
 }
 button.tl-brand:focus-visible {
-  outline: 2px solid var(--tl-fg);
   outline-offset: 3px;
-  border-radius: 6px;
+  border-radius: var(--tl-radius-xs);
 }
 
 /* A Bot Chat's avatar and name: a button to the bot's settings. */
@@ -4313,7 +4768,7 @@ button.tl-brand:focus-visible {
   margin: -4px auto -4px -6px;
   padding: 4px 8px 4px 6px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--tl-radius-sm);
   background: none;
   color: inherit;
   font: inherit;
@@ -4322,10 +4777,6 @@ button.tl-brand:focus-visible {
 }
 .tl-chat-who:hover {
   background: var(--tl-hover);
-}
-.tl-chat-who:focus-visible {
-  outline: 2px solid var(--tl-fg);
-  outline-offset: 1px;
 }
 .tl-chat-who .tl-chat-title {
   flex: 0 1 auto;
@@ -4338,7 +4789,8 @@ button.tl-brand:focus-visible {
 }
 .tl-root .tl-field:focus,
 .tl-root .tl-input:focus {
-  border-color: var(--tl-fg);
+  border-color: var(--tl-primary);
+  box-shadow: 0 0 0 1px var(--tl-primary);
 }
 
 /* ---- Notification bell and panel (Notices.tsx) ------------------------------------------------ */
@@ -4347,20 +4799,18 @@ button.tl-brand:focus-visible {
   flex: none;
 }
 .tl-bell.tl-bell-on {
-  background: var(--tl-selected);
-  color: var(--tl-fg) !important;
+  background: var(--tl-primary-container);
+  color: var(--tl-on-primary-container) !important;
 }
 .tl-bell-count {
   position: absolute;
-  top: -3px;
-  right: -6px;
-  font-weight: 600;
+  top: -4px;
+  right: -7px;
   pointer-events: none;
 }
 .tl-bell:focus-visible,
 .tl-nitem-open:focus-visible,
 .tl-nitem-mark:focus-visible {
-  outline: 2px solid var(--tl-fg);
   outline-offset: 1px;
 }
 /* The list is folded away and the bell with it: a mark on the button that brings it back. */
@@ -4368,10 +4818,7 @@ button.tl-brand:focus-visible {
   position: absolute;
   top: 3px;
   right: 3px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--tl-danger);
+  background: var(--tl-notice);
 }
 /* Over the list, under the header it was opened from; the conversation beside it stays in view. */
 .tl-notices {
@@ -4384,9 +4831,9 @@ button.tl-brand:focus-visible {
   width: 256px;
   max-height: calc(100vh - var(--tl-signed-out, 0px) - 62px);
   border: 1px solid var(--tl-border);
-  border-radius: 12px;
+  border-radius: var(--tl-radius-lg);
   background: var(--tl-field);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+  box-shadow: var(--tl-shadow);
   outline: none;
 }
 .tl-notices-head {
@@ -4398,14 +4845,14 @@ button.tl-brand:focus-visible {
 }
 .tl-notices-title {
   flex: 1;
-  font-weight: 600;
-  font-size: 14px;
+  font-weight: 500;
+  font-size: var(--tl-text-14);
 }
 .tl-notices .tl-link {
   border: 0;
   background: transparent;
   padding: 0;
-  font-size: 12.5px !important;
+  font-size: var(--tl-text-12-5) !important;
 }
 .tl-notices .tl-link:disabled {
   cursor: default;
@@ -4421,8 +4868,6 @@ button.tl-brand:focus-visible {
   justify-content: space-between;
   gap: 8px;
   padding: 8px 8px 2px;
-  font-size: 12px;
-  color: var(--tl-muted);
 }
 .tl-notices-recent {
   margin-top: 8px;
@@ -4432,13 +4877,13 @@ button.tl-brand:focus-visible {
 .tl-notices-hint,
 .tl-notices-empty {
   padding: 0 8px 4px;
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   line-height: 1.4;
   color: var(--tl-faint);
 }
 .tl-notices-empty {
   padding: 10px 8px 6px;
-  font-size: 13px;
+  font-size: var(--tl-text-13);
 }
 .tl-notices-list {
   margin: 0;
@@ -4458,7 +4903,7 @@ button.tl-brand:focus-visible {
   gap: 9px;
   padding: 7px 8px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--tl-radius-sm);
   background: transparent;
   text-align: left;
 }
@@ -4474,12 +4919,13 @@ button.tl-brand:focus-visible {
   height: 26px;
   margin-top: 1px;
   border-radius: 50%;
-  background: var(--tl-selected);
+  background: var(--tl-fill);
   color: var(--tl-muted);
-  font-size: 15px;
+  font-size: var(--tl-text-15);
 }
 .tl-nitem-ask {
-  color: var(--tl-danger);
+  background: var(--tl-notice-container);
+  color: var(--tl-on-notice-container);
 }
 .tl-nitem-text {
   flex: 1;
@@ -4494,18 +4940,18 @@ button.tl-brand:focus-visible {
   text-overflow: ellipsis;
 }
 .tl-nitem-title {
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: var(--tl-text-13-5);
+  font-weight: 500;
   line-height: 1.4;
 }
 .tl-nitem-detail {
-  font-size: 12px;
+  font-size: var(--tl-text-12);
   line-height: 1.4;
   color: var(--tl-muted);
 }
 .tl-nitem-time {
   flex: none;
-  font-size: 11.5px;
+  font-size: var(--tl-text-12);
   line-height: 1.6;
   color: var(--tl-faint);
   font-variant-numeric: tabular-nums;
@@ -4527,8 +4973,6 @@ button.tl-brand:focus-visible {
   position: absolute;
   top: 5px;
   right: 4px;
-  width: 26px;
-  height: 26px;
   opacity: 0;
   background: var(--tl-field);
 }
@@ -4563,7 +5007,7 @@ button.tl-brand:focus-visible {
     border: 0;
     border-radius: 0;
     box-shadow: none;
-    background: var(--tl-side);
+    background: var(--tl-bg);
   }
   .tl-notices-head {
     height: 56px;
@@ -4575,12 +5019,130 @@ button.tl-brand:focus-visible {
     gap: 2px;
   }
   .tl-notices-title {
-    font-size: 16px;
+    font-size: var(--tl-text-16);
   }
   .tl-notices-body {
     padding: 0 8px calc(12px + env(safe-area-inset-bottom, 0px));
   }
   .tl-nitem-mark {
     background: transparent;
+  }
+}
+
+/* ---- Read out, not shown ----------------------------------------------------------------------
+   Lines for a screen reader only: "Replying" when a reply starts, the state of the held messages. */
+.tl-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---- Targets ----------------------------------------------------------------------------------
+   Whatever can be clicked is at least 32px in its smaller dimension for a mouse, and 44px for a
+   finger (`pointer: coarse`). Controls drawn at that size are set so where they are defined (tabs,
+   fields, buttons, rows, icon buttons). The small ones below keep their look, a word in a line or
+   a mark in a corner, and take the rest as a clear area that is part of the button. */
+.tl-inline-action,
+.tl-action,
+.tl-link,
+.tl-back,
+.tl-reply-chip button,
+.tl-file-chip button {
+  position: relative;
+}
+.tl-inline-action::before,
+.tl-action::before,
+.tl-link::before,
+.tl-back::before,
+.tl-pending-remove::before,
+.tl-reply-chip button::before,
+.tl-file-chip button::before,
+.tl-switch::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  height: 100%;
+  min-width: var(--tl-target, 32px);
+  min-height: var(--tl-target, 32px);
+  transform: translate(-50%, -50%);
+}
+/* The folder path's steps and the footer's theme button are drawn at the size itself. */
+.tl-crumb,
+.tl-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tl-target, 32px);
+  min-height: var(--tl-target, 32px);
+}
+.tl-brand,
+.tl-profile-button,
+.tl-project-group-toggle {
+  min-height: var(--tl-target, 32px);
+}
+@media (pointer: coarse) {
+  .tl-root {
+    --tl-target: 44px;
+  }
+  .tl-mode button,
+  .tl-row.tl-new-entry,
+  .tl-run,
+  .tl-menu button,
+  .tl-provider-head,
+  .tl-model,
+  .tl-more,
+  .tl-todos-head,
+  .tl-filter-switch,
+  .tl-project-group-toggle {
+    min-height: 44px;
+  }
+  .tl-run {
+    align-content: center;
+  }
+  /* A row's text sits on its baseline, so the room goes above and below it. */
+  .tl-row {
+    padding-top: 11px;
+    padding-bottom: 11px;
+  }
+  .tl-button,
+  .tl-field,
+  .tl-chip,
+  .tl-tabs button,
+  .tl-segments button,
+  .tl-chips button {
+    height: 44px;
+  }
+  .tl-root textarea.tl-field {
+    height: auto;
+  }
+  /* A short level ("Off", "Low") is still a finger wide; the model menu's row wraps when that
+     takes more than its width. */
+  .tl-segments button {
+    min-width: 44px;
+  }
+  /* Word-sized controls a finger still has to hit: Back (also the notification page's close), the
+     footer's theme and Settings links, and the actions under a message. */
+  .tl-back,
+  .tl-foot-actions .tl-link,
+  .tl-actions button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .tl-row-more,
+  .tl-head-icon,
+  .tl-mgmt-close,
+  .tl-views-button,
+  .tl-project-group-action,
+  .tl-project-edit {
+    width: 44px;
+    height: 44px;
   }
 }

@@ -44,6 +44,7 @@ const clockFormat = new Intl.DateTimeFormat(language, { hour: "2-digit", minute:
 const dayFormat = new Intl.DateTimeFormat(language, { month: "long", day: "numeric", weekday: "short" });
 const dayYearFormat = new Intl.DateTimeFormat(language, { year: "numeric", month: "long", day: "numeric", weekday: "short" });
 const shortFormat = new Intl.DateTimeFormat(language, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const shortYearFormat = new Intl.DateTimeFormat(language, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export function clockTime(seconds: number): string {
   return clockFormat.format(new Date(seconds * 1000));
@@ -136,11 +137,16 @@ export function toSeconds(value: string | number | null | undefined): number | n
   return Number.isNaN(ms) ? null : ms / 1000;
 }
 
+/**
+ * A date and time for lists and details alike: the time alone today, the day with it otherwise, the
+ * year only when it is not this one. Never seconds.
+ */
 export function shortDateTime(seconds: number | null | undefined): string {
   if (!seconds) return "";
   const date = new Date(seconds * 1000);
-  const sameDay = new Date().toDateString() === date.toDateString();
-  return sameDay ? clockFormat.format(date) : shortFormat.format(date);
+  const today = new Date();
+  if (today.toDateString() === date.toDateString()) return clockFormat.format(date);
+  return (today.getFullYear() === date.getFullYear() ? shortFormat : shortYearFormat).format(date);
 }
 
 /**

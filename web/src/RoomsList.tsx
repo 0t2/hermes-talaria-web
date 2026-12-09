@@ -2,9 +2,8 @@
 // RoomView (the open room), which loads only when a room is opened (App.tsx).
 import React, { useMemo, useRef, useState } from "./react";
 import { useDialog } from "./dialog";
-import { Icon } from "./Icon";
 import { BotAvatar } from "./BotList";
-import { avatarInk, botColor, botName, type Bot, type Roster } from "./bots";
+import { avatarInk, botColor, initialSize, botName, type Bot, type Roster } from "./bots";
 import { createRoom, memberLabel, roomError, type Capabilities, type Member, type Room, type RoomsState } from "./groups";
 import { t } from "./strings";
 import { relativeTime, uuid } from "./util";
@@ -32,7 +31,7 @@ export function MemberDisc({ member, roster, size = 28 }: { member: Member | und
   return (
     <span
       className="tl-avatar"
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.42), background: botColor({ name: member?.profile ?? name }), color: avatarInk(botColor({ name: member?.profile ?? name })) }}
+      style={{ width: size, height: size, fontSize: initialSize(size), background: botColor({ name: member?.profile ?? name }), color: avatarInk(botColor({ name: member?.profile ?? name })) }}
       aria-hidden
     >
       {Array.from(name)[0]?.toUpperCase()}
@@ -47,41 +46,37 @@ export const memberColor = (member: Member | undefined, roster: Roster) => {
 
 // ---- List section --------------------------------------------------------------------------------
 
+/** Whether this Hermes can make a group chat now: the list's "New group chat" entry is shown only then. */
+export const canCreateRoom = (rooms: RoomsState) =>
+  !rooms.unsupported && !!rooms.caps && !!rooms.caps.driver && rooms.caps.methods.has("groups.create") && rooms.caps.seatable.length >= 2;
+
 export function RoomsSection({
   rooms,
   roster,
   query,
   selected,
   onOpen,
-  onNew,
 }: {
   rooms: RoomsState;
   roster: Roster;
   query: string;
   selected: string | null;
   onOpen: (room: Room) => void;
-  onNew: () => void;
 }) {
   const names = useNames(roster);
   if (rooms.unsupported || !rooms.caps) return null;
   const list = (rooms.rooms ?? []).filter((room) => !query || room.name.toLowerCase().includes(query));
-  const canCreate = rooms.caps.driver && rooms.caps.methods.has("groups.create") && rooms.caps.seatable.length >= 2;
   if (query && list.length === 0) return null;
+  // Nothing to list and no notice to give: the "New group chat" entry at the top of the list says it all.
+  if (list.length === 0 && rooms.caps.driver && !rooms.error) return null;
   return (
     <>
-      <div className="tl-group tl-group-row">
-        <span>{t.groupChats}</span>
-        {canCreate && !query && (
-          <button className="tl-inline-action" onClick={onNew}>
-            <Icon name="plus" /> {t.newRoom}
-          </button>
-        )}
-      </div>
+      <div className="tl-group">{t.groupChats}</div>
       {!rooms.caps.driver && <div className="tl-note">{t.noWorker}</div>}
       {rooms.error && <div className="tl-note">{t.roomsStale}</div>}
       {list.map((room) => (
         <div key={room.room_id} className={`tl-row-wrap ${room.room_id === selected ? "tl-row-selected" : ""}`}>
-          <button className="tl-row tl-bot-row" onClick={() => onOpen(room)}>
+          <button className="tl-row tl-bot-row" aria-current={room.room_id === selected ? "true" : undefined} onClick={() => onOpen(room)}>
             <span className="tl-discs">
               {room.members.slice(0, 3).map((member) => (
                 <MemberDisc key={member.member_id} member={member} roster={roster} size={20} />

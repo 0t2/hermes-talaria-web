@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "./react";
+import { runOutcomeLabel } from "./boardText";
 import { useDialog } from "./dialog";
 import { Icon } from "./Icon";
 import { Markdown } from "./MarkdownView";
+import { NewEntries, NewEntry } from "./NewEntry";
 import {
   addComment,
   createTask,
@@ -146,21 +148,25 @@ export function BoardView({ head, footer, onDetail }: Props) {
     .map((key) => ({ key, tasks: data?.columns.find((c) => c.name === key)?.tasks ?? [] }))
     .map((c) => ({ ...c, tasks: assignee ? c.tasks.filter((x) => (assignee === "-" ? !x.assignee : x.assignee === assignee)) : c.tasks }));
   const meta = boards?.find((b) => b.slug === board);
+  // No task in any column Hermes sent (the archive too, when it is shown): empty columns alone say nothing.
+  const emptyBoard = !!board && !!data && data.columns.every((c) => c.tasks.length === 0);
 
   return (
     <>
       <aside className="tl-list">
         {head}
-        <div className="tl-section-bar">
-          <span>{t.boards}</span>
-          <button className="tl-inline-action" onClick={() => setCreating(true)} disabled={!board}>
-            <Icon name="plus" /> {t.newTask}
-          </button>
-        </div>
         <div className="tl-list-body">
+          <NewEntries>
+            <NewEntry label={t.newTask} onClick={() => setCreating(true)} disabled={!board} />
+          </NewEntries>
+          <div className="tl-group">{t.boards}</div>
           {(boards ?? []).map((b) => (
             <div key={b.slug} className={`tl-row-wrap ${b.slug === board ? "tl-row-selected" : ""}`}>
-              <button className="tl-row tl-bot-row" onClick={() => (setBoard(b.slug), select(null), onDetail(true))}>
+              <button
+                className="tl-row tl-bot-row"
+                aria-current={b.slug === board ? "true" : undefined}
+                onClick={() => (setBoard(b.slug), select(null), onDetail(true))}
+              >
                 <span className="tl-bot-text">
                   <span className="tl-row-title">
                     <span className="tl-bot-name">
@@ -176,7 +182,7 @@ export function BoardView({ head, footer, onDetail }: Props) {
           ))}
           <div className="tl-group">{t.filter}</div>
           <div className="tl-filter">
-            <select className="tl-field" value={assignee} onChange={(e) => setAssignee(e.target.value)}>
+            <select className="tl-field" aria-label={t.assignee} value={assignee} onChange={(e) => setAssignee(e.target.value)}>
               <option value="">{t.everyone}</option>
               <option value="-">{t.unassigned}</option>
               {(data?.assignees ?? []).map((name) => (
@@ -185,9 +191,9 @@ export function BoardView({ head, footer, onDetail }: Props) {
                 </option>
               ))}
             </select>
-            <label className="tl-check">
-              <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
-              {t.showArchived}
+            <label className="tl-filter-switch">
+              <span>{t.showArchived}</span>
+              <input type="checkbox" className="tl-switch" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
             </label>
           </div>
         </div>
@@ -206,7 +212,17 @@ export function BoardView({ head, footer, onDetail }: Props) {
           </div>
         )}
         {error && <div className="tl-note tl-error tl-board-error">{error}</div>}
-        <div className="tl-board">
+        {emptyBoard && (
+          <div className="tl-empty">
+            <Icon name="kanban" className="tl-empty-icon" />
+            <div className="tl-empty-title">{t.boardEmpty}</div>
+            <div className="tl-empty-text">{t.boardEmptyHint}</div>
+            <button className="tl-button tl-primary" onClick={() => setCreating(true)}>
+              <Icon name="plus" /> {t.newTask}
+            </button>
+          </div>
+        )}
+        <div className="tl-board" hidden={emptyBoard}>
           {columns.map((column) => {
             const droppable = !!dragging && allowed(dragging.status, column.key);
             return (
@@ -255,7 +271,7 @@ export function BoardView({ head, footer, onDetail }: Props) {
                             {task.progress.done}/{task.progress.total}
                           </span>
                         )}
-                        {task.comment_count ? <span>💬 {task.comment_count}</span> : null}
+                        {task.comment_count ? <span title={t.comments}>💬 {task.comment_count}</span> : null}
                         {task.warnings?.count ? <span className="tl-card-warn">⚠ {task.warnings.count}</span> : null}
                         <span className="tl-card-age">{relativeTime(task.completed_at ?? task.started_at ?? task.created_at)}</span>
                       </span>
@@ -362,7 +378,7 @@ function TaskPanel({
     <div ref={drawer} tabIndex={-1} className="tl-drawer" role="dialog" aria-label={task?.title ?? ""}>
       <div className="tl-drawer-head">
         <span className="tl-drawer-id">{id}</span>
-        <button className="tl-icon-button" aria-label={t.close} onClick={onClose}>
+        <button className="tl-icon-button" aria-label={t.close} title={t.close} onClick={onClose}>
           <Icon name="x" />
         </button>
       </div>
@@ -510,7 +526,7 @@ function TaskPanel({
                 {detail.runs.map((run) => (
                   <div key={run.id} className="tl-task-run">
                     <span>
-                      {run.profile} · {run.outcome ?? run.status}
+                      {run.profile} · {runOutcomeLabel(run.outcome ?? run.status, t)}
                     </span>
                     <span className="tl-run-meta">{shortDateTime(run.started_at)}</span>
                     {(run.summary || run.error) && <div className="tl-snippet">{run.summary || run.error}</div>}
