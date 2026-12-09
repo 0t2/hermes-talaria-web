@@ -115,6 +115,8 @@ const strings: Strings = {
   tasks: "작업",
   waitingNext: "답변이 끝나면 전송됩니다",
   waitingHeld: "대기 중 — 중지 후에는 전송되지 않습니다",
+  queuePaused: "중지 후 대기열이 일시 정지됨",
+  unknownTurn: "중단된 메시지로 인해 대기열이 멈췄습니다",
   sendNow: "지금 보내기",
   edit: "수정",
   remove: "제거",

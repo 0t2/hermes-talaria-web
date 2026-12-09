@@ -115,6 +115,8 @@ const strings: Strings = {
   tasks: "任务",
   waitingNext: "回复结束后发送",
   waitingHeld: "等待中，停止后不会自动发送",
+  queuePaused: "停止后已暂停队列",
+  unknownTurn: "一条中断的消息阻塞了队列",
   sendNow: "立即发送",
   edit: "编辑",
   remove: "移除",

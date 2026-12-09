@@ -111,6 +111,8 @@ const strings: Strings = {
   tasks: "任務",
   waitingNext: "回覆結束後送出",
   waitingHeld: "等待中，停止後不會自動送出",
+  queuePaused: "停止後已暫停佇列",
+  unknownTurn: "有一則中斷的訊息阻擋了佇列",
   sendNow: "現在送出",
   edit: "編輯",
   remove: "移除",

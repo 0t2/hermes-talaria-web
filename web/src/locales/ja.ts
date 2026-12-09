@@ -115,6 +115,8 @@ const strings: Strings = {
   tasks: "タスク",
   waitingNext: "返信が終わると送信",
   waitingHeld: "待機中：停止したため未送信",
+  queuePaused: "停止後にキューを一時停止しました",
+  unknownTurn: "中断されたメッセージがキューをブロックしています",
   sendNow: "今すぐ送信",
   edit: "編集",
   remove: "削除",

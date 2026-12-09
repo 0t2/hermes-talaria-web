@@ -114,6 +114,8 @@ const en = {
   tasks: "Tasks",
   waitingNext: "Sent when the reply ends",
   waitingHeld: "Waiting — not sent after Stop",
+  queuePaused: "Queue paused after Stop",
+  unknownTurn: "An interrupted message is blocking the queue",
   sendNow: "Send now",
   edit: "Edit",
   remove: "Remove",

@@ -115,6 +115,8 @@ const strings: Strings = {
   tasks: "Tâches",
   waitingNext: "Envoyé à la fin de la réponse",
   waitingHeld: "En attente, non envoyé après l’arrêt",
+  queuePaused: "File d’attente en pause après l’arrêt",
+  unknownTurn: "Un message interrompu bloque la file d’attente",
   sendNow: "Envoyer maintenant",
   edit: "Modifier",
   remove: "Retirer",

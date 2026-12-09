@@ -12,6 +12,8 @@ Every change a user would notice is listed here, newest first. The format follow
 - The link at the bottom left goes to the Hermes Webapp.
 - The page is two files, `index.html` and `app.js`, with every language, KaTeX and highlight.js inside.
 - Deleting a bot asks for its id in the settings window itself, not in a browser prompt.
+- When Hermes can hold its queue, Stop pauses queued chat messages and Resume lets them run. On Hermes versions that cannot hold the queue, messages wait in the page and are not sent after Stop, as before. An interrupted input that blocks the gateway queue can be discarded in the chat.
+- Schedules refresh while a job is running, including when Hermes answers Run now before the job finishes.
 
 ### Removed
 
