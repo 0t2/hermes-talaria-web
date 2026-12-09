@@ -5128,6 +5128,14 @@ button.tl-brand:focus-visible {
   .tl-segments button {
     min-width: 44px;
   }
+  /* Word-sized controls a finger still has to hit: Back (also the notification page's close), the
+     footer's theme and Settings links, and the actions under a message. */
+  .tl-back,
+  .tl-foot-actions .tl-link,
+  .tl-actions button {
+    min-width: 44px;
+    min-height: 44px;
+  }
   .tl-row-more,
   .tl-head-icon,
   .tl-mgmt-close,

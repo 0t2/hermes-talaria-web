@@ -25,6 +25,7 @@ Every change a user would notice is listed here, newest first. The format follow
 - A board with no tasks says so, explains what a board is for and offers New task. The board filter's list and switch look like the page's other controls.
 - Section headings in lists and menus share one style, and names you gave (projects, boards, bots) are shown as written.
 - Everything that can be clicked is at least 32px high and wide, 44px on a touch screen, and no text is smaller than 11px.
+- On a touch screen, Back, the links at the foot of the list and the actions under a message have 44px to hit as well.
 - **Text is a little smaller by default.** Body text is 14px where it was 15px, and titles, labels and small print step down with it. The size it had is still there as "Large" (see Added).
 - A segmented control (Appearance, Interface, Default thinking and the others) never breaks a label across two lines: when its choices do not fit beside the setting's name it moves under the name, and when they do not fit one row, whole choices move to the next.
 
@@ -43,6 +44,8 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Fixed
 
+- On a phone, New chat opens the empty chat with its message box. It used to leave you on the list until a chat was picked.
+- In French, "New group chat" fits on one line ("Nouveau groupe").
 - Testing an MCP server in Settings probes it again so the result reflects the connection now.
 - A message waiting in the queue is no longer drawn in the warning colour.
 - The thinking levels in the model menu go on to a second row when they do not fit; a level's name ("Extra High") is never broken across two lines.

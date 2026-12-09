@@ -172,7 +172,7 @@ const strings: Strings = {
 
   // Rooms
   groupChats: "Discussions de groupe",
-  newRoom: "Nouvelle discussion de groupe",
+  newRoom: "Nouveau groupe",
   noWorker: "Le service des discussions de groupe ne tourne pas sur ce Hermes.",
   roomsStale: "Impossible d’actualiser les discussions de groupe.",
   members: "{count} membres",

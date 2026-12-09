@@ -156,6 +156,9 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     return (MODES as readonly string[]).includes(saved ?? "") ? (saved as Mode) : "chats";
   });
   const [toolDetail, setToolDetail] = useState(false);
+  // A new chat asked for from the list: on a phone, where one pane shows at a time, this is what
+  // brings the empty conversation and its composer forward before anything is selected.
+  const [composing, setComposing] = useState(false);
   const [roomId, setRoomId] = useState<string | null>(() => {
     const last = readLastChat();
     return last?.room ? last.id : null;
@@ -581,7 +584,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
         <div className="tl-chat-head">
           {lead ?? (
             <>
-              <button className="tl-back" onClick={chat.closeChat}>
+              <button className="tl-back" onClick={() => (setComposing(false), chat.closeChat())}>
                 <Icon name="caret-left" /> {t.back}
               </button>
               {bot && chat.bot ? (
@@ -713,7 +716,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
       ref={root}
       onMouseOver={onPeekOver}
       style={textStyle}
-      className={`tl-root ${folded} ${theme.dark ? "tl-dark" : ""} ${fontClass} ${roomId || chat.selected || chat.bot || chat.items.length ? "tl-has-chat" : ""}`}
+      className={`tl-root ${folded} ${theme.dark ? "tl-dark" : ""} ${fontClass} ${roomId || chat.selected || chat.bot || chat.items.length || composing ? "tl-has-chat" : ""}`}
     >
       {sideExpand}
       {shown === "chats" ? (
@@ -721,8 +724,8 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
           list={list}
           selected={chat.bot ? null : chat.selected}
           onOpen={(id) => (setRoomId(null), chat.openChat(id))}
-          onNew={() => (setRoomId(null), chat.newChat())}
-          onNewIn={(cwd, label) => (setRoomId(null), chat.newChat({ cwd, label }))}
+          onNew={() => (setRoomId(null), setComposing(true), chat.newChat())}
+          onNewIn={(cwd, label) => (setRoomId(null), setComposing(true), chat.newChat({ cwd, label }))}
           onDeleted={(id) => id === chat.selected && chat.newChat()}
           switcher={switcher}
           footer={footer}
