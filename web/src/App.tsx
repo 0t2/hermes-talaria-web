@@ -1,4 +1,6 @@
 import { setThemeChoice, themeLabel, useTheme } from "./theme";
+import { fontStyle, useFontChoice } from "./fontChoice";
+import { textSizeStyle, useTextSize } from "./textSize";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { Brand, setBrandHome, setSideCollapse } from "./BrandMark";
@@ -138,6 +140,12 @@ export function App() {
 function Screens({ initialSettings, onRestart }: { initialSettings: Settings | null; onRestart: (settings: Settings | null) => void }) {
   const root = useRef<HTMLDivElement | null>(null);
   const theme = useTheme();
+  // How large the text is and which font it is set in: two properties on the root that style.css
+  // hangs every font size and the text's family on.
+  const font = useFontChoice();
+  const textStyle = { ...textSizeStyle(useTextSize()), ...fontStyle(font) };
+  // The monospace preset is a third wider than the others; style.css gives its tab labels room.
+  const fontClass = font.face === "mono" ? "tl-font-mono" : "";
   const list = useChatList();
   const chat = useChat(list.refresh);
   useDefaultProject(chat.setDefaultStart);
@@ -655,7 +663,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
       />
     );
     return (
-      <div ref={root} onMouseOver={onPeekOver} className={`tl-root tl-focus ${folded} ${theme.dark ? "tl-dark" : ""} tl-has-chat`}>
+      <div ref={root} onMouseOver={onPeekOver} style={textStyle} className={`tl-root tl-focus ${folded} ${theme.dark ? "tl-dark" : ""} ${fontClass} tl-has-chat`}>
         <FocusSide
           open={sideOpen}
           onClose={() => setSideOpen(false)}
@@ -672,7 +680,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
 
   if (showTool && !inFocus) {
     return (
-      <div ref={root} onMouseOver={onPeekOver} className={`tl-root ${folded} ${theme.dark ? "tl-dark" : ""} tl-tool-${shown} ${toolDetail ? "tl-has-chat" : ""}`}>
+      <div ref={root} onMouseOver={onPeekOver} style={textStyle} className={`tl-root ${folded} ${theme.dark ? "tl-dark" : ""} ${fontClass} tl-tool-${shown} ${toolDetail ? "tl-has-chat" : ""}`}>
         {sideExpand}
         <ScreenBoundary resetKey={shown}>
         <React.Suspense fallback={<ToolLoading head={toolHead} footer={footer} />}>
@@ -704,7 +712,8 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     <div
       ref={root}
       onMouseOver={onPeekOver}
-      className={`tl-root ${folded} ${theme.dark ? "tl-dark" : ""} ${roomId || chat.selected || chat.bot || chat.items.length ? "tl-has-chat" : ""}`}
+      style={textStyle}
+      className={`tl-root ${folded} ${theme.dark ? "tl-dark" : ""} ${fontClass} ${roomId || chat.selected || chat.bot || chat.items.length ? "tl-has-chat" : ""}`}
     >
       {sideExpand}
       {shown === "chats" ? (

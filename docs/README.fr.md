@@ -284,9 +284,9 @@ L’onglet Fichiers rouvre le dernier dossier que vous avez consulté dans ce na
 ## Ce qu’elle fait sur votre hôte
 
 - Elle s’exécute dans votre navigateur. Ce n’est pas une extension Hermes : rien n’est installé dans Hermes, l’agent ne reçoit ni outil, ni hook, ni middleware, et rien ne s’exécute dans le processus Hermes.
-- Elle ne communique qu’avec l’adresse depuis laquelle elle est chargée, via les routes REST et le socket de la passerelle elle-même, connectée en votre nom. Elle ne charge rien depuis d’autres sites et n’envoie aucune télémétrie.
+- Elle ne communique qu’avec l’adresse depuis laquelle elle est chargée, via les routes REST et le socket de la passerelle elle-même, connectée en votre nom. Elle ne charge rien depuis d’autres sites et n’envoie aucune télémétrie. La seule exception est une police que vous demandez vous-même : tant que « Charger une police depuis Google Fonts » est activé dans les Paramètres (désactivé par défaut), le navigateur télécharge chez Google la feuille de style et les fichiers de cette police à chaque ouverture de la page.
 - Elle ne lit et n’écrit des fichiers sur l’hôte Hermes que lorsque vous utilisez l’onglet Fichiers ou joignez un fichier, via les routes de fichiers de la passerelle, qui décident de ce qui est accessible.
-- Elle conserve quelques réglages dans le stockage local de ce navigateur (thème, dernière discussion et dernier onglet, mode Focus, dossier de l’onglet Fichiers, notifications). La connexion reste gérée par Hermes.
+- Elle conserve quelques réglages dans le stockage local de ce navigateur (thème, taille du texte, police, dernière discussion et dernier onglet, mode Focus, dossier de l’onglet Fichiers, notifications). La connexion reste gérée par Hermes.
 - Elle ne vous demande jamais votre mot de passe administrateur. Quand l’agent en a besoin pour une commande, Talaria affiche la commande et vous laisse passer la demande ; vous lancez vous-même la commande si vous le souhaitez. Pour laisser l’agent utiliser `sudo` de lui-même, donnez plutôt le mot de passe à Hermes : ajoutez `SUDO_PASSWORD` au `.env` de votre répertoire Hermes (`~/.hermes/.env`) et redémarrez la passerelle. Hermes l’utilise alors sans demander, et il ne passe jamais par le navigateur.
 - Les notifications du navigateur restent désactivées tant que vous ne les activez pas.
 

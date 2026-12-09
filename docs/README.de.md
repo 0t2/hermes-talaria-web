@@ -284,9 +284,9 @@ Der Tab „Dateien“ öffnet wieder den Ordner, den Sie in diesem Browser zulet
 ## Was es auf Ihrem Host tut
 
 - Es läuft in Ihrem Browser. Es ist kein Hermes-Plugin: In Hermes wird nichts installiert, der Agent erhält keine Werkzeuge, Hooks oder Middleware, und im Hermes-Prozess läuft nichts.
-- Es spricht nur mit der Adresse, von der es geladen wird, über die eigenen REST-Routen und den Socket des Gateways, angemeldet als Sie. Es lädt nichts von anderen Websites und sendet keine Telemetrie.
+- Es spricht nur mit der Adresse, von der es geladen wird, über die eigenen REST-Routen und den Socket des Gateways, angemeldet als Sie. Es lädt nichts von anderen Websites und sendet keine Telemetrie. Die einzige Ausnahme ist eine Schrift, die Sie selbst anfordern: Solange in den Einstellungen „Schrift von Google Fonts laden“ eingeschaltet ist (standardmäßig aus), lädt der Browser das Stylesheet und die Dateien dieser Schrift bei jedem Öffnen der Seite von Google.
 - Es liest und schreibt Dateien auf dem Hermes-Host nur, wenn Sie den Tab „Dateien“ verwenden oder eine Datei anhängen, und zwar über die Dateirouten des Gateways, die entscheiden, worauf zugegriffen werden darf.
-- Es speichert einige Einstellungen im lokalen Speicher dieses Browsers (Design, letzter Chat und Tab, Fokusmodus, Ordner des Tabs „Dateien“, Benachrichtigungen). Die Anmeldung bleibt bei Hermes.
+- Es speichert einige Einstellungen im lokalen Speicher dieses Browsers (Design, Textgröße, Schrift, letzter Chat und Tab, Fokusmodus, Ordner des Tabs „Dateien“, Benachrichtigungen). Die Anmeldung bleibt bei Hermes.
 - Es fragt nie nach Ihrem Administratorpasswort. Braucht der Agent eines für einen Befehl, zeigt Talaria den Befehl an und lässt Sie die Anfrage überspringen; wenn Sie den Befehl ausführen möchten, tun Sie das selbst. Soll der Agent `sudo` eigenständig verwenden, geben Sie das Passwort stattdessen Hermes: Fügen Sie `SUDO_PASSWORD` zur `.env` in Ihrem Hermes-Home-Verzeichnis (`~/.hermes/.env`) hinzu und starten Sie das Gateway neu. Hermes verwendet es dann ohne Rückfrage, und es gelangt nie in den Browser.
 - Browserbenachrichtigungen sind aus, bis Sie sie einschalten.
 
