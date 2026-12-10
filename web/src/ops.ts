@@ -353,6 +353,21 @@ export async function probeFile(path: string, opts: { sessionId?: string; profil
   return { exists: true as const, size: Number.isFinite(size) ? size : undefined };
 }
 
+/** What `HEAD /api/fs/download` says of a path a chat names: 200 a file, 400 a folder, 404 nothing there. */
+export interface PathInfo {
+  status: number;
+  size?: number;
+}
+
+export async function pathInfo(path: string, opts: { sessionId?: string; profile?: string } = {}): Promise<PathInfo> {
+  const response = await sdk.authedFetch(
+    `/api/fs/download${query({ path, profile: opts.profile ?? selectedProfile(), session_id: opts.sessionId })}`,
+    { ...UNCACHED, method: "HEAD" },
+  );
+  const size = Number(response.headers.get("Content-Length"));
+  return { status: response.status, size: response.ok && Number.isFinite(size) ? size : undefined };
+}
+
 // No route moves or copies, and before Hermes 1.0.0 none renames (see "Rename in place" below).
 // For one file up to 100 MiB the browser can: read it, write it under the new path without
 // overwriting, check the size, and only then delete the original. The file's mode, owner and date

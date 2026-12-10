@@ -1,7 +1,8 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "./react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { reportPreview } from "./reports";
-import { readImageDataUrl } from "./agentFiles";
+import { openPathLink, readImageDataUrl } from "./agentFiles";
+import { editable } from "./rewind";
 import type { ServerRequest } from "./gateway";
 import { copyText, Markdown } from "./MarkdownView";
 import { errorHint } from "./problemText";
@@ -13,7 +14,8 @@ import { clockTime, dayKey, dayLabel, fullTime } from "./util";
 
 const REACTIONS = ["👍", "👎", "❤️", "😂", "🎉", "🤔"];
 
-export function Conversation({ chat }: { chat: Chat }) {
+/** `onOpenFolder` opens a folder of the Hermes host in the Files tab (a folder path a reply named). */
+export function Conversation({ chat, onOpenFolder }: { chat: Chat; onOpenFolder?: (folder: string) => void }) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const stickToBottom = useRef(true);
   const olderAnchor = useRef<{ height: number; top: number } | null>(null);
@@ -56,6 +58,15 @@ export function Conversation({ chat }: { chat: Chat }) {
     if (el) olderAnchor.current = { height: el.scrollHeight, top: el.scrollTop };
     chat.loadOlder();
   };
+
+  // A path a reply names: what a click opens is looked up for this chat, in its own folder.
+  const { setNotice } = chat;
+  const sessionId = chat.selected ?? undefined;
+  const cwd = chat.info.cwd;
+  const onPath = useCallback(
+    (path: string, link: HTMLElement) => void openPathLink(link, path, { sessionId, cwd, notice: setNotice, openFolder: onOpenFolder }),
+    [sessionId, cwd, setNotice, onOpenFolder],
+  );
 
   const liveText = items.some((item) => item.kind === "assistant" && item.streaming && item.text);
   const runningTool = items.some((item) => item.kind === "tool" && item.running);
@@ -114,7 +125,10 @@ export function Conversation({ chat }: { chat: Chat }) {
               branch={chat.branch}
               quote={chat.quote}
               react={chat.react}
-              sessionId={chat.selected ?? undefined}
+              sessionId={sessionId}
+              canEdit={chat.canEdit}
+              edit={chat.editMessage}
+              onPath={onPath}
             />
           </React.Fragment>
         ))}
@@ -154,6 +168,10 @@ interface RowActions {
   react: Chat["react"];
   /** The stored chat on screen: where the files a row names are looked up. */
   sessionId?: string;
+  /** Nothing runs or waits in the chat, so a message can be taken back and edited. */
+  canEdit: boolean;
+  edit: Chat["editMessage"];
+  onPath: (path: string, link: HTMLElement) => void;
 }
 
 interface ItemProps extends RowActions {
@@ -235,7 +253,7 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-function UserView({ item, cls, running, branch, sessionId }: { item: UserItem; cls: string } & RowActions) {
+function UserView({ item, cls, running, branch, sessionId, canEdit, edit }: { item: UserItem; cls: string } & RowActions) {
   return (
     <div className={`tl-turn tl-turn-user ${item.tag ? `tl-tag-${item.tag}` : ""}${cls}`}>
       {item.attachments.length > 0 && (
@@ -253,6 +271,11 @@ function UserView({ item, cls, running, branch, sessionId }: { item: UserItem; c
       {item.tag && <div className="tl-tag">{t[`tag_${item.tag}`]}</div>}
       <Actions>
         {item.text && <CopyButton text={item.text} />}
+        {canEdit && editable(item) && (
+          <button className="tl-action" title={t.editHint} onClick={() => void edit(item.rowId!, item.text).then((restored) => restored && focusComposerEnd())}>
+            {t.edit}
+          </button>
+        )}
         {item.rowId !== undefined && !running && (
           <button className="tl-action" onClick={() => branch(item.rowId!)}>
             {t.branch}
@@ -289,7 +312,7 @@ function AttachmentView({ attachment, sessionId }: { attachment: Attachment; ses
   return <span className={`tl-file-chip ${failed ? "tl-file-missing" : ""}`}>{name}</span>;
 }
 
-function AssistantView({ item, cls, running, branch, quote, react, sessionId }: { item: AssistantItem; cls: string } & RowActions) {
+function AssistantView({ item, cls, running, branch, quote, react, sessionId, onPath }: { item: AssistantItem; cls: string } & RowActions) {
   const [picking, setPicking] = useState(false);
   if (!item.text && !item.reasoning && !item.failed) return null;
   const mine = item.reactions?.find((r) => r.author === "user")?.emoji;
@@ -315,6 +338,7 @@ function AssistantView({ item, cls, running, branch, quote, react, sessionId }: 
             className={`tl-bubble tl-assistant ${item.streaming ? "tl-streaming" : ""}`}
             live={item.streaming}
             sessionId={sessionId}
+            onPath={onPath}
           />
         ))}
       {item.reactions && item.reactions.length > 0 && (
@@ -650,4 +674,14 @@ function ElsewhereCard({ request, chat }: { request: ServerRequest; chat: Chat }
       </div>
     </div>
   );
+}
+
+/** The caret at the end of the message box, once the text put back in it has been drawn. */
+function focusComposerEnd() {
+  window.requestAnimationFrame(() => {
+    const box = document.querySelector<HTMLTextAreaElement>(".tl-composer textarea");
+    if (!box) return;
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+  });
 }

@@ -263,10 +263,16 @@ export function Composer({ chat }: { chat: Chat }) {
               }
             }}
           />
+          {/* Text alone can steer or redirect the running reply; pictures and files wait their turn. */}
           {running && hasContent && chat.pending.length === 0 && (
-            <button className="tl-button" title={t.steerHint} onClick={() => chat.steer(draft)}>
-              {t.steer}
-            </button>
+            <>
+              <button className="tl-button" title={t.steerHint} onClick={() => chat.steer(draft)}>
+                {t.steer}
+              </button>
+              <button className="tl-button" title={t.redirectHint} onClick={() => chat.redirect(draft)}>
+                {t.redirect}
+              </button>
+            </>
           )}
           {(!running || hasContent) && (
             <button

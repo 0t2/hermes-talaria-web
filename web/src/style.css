@@ -730,13 +730,17 @@
   gap: 8px;
   padding-top: 8px;
 }
+/* While a reply runs, Steer, Redirect, Queue and Stop may not fit beside the box: they go below it. */
 .tl-input-row {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: flex-end;
   gap: 8px;
 }
 .tl-input {
   flex: 1;
+  min-width: min(100%, 180px);
   resize: none;
   field-sizing: content;
   min-height: 46px;
@@ -992,6 +996,17 @@
 .tl-file-missing {
   color: var(--tl-muted);
   text-decoration: line-through;
+}
+/* A file path in a reply (pathLinks.ts): a link, and struck through once Hermes said it is not there. */
+.tl-md a.tl-path code {
+  color: inherit;
+}
+.tl-md a.tl-path[aria-busy="true"] {
+  cursor: progress;
+}
+.tl-md a.tl-path-missing {
+  color: var(--tl-muted);
+  text-decoration-line: line-through;
 }
 .tl-file-image {
   display: block;
@@ -2503,6 +2518,13 @@
 }
 .tl-pick + .tl-pick {
   border-top: 1px solid var(--tl-border);
+}
+.tl-pick[aria-pressed="true"] {
+  background: var(--tl-selected);
+  color: var(--tl-on-primary-container);
+}
+.tl-pick[aria-pressed="true"] .tl-pick-sub {
+  color: inherit;
 }
 .tl-pick-off {
   opacity: 0.5;

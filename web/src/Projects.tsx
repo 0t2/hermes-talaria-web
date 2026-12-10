@@ -7,14 +7,16 @@ import React, { useCallback, useEffect, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import type { SessionRow } from "./api";
 import { listFolder, makeFolder, type Folder } from "./ops";
-import { chatTime, expandedChats } from "./projectChats";
+import { chatTime, expandedChats, type MoveTarget } from "./projectChats";
+import { Gateway } from "./gateway";
+import { reasonOf } from "./rewind";
 import { useDialog } from "./dialog";
 import { sdk, selectedProfile } from "./sdk";
 import { Skeleton } from "./Skeleton";
 import { DEFAULT_PROJECT_CHANGED, profileArg, setDefaultProject, shortPath } from "./startFolder";
 import { t } from "./strings";
 import { gateway } from "./useChat";
-import { errorText } from "./util";
+import { errorText, uuid } from "./util";
 
 interface Lane {
   sessions?: SessionRow[];
@@ -297,6 +299,97 @@ export function ProjectGroups({
         />
       )}
     </>
+  );
+}
+
+// ---- Moving a chat to another project --------------------------------------------------------------------
+
+/**
+ * Moves a chat to a project's folder: `session.mutate` with operation `workspace` and `{cwd}`, as
+ * Hermes Desktop's Move to project (the same on Hermes 0.23.6 and 1.0.0). The chat's next turn runs
+ * there; Hermes refuses while a turn runs (`session_busy`) and when the folder is not on its host
+ * (`invalid_params`). Both fences come from one `session.resume`, on a socket of its own: a resume
+ * attaches its socket to the chat, and the shared one belongs to the open chat.
+ */
+async function moveChat(id: string, cwd: string) {
+  const socket = new Gateway();
+  try {
+    const scope = { session_id: id, ...profileArg() };
+    const snapshot = await socket.call("session.resume", { ...scope, omit_messages: true }, 60_000);
+    if (typeof snapshot?.revision !== "number" || typeof snapshot?.execution_generation !== "number") throw new Error(t.historyChanged);
+    await socket.call(
+      "session.mutate",
+      {
+        ...scope,
+        expected_revision: snapshot.revision,
+        expected_generation: snapshot.execution_generation,
+        request_id: uuid(),
+        operation: "workspace",
+        payload: { cwd },
+      },
+      60_000,
+    );
+  } finally {
+    socket.close();
+  }
+}
+
+/** Picks the project a chat moves to, says what that changes, and moves it. */
+export function MoveChatDialog({
+  chatId,
+  title,
+  targets,
+  onClose,
+  onMoved,
+}: {
+  chatId: string;
+  title: string;
+  targets: MoveTarget[];
+  onClose: () => void;
+  onMoved: () => void;
+}) {
+  const [target, setTarget] = useState<MoveTarget | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const dialog = useDialog(() => !busy && onClose());
+  const move = async () => {
+    if (!target || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await moveChat(chatId, target.path);
+      onMoved();
+    } catch (e) {
+      const reason = reasonOf(e);
+      setError(reason === "session_busy" ? t.busyChat : reason === "invalid_params" ? t.moveFolderGone : reason === "revision_conflict" || reason === "stale_generation" ? t.historyChanged : errorText(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="tl-modal-back" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
+      <div ref={dialog} tabIndex={-1} className="tl-modal" role="dialog" aria-modal="true" aria-label={t.moveToProject}>
+        <div className="tl-modal-title">{t.moveToProject}</div>
+        <div className="tl-mgmt-hint">{title}</div>
+        <div className="tl-pick-list">
+          {targets.map((p) => (
+            <button key={p.path} className="tl-pick" aria-pressed={target?.path === p.path} disabled={busy} onClick={() => setTarget(p)}>
+              <span className="tl-pick-name">{p.label}</span>
+              <span className="tl-pick-sub">{shortPath(p.path)}</span>
+            </button>
+          ))}
+        </div>
+        {target && <div className="tl-mgmt-hint">{t.moveDetail.replace("{path}", target.path)}</div>}
+        {error && <div className="tl-note tl-error">{error}</div>}
+        <div className="tl-modal-actions">
+          <button className="tl-button" onClick={onClose} disabled={busy}>
+            {t.cancel}
+          </button>
+          <button className="tl-button tl-primary" onClick={move} disabled={!target || busy}>
+            {busy ? t.moving : t.move}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

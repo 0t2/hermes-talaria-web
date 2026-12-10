@@ -14,7 +14,8 @@ import {
 import { readActiveList, RUNNING_STATUSES } from "./activeList";
 import { sameMap } from "./poll";
 import { Skeleton } from "./Skeleton";
-import { ProjectDialog, ProjectGroups, useProjectTree } from "./Projects";
+import { MoveChatDialog, ProjectDialog, ProjectGroups, useProjectTree } from "./Projects";
+import { moveTargets } from "./projectChats";
 import { useDismiss } from "./ChatHeader";
 import { t } from "./strings";
 import { gateway } from "./useChat";
@@ -242,6 +243,7 @@ export const ChatList = React.memo(function ChatList({ list, selected, onOpen, o
   const [searching, setSearching] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [moving, setMoving] = useState<SessionRow | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   // Search after a short pause, from two characters on.
@@ -313,6 +315,8 @@ export const ChatList = React.memo(function ChatList({ list, selected, onOpen, o
 
   const renderRow = (row: SessionRow) => {
     const state = liveStateOf(list.live, row);
+    // A chat moves to a project's folder only through the gateway's session dialect, and not while it runs or waits.
+    const canMove = view.kind === "own" && !row.archived && !state && gateway.sessionAuthority && !!projectTree.tree && moveTargets(projectTree.tree, row.id).length > 0;
     return (
     <div key={row.id} className={`tl-row-wrap ${row.id === selected ? "tl-row-selected" : ""}`}>
       {renaming === row.id ? (
@@ -380,6 +384,11 @@ export const ChatList = React.memo(function ChatList({ list, selected, onOpen, o
           {!row.archived && (
             <button role="menuitem" onClick={() => act(row, "pin")}>
               {row.pinned ? t.unpin : t.pin}
+            </button>
+          )}
+          {canMove && (
+            <button role="menuitem" onClick={() => (setMenu(null), setMoving(row))}>
+              {t.moveToProject}
             </button>
           )}
           <button role="menuitem" onClick={() => act(row, "archive")}>
@@ -505,6 +514,19 @@ export const ChatList = React.memo(function ChatList({ list, selected, onOpen, o
                 <NewEntry label={t.newChat} onClick={onNew} />
                 <NewEntry label={t.newProject} icon="folder-plus" pressed={addingProject} onClick={() => setAddingProject(!addingProject)} />
               </NewEntries>
+            )}
+            {moving && projectTree.tree && (
+              <MoveChatDialog
+                chatId={moving.id}
+                title={moving.title || moving.preview || t.untitled}
+                targets={moveTargets(projectTree.tree, moving.id)}
+                onClose={() => setMoving(null)}
+                onMoved={() => {
+                  setMoving(null);
+                  projectTree.reload();
+                  list.refresh();
+                }}
+              />
             )}
             {view.kind === "own" && addingProject && (
               <ProjectDialog

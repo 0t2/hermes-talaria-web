@@ -245,6 +245,21 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     }
   }, []);
 
+  /** Opens a folder of the Hermes host in the Files tab. */
+  const showFolder = useCallback(
+    (folder: string) => {
+      try {
+        window.localStorage.setItem(FILES_OPEN, folder);
+      } catch {
+        // Opens where it last was.
+      }
+      // Focus mode shows a tab only as the one stepped away to.
+      if (focus) setAway("files");
+      changeMode("files");
+    },
+    [focus, changeMode],
+  );
+
   // Keyboard shortcuts. Ctrl on Windows and Linux, ⌘ on a Mac.
   //   ⌘⇧O new chat · ⌘K search · Alt+1…5 switch tabs · Esc leaves the search field.
   const keys = useRef({ newChat: () => {}, changeMode });
@@ -512,14 +527,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
           onClose={() => setShowingFiles(false)}
           onShowInFolder={(folder) => {
             setShowingFiles(false);
-            try {
-              window.localStorage.setItem(FILES_OPEN, folder);
-            } catch {
-              // Opens where it last was.
-            }
-            // Focus mode shows a tab only as the one stepped away to.
-            if (focus) setAway("files");
-            changeMode("files");
+            showFolder(folder);
           }}
         />
       )}
@@ -652,7 +660,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
         ) : (
           // One message that cannot be drawn must not take the whole tab down with it.
           <ScreenBoundary resetKey={chat.selected} note={t.chatShowFailed}>
-            <Conversation chat={chat} />
+            <Conversation chat={chat} onOpenFolder={showFolder} />
           </ScreenBoundary>
         )}
         {!lead && !chat.selected && !chat.bot && chat.items.length === 0 && (

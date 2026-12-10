@@ -10,6 +10,7 @@
 import MarkdownIt from "markdown-it";
 import type { StateBlock, StateCore, StateInline } from "markdown-it";
 import type { Highlighter } from "./lazy";
+import { isPathTarget, looksLikePath, splitPaths } from "./pathLinks";
 import { t } from "./strings";
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true, typographer: false });
@@ -19,6 +20,11 @@ const escape = md.utils.escapeHtml;
 const defaultLinkOpen =
   md.renderer.rules.link_open ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));
 md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
+  // A link to a plain path in a reply names a file on the Hermes host, not a page beside Talaria.
+  const href = tokens[idx].attrGet("href") ?? "";
+  if (env?.paths && isPathTarget(safeDecode(href))) {
+    return `<a class="tl-path" href="#" data-path="${escape(safeDecode(href))}">`;
+  }
   tokens[idx].attrSet("target", "_blank");
   tokens[idx].attrSet("rel", "noopener noreferrer nofollow");
   return defaultLinkOpen(tokens, idx, options, env, self);
@@ -435,6 +441,52 @@ function textToken(state: StateCore, content: string) {
   return token;
 }
 
+// ---- Paths in a reply: links to files on the Hermes host (pathLinks.ts) ------------------------
+
+function safeDecode(href: string): string {
+  try {
+    return decodeURI(href);
+  } catch {
+    return href;
+  }
+}
+
+/** Inline code and running text that name a path become `path_link` tokens. Not in links, code blocks or other Markdown. */
+md.core.ruler.push("path_links", (state: StateCore) => {
+  if (!state.env?.paths) return;
+  for (const block of state.tokens) {
+    if (block.type !== "inline" || !block.children) continue;
+    const out: typeof block.children = [];
+    let inLink = 0;
+    for (const child of block.children) {
+      if (child.type === "link_open") inLink++;
+      if (child.type === "link_close") inLink--;
+      if (inLink === 0 && child.type === "code_inline" && looksLikePath(child.content, true)) {
+        const link = new state.Token("path_link", "", 0);
+        link.meta = { path: child.content.trim(), text: child.content, code: true };
+        out.push(link);
+      } else if (inLink === 0 && child.type === "text" && child.content.includes("/")) {
+        for (const piece of splitPaths(child.content)) {
+          if (!piece.path) {
+            out.push(textToken(state, piece.text));
+            continue;
+          }
+          const link = new state.Token("path_link", "", 0);
+          link.meta = { path: piece.path, text: piece.text, code: false };
+          out.push(link);
+        }
+      } else out.push(child);
+    }
+    block.children = out;
+  }
+});
+
+md.renderer.rules.path_link = (tokens, idx) => {
+  const { path, text, code } = tokens[idx].meta as { path: string; text: string; code: boolean };
+  const shown = code ? `<code>${escape(text)}</code>` : escape(text);
+  return `<a class="tl-path" href="#" data-path="${escape(path)}">${shown}</a>`;
+};
+
 md.renderer.rules.agent_file = (tokens, idx) => {
   const { path, preview } = tokens[idx].meta as { path: string; preview: boolean };
   const name = escape(path.split("/").pop() || path);
@@ -444,10 +496,13 @@ md.renderer.rules.agent_file = (tokens, idx) => {
   );
 };
 
-/** A reply the renderer fails on is still shown, as its text: one bad message must not blank the chat. */
-export function renderMarkdown(text: string, live = false): string {
+/**
+ * A reply the renderer fails on is still shown, as its text: one bad message must not blank the chat.
+ * With `paths`, file paths it names are links (a finished reply in a chat).
+ */
+export function renderMarkdown(text: string, live = false, paths = false): string {
   try {
-    return md.render(text, { live });
+    return md.render(text, { live, paths });
   } catch {
     return plainHtml(text);
   }
