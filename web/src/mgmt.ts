@@ -112,6 +112,24 @@ export const hubInstall = (profile: string, identifier: string) =>
 export const hubUninstall = (profile: string, name: string) =>
   sdk.fetchJSON<Action>(`/api/skills/hub/uninstall${query({ profile })}`, json("POST", { name, profile }));
 
+export interface HubUpdate {
+  name: string;
+  identifier: string;
+  source: string;
+}
+/** The hub skills whose source has something newer. Asks every source, so it can take two minutes. */
+export const hubUpdates = (profile: string) =>
+  sdk
+    .fetchJSON<{ updates?: HubUpdate[] }>(`/api/skills/hub/updates${query({ profile })}`)
+    .then((r) => (r.updates ?? []).filter((u) => u.name));
+/**
+ * Updates every hub skill that has an update, as one job (`skills-update`): there is no route for
+ * one skill. The host scans each new version and refuses what its policy does not allow, and it
+ * skips a skill whose files were edited on the host.
+ */
+export const hubUpdateAll = (profile: string) =>
+  sdk.fetchJSON<Action>(`/api/skills/hub/update${query({ profile })}`, json("POST", { profile }));
+
 // ---- Background actions ------------------------------------------------------------------------
 
 export interface Action {

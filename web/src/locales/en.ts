@@ -169,6 +169,7 @@ const en = {
   download: "Download",
   fileUnavailable: "File unavailable",
   back: "Chats",
+  goBack: "Back",
 
   // Bots
   viewBots: "Bots",
@@ -418,6 +419,14 @@ const en = {
   securityScan: "Security scan",
   scanning: "Scanning…",
   scanBlocked: "The server's policy does not allow installing this skill from here.",
+  // Skill hub: the installed hub skills whose source has a newer version
+  hubUpdates: "Updates",
+  hubCheckUpdates: "Check",
+  hubUpdatesChecking: "Asking each skill's source. This can take a couple of minutes.",
+  hubUpdatesNone: "Every skill from the hub is up to date.",
+  hubUpdateAvailable: "Update available",
+  hubUpdateHint: "Hermes updates them all at once. It scans each new version and leaves out any its policy does not allow, and it keeps skills that were edited on the server as they are.",
+  hubUpdateAll: "Update all",
   findings: "{n} findings",
   toolsHint: "Toolsets this bot can use. Keys for a toolset are set up in Hermes.",
   needsSetup: "Needs setup",
@@ -790,6 +799,13 @@ const en = {
   deliverLocal: "Save only",
   deliverBot: "The bot chat of {name}",
   jobProfile: "Profile",
+  // Scheduled jobs: a new job from one of Hermes's templates, and the words for its options
+  jobFromTemplate: "From a template",
+  jobTemplates: "Job templates",
+  jobTemplatesEmpty: "This bot has no job templates.",
+  deliverOrigin: "Home channel",
+  tplWeekdays: "Weekdays",
+  tplWeekends: "Weekends",
   // Board: one with no tasks
   boardEmpty: "This board has no tasks.",
   boardEmptyHint: "A board holds tasks for Hermes workers. Add a task and it moves from column to column as it is worked on.",

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "./react";
 import { sourceName } from "./ChatList";
 import { Icon } from "./Icon";
+import { JobTemplates } from "./JobTemplates";
 import { deliverLabel, describeSchedule, jobStateLabel, lastStatusLabel, runPreview, scheduleZone } from "./jobText";
 import { modelChoices, type ProviderModels } from "./mgmt";
 import { NewEntries, NewEntry } from "./NewEntry";
@@ -49,7 +50,7 @@ const scheduleWords = (job: CronJob) =>
 /** A thinking level as the model menu names it; one this app has no word for as written. */
 const effortLabel = (level: string) => String(t[`level_${level}` as keyof typeof t] ?? level);
 
-type Selection = { kind: "job"; id: string; note?: string } | { kind: "new" } | { kind: "report"; id: string } | null;
+type Selection = { kind: "job"; id: string; note?: string } | { kind: "new" } | { kind: "template" } | { kind: "report"; id: string } | null;
 type Pane = "jobs" | "inbox";
 
 function readPane(): Pane {
@@ -211,6 +212,12 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
         <div className="tl-list-body">
           <NewEntries>
             <NewEntry label={t.newJob} pressed={selection?.kind === "new"} onClick={() => select(selection?.kind === "new" ? null : { kind: "new" })} />
+            <NewEntry
+              label={t.jobFromTemplate}
+              icon="files"
+              pressed={selection?.kind === "template"}
+              onClick={() => select(selection?.kind === "template" ? null : { kind: "template" })}
+            />
           </NewEntries>
           {error && <div className="tl-note tl-error">{error}</div>}
           {jobs === null && !error && <Skeleton />}
@@ -246,7 +253,7 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
             <Icon name="caret-left" /> {pane === "inbox" ? t.inbox : t.schedules}
           </button>
           <span className="tl-chat-title">
-            {selection?.kind === "new" ? t.newJob : selection?.kind === "report" ? report?.title ?? t.inbox : job?.name ?? (pane === "inbox" ? t.inbox : t.schedules)}
+            {selection?.kind === "new" ? t.newJob : selection?.kind === "template" ? t.jobTemplates : selection?.kind === "report" ? report?.title ?? t.inbox : job?.name ?? (pane === "inbox" ? t.inbox : t.schedules)}
           </span>
         </div>
         <div className="tl-scroll">
@@ -256,6 +263,14 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
               onSaved={(saved, note) => {
                 refresh();
                 select({ kind: "job", id: saved.id, note });
+              }}
+            />
+          ) : selection?.kind === "template" ? (
+            <JobTemplates
+              onCancel={() => select(null)}
+              onCreated={(saved) => {
+                refresh();
+                select({ kind: "job", id: saved.id });
               }}
             />
           ) : report ? (

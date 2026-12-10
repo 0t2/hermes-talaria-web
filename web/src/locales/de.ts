@@ -170,6 +170,7 @@ const strings: Strings = {
   download: "Herunterladen",
   fileUnavailable: "Datei nicht verfügbar",
   back: "Chats",
+  goBack: "Zurück",
 
   // Bots
   viewBots: "Bots",
@@ -419,6 +420,14 @@ const strings: Strings = {
   securityScan: "Sicherheitsprüfung",
   scanning: "Wird geprüft…",
   scanBlocked: "Die Richtlinie des Servers erlaubt es nicht, diesen Skill von hier aus zu installieren.",
+  // Skill hub: the installed hub skills whose source has a newer version
+  hubUpdates: "Updates",
+  hubCheckUpdates: "Prüfen",
+  hubUpdatesChecking: "Die Quelle jedes Skills wird gefragt. Das kann ein paar Minuten dauern.",
+  hubUpdatesNone: "Alle Skills aus der Zentrale sind aktuell.",
+  hubUpdateAvailable: "Update verfügbar",
+  hubUpdateHint: "Hermes aktualisiert alle auf einmal. Jede neue Version wird geprüft, und was die Richtlinie nicht erlaubt, wird ausgelassen. Skills, die auf dem Server bearbeitet wurden, bleiben unverändert.",
+  hubUpdateAll: "Alle aktualisieren",
   findings: "{n} Befunde",
   toolsHint: "Werkzeugsätze, die dieser Bot verwenden kann. Schlüssel für einen Werkzeugsatz werden in Hermes eingerichtet.",
   needsSetup: "Einrichtung erforderlich",
@@ -791,6 +800,13 @@ const strings: Strings = {
   deliverLocal: "Nur speichern",
   deliverBot: "Bot-Chat von {name}",
   jobProfile: "Profil",
+  // Scheduled jobs: a new job from one of Hermes's templates, and the words for its options
+  jobFromTemplate: "Aus einer Vorlage",
+  jobTemplates: "Auftragsvorlagen",
+  jobTemplatesEmpty: "Dieser Bot hat keine Auftragsvorlagen.",
+  deliverOrigin: "Heimkanal",
+  tplWeekdays: "Montag bis Freitag",
+  tplWeekends: "Am Wochenende",
   // Board: one with no tasks
   boardEmpty: "Dieses Board enthält keine Aufgaben.",
   boardEmptyHint: "Ein Board sammelt Aufgaben für Hermes-Worker. Eine neue Aufgabe wandert von Spalte zu Spalte, während sie bearbeitet wird.",

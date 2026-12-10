@@ -3327,6 +3327,10 @@ button.tl-mgmt-row {
   align-items: flex-start;
   gap: 2px;
 }
+/* A whole-row button keeps the row's padding; .tl-mgmt-main alone sets none. */
+button.tl-mgmt-row.tl-mgmt-main {
+  padding: 10px 12px;
+}
 .tl-mgmt-name {
   display: flex;
   flex-wrap: wrap;
@@ -3359,7 +3363,11 @@ button.tl-mgmt-row {
   max-height: 420px;
   overflow: auto;
 }
+/* The list's own back button only shows on narrow screens; leaving a skill's page needs it everywhere. */
 .tl-mgmt-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   align-self: flex-start;
 }
 .tl-danger-text {

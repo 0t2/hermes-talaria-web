@@ -170,6 +170,7 @@ const strings: Strings = {
   download: "ダウンロード",
   fileUnavailable: "ファイルを利用できません",
   back: "チャット",
+  goBack: "戻る",
 
   // Bots
   viewBots: "ボット",
@@ -419,6 +420,14 @@ const strings: Strings = {
   securityScan: "セキュリティスキャン",
   scanning: "スキャン中…",
   scanBlocked: "サーバーのポリシーにより、このスキルはここからインストールできません。",
+  // Skill hub: the installed hub skills whose source has a newer version
+  hubUpdates: "アップデート",
+  hubCheckUpdates: "確認",
+  hubUpdatesChecking: "各スキルの提供元に問い合わせています。数分かかることがあります。",
+  hubUpdatesNone: "ハブのスキルはすべて最新です。",
+  hubUpdateAvailable: "アップデートあり",
+  hubUpdateHint: "Hermes がまとめてアップデートします。新しいバージョンはそれぞれスキャンされ、ポリシーで許可されないものは除外されます。サーバー上で編集されたスキルはそのまま残ります。",
+  hubUpdateAll: "すべてアップデート",
   findings: "{n} 件の検出",
   toolsHint: "このボットが使えるツールセット。ツールセットのキーは Hermes で設定します。",
   needsSetup: "設定が必要",
@@ -791,6 +800,13 @@ const strings: Strings = {
   deliverLocal: "保存のみ",
   deliverBot: "{name} のボットチャット",
   jobProfile: "プロファイル",
+  // Scheduled jobs: a new job from one of Hermes's templates, and the words for its options
+  jobFromTemplate: "テンプレートから",
+  jobTemplates: "ジョブのテンプレート",
+  jobTemplatesEmpty: "このボットにはジョブのテンプレートがありません。",
+  deliverOrigin: "ホームチャンネル",
+  tplWeekdays: "平日",
+  tplWeekends: "週末",
   // Board: one with no tasks
   boardEmpty: "ボードにタスクはありません。",
   boardEmptyHint: "ボードは Hermes のワーカーに任せるタスクをまとめる場所です。タスクを追加すると、進み具合に合わせて列を移動します。",

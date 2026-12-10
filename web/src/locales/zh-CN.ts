@@ -170,6 +170,7 @@ const strings: Strings = {
   download: "下载",
   fileUnavailable: "无法读取文件",
   back: "对话",
+  goBack: "返回",
 
   // Bots
   viewBots: "机器人",
@@ -419,6 +420,14 @@ const strings: Strings = {
   securityScan: "安全扫描",
   scanning: "扫描中…",
   scanBlocked: "服务器的策略不允许从这里安装这个技能。",
+  // Skill hub: the installed hub skills whose source has a newer version
+  hubUpdates: "更新",
+  hubCheckUpdates: "检查",
+  hubUpdatesChecking: "正在询问每个技能的来源，可能需要几分钟。",
+  hubUpdatesNone: "来自市集的技能都是最新的。",
+  hubUpdateAvailable: "有更新",
+  hubUpdateHint: "Hermes 会一次全部更新。每个新版本都会先扫描，策略不允许的会被跳过；在服务器上改过的技能保持不变。",
+  hubUpdateAll: "全部更新",
   findings: "{n} 项发现",
   toolsHint: "这个机器人可以使用的工具组。工具组所需的密钥请在 Hermes 中设置。",
   needsSetup: "需要设置",
@@ -791,6 +800,13 @@ const strings: Strings = {
   deliverLocal: "只保存，不发送",
   deliverBot: "{name} 的机器人对话",
   jobProfile: "配置文件",
+  // Scheduled jobs: a new job from one of Hermes's templates, and the words for its options
+  jobFromTemplate: "从模板创建",
+  jobTemplates: "任务模板",
+  jobTemplatesEmpty: "这个机器人没有任务模板。",
+  deliverOrigin: "主频道",
+  tplWeekdays: "周一至周五",
+  tplWeekends: "周末",
   // Board: one with no tasks
   boardEmpty: "这个看板没有任务。",
   boardEmptyHint: "看板用来放交给 Hermes 工作者的任务。添加任务后，它会随着处理进度在各列之间移动。",

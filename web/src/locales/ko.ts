@@ -170,6 +170,7 @@ const strings: Strings = {
   download: "다운로드",
   fileUnavailable: "파일을 사용할 수 없음",
   back: "채팅",
+  goBack: "뒤로",
 
   // Bots
   viewBots: "봇",
@@ -419,6 +420,14 @@ const strings: Strings = {
   securityScan: "보안 검사",
   scanning: "검사하는 중…",
   scanBlocked: "서버 정책상 여기서 이 스킬을 설치할 수 없습니다.",
+  // Skill hub: the installed hub skills whose source has a newer version
+  hubUpdates: "업데이트",
+  hubCheckUpdates: "확인",
+  hubUpdatesChecking: "각 스킬의 출처에 묻는 중입니다. 몇 분 걸릴 수 있습니다.",
+  hubUpdatesNone: "허브의 스킬이 모두 최신입니다.",
+  hubUpdateAvailable: "업데이트 있음",
+  hubUpdateHint: "Hermes가 한 번에 모두 업데이트합니다. 새 버전마다 검사하고 정책이 허용하지 않는 것은 빼며, 서버에서 편집한 스킬은 그대로 둡니다.",
+  hubUpdateAll: "모두 업데이트",
   findings: "발견 항목 {n}개",
   toolsHint: "이 봇이 사용할 수 있는 도구 모음입니다. 도구 모음의 키는 Hermes에서 설정합니다.",
   needsSetup: "설정 필요",
@@ -791,6 +800,13 @@ const strings: Strings = {
   deliverLocal: "저장만",
   deliverBot: "{name} 봇 채팅",
   jobProfile: "프로필",
+  // Scheduled jobs: a new job from one of Hermes's templates, and the words for its options
+  jobFromTemplate: "템플릿으로",
+  jobTemplates: "예약 작업 템플릿",
+  jobTemplatesEmpty: "이 봇에는 예약 작업 템플릿이 없습니다.",
+  deliverOrigin: "홈 채널",
+  tplWeekdays: "평일",
+  tplWeekends: "주말",
   // Board: one with no tasks
   boardEmpty: "이 보드에는 작업이 없습니다.",
   boardEmptyHint: "보드는 Hermes 워커에게 맡길 작업을 모아 두는 곳입니다. 작업을 추가하면 진행에 따라 열을 옮겨 갑니다.",
