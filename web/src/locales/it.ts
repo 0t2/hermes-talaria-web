@@ -794,6 +794,15 @@ const strings: Strings = {
   // Board: one with no tasks
   boardEmpty: "Questa bacheca non contiene attività.",
   boardEmptyHint: "Una bacheca raccoglie le attività per gli esecutori di Hermes. Aggiungi un’attività: passerà di colonna in colonna man mano che viene svolta.",
+  // Board: making, editing and archiving one
+  newBoard: "Nuova bacheca",
+  editBoard: "Modifica bacheca",
+  boardName: "Nome",
+  boardSlug: "Nome breve",
+  boardSlugHint: "Lettere minuscole, cifre, trattini e trattini bassi. Hermes lo usa come nome della cartella della bacheca, quindi non si potrà cambiare.",
+  boardSlugInvalid: "Da 1 a 64 lettere minuscole, cifre, trattini e trattini bassi, iniziando con una lettera o una cifra.",
+  boardSlugTaken: "Esiste già una bacheca con questo nome breve.",
+  archiveBoardConfirm: "Archiviare la bacheca «{name}»?\n\nEsce dall’elenco delle bacheche, qui e in Hermes, con tutte le sue attività ({n}), e gli esecutori smettono di prenderle. Hermes la conserva in boards/_archived/ sul suo host, ma né Talaria né Hermes possono ripristinarla.",
   // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
   outcome_completed: "Completata",
   outcome_crashed: "Arrestata in modo anomalo",

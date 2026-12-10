@@ -794,6 +794,15 @@ const strings: Strings = {
   // Board: one with no tasks
   boardEmpty: "这个看板没有任务。",
   boardEmptyHint: "看板用来放交给 Hermes 工作者的任务。添加任务后，它会随着处理进度在各列之间移动。",
+  // Board: making, editing and archiving one
+  newBoard: "新建看板",
+  editBoard: "编辑看板",
+  boardName: "名称",
+  boardSlug: "短名称",
+  boardSlugHint: "小写英文字母、数字、连字符和下划线。Hermes 用它作看板的文件夹名，之后不能更改。",
+  boardSlugInvalid: "请使用 1 到 64 个小写英文字母、数字、连字符或下划线，开头须是字母或数字。",
+  boardSlugTaken: "已经有使用这个短名称的看板。",
+  archiveBoardConfirm: "要归档看板“{name}”吗？\n\n它会连同所有任务（{n} 个）从这里和 Hermes 的看板列表中消失，工作者也不会再接手。Hermes 会把它保留在主机的 boards/_archived/，但 Talaria 和 Hermes 都无法把它恢复。",
   // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
   outcome_completed: "完成",
   outcome_crashed: "崩溃",
