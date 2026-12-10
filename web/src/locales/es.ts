@@ -236,6 +236,15 @@ const strings: Strings = {
   roomCreated: "Chat grupal creado",
   roomRenamed: "Se cambió el nombre del chat grupal",
   roomMembersChanged: "Cambiaron los miembros",
+  roomMembersAdded: "Se unieron al chat grupal: {names}.",
+  roomMembersRemoved: "Salieron del chat grupal: {names}.",
+  roomMembersBusy: "Termina el trabajo en curso del chat grupal antes de cambiar los miembros.",
+  roomMembersConflict: "Este chat grupal cambió mientras tanto. Revisa los miembros y vuelve a guardar.",
+  roomMembersSeat: "Un bot que añadiste no puede unirse a este chat grupal.",
+  roomMembersIdentity: "El identificador de un antiguo miembro no puede pasar a otro bot.",
+  roomMembersLead: "Elige otro principal antes de quitar a este miembro.",
+  roomMembersPeer: "Los bots de otro Hermes no se pueden añadir ni quitar aquí.",
+  addBots: "Añadir bots",
   roomDisbanded: "Se ha disuelto este chat grupal",
   roomAuthorityLost: "Este Hermes ya no aloja este chat grupal",
   reasonRateLimit: "El proveedor del modelo está limitando las solicitudes.",
@@ -509,6 +518,7 @@ const strings: Strings = {
   moveTo: "Mover a (ruta completa)",
   absolutePath: "Indica una ruta completa que empiece por /.",
   targetExists: "Ya hay algo con ese nombre; no se cambió nada.",
+  renameNotHere: "Hermes no puede cambiar el nombre de esta carpeta o enlace para este bot, así que no se cambió nada.",
   transferTooLarge: "Aquí solo se pueden copiar o mover archivos de hasta 100 MB.",
 
   // New project

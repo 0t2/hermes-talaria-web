@@ -236,6 +236,15 @@ const strings: Strings = {
   roomCreated: "Gruppenchat erstellt",
   roomRenamed: "Der Gruppenchat wurde umbenannt",
   roomMembersChanged: "Die Mitgliederliste wurde geändert",
+  roomMembersAdded: "Neu im Gruppenchat: {names}.",
+  roomMembersRemoved: "Nicht mehr im Gruppenchat: {names}.",
+  roomMembersBusy: "Schließen Sie die laufende Arbeit im Gruppenchat ab, bevor Sie die Mitglieder ändern.",
+  roomMembersConflict: "Dieser Gruppenchat wurde inzwischen geändert. Prüfen Sie die Mitglieder und speichern Sie erneut.",
+  roomMembersSeat: "Ein hinzugefügter Bot kann diesem Gruppenchat nicht beitreten.",
+  roomMembersIdentity: "Name oder ID eines früheren Mitglieds kann nicht an einen anderen Bot gehen.",
+  roomMembersLead: "Wählen Sie eine andere Leitung, bevor Sie dieses Mitglied entfernen.",
+  roomMembersPeer: "Bots auf einem anderen Hermes können hier nicht hinzugefügt oder entfernt werden.",
+  addBots: "Bots hinzufügen",
   roomDisbanded: "Dieser Gruppenchat wurde aufgelöst",
   roomAuthorityLost: "Dieser Hermes betreibt den Gruppenchat nicht mehr",
   reasonRateLimit: "Der Modellanbieter begrenzt die Anfragen.",
@@ -509,6 +518,7 @@ const strings: Strings = {
   moveTo: "Verschieben nach (vollständiger Pfad)",
   absolutePath: "Geben Sie einen vollständigen Pfad an, der mit / beginnt.",
   targetExists: "Dort gibt es bereits etwas mit diesem Namen. Es wurde nichts geändert.",
+  renameNotHere: "Hermes kann diesen Ordner oder diese Verknüpfung für diesen Bot nicht umbenennen. Es wurde nichts geändert.",
   transferTooLarge: "Hier lassen sich nur Dateien bis 100 MB kopieren oder verschieben.",
 
   // New project

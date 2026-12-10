@@ -236,6 +236,15 @@ const strings: Strings = {
   roomCreated: "Discussion de groupe créée",
   roomRenamed: "La discussion de groupe a été renommée",
   roomMembersChanged: "Les membres ont changé",
+  roomMembersAdded: "Ont rejoint la discussion de groupe : {names}.",
+  roomMembersRemoved: "Ont quitté la discussion de groupe : {names}.",
+  roomMembersBusy: "Terminez le travail en cours de la discussion de groupe avant de modifier les membres.",
+  roomMembersConflict: "Cette discussion de groupe a changé entre-temps. Vérifiez les membres et enregistrez à nouveau.",
+  roomMembersSeat: "Un bot ajouté ne peut pas rejoindre cette discussion de groupe.",
+  roomMembersIdentity: "Le nom ou l’identifiant d’un ancien membre ne peut pas passer à un autre bot.",
+  roomMembersLead: "Choisissez un autre responsable avant de retirer ce membre.",
+  roomMembersPeer: "Les bots d’un autre Hermes ne peuvent être ni ajoutés ni retirés ici.",
+  addBots: "Ajouter des bots",
   roomDisbanded: "Cette discussion de groupe a été dissoute",
   roomAuthorityLost: "Ce Hermes ne gère plus cette discussion de groupe",
   reasonRateLimit: "Le fournisseur du modèle limite les requêtes.",
@@ -509,6 +518,7 @@ const strings: Strings = {
   moveTo: "Déplacer vers (chemin complet)",
   absolutePath: "Indiquez un chemin complet commençant par /.",
   targetExists: "Un élément portant ce nom existe déjà ; rien n’a été modifié.",
+  renameNotHere: "Hermes ne peut pas renommer ce dossier ou ce lien pour ce bot ; rien n’a été modifié.",
   transferTooLarge: "Seuls les fichiers de 100 Mo au maximum peuvent être copiés ou déplacés ici.",
 
   // New project

@@ -4,7 +4,7 @@
 // to read the inbox again; inboxNews.ts decides what in it is new.
 import { useEffect, useRef, useState } from "./react";
 import { listInbox, readReport, type InboxEntry, type InboxPage } from "./inbox";
-import { inboxNews, type NewsState } from "./inboxNews";
+import { inboxNews, isSilence, type NewsState } from "./inboxNews";
 import { notify, willNotify } from "./notify";
 import { recordNotice } from "./noticeLog";
 import { reportPreview } from "./reports";
@@ -46,11 +46,17 @@ function set(next: InboxState) {
 
 export const inboxUnread = (page: InboxPage | null) => (page ? page.unreadCount ?? page.items.filter((i) => i.unread).length : 0);
 
-async function announce(item: InboxEntry) {
-  if (!willNotify()) return;
+/**
+ * Notes a new report for the notification panel (no word of it), and shows it when `show` allows.
+ * A run that had nothing to say is neither: inboxNews drops one by its preview, and an item without
+ * a preview is checked here on the report itself.
+ */
+async function announce(item: InboxEntry, profile: string, show: () => boolean) {
   let text = item.preview ?? "";
-  // An item without a preview: read the report, but only now that a notification will show it.
   if (!text) text = (await readReport(item.sessionId).catch(() => null)) ?? "";
+  if (isSilence(text)) return;
+  recordNotice({ kind: "report", where: "report", title: item.title, profile: profile || "default", id: item.sessionId });
+  if (!willNotify() || !show()) return;
   notify(item.title, reportPreview(text) || t.notifyReportDone, `talaria-report-${item.sessionId}`, () => opener?.(item.sessionId));
 }
 
@@ -71,9 +77,10 @@ async function readOnce() {
     const started = state.pending.some((id) => !news?.pending.includes(id));
     news = state;
     set({ page, error: null });
-    // Noted for the notification panel whether or not the browser says anything. No word of the report.
-    for (const item of fresh) recordNotice({ kind: "report", where: "report", title: item.title, profile: asked || "default", id: item.sessionId });
-    fresh.slice(0, ANNOUNCE_MAX).forEach((item) => void announce(item));
+    // Noted for the notification panel whether or not the browser says anything.
+    let shown = 0;
+    const show = () => shown++ < ANNOUNCE_MAX;
+    for (const item of fresh) void announce(item, asked, show);
     if (started) {
       window.clearTimeout(recheck);
       recheck = window.setTimeout(refreshInbox, RECHECK_MS);

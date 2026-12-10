@@ -236,6 +236,15 @@ const strings: Strings = {
   roomCreated: "Chat di gruppo creata",
   roomRenamed: "La chat di gruppo è stata rinominata",
   roomMembersChanged: "I membri sono cambiati",
+  roomMembersAdded: "Sono entrati nella chat di gruppo: {names}.",
+  roomMembersRemoved: "Hanno lasciato la chat di gruppo: {names}.",
+  roomMembersBusy: "Termina il lavoro in corso nella chat di gruppo prima di modificare i membri.",
+  roomMembersConflict: "Nel frattempo la chat di gruppo è cambiata. Controlla i membri e salva di nuovo.",
+  roomMembersSeat: "Un bot aggiunto non può entrare in questa chat di gruppo.",
+  roomMembersIdentity: "Il nome o l’ID di un ex membro non può passare a un altro bot.",
+  roomMembersLead: "Scegli un altro responsabile prima di rimuovere questo membro.",
+  roomMembersPeer: "I bot su un’altra istanza di Hermes non si possono aggiungere né rimuovere qui.",
+  addBots: "Aggiungi bot",
   roomDisbanded: "La chat di gruppo è stata sciolta",
   roomAuthorityLost: "Questa istanza di Hermes non gestisce più la chat di gruppo",
   reasonRateLimit: "Il fornitore del modello sta limitando le richieste.",
@@ -509,6 +518,7 @@ const strings: Strings = {
   moveTo: "Sposta in (percorso completo)",
   absolutePath: "Inserisci un percorso completo che inizi con /.",
   targetExists: "Esiste già un elemento con quel nome; non è stato modificato nulla.",
+  renameNotHere: "Hermes non può rinominare questa cartella o questo collegamento per questo bot, quindi non è stato modificato nulla.",
   transferTooLarge: "Qui si possono copiare o spostare solo file fino a 100 MB.",
 
   // New project

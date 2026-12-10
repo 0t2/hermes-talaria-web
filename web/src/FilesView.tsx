@@ -16,10 +16,17 @@ import {
   makeFolder,
   readDataUrl,
   readText,
+  renameByRoute,
+  renameInPlace,
+  renamePlan,
+  renameRouteMissing,
+  renameSupport,
+  terminalIsLocal,
   uploadFile,
   writeText,
   type FileEntry,
   type Folder,
+  type RenameSupport,
   type TextFile,
 } from "./ops";
 import { selectedProfile } from "./sdk";
@@ -49,6 +56,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
   const [menu, setMenu] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<RenameSupport | null>(null);
   const picker = useRef<HTMLInputElement | null>(null);
 
   const home = useRef<string | null>(null);
@@ -94,6 +102,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
         open(asked ?? (saved?.path && saved.home === cwd ? saved.path : cwd));
       })
       .catch(() => open(asked ?? saved?.path));
+    renameSupport(selectedProfile()).then(setRenaming);
   }, [open]);
 
   useEffect(() => {
@@ -113,15 +122,17 @@ export function FilesView({ head, footer, onDetail }: Props) {
   const run = async (label: string, action: () => Promise<unknown>) => {
     setBusy(label);
     setError(null);
+    let failure: string | null = null;
     try {
       await action();
     } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(null);
-      // The folder shown now: the user may have opened another one while this ran.
-      if (shown.current) open(shown.current);
+      failure = errorText(e);
     }
+    setBusy(null);
+    // The folder shown now: the user may have opened another one while this ran.
+    if (shown.current) await open(shown.current);
+    // Said after the reread, which clears the message of whatever came before it.
+    if (failure) setError(failure);
   };
 
   /** A link's entry carries the path it leads to: every change made by path would land there, not on the link. */
@@ -172,6 +183,57 @@ export function FilesView({ head, footer, onDetail }: Props) {
     });
   };
 
+  /** Moves one file through this browser (download, upload, delete); refuses to overwrite. */
+  const carry = async (entry: FileEntry, target: string, how: "copy" | "rename" | "move") => {
+    try {
+      if (how === "copy") await copyFileTo(entry, target);
+      else await moveFileTo(entry, target);
+    } catch (e) {
+      if (httpStatus(e) === 409) throw new Error(t.targetExists);
+      throw e;
+    }
+    if (how !== "copy" && selected?.path === entry.path) select(null);
+  };
+
+  // Hermes renames in place itself where it can for this bot (ops.ts, "Rename in place").
+  const byRoute = renameByRoute(renaming, renameRouteMissing());
+
+  /** Renames a file, a folder or a link in place through Hermes; a file is carried where it cannot. */
+  const rename = (entry: FileEntry) => {
+    if (!folder) return;
+    const link = linkTarget(folder.path, entry) !== null;
+    const plan = renamePlan(entry, link, byRoute);
+    if (plan === "none" && entry.is_directory) {
+      setMenu(null);
+      return setError(t.renameNotHere);
+    }
+    // A file is carried; a link is refused there, with what it points to.
+    if (plan !== "route") return transfer(entry, "rename");
+    setMenu(null);
+    const name = window.prompt(t.renameTo, entry.name)?.trim();
+    if (!name || name === entry.name) return;
+    if (name.includes("/")) return setError(t.badName);
+    const folderPath = folder.path.replace(/\/$/, "") || "/";
+    const base = folderPath === "/" ? "" : folderPath;
+    // The entry's own path: a link's entry carries the path it leads to.
+    const source = `${base}/${entry.name}`;
+    run(t.rename, async () => {
+      const profile = selectedProfile();
+      const local = await terminalIsLocal(profile);
+      const answer = local === true ? await renameInPlace(source, name, profile) : null;
+      if (answer?.kind === "done") {
+        if (selected && [entry.path, source].some((p) => selected.path === p || selected.path.startsWith(`${p}/`))) select(null);
+        return;
+      }
+      if (answer?.kind === "refused") throw new Error(answer.taken ? t.targetExists : answer.detail);
+      // Not on this Hermes, filesystem or terminal after all: ask again what to offer.
+      void renameSupport(profile).then(setRenaming);
+      if (entry.is_directory || link) throw new Error(t.renameNotHere);
+      if ((entry.size ?? 0) > MAX_UPLOAD) throw new Error(t.transferTooLarge);
+      await carry(entry, `${base}/${name}`, "rename");
+    });
+  };
+
   /** Copy, rename or move one file through this browser; refuses to overwrite. */
   const transfer = (entry: FileEntry, how: "copy" | "rename" | "move") => {
     // A copy only reads through the link; a rename or a move would delete what it points at.
@@ -198,16 +260,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
       if (!to.startsWith("/")) return setError(t.absolutePath);
     }
     const target = to;
-    run(how === "copy" ? t.copyFile : how === "rename" ? t.rename : t.moveFile, async () => {
-      try {
-        if (how === "copy") await copyFileTo(entry, target);
-        else await moveFileTo(entry, target);
-      } catch (e) {
-        if (httpStatus(e) === 409) throw new Error(t.targetExists);
-        throw e;
-      }
-      if (how !== "copy" && selected?.path === entry.path) select(null);
-    });
+    run(how === "copy" ? t.copyFile : how === "rename" ? t.rename : t.moveFile, () => carry(entry, target, how));
   };
 
   const remove = (entry: FileEntry) => {
@@ -328,7 +381,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
                       <button role="menuitem" onClick={() => (setMenu(null), run(t.download, () => downloadHostFile(entry.path)))}>
                         {t.download}
                       </button>
-                      <button role="menuitem" onClick={() => transfer(entry, "rename")}>
+                      <button role="menuitem" onClick={() => rename(entry)}>
                         {t.rename}
                       </button>
                       <button role="menuitem" onClick={() => transfer(entry, "copy")}>
@@ -338,6 +391,11 @@ export function FilesView({ head, footer, onDetail }: Props) {
                         {t.moveFile}
                       </button>
                     </>
+                  )}
+                  {entry.is_directory && byRoute && (
+                    <button role="menuitem" onClick={() => rename(entry)}>
+                      {t.rename}
+                    </button>
                   )}
                   <button role="menuitem" className="tl-danger" onClick={() => remove(entry)}>
                     {t.delete}

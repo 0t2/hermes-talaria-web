@@ -236,6 +236,15 @@ const strings: Strings = {
   roomCreated: "그룹 채팅이 생성되었습니다",
   roomRenamed: "그룹 채팅 이름이 변경되었습니다",
   roomMembersChanged: "멤버가 변경되었습니다",
+  roomMembersAdded: "새 멤버: {names}",
+  roomMembersRemoved: "나간 멤버: {names}",
+  roomMembersBusy: "멤버를 바꾸기 전에 그룹 채팅의 현재 작업이 끝나기를 기다리세요.",
+  roomMembersConflict: "그동안 이 그룹 채팅이 바뀌었습니다. 멤버를 확인하고 다시 저장하세요.",
+  roomMembersSeat: "추가한 봇이 이 그룹 채팅에 참여할 수 없습니다.",
+  roomMembersIdentity: "이전 멤버의 핸들이나 ID는 다른 봇에 줄 수 없습니다.",
+  roomMembersLead: "이 멤버를 빼기 전에 다른 리더를 고르세요.",
+  roomMembersPeer: "다른 Hermes의 봇은 여기서 추가하거나 뺄 수 없습니다.",
+  addBots: "봇 추가",
   roomDisbanded: "이 그룹 채팅은 해산되었습니다",
   roomAuthorityLost: "이 Hermes는 더 이상 이 그룹 채팅을 호스팅하지 않습니다",
   reasonRateLimit: "모델 제공업체가 요청을 제한하고 있습니다.",
@@ -509,6 +518,7 @@ const strings: Strings = {
   moveTo: "이동할 위치(전체 경로)",
   absolutePath: "/로 시작하는 전체 경로를 입력하세요.",
   targetExists: "같은 이름의 항목이 이미 있어 아무것도 바꾸지 않았습니다.",
+  renameNotHere: "Hermes가 이 봇에서는 이 폴더나 링크의 이름을 바꿀 수 없어 아무것도 바꾸지 않았습니다.",
   transferTooLarge: "여기서는 100MB 이하의 파일만 복사하거나 이동할 수 있습니다.",
 
   // New project

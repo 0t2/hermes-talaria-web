@@ -24,6 +24,8 @@ export interface Room {
   name: string;
   members: Member[];
   authority_epoch: number;
+  /** Bumped by every change to the room row; `groups.members.update` sends it back as `expected_revision`. */
+  revision?: number;
   created_at?: number;
   updated_at?: number;
   disbanded_at?: number | null;
@@ -121,6 +123,32 @@ export function roomError(error: unknown): string {
   return message(error).slice(0, 300);
 }
 
+const MEMBER_REFUSALS: Record<string, keyof typeof t> = {
+  room_membership_busy: "roomMembersBusy",
+  room_membership_conflict: "roomMembersConflict",
+  room_membership_identity: "roomMembersIdentity",
+  room_membership_lead: "roomMembersLead",
+  room_membership_peer: "roomMembersPeer",
+};
+
+/**
+ * A refused `groups.members.update` in words. A bot Hermes will not seat is refused with the
+ * roster as the field (`members`, or the `hosted_rooms.profiles` entry that names it), also when
+ * the reason is `permission_denied`, which elsewhere means the room is gone.
+ */
+export function membersError(error: unknown): string {
+  const reason = refusalReason(error);
+  if (MEMBER_REFUSALS[reason]) return t[MEMBER_REFUSALS[reason]] as string;
+  if (error instanceof RpcError && (reason === "invalid_params" || reason === "permission_denied")) {
+    const data = error.data as { field?: unknown; detail?: unknown } | undefined;
+    const field = typeof data?.field === "string" ? data.field : "";
+    if (field === "members" || field.startsWith("hosted_rooms.profiles")) {
+      return `${t.roomMembersSeat}${typeof data?.detail === "string" ? ` ${data.detail}` : ""}`;
+    }
+  }
+  return roomError(error);
+}
+
 // Known reason codes become a sentence; an unknown code adds nothing; free text is shown as is.
 const REASON_TEXT: Record<string, keyof typeof t> = {
   provider_rate_limit: "reasonRateLimit",
@@ -188,6 +216,88 @@ export function memberLabel(room: Room | null, memberId: string | undefined, nam
   const member = room?.members.find((m) => m.member_id === memberId);
   if (!member) return clipName(memberId ?? "");
   return clipName(member.display_name?.trim() || names(member.profile) || member.handle || member.member_id);
+}
+
+/** A seat's name from the seat itself: one that left is no longer in the room to look up. */
+function seatLabel(member: Member, names: (profile: string) => string | undefined): string {
+  return clipName(member.display_name?.trim() || names(member.profile) || member.handle || member.member_id || "?");
+}
+
+const seatList = (value: unknown): Member[] =>
+  Array.isArray(value) ? (value as Member[]).filter((m) => typeof m?.member_id === "string") : [];
+
+/** `room.members_changed` in words: who joined and who left, by member id. */
+export function membersChangedText(payload: Record<string, unknown>, names: (profile: string) => string | undefined): string {
+  const before = seatList(payload.previous_members);
+  const after = seatList(payload.members);
+  const had = new Set(before.map((m) => m.member_id));
+  const has = new Set(after.map((m) => m.member_id));
+  const joined = after.filter((m) => !had.has(m.member_id)).map((m) => seatLabel(m, names));
+  const left = before.filter((m) => !has.has(m.member_id)).map((m) => seatLabel(m, names));
+  const words = [
+    joined.length ? t.roomMembersAdded.replace("{names}", joined.join(", ")) : "",
+    left.length ? t.roomMembersRemoved.replace("{names}", left.join(", ")) : "",
+  ].filter(Boolean);
+  return words.length ? words.join(" ") : t.roomMembersChanged;
+}
+
+/**
+ * A seat as `groups.members.update` takes it back: its own fields only, none left empty. Hermes
+ * compares a kept seat with the stored one, and refuses a `display_name` that is not a string.
+ */
+export function seatOf(member: Member): Member {
+  return {
+    member_id: member.member_id,
+    profile: member.profile,
+    handle: member.handle,
+    ...(typeof member.display_name === "string" && member.display_name.trim() ? { display_name: member.display_name } : {}),
+    ...(member.target && typeof member.target === "object" ? { target: member.target } : {}),
+  };
+}
+
+export const isPeerSeat = (member: Member) => member.target?.kind === "peer";
+
+/**
+ * Seats that were in the room once and are not now, from the `room.members_changed` events read
+ * so far. A bot that comes back takes its old seat: Hermes refuses a former member's id or handle
+ * for anything else.
+ */
+export function formerSeats(events: RoomEvent[], room: Room): Member[] {
+  const seated = new Set(room.members.map((m) => m.member_id));
+  const former = new Map<string, Member>();
+  for (const event of events) {
+    if (event.kind !== "room.members_changed") continue;
+    for (const member of seatList(event.payload?.previous_members)) {
+      if (!seated.has(member.member_id) && !former.has(member.member_id)) former.set(member.member_id, member);
+    }
+  }
+  return [...former.values()];
+}
+
+/**
+ * The whole roster `groups.members.update` takes: the seats kept, unchanged and in their order,
+ * then the bots added. An added bot takes its former seat when it had one here, else the shape
+ * `groups.create` gives a local member.
+ */
+export function rosterRequest(
+  room: Room,
+  removed: ReadonlySet<string>,
+  added: { profile: string; title?: string }[],
+  former: Member[] = [],
+): Member[] {
+  const kept = room.members.filter((m) => !removed.has(m.member_id)).map(seatOf);
+  const fresh = added.map(({ profile, title }): Member => {
+    const old = former.find((m) => m.profile === profile && !isPeerSeat(m));
+    if (old) return seatOf(old);
+    return {
+      member_id: profile,
+      profile,
+      handle: profile,
+      ...(title && title !== profile ? { display_name: title } : {}),
+      target: { kind: "local", profile },
+    };
+  });
+  return [...kept, ...fresh];
 }
 
 export function buildRoomRows(events: RoomEvent[], room: Room | null, names: (profile: string) => string | undefined): RoomRow[] {
@@ -305,7 +415,7 @@ export function buildRoomRows(events: RoomEvent[], room: Room | null, names: (pr
         notice(t.roomRenamed);
         break;
       case "room.members_changed":
-        notice(t.roomMembersChanged);
+        notice(membersChangedText(p, names));
         break;
       case "room.disbanded":
         notice(t.roomDisbanded);
@@ -881,6 +991,23 @@ export class RoomConnection {
   async rename(name: string) {
     await gateway.call("groups.rename", { room_id: this.roomId, event_id: uuid(), name: name.trim().slice(0, 200) }, 30_000);
     void this.wake();
+  }
+
+  /**
+   * Replaces the roster with `members`, the whole of it. `eventId` is the caller's, the same on a
+   * retry of the same change. A refusal is thrown; the room is read again either way, so one that
+   * changed meanwhile shows its new revision and members.
+   */
+  async updateMembers(members: Member[], eventId: string, expectedRevision: number) {
+    try {
+      await gateway.call(
+        "groups.members.update",
+        { room_id: this.roomId, event_id: eventId, expected_revision: expectedRevision, members },
+        30_000,
+      );
+    } finally {
+      void this.wake();
+    }
   }
 
   async setContext(context: { purpose: string; notes: string; routing?: string; lead_member_id?: string }) {

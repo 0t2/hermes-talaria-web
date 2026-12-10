@@ -228,6 +228,15 @@ const strings: Strings = {
   roomCreated: "已建立群組",
   roomRenamed: "群組已重新命名",
   roomMembersChanged: "成員已變更",
+  roomMembersAdded: "{names} 加入了群組。",
+  roomMembersRemoved: "{names} 離開了群組。",
+  roomMembersBusy: "請先等群組目前的工作完成，再修改成員。",
+  roomMembersConflict: "這個群組剛剛有變動。請確認成員後再儲存一次。",
+  roomMembersSeat: "你加入的 bot 無法加入這個群組。",
+  roomMembersIdentity: "以前成員的名稱或 ID 不能給另一個 bot 使用。",
+  roomMembersLead: "移除這位成員前，請先選另一位主持人。",
+  roomMembersPeer: "另一台 Hermes 上的 bot 不能在這裡加入或移除。",
+  addBots: "加入 bot",
   roomDisbanded: "這個群組已解散",
   roomAuthorityLost: "這台 Hermes 已不再負責這個群組",
   reasonRateLimit: "模型供應商正在限制請求。",
@@ -500,6 +509,7 @@ const strings: Strings = {
   moveTo: "移動到（完整路徑）",
   absolutePath: "請輸入以 / 開頭的完整路徑。",
   targetExists: "目的地已經有同名的東西，沒有做任何變更。",
+  renameNotHere: "Hermes 沒辦法為這個 bot 重新命名這個資料夾或連結，所以沒有做任何變更。",
   transferTooLarge: "只有 100 MB 以下的檔案可以在這裡複製或移動。",
 
   // New project
