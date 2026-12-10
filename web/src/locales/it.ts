@@ -170,6 +170,7 @@ const strings: Strings = {
   download: "Scarica",
   fileUnavailable: "File non disponibile",
   back: "Chat",
+  goBack: "Indietro",
 
   // Bots
   viewBots: "Bot",
@@ -419,6 +420,14 @@ const strings: Strings = {
   securityScan: "Analisi di sicurezza",
   scanning: "Analisi…",
   scanBlocked: "I criteri del server non consentono di installare questa competenza da qui.",
+  // Skill hub: the installed hub skills whose source has a newer version
+  hubUpdates: "Aggiornamenti",
+  hubCheckUpdates: "Controlla",
+  hubUpdatesChecking: "Si interroga la fonte di ogni competenza. Può richiedere un paio di minuti.",
+  hubUpdatesNone: "Tutte le competenze della raccolta sono aggiornate.",
+  hubUpdateAvailable: "Aggiornamento disponibile",
+  hubUpdateHint: "Hermes le aggiorna tutte insieme. Analizza ogni nuova versione e tralascia quelle che i criteri non consentono, e lascia com’erano le competenze modificate sul server.",
+  hubUpdateAll: "Aggiorna tutte",
   findings: "{n} segnalazioni",
   toolsHint: "Le raccolte di strumenti che questo bot può usare. Le chiavi di una raccolta si configurano in Hermes.",
   needsSetup: "Da configurare",
@@ -791,9 +800,25 @@ const strings: Strings = {
   deliverLocal: "Salva soltanto",
   deliverBot: "Chat del bot {name}",
   jobProfile: "Profilo",
+  // Scheduled jobs: a new job from one of Hermes's templates, and the words for its options
+  jobFromTemplate: "Da un modello",
+  jobTemplates: "Modelli di attività",
+  jobTemplatesEmpty: "Questo bot non ha modelli di attività.",
+  deliverOrigin: "Canale principale",
+  tplWeekdays: "Dal lunedì al venerdì",
+  tplWeekends: "Nel fine settimana",
   // Board: one with no tasks
   boardEmpty: "Questa bacheca non contiene attività.",
   boardEmptyHint: "Una bacheca raccoglie le attività per gli esecutori di Hermes. Aggiungi un’attività: passerà di colonna in colonna man mano che viene svolta.",
+  // Board: making, editing and archiving one
+  newBoard: "Nuova bacheca",
+  editBoard: "Modifica bacheca",
+  boardName: "Nome",
+  boardSlug: "Nome breve",
+  boardSlugHint: "Lettere minuscole, cifre, trattini e trattini bassi. Hermes lo usa come nome della cartella della bacheca, quindi non si potrà cambiare.",
+  boardSlugInvalid: "Da 1 a 64 lettere minuscole, cifre, trattini e trattini bassi, iniziando con una lettera o una cifra.",
+  boardSlugTaken: "Esiste già una bacheca con questo nome breve.",
+  archiveBoardConfirm: "Archiviare la bacheca «{name}»?\n\nEsce dall’elenco delle bacheche, qui e in Hermes, con tutte le sue attività ({n}), e gli esecutori smettono di prenderle. Hermes la conserva in boards/_archived/ sul suo host, ma né Talaria né Hermes possono ripristinarla.",
   // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
   outcome_completed: "Completata",
   outcome_crashed: "Arrestata in modo anomalo",

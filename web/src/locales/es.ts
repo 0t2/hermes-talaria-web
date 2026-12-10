@@ -170,6 +170,7 @@ const strings: Strings = {
   download: "Descargar",
   fileUnavailable: "Archivo no disponible",
   back: "Chats",
+  goBack: "Atrás",
 
   // Bots
   viewBots: "Bots",
@@ -419,6 +420,14 @@ const strings: Strings = {
   securityScan: "Análisis de seguridad",
   scanning: "Analizando…",
   scanBlocked: "La política del servidor no permite instalar esta habilidad desde aquí.",
+  // Skill hub: the installed hub skills whose source has a newer version
+  hubUpdates: "Actualizaciones",
+  hubCheckUpdates: "Comprobar",
+  hubUpdatesChecking: "Se consulta el origen de cada habilidad. Puede tardar un par de minutos.",
+  hubUpdatesNone: "Todas las habilidades del centro están al día.",
+  hubUpdateAvailable: "Actualización disponible",
+  hubUpdateHint: "Hermes las actualiza todas a la vez. Analiza cada versión nueva y omite las que su política no permite, y deja como están las habilidades editadas en el servidor.",
+  hubUpdateAll: "Actualizar todas",
   findings: "{n} hallazgos",
   toolsHint: "Conjuntos de herramientas que puede usar este bot. Las claves de cada conjunto se configuran en Hermes.",
   needsSetup: "Requiere configuración",
@@ -791,9 +800,25 @@ const strings: Strings = {
   deliverLocal: "Solo guardar",
   deliverBot: "Chat del bot {name}",
   jobProfile: "Perfil",
+  // Scheduled jobs: a new job from one of Hermes's templates, and the words for its options
+  jobFromTemplate: "Desde una plantilla",
+  jobTemplates: "Plantillas de tareas",
+  jobTemplatesEmpty: "Este bot no tiene plantillas de tareas.",
+  deliverOrigin: "Canal principal",
+  tplWeekdays: "De lunes a viernes",
+  tplWeekends: "Fines de semana",
   // Board: one with no tasks
   boardEmpty: "Este tablero no tiene tareas.",
   boardEmptyHint: "Un tablero reúne tareas para los ejecutores de Hermes. Añade una tarea y pasará de columna en columna mientras se trabaja en ella.",
+  // Board: making, editing and archiving one
+  newBoard: "Nuevo tablero",
+  editBoard: "Editar tablero",
+  boardName: "Nombre",
+  boardSlug: "Nombre corto",
+  boardSlugHint: "Minúsculas, dígitos, guiones y guiones bajos. Hermes lo usa como nombre de la carpeta del tablero, así que no se puede cambiar después.",
+  boardSlugInvalid: "Usa de 1 a 64 minúsculas, dígitos, guiones y guiones bajos, empezando por una letra o un dígito.",
+  boardSlugTaken: "Ya hay un tablero con este nombre corto.",
+  archiveBoardConfirm: "¿Archivar el tablero «{name}»?\n\nSale de la lista de tableros, aquí y en Hermes, con todas sus tareas ({n}), y los ejecutores dejan de tomarlas. Hermes lo guarda en boards/_archived/ en su equipo, pero ni Talaria ni Hermes pueden recuperarlo.",
   // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
   outcome_completed: "Completada",
   outcome_crashed: "Falló inesperadamente",

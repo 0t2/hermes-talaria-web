@@ -1,5 +1,5 @@
-// How a worker's run of a board task ended, in words. Nothing here reads the page: the words are
-// handed in (tested in test/boardText.test.ts).
+// The Boards tab's plain functions: how a worker's run of a task ended, in words, and the rules for a
+// board's slug. Nothing here reads the page: the words are handed in (tested in test/boardText.test.ts).
 //
 // The values are Hermes's (hermes_cli/kanban_db.py, table task_runs; 0.23.6 and 1.0.0 alike):
 //   outcome  completed | blocked | crashed | timed_out | spawn_failed | gave_up | reclaimed
@@ -50,4 +50,39 @@ export function runOutcomeLabel(value: string | null | undefined, words: RunWord
     default:
       return value ?? "";
   }
+}
+
+// ---- Boards ------------------------------------------------------------------------------------
+// A board's slug is its folder: Hermes lower-cases and trims it, then wants 1 to 64 of a-z, 0-9,
+// "-" and "_", not starting with "-" or "_" (kanban_db.py `_BOARD_SLUG_RE`, 0.23.6 and 1.0.0).
+
+export const DEFAULT_BOARD = "default";
+const SLUG = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+
+/** A slug made from a board's name, as the Android app makes it; empty when the name has no a-z or 0-9. */
+export function boardSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48)
+    .replace(/-+$/, "");
+}
+
+/** Why a typed slug cannot make a new board: not one Hermes takes, or one in the list already. */
+export function slugProblem(slug: string, boards: readonly { slug: string }[]): "invalid" | "taken" | null {
+  const normed = slug.trim().toLowerCase();
+  if (!SLUG.test(normed)) return "invalid";
+  return normed === DEFAULT_BOARD || boards.some((b) => b.slug === normed) ? "taken" : null;
+}
+
+/** Every task on a board, the archived ones too: `total` leaves those out. */
+export function boardTaskCount(board: { total: number; counts?: Record<string, number> }): number {
+  const counts = Object.values(board.counts ?? {});
+  return counts.length ? counts.reduce((sum, n) => sum + (Number(n) || 0), 0) : board.total;
+}
+
+/** The board to show once `gone` is archived: the server's current one, else the default. */
+export function boardAfterArchive(gone: string, current: string | null | undefined): string {
+  return current && current !== gone ? current : DEFAULT_BOARD;
 }

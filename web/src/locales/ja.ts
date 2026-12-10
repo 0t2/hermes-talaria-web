@@ -170,6 +170,7 @@ const strings: Strings = {
   download: "ダウンロード",
   fileUnavailable: "ファイルを利用できません",
   back: "チャット",
+  goBack: "戻る",
 
   // Bots
   viewBots: "ボット",
@@ -419,6 +420,14 @@ const strings: Strings = {
   securityScan: "セキュリティスキャン",
   scanning: "スキャン中…",
   scanBlocked: "サーバーのポリシーにより、このスキルはここからインストールできません。",
+  // Skill hub: the installed hub skills whose source has a newer version
+  hubUpdates: "アップデート",
+  hubCheckUpdates: "確認",
+  hubUpdatesChecking: "各スキルの提供元に問い合わせています。数分かかることがあります。",
+  hubUpdatesNone: "ハブのスキルはすべて最新です。",
+  hubUpdateAvailable: "アップデートあり",
+  hubUpdateHint: "Hermes がまとめてアップデートします。新しいバージョンはそれぞれスキャンされ、ポリシーで許可されないものは除外されます。サーバー上で編集されたスキルはそのまま残ります。",
+  hubUpdateAll: "すべてアップデート",
   findings: "{n} 件の検出",
   toolsHint: "このボットが使えるツールセット。ツールセットのキーは Hermes で設定します。",
   needsSetup: "設定が必要",
@@ -791,9 +800,25 @@ const strings: Strings = {
   deliverLocal: "保存のみ",
   deliverBot: "{name} のボットチャット",
   jobProfile: "プロファイル",
+  // Scheduled jobs: a new job from one of Hermes's templates, and the words for its options
+  jobFromTemplate: "テンプレートから",
+  jobTemplates: "ジョブのテンプレート",
+  jobTemplatesEmpty: "このボットにはジョブのテンプレートがありません。",
+  deliverOrigin: "ホームチャンネル",
+  tplWeekdays: "平日",
+  tplWeekends: "週末",
   // Board: one with no tasks
   boardEmpty: "ボードにタスクはありません。",
   boardEmptyHint: "ボードは Hermes のワーカーに任せるタスクをまとめる場所です。タスクを追加すると、進み具合に合わせて列を移動します。",
+  // Board: making, editing and archiving one
+  newBoard: "新しいボード",
+  editBoard: "ボードを編集",
+  boardName: "名前",
+  boardSlug: "短い名前",
+  boardSlugHint: "英小文字、数字、ハイフン、アンダースコアが使えます。Hermes はこれをボードのフォルダー名にするため、後から変更できません。",
+  boardSlugInvalid: "英小文字、数字、ハイフン、アンダースコアで 1〜64 文字にし、先頭は英字か数字にしてください。",
+  boardSlugTaken: "この短い名前のボードはすでにあります。",
+  archiveBoardConfirm: "ボード「{name}」をアーカイブしますか？\n\nすべてのタスク（{n} 件）とともに、ここと Hermes のボード一覧から消え、ワーカーも取り組まなくなります。Hermes はホストの boards/_archived/ に保管しますが、Talaria からも Hermes からも元に戻せません。",
   // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
   outcome_completed: "完了",
   outcome_crashed: "クラッシュ",

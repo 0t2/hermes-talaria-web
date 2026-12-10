@@ -6,6 +6,8 @@ import {
   checkKey,
   configIssues,
   fillDays,
+  hubUpdateAll,
+  hubUpdates,
   forgetToolFilterRoute,
   mcpFlow,
   putToolFilter,
@@ -206,4 +208,27 @@ test("config warnings are none when the route is missing or the config cannot be
     return Response.json({ issues: [{ severity: "warning", message: "Unknown timezone", hint: "Use an IANA name" }] });
   }) as typeof fetch;
   assert.deepEqual(await configIssues("kai"), [{ severity: "warning", message: "Unknown timezone", hint: "Use an IANA name" }]);
+});
+
+test("skill updates are asked for and run under the bot's profile, all at once", async () => {
+  const seen: { url: string; method: string; body?: string }[] = [];
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    seen.push({ url, method: init?.method ?? "GET", body: init?.body as string | undefined });
+    if (url.startsWith("/api/skills/hub/updates")) {
+      return Response.json({ updates: [{ name: "one-three-one-rule", identifier: "official/communication/one-three-one-rule", source: "official" }, { name: "", identifier: "x", source: "" }] });
+    }
+    return Response.json({ ok: true, pid: 7, name: "skills-update" });
+  }) as typeof fetch;
+  assert.deepEqual(await hubUpdates("kai"), [{ name: "one-three-one-rule", identifier: "official/communication/one-three-one-rule", source: "official" }]);
+  assert.equal((await hubUpdateAll("kai")).name, "skills-update");
+  assert.deepEqual(seen, [
+    { url: "/api/skills/hub/updates?profile=kai", method: "GET", body: undefined },
+    // The route takes no skill name: `hermes skills update` for the whole profile.
+    { url: "/api/skills/hub/update?profile=kai", method: "POST", body: JSON.stringify({ profile: "kai" }) },
+  ]);
+});
+
+test("an update check the host cannot finish says why", async () => {
+  globalThis.fetch = (async () => Response.json({ detail: "Update check failed: timed out" }, { status: 502 })) as typeof fetch;
+  await assert.rejects(hubUpdates("kai"), /Update check failed/);
 });

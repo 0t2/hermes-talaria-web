@@ -170,6 +170,7 @@ const strings: Strings = {
   download: "Baixar",
   fileUnavailable: "Arquivo indisponível",
   back: "Chats",
+  goBack: "Voltar",
 
   // Bots
   viewBots: "Bots",
@@ -419,6 +420,14 @@ const strings: Strings = {
   securityScan: "Verificação de segurança",
   scanning: "Verificando…",
   scanBlocked: "A política do servidor não permite instalar esta habilidade daqui.",
+  // Skill hub: the installed hub skills whose source has a newer version
+  hubUpdates: "Atualizações",
+  hubCheckUpdates: "Verificar",
+  hubUpdatesChecking: "Consultando a origem de cada habilidade. Isso pode levar alguns minutos.",
+  hubUpdatesNone: "Todas as habilidades do hub estão atualizadas.",
+  hubUpdateAvailable: "Atualização disponível",
+  hubUpdateHint: "O Hermes atualiza todas de uma vez. Ele analisa cada nova versão e deixa de fora as que a política não permite, e mantém como estão as habilidades editadas no servidor.",
+  hubUpdateAll: "Atualizar todas",
   findings: "{n} ocorrências",
   toolsHint: "Conjuntos de ferramentas que este bot pode usar. As chaves de um conjunto são configuradas no Hermes.",
   needsSetup: "Requer configuração",
@@ -791,9 +800,25 @@ const strings: Strings = {
   deliverLocal: "Apenas salvar",
   deliverBot: "Chat do bot {name}",
   jobProfile: "Perfil",
+  // Scheduled jobs: a new job from one of Hermes's templates, and the words for its options
+  jobFromTemplate: "A partir de um modelo",
+  jobTemplates: "Modelos de tarefas",
+  jobTemplatesEmpty: "Este bot não tem modelos de tarefas.",
+  deliverOrigin: "Canal principal",
+  tplWeekdays: "De segunda a sexta",
+  tplWeekends: "Fins de semana",
   // Board: one with no tasks
   boardEmpty: "Este quadro não tem tarefas.",
   boardEmptyHint: "Um quadro reúne tarefas para os executores do Hermes. Adicione uma tarefa e ela passa de coluna em coluna conforme é feita.",
+  // Board: making, editing and archiving one
+  newBoard: "Novo quadro",
+  editBoard: "Editar quadro",
+  boardName: "Nome",
+  boardSlug: "Nome curto",
+  boardSlugHint: "Letras minúsculas, dígitos, hifens e sublinhados. O Hermes dá esse nome à pasta do quadro, então não é possível mudá-lo depois.",
+  boardSlugInvalid: "Use de 1 a 64 letras minúsculas, dígitos, hifens e sublinhados, começando com uma letra ou um dígito.",
+  boardSlugTaken: "Já existe um quadro com esse nome curto.",
+  archiveBoardConfirm: "Arquivar o quadro “{name}”?\n\nEle sai da lista de quadros, aqui e no Hermes, com todas as tarefas ({n}), e os executores deixam de pegá-las. O Hermes o guarda em boards/_archived/ no host, mas nem o Talaria nem o Hermes conseguem trazê-lo de volta.",
   // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
   outcome_completed: "Concluída",
   outcome_crashed: "Travou",

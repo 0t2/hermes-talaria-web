@@ -170,6 +170,7 @@ const strings: Strings = {
   download: "Herunterladen",
   fileUnavailable: "Datei nicht verfügbar",
   back: "Chats",
+  goBack: "Zurück",
 
   // Bots
   viewBots: "Bots",
@@ -419,6 +420,14 @@ const strings: Strings = {
   securityScan: "Sicherheitsprüfung",
   scanning: "Wird geprüft…",
   scanBlocked: "Die Richtlinie des Servers erlaubt es nicht, diesen Skill von hier aus zu installieren.",
+  // Skill hub: the installed hub skills whose source has a newer version
+  hubUpdates: "Updates",
+  hubCheckUpdates: "Prüfen",
+  hubUpdatesChecking: "Die Quelle jedes Skills wird gefragt. Das kann ein paar Minuten dauern.",
+  hubUpdatesNone: "Alle Skills aus der Zentrale sind aktuell.",
+  hubUpdateAvailable: "Update verfügbar",
+  hubUpdateHint: "Hermes aktualisiert alle auf einmal. Jede neue Version wird geprüft, und was die Richtlinie nicht erlaubt, wird ausgelassen. Skills, die auf dem Server bearbeitet wurden, bleiben unverändert.",
+  hubUpdateAll: "Alle aktualisieren",
   findings: "{n} Befunde",
   toolsHint: "Werkzeugsätze, die dieser Bot verwenden kann. Schlüssel für einen Werkzeugsatz werden in Hermes eingerichtet.",
   needsSetup: "Einrichtung erforderlich",
@@ -791,9 +800,25 @@ const strings: Strings = {
   deliverLocal: "Nur speichern",
   deliverBot: "Bot-Chat von {name}",
   jobProfile: "Profil",
+  // Scheduled jobs: a new job from one of Hermes's templates, and the words for its options
+  jobFromTemplate: "Aus einer Vorlage",
+  jobTemplates: "Auftragsvorlagen",
+  jobTemplatesEmpty: "Dieser Bot hat keine Auftragsvorlagen.",
+  deliverOrigin: "Heimkanal",
+  tplWeekdays: "Montag bis Freitag",
+  tplWeekends: "Am Wochenende",
   // Board: one with no tasks
   boardEmpty: "Dieses Board enthält keine Aufgaben.",
   boardEmptyHint: "Ein Board sammelt Aufgaben für Hermes-Worker. Eine neue Aufgabe wandert von Spalte zu Spalte, während sie bearbeitet wird.",
+  // Board: making, editing and archiving one
+  newBoard: "Neues Board",
+  editBoard: "Board bearbeiten",
+  boardName: "Name",
+  boardSlug: "Kurzname",
+  boardSlugHint: "Kleinbuchstaben, Ziffern, Binde- und Unterstriche. Hermes benennt damit den Ordner des Boards, daher lässt er sich später nicht ändern.",
+  boardSlugInvalid: "1 bis 64 Kleinbuchstaben, Ziffern, Binde- und Unterstriche, am Anfang ein Buchstabe oder eine Ziffer.",
+  boardSlugTaken: "Es gibt schon ein Board mit diesem Kurznamen.",
+  archiveBoardConfirm: "Das Board „{name}“ archivieren?\n\nEs verschwindet mit allen Aufgaben ({n}) aus der Board-Liste, hier und in Hermes, und Worker übernehmen sie nicht mehr. Hermes bewahrt es auf seinem Host unter boards/_archived/ auf, aber weder Talaria noch Hermes können es zurückholen.",
   // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
   outcome_completed: "Abgeschlossen",
   outcome_crashed: "Abgestürzt",

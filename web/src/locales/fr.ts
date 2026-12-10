@@ -170,6 +170,7 @@ const strings: Strings = {
   download: "Télécharger",
   fileUnavailable: "Fichier indisponible",
   back: "Discussions",
+  goBack: "Retour",
 
   // Bots
   viewBots: "Bots",
@@ -419,6 +420,14 @@ const strings: Strings = {
   securityScan: "Analyse de sécurité",
   scanning: "Analyse…",
   scanBlocked: "La politique du serveur n’autorise pas l’installation de cette compétence depuis ici.",
+  // Skill hub: the installed hub skills whose source has a newer version
+  hubUpdates: "Mises à jour",
+  hubCheckUpdates: "Vérifier",
+  hubUpdatesChecking: "La source de chaque compétence est interrogée. Cela peut prendre quelques minutes.",
+  hubUpdatesNone: "Toutes les compétences du centre sont à jour.",
+  hubUpdateAvailable: "Mise à jour disponible",
+  hubUpdateHint: "Hermes les met toutes à jour d’un coup. Il analyse chaque nouvelle version et écarte celles que sa politique n’autorise pas, et il laisse telles quelles les compétences modifiées sur le serveur.",
+  hubUpdateAll: "Tout mettre à jour",
   findings: "{n} résultats",
   toolsHint: "Jeux d’outils que ce bot peut utiliser. Les clés d’un jeu d’outils se configurent dans Hermes.",
   needsSetup: "Configuration requise",
@@ -791,9 +800,25 @@ const strings: Strings = {
   deliverLocal: "Enregistrer uniquement",
   deliverBot: "Discussion avec le bot {name}",
   jobProfile: "Profil",
+  // Scheduled jobs: a new job from one of Hermes's templates, and the words for its options
+  jobFromTemplate: "À partir d’un modèle",
+  jobTemplates: "Modèles de tâches",
+  jobTemplatesEmpty: "Ce bot n’a aucun modèle de tâche.",
+  deliverOrigin: "Canal principal",
+  tplWeekdays: "Du lundi au vendredi",
+  tplWeekends: "Le week-end",
   // Board: one with no tasks
   boardEmpty: "Ce tableau ne contient aucune tâche.",
   boardEmptyHint: "Un tableau regroupe des tâches pour les agents d’exécution de Hermes. Ajoutez une tâche : elle passe de colonne en colonne à mesure qu’elle avance.",
+  // Board: making, editing and archiving one
+  newBoard: "Nouveau tableau",
+  editBoard: "Modifier le tableau",
+  boardName: "Nom",
+  boardSlug: "Nom court",
+  boardSlugHint: "Minuscules, chiffres, tirets et tirets bas. Hermes en fait le nom du dossier du tableau : il ne pourra plus être changé.",
+  boardSlugInvalid: "De 1 à 64 minuscules, chiffres, tirets et tirets bas, en commençant par une lettre ou un chiffre.",
+  boardSlugTaken: "Un tableau porte déjà ce nom court.",
+  archiveBoardConfirm: "Archiver le tableau « {name} » ?\n\nIl quitte la liste des tableaux, ici et dans Hermes, avec toutes ses tâches ({n}), et les agents d’exécution ne les prennent plus. Hermes le garde dans boards/_archived/ sur sa machine, mais ni Talaria ni Hermes ne peuvent le rétablir.",
   // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
   outcome_completed: "Terminée",
   outcome_crashed: "Plantée",

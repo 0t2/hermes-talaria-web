@@ -170,6 +170,7 @@ const strings: Strings = {
   download: "下载",
   fileUnavailable: "无法读取文件",
   back: "对话",
+  goBack: "返回",
 
   // Bots
   viewBots: "机器人",
@@ -419,6 +420,14 @@ const strings: Strings = {
   securityScan: "安全扫描",
   scanning: "扫描中…",
   scanBlocked: "服务器的策略不允许从这里安装这个技能。",
+  // Skill hub: the installed hub skills whose source has a newer version
+  hubUpdates: "更新",
+  hubCheckUpdates: "检查",
+  hubUpdatesChecking: "正在询问每个技能的来源，可能需要几分钟。",
+  hubUpdatesNone: "来自市集的技能都是最新的。",
+  hubUpdateAvailable: "有更新",
+  hubUpdateHint: "Hermes 会一次全部更新。每个新版本都会先扫描，策略不允许的会被跳过；在服务器上改过的技能保持不变。",
+  hubUpdateAll: "全部更新",
   findings: "{n} 项发现",
   toolsHint: "这个机器人可以使用的工具组。工具组所需的密钥请在 Hermes 中设置。",
   needsSetup: "需要设置",
@@ -791,9 +800,25 @@ const strings: Strings = {
   deliverLocal: "只保存，不发送",
   deliverBot: "{name} 的机器人对话",
   jobProfile: "配置文件",
+  // Scheduled jobs: a new job from one of Hermes's templates, and the words for its options
+  jobFromTemplate: "从模板创建",
+  jobTemplates: "任务模板",
+  jobTemplatesEmpty: "这个机器人没有任务模板。",
+  deliverOrigin: "主频道",
+  tplWeekdays: "周一至周五",
+  tplWeekends: "周末",
   // Board: one with no tasks
   boardEmpty: "这个看板没有任务。",
   boardEmptyHint: "看板用来放交给 Hermes 工作者的任务。添加任务后，它会随着处理进度在各列之间移动。",
+  // Board: making, editing and archiving one
+  newBoard: "新建看板",
+  editBoard: "编辑看板",
+  boardName: "名称",
+  boardSlug: "短名称",
+  boardSlugHint: "小写英文字母、数字、连字符和下划线。Hermes 用它作看板的文件夹名，之后不能更改。",
+  boardSlugInvalid: "请使用 1 到 64 个小写英文字母、数字、连字符或下划线，开头须是字母或数字。",
+  boardSlugTaken: "已经有使用这个短名称的看板。",
+  archiveBoardConfirm: "要归档看板“{name}”吗？\n\n它会连同所有任务（{n} 个）从这里和 Hermes 的看板列表中消失，工作者也不会再接手。Hermes 会把它保留在主机的 boards/_archived/，但 Talaria 和 Hermes 都无法把它恢复。",
   // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
   outcome_completed: "完成",
   outcome_crashed: "崩溃",
