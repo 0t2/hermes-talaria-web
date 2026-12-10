@@ -821,7 +821,8 @@ function McpTab({ profile }: { profile: string }) {
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [adding, setAdding] = useState(false);
-  const [flow, setFlow] = useState<{ server: string; id: string; url?: string } | null>(null);
+  // The profile is the one the flow was started for: polling and cancelling must name it.
+  const [flow, setFlow] = useState<{ server: string; id: string; profile: string; url?: string } | null>(null);
 
   const load = useCallback(() => {
     m.listMcp(profile)
@@ -868,7 +869,7 @@ function McpTab({ profile }: { profile: string }) {
     let live = true;
     const timer = window.setInterval(async () => {
       try {
-        const state = await m.mcpFlow(flow.id);
+        const state = await m.mcpFlow(flow.profile, flow.id);
         if (!live) return;
         if (state.status === "approved" || state.status === "error" || state.status === "expired") {
           note(flow.server, state.status === "approved" ? t.signedIn : state.error || t.failed);
@@ -886,9 +887,9 @@ function McpTab({ profile }: { profile: string }) {
       window.clearInterval(timer);
     };
   }, [flow, load]);
-  const flowRef = useRef<string | null>(null);
-  flowRef.current = flow?.id ?? null;
-  useEffect(() => () => void (flowRef.current && m.cancelMcpFlow(flowRef.current).catch(() => {})), []);
+  const flowRef = useRef<{ id: string; profile: string } | null>(null);
+  flowRef.current = flow;
+  useEffect(() => () => void (flowRef.current && m.cancelMcpFlow(flowRef.current.profile, flowRef.current.id).catch(() => {})), []);
 
   const signIn = async (server: m.McpServer) => {
     // Opened now, inside the click, so a popup blocker lets it through.
@@ -910,7 +911,7 @@ function McpTab({ profile }: { profile: string }) {
         note(server.name, started.error || t.failed);
       } else {
         // Kept for a link: a blocked pop-up, or a tab closed by mistake, would leave no way to the page.
-        setFlow({ server: server.name, id: started.flow_id, url });
+        setFlow({ server: server.name, id: started.flow_id, profile, url });
       }
     } catch (e) {
       win?.close();
@@ -920,7 +921,7 @@ function McpTab({ profile }: { profile: string }) {
 
   const cancelFlow = () => {
     if (!flow) return;
-    m.cancelMcpFlow(flow.id).catch(() => {});
+    m.cancelMcpFlow(flow.profile, flow.id).catch(() => {});
     note(flow.server, t.cancelled);
     setFlow(null);
   };

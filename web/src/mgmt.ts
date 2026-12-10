@@ -208,8 +208,12 @@ export interface McpFlow {
 
 export const startMcpSignIn = (profile: string, name: string) =>
   sdk.fetchJSON<McpFlow>(`/api/mcp/servers/${enc(name)}/auth${query({ profile })}`, { method: "POST" });
-export const mcpFlow = (id: string) => sdk.fetchJSON<McpFlow>(`/api/mcp/oauth/flows/${enc(id)}`);
-export const cancelMcpFlow = (id: string) => sdk.fetchJSON(`/api/mcp/oauth/flows/${enc(id)}`, { method: "DELETE" });
+// Hermes 1.0.0 finds a flow only under the profile it was started for (its own when none is
+// named), so polling and cancelling name the same profile as startMcpSignIn. 0.23.6 ignores it.
+export const mcpFlow = (profile: string, id: string) =>
+  sdk.fetchJSON<McpFlow>(`/api/mcp/oauth/flows/${enc(id)}${query({ profile })}`);
+export const cancelMcpFlow = (profile: string, id: string) =>
+  sdk.fetchJSON(`/api/mcp/oauth/flows/${enc(id)}${query({ profile })}`, { method: "DELETE" });
 
 // ---- Host status ---------------------------------------------------------------------------------
 

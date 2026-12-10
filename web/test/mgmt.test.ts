@@ -1,6 +1,6 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { checkKey, fillDays, SecretRefused, setKey, submitSignIn, testMcp, type UsageDay } from "../src/mgmt";
+import { cancelMcpFlow, checkKey, fillDays, mcpFlow, SecretRefused, setKey, startMcpSignIn, submitSignIn, testMcp, type UsageDay } from "../src/mgmt";
 import { HttpError } from "../src/sdk";
 
 const realFetch = globalThis.fetch;
@@ -14,6 +14,23 @@ test("MCP Test requests a fresh probe and accepts a tools-only response", async 
     return Response.json(reply);
   }) as typeof fetch;
   assert.deepEqual(await testMcp("kai", "local search"), reply);
+});
+
+test("an MCP sign-in is followed and given up under the profile it was started for", async () => {
+  const seen: { url: string; method: string }[] = [];
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    seen.push({ url, method: init?.method ?? "GET" });
+    return Response.json({ flow_id: "f 1", status: "authorization_required" });
+  }) as typeof fetch;
+  await startMcpSignIn("kai", "git");
+  await mcpFlow("kai", "f 1");
+  await cancelMcpFlow("kai", "f 1");
+  // Hermes 1.0.0 looks under its own profile when none is named, and finds no flow there.
+  assert.deepEqual(seen, [
+    { url: "/api/mcp/servers/git/auth?profile=kai", method: "POST" },
+    { url: "/api/mcp/oauth/flows/f%201?profile=kai", method: "GET" },
+    { url: "/api/mcp/oauth/flows/f%201?profile=kai", method: "DELETE" },
+  ]);
 });
 
 /** Every call is answered with this status, the request's own body echoed back as a server would. */

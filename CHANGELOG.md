@@ -54,6 +54,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Fixed
 
+- Signing in to an MCP server for a bot other than the one Hermes runs as now finishes, and cancelling it gives the sign-in up. With Hermes 1.0.0 the page lost track of such a sign-in.
 - A chat started in another browser, on a phone or in another Hermes app shows in the chat list as soon as its first message is sent. It used to appear only once Hermes had finished the first reply.
 - On a phone, New chat opens the empty chat with its message box. It used to leave you on the list until a chat was picked.
 - In French, "New group chat" fits on one line ("Nouveau groupe").
