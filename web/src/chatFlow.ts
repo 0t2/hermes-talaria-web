@@ -149,3 +149,21 @@ export function queueAction(sessionId: string, input?: Extract<PendingInput, { s
     ? { method: "prompt.resolve_unknown", params: { session_id: sessionId, admission_id: input.id, execution_generation: input.generation } }
     : { method: "prompt.resume_queue", params: { session_id: sessionId } };
 }
+
+/**
+ * How `session.redirect` took a message (gateway/session_busy_controls.py `correct`, the same on
+ * 0.23.6 and 1.0.0). "taken": the running turn follows it now. "held": kept for the next turn.
+ * "resend": no agent saw it (`rejected` with `delivered: false`, or no turn running any more, which
+ * the gateway refuses as `stale_generation`), so it goes as an ordinary message. "refused": another
+ * refusal; the words go back to the message box. "unsure": the agent may have read it, so it is not
+ * sent again. `refusal` is the reason of a refused call. Android: chat/ChatConnection.kt `correct`.
+ */
+export function redirectOutcome(reply: unknown, refusal?: string): "taken" | "held" | "resend" | "refused" | "unsure" {
+  if (refusal !== undefined) return refusal === "stale_generation" || refusal === "session_idle" ? "resend" : "refused";
+  const answer = (reply && typeof reply === "object" ? reply : {}) as { status?: unknown; delivered?: unknown; voice_stopped?: unknown };
+  if (answer.voice_stopped === true) return "taken";
+  if (answer.status === "redirected") return "taken";
+  if (answer.status === "queued") return "held";
+  if (answer.status === "rejected" && answer.delivered === false) return "resend";
+  return "unsure";
+}

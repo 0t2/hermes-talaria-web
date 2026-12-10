@@ -11,7 +11,7 @@ export interface Attachment {
   ref: string;
 }
 
-export type UserTag = "steered" | "queued" | "dropped";
+export type UserTag = "steered" | "redirected" | "queued" | "dropped";
 
 export interface UserItem {
   kind: "user";

@@ -19,3 +19,43 @@ export function expandedChats(full: SessionRow[], current: SessionRow[], byId: M
   }
   return shown.sort((a, b) => chatTime(b) - chatTime(a));
 }
+
+/** A project a chat can be moved to. */
+export interface MoveTarget {
+  id: string;
+  label: string;
+  path: string;
+}
+
+interface TreeProject {
+  id: string;
+  label: string;
+  path?: string | null;
+  isNoProject?: boolean;
+  sessionIds?: string[];
+  repos?: { path?: string | null }[];
+}
+
+/**
+ * Where a chat can be moved (`session.mutate` `workspace`, which takes a folder): every project
+ * with a folder, made or found by Hermes, as Android offers them. The project the chat is in is
+ * left out, and a folder is offered once.
+ */
+export function moveTargets(tree: readonly TreeProject[], chatId: string): MoveTarget[] {
+  const here = tree.find((p) => p.sessionIds?.includes(chatId));
+  const hereFolder = here ? folderOf(here) : null;
+  const seen = new Set<string>();
+  const targets: MoveTarget[] = [];
+  for (const p of tree) {
+    const path = folderOf(p);
+    if (!path || p === here || path === hereFolder || seen.has(path)) continue;
+    seen.add(path);
+    targets.push({ id: p.id, label: p.label, path });
+  }
+  return targets;
+}
+
+function folderOf(p: TreeProject): string | null {
+  if (p.isNoProject) return null;
+  return p.path?.trim() || p.repos?.find((r) => r.path?.trim())?.path?.trim() || null;
+}

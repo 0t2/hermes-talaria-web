@@ -13,9 +13,11 @@
 // from text, as these are, is not an address and still loads. The frame stays inside its card, and
 // cannot move the Talaria page, open a window or start a download.
 import { Lru } from "./markdown";
-import { downloadFile } from "./ops";
+import { downloadFile, MAX_UPLOAD, pathInfo, terminalIsLocal, type PathInfo } from "./ops";
+import { folderTarget, pathAction } from "./pathLinks";
 import { chatProfile, sdk } from "./sdk";
 import { t } from "./strings";
+import { formatSize } from "./util";
 
 const IMAGE = /\.(png|jpe?g|gif|webp|bmp|ico|avif)$/i;
 const PREVIEW_MAX_BYTES = 4 * 1024 * 1024;
@@ -109,6 +111,86 @@ function markUnavailable(node: HTMLElement) {
   const label = chip(node);
   label.classList.add("tl-file-missing");
   label.title = t.fileUnavailable;
+}
+
+/** A picture of the chat, full screen. */
+async function showImage(from: HTMLElement, path: string, sessionId?: string) {
+  const dataUrl = await readImageDataUrl(path, sessionId);
+  const name = path.split("/").pop() ?? path;
+  openFullScreen(from, name, (frame) => {
+    const big = document.createElement("img");
+    big.src = dataUrl;
+    big.alt = name;
+    big.className = "tl-viewer-image";
+    frame.appendChild(big);
+  });
+}
+
+// ---- Paths named in a reply (pathLinks.ts) --------------------------------------------------------
+// Nothing is asked before a click, so a reply full of paths costs no requests. A click asks Hermes
+// what the path is, with `HEAD /api/fs/download` and the chat's id, which resolves `~`, `/workspace`
+// and relative paths in the chat's own folder as the agent's terminal sees them (Android's
+// docs/features/files-and-artifacts.md, section 7). Then a file is saved, a picture shown, and a
+// folder opened in the Files tab. The answer is kept for a short while: clicking again asks once.
+
+const KEEP_MS = 30_000;
+const answers = new Map<string, { at: number; answer: Promise<PathInfo> }>();
+
+/** What Hermes says of a path for this chat, asked at most once in `KEEP_MS`. A failed request is not kept. */
+function lookUp(path: string, sessionId?: string): Promise<PathInfo> {
+  const profile = chatProfile();
+  const key = `${profile ?? ""}\0${sessionId ?? ""}\0${path}`;
+  const now = Date.now();
+  for (const [old, entry] of answers) if (now - entry.at > KEEP_MS) answers.delete(old);
+  const kept = answers.get(key);
+  if (kept) return kept.answer;
+  const answer = pathInfo(path, { profile, sessionId });
+  answers.set(key, { at: now, answer });
+  answer.catch(() => answers.delete(key));
+  return answer;
+}
+
+export interface PathContext {
+  /** The stored chat the reply is in. */
+  sessionId?: string;
+  /** The chat's folder, for a relative folder path. */
+  cwd?: string;
+  notice: (text: string) => void;
+  /** Opens a host folder in the Files tab. */
+  openFolder?: (folder: string) => void;
+}
+
+/** A click on a path link: ask Hermes what it is, then open it. */
+export async function openPathLink(link: HTMLElement, path: string, ctx: PathContext) {
+  if (link.getAttribute("aria-busy") === "true") return;
+  link.setAttribute("aria-busy", "true");
+  try {
+    const info = await lookUp(path, ctx.sessionId);
+    const action = pathAction(info, path);
+    link.classList.toggle("tl-path-missing", action === "missing");
+    if (action === "missing") {
+      link.title = t.pathMissing;
+      ctx.notice(`${t.pathMissing}: ${path}`);
+    } else if (action === "refused") {
+      ctx.notice(t.pathRefused.replace("{status}", String(info.status)));
+    } else if (action === "image") {
+      await showImage(link, path, ctx.sessionId);
+    } else if (action === "download") {
+      if (info.size !== undefined && info.size > MAX_UPLOAD && !window.confirm(t.pathLarge.replace("{size}", formatSize(info.size)))) return;
+      await downloadFile(path, { profile: chatProfile(), sessionId: ctx.sessionId });
+    } else {
+      // The Files tab lists the Hermes host's disk; `/api/fs/*` answered for the bot's terminal.
+      // Only when those are one machine is the folder the same one there.
+      const folder = folderTarget(path, ctx.cwd);
+      const local = folder && ctx.openFolder ? await terminalIsLocal(chatProfile()) : null;
+      if (folder && local === true) ctx.openFolder?.(folder);
+      else ctx.notice(t.pathFolder.replace("{path}", path));
+    }
+  } catch (e) {
+    ctx.notice(`${t.pathOpenFailed} ${e instanceof Error ? e.message : ""}`.trim());
+  } finally {
+    link.removeAttribute("aria-busy");
+  }
 }
 
 function drawImage(node: HTMLElement, path: string, sessionId?: string) {

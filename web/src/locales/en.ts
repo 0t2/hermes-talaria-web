@@ -826,6 +826,26 @@ const en = {
   outcome_gave_up: "Gave up",
   outcome_reclaimed: "Taken back",
   outcome_released: "Released",
+  // Conversation: edit an earlier message, redirect, move to a project, paths in replies
+  tag_redirected: "Redirected",
+  redirect: "Redirect",
+  redirectHint: "Stop what the reply is writing and follow this instead",
+  redirectUnsure: "Hermes could not confirm the redirect, so it is not sent again.",
+  editHint: "Take back this message and what came after it, and edit it",
+  editConfirm: "Hermes will take back this message and its reply. Its text comes back to the message box for you to edit.",
+  editConfirmMany: "Hermes will take back this message and the {n} later messages, with their replies. Its text comes back to the message box for you to edit.",
+  editCompacted: "This message was summarized when the chat was compressed, so it can no longer be edited.",
+  historyChanged: "The chat changed meanwhile. Look at it again and try once more.",
+  moveToProject: "Move to project",
+  moveDetail: "From its next reply, Hermes will use {path} as the working folder of this chat.",
+  moveFolderGone: "Hermes could not use that folder. It may no longer be on the Hermes host.",
+  move: "Move",
+  moving: "Moving…",
+  pathMissing: "Not on the Hermes host",
+  pathRefused: "Hermes did not open this path (HTTP {status}).",
+  pathLarge: "This file is {size}. Download it anyway?",
+  pathFolder: "{path} is a folder, which the Files tab cannot open from here.",
+  pathOpenFailed: "Could not open the path.",
 };
 
 export type Strings = typeof en;

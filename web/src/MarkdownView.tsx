@@ -184,8 +184,22 @@ const LIVE_MARKDOWN_MS = 125;
  * A reply as Markdown. While streaming, keep unchanged blocks in the DOM and update long replies
  * at most every 125 ms. At completion, render the entire reply normally, including files.
  */
-export function Markdown({ text, className, live, sessionId }: { text: string; className?: string; live?: boolean; sessionId?: string }) {
-  const html = useMemo(() => live ? null : renderMarkdown(text), [text, live]);
+export function Markdown({
+  text,
+  className,
+  live,
+  sessionId,
+  onPath,
+}: {
+  text: string;
+  className?: string;
+  live?: boolean;
+  sessionId?: string;
+  /** Given, the file paths a finished reply names are links, and a click on one comes here. */
+  onPath?: (path: string, link: HTMLElement) => void;
+}) {
+  const paths = !!onPath;
+  const html = useMemo(() => live ? null : renderMarkdown(text, false, paths), [text, live, paths]);
   const root = useRef<HTMLDivElement>(null);
   const stream = useRef({ parts: [] as string[], last: 0 });
   const dark = useDark();
@@ -251,6 +265,12 @@ export function Markdown({ text, className, live, sessionId }: { text: string; c
       ref={root}
       className={`tl-md ${className ?? ""}`}
       onClick={(e) => {
+        const path = (e.target as HTMLElement).closest<HTMLElement>("a.tl-path");
+        if (path) {
+          e.preventDefault();
+          onPath?.(path.dataset.path ?? "", path);
+          return;
+        }
         copyCode(e.target as HTMLElement);
       }}
       // Safe: renderMarkdown escapes raw HTML and refuses unsafe link protocols (see markdown.ts).

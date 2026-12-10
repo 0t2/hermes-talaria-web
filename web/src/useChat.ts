@@ -8,11 +8,12 @@ import { isCommand, parseCatalog, routeCommand, type Catalog } from "./commands"
 import { ConnectionLost, Gateway, RpcError, isShownRequest, type ConnectionState, type GatewayEvent, type ServerRequest } from "./gateway";
 import { BotChatUnsure, resolveBotChat, type Bot } from "./bots";
 import { Flight } from "./flight";
-import { afterRelease, coveredFailure, interruptParams, mayRelease, newestRow, queueAction, readServerQueue, routeMessage, settleLive, storedSince, unstoredSame, type Sent, type SentMark, type ServerQueue } from "./chatFlow";
+import { afterRelease, coveredFailure, interruptParams, mayRelease, newestRow, queueAction, readServerQueue, redirectOutcome, routeMessage, settleLive, storedSince, unstoredSame, type Sent, type SentMark, type ServerQueue } from "./chatFlow";
 import { ownChatOf, readLastChat, saveLastChat } from "./lastChat";
 import { addLocalUser, applyEvent, applyEvents, BATCHED_EVENTS, emptyLive, liveFromInflight, setTodos, type LiveState } from "./live";
 import { chatProfile, selectedProfile, session, setChatProfile } from "./sdk";
 import { recordNotice, type NoticeKind } from "./noticeLog";
+import { editAllowed, readRewindSnapshot, reasonOf, rewindMatches, rewindRefusal, turnsFrom, withRestoredTurn } from "./rewind";
 import { notify } from "./notify";
 import { t } from "./strings";
 import { branchSeeds, buildTranscript, type Attachment, type Item, type UserItem } from "./transcript";
@@ -155,6 +156,8 @@ export function useChat(onListChanged: () => void) {
   const [running, setRunning] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [compressing, setCompressing] = useState(false);
+  /** A message is being taken back (edit): nothing else may change the chat meanwhile. */
+  const [rewinding, setRewinding] = useState(false);
   const [requests, setRequests] = useState<ServerRequest[]>([]);
   /** The open chat's turn counter: calls that act on the running turn name it, so they never reach another. */
   const generation = useRef(0);
@@ -1081,6 +1084,47 @@ export function useChat(onListChanged: () => void) {
     [dropLocal, queueLocal, sendNow, showUser, withSession],
   );
 
+  /** `session.redirect`: the running reply stops what it is writing and follows this instead. Text only. */
+  const redirect = useCallback(
+    async (text: string) => {
+      if (!text.trim()) return;
+      setDraft("");
+      const token = openToken.current;
+      const call = chatCallsFor();
+      const key = showUser(text, [], "redirected").key;
+      let reply: unknown;
+      let failure: unknown = null;
+      try {
+        reply = await withSession((sid) => call("session.redirect", { session_id: sid, text, execution_generation: generation.current }));
+      } catch (e) {
+        failure = e;
+      }
+      if (token !== openToken.current) return;
+      const refusal = failure ? reasonOf(failure) : undefined;
+      // Lost on the way (not a refusal): the words go back, as for a steer.
+      const outcome = failure && refusal === undefined ? "refused" : redirectOutcome(reply, refusal);
+      if (outcome === "taken") return;
+      if (outcome === "held") {
+        updateLive((prev) => ({ ...prev, items: prev.items.map((item) => (item.key === key && item.kind === "user" ? { ...item, tag: "queued" } : item)) }));
+        return;
+      }
+      if (outcome === "unsure") {
+        setNotice(t.redirectUnsure);
+        return;
+      }
+      dropLocal(key);
+      if (outcome === "resend") {
+        // No turn took it: an ordinary message, held if a reply is still running.
+        if (runningRef.current) queueLocal(text, []);
+        else await sendNow(text, []);
+        return;
+      }
+      setDraft((current) => current || text);
+      setError(message(failure));
+    },
+    [dropLocal, queueLocal, sendNow, showUser, updateLive, withSession],
+  );
+
   const compress = useCallback(
     async (focus = "") => {
       if (runningRef.current || compressing) return;
@@ -1682,6 +1726,69 @@ export function useChat(onListChanged: () => void) {
     [listChanged, openChat],
   );
 
+  /**
+   * Edits an earlier message: Hermes takes back that message and everything after it, and its words
+   * come back to the message box. The turn is checked in a fresh snapshot first, and the rewind is
+   * fenced by that snapshot's revision and turn, so it never takes back something else.
+   */
+  const editMessage = useCallback(
+    async (rowId: number, shown: string): Promise<boolean> => {
+      const id = storedId.current;
+      if (!id || runningRef.current || compressing || rewinding) return false;
+      const count = turnsFrom(historyRef.current, rowId);
+      const ask = count > 1 ? t.editConfirmMany.replace("{n}", String(count - 1)) : t.editConfirm;
+      if (!window.confirm(ask)) return false;
+      const token = openToken.current;
+      const call = chatCallsFor();
+      setError(null);
+      setRewinding(true);
+      try {
+        const words = await withSession(async () => {
+          const snapshot = readRewindSnapshot(await call("session.resume", { session_id: id }, 60_000));
+          if (token !== openToken.current) throw new ConnectionLost("Chat changed");
+          // The message is not there as shown any more: nothing is taken back.
+          if (!snapshot || !rewindMatches(snapshot, rowId, shown)) throw new RpcError(4000, "invalid_params");
+          const receipt = await call(
+            "session.mutate",
+            {
+              session_id: snapshot.sessionId,
+              expected_revision: snapshot.revision,
+              expected_generation: snapshot.generation,
+              request_id: uuid(),
+              operation: "rewind",
+              payload: { target_message_id: rowId },
+            },
+            60_000,
+          );
+          if (!isNumber(receipt?.rewound_count) || receipt.rewound_count <= 0) throw new RpcError(4000, "invalid_params");
+          return shown.trim();
+        });
+        if (token !== openToken.current) return false;
+        setDraft((current) => withRestoredTurn(words, current));
+        // Command output and agent cards placed after a message that is gone go with it.
+        await settle();
+        if (token !== openToken.current) return true;
+        const kept = new Set(historyRef.current.map((item) => item.key));
+        setExtras((list) => list.filter((extra) => extra.after === null || kept.has(extra.after)));
+        listChanged();
+        return true;
+      } catch (e) {
+        if (token !== openToken.current) return false;
+        const known = rewindRefusal(e);
+        setError(known ? t[known] : message(e));
+        return false;
+      } finally {
+        if (token === openToken.current) setRewinding(false);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [compressing, listChanged, rewinding, settle, withSession],
+  );
+
+  const canEdit =
+    !rewinding &&
+    editAllowed({ open: connection === "open", running, compressing, requests: requests.length, waiting: waiting.length, queued: serverQueue.pending.length });
+
   // A visible transcript: stored items up to the cut while a rejoined reply runs, then extras.
   // Kept as the same array until one of its parts changes, so the view can skip work.
   const liveItems = live.items;
@@ -1769,6 +1876,7 @@ export function useChat(onListChanged: () => void) {
     closeChat,
     send,
     steer,
+    redirect,
     stop,
     compress,
     answerApproval,
@@ -1781,6 +1889,8 @@ export function useChat(onListChanged: () => void) {
     react,
     quote,
     branch,
+    editMessage,
+    canEdit,
     openModelPicker,
     storedId,
   };

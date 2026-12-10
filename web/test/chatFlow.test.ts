@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { afterRelease, coveredFailure, interruptParams, mayRelease, newestRow, queueAction, readServerQueue, routeMessage, settleLive, storedSince, unstoredSame, type ServerQueue } from "../src/chatFlow";
+import { afterRelease, coveredFailure, interruptParams, mayRelease, newestRow, queueAction, readServerQueue, redirectOutcome, routeMessage, settleLive, storedSince, unstoredSame, type ServerQueue } from "../src/chatFlow";
 import { ownChatOf } from "../src/lastChat";
 import { emptyLive, type LiveState } from "../src/live";
 import type { Item } from "../src/transcript";
@@ -178,4 +178,17 @@ test("the gateway reports held inputs and the original generation of an unknown 
   });
   assert.deepEqual(queueAction("s"), { method: "prompt.resume_queue", params: { session_id: "s" } });
   assert.deepEqual(readServerQueue(queue, { queue_held: false, pending: [] }), { held: false, pending: [] });
+});
+
+test("a redirect is sent again as an ordinary message only when no agent saw it", () => {
+  assert.equal(redirectOutcome({ status: "redirected" }), "taken");
+  assert.equal(redirectOutcome({ voice_stopped: true }), "taken");
+  assert.equal(redirectOutcome({ status: "queued" }), "held");
+  assert.equal(redirectOutcome({ status: "rejected", delivered: false }), "resend");
+  // A plain rejection can follow delivery: never sent twice.
+  assert.equal(redirectOutcome({ status: "rejected" }), "unsure");
+  assert.equal(redirectOutcome(null), "unsure");
+  // The turn ended before the redirect arrived.
+  assert.equal(redirectOutcome(undefined, "stale_generation"), "resend");
+  assert.equal(redirectOutcome(undefined, "permission_denied"), "refused");
 });
