@@ -70,3 +70,20 @@ test("an unchanged item keeps its identity when a delta lands", () => {
 function stripKeys(state: any) {
   return { ...state, items: state.items.map(({ key: _key, ...rest }: any) => rest) };
 }
+
+test("a failed turn keeps how Hermes classified it", () => {
+  let s = emptyLive();
+  s = applyEvent(s, {
+    type: "message.complete",
+    payload: { status: "error", text: "", error: "429", error_surface: { layer: "provider", code: "rate_limit", retryable: true, resets_at: 1_900_000_000 } },
+  } as any);
+  assert.deepEqual((s.items[0] as any).surface, { layer: "provider", code: "rate_limit", resetsAt: 1_900_000_000 });
+  assert.equal((s.items[0] as any).failed, true);
+});
+
+test("a session error keeps its code, and a failure without a classification has none", () => {
+  let s = applyEvent(emptyLive(), { type: "error", payload: { message: "No provider", code: "provider_not_configured" } } as any);
+  assert.deepEqual((s.items[0] as any).surface, { code: "provider_not_configured" });
+  s = applyEvent(emptyLive(), { type: "message.complete", payload: { status: "error", text: "", error: "boom" } } as any);
+  assert.equal("surface" in (s.items[0] as any), false);
+});

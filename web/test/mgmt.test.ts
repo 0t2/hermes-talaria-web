@@ -1,6 +1,25 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { cancelMcpFlow, checkKey, fillDays, mcpFlow, SecretRefused, setKey, startMcpSignIn, submitSignIn, testMcp, type UsageDay } from "../src/mgmt";
+import {
+  canFilterTools,
+  cancelMcpFlow,
+  checkKey,
+  configIssues,
+  fillDays,
+  forgetToolFilterRoute,
+  mcpFlow,
+  putToolFilter,
+  readToolFilter,
+  SecretRefused,
+  setKey,
+  startMcpSignIn,
+  submitSignIn,
+  testMcp,
+  toolFilterChange,
+  toolOn,
+  toolPattern,
+  type UsageDay,
+} from "../src/mgmt";
 import { HttpError } from "../src/sdk";
 
 const realFetch = globalThis.fetch;
@@ -88,4 +107,103 @@ test("no rows stay no rows, and rows outside this calendar are kept as they came
   // A server a day ahead: dropping its newest day would hide today's use.
   const ahead = [day("2026-03-02", 5), day("2026-03-03", 9)];
   assert.deepEqual(fillDays(ahead, 7, TODAY), ahead);
+});
+
+test("a server's tool filter is read as Hermes applies it", () => {
+  assert.equal(readToolFilter(null), null);
+  assert.equal(readToolFilter({ exclude: [] }), null);
+  assert.equal(readToolFilter({ resources: false }), null);
+  assert.deepEqual(readToolFilter({ include: ["a"], exclude: ["b"] }), { include: ["a"] });
+  assert.deepEqual(readToolFilter({ include: [] }), { include: [] });
+  assert.deepEqual(readToolFilter({ exclude: "b", prompts: false }), { exclude: ["b"] });
+});
+
+test("tools are on or off by exact name or glob, and a glob locks its tools", () => {
+  const exclude = { exclude: ["delete_*", "drop"] };
+  assert.equal(toolOn(null, "x"), true);
+  assert.equal(toolOn(exclude, "search"), true);
+  assert.equal(toolOn(exclude, "drop"), false);
+  assert.equal(toolOn(exclude, "delete_repo"), false);
+  assert.equal(toolPattern(exclude, "delete_repo"), "delete_*");
+  assert.equal(toolPattern(exclude, "drop"), undefined);
+  const include = { include: ["get_?", "list[ab]", "read.me"] };
+  assert.equal(toolOn(include, "get_x"), true);
+  assert.equal(toolOn(include, "get_xy"), false);
+  assert.equal(toolOn(include, "lista"), true);
+  assert.equal(toolOn(include, "listc"), false);
+  assert.equal(toolOn(include, "readxme"), false);
+  assert.equal(toolOn({ include: ["x[!a]"] }, "xb"), true);
+  assert.equal(toolOn({ include: ["x[!a]"] }, "xa"), false);
+  assert.equal(toolOn({ include: [] }, "anything"), false);
+});
+
+test("a switch edits the exclude list, or the include list when the server has one", () => {
+  assert.deepEqual(toolFilterChange(null, "drop", false), { exclude: ["drop"] });
+  assert.deepEqual(toolFilterChange({ exclude: ["drop", "x"] }, "drop", true), { exclude: ["x"] });
+  // Hermes reads an empty exclude list as no filter.
+  assert.deepEqual(toolFilterChange({ exclude: ["drop"] }, "drop", true), { exclude: [] });
+  assert.deepEqual(toolFilterChange({ include: ["a", "b"] }, "a", false), { include: ["b"] });
+  assert.deepEqual(toolFilterChange({ include: ["a"] }, "c", true), { include: ["a", "c"] });
+  assert.deepEqual(toolFilterChange({ include: ["a"] }, "a", false), { include: [] });
+});
+
+test("a tool filter is saved under the bot it belongs to", async () => {
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    assert.equal(url, "/api/mcp/servers/git/tools?profile=kai");
+    assert.equal(init?.method, "PUT");
+    assert.deepEqual(JSON.parse(String(init?.body)), { exclude: ["push"], profile: "kai" });
+    return Response.json({ ok: true, name: "git", tools: { exclude: ["push"] } });
+  }) as typeof fetch;
+  assert.deepEqual((await putToolFilter("kai", "git", { exclude: ["push"] })).tools, { exclude: ["push"] });
+});
+
+/** Answers every call with `status`, counting them. */
+function routeAnswers(status: number) {
+  const calls: { url: string; body: string }[] = [];
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    calls.push({ url, body: String(init?.body) });
+    return new Response(JSON.stringify({ detail: "x" }), { status });
+  }) as typeof fetch;
+  return calls;
+}
+
+test("the tool filter route is found by a body it refuses, and the answer is kept", async () => {
+  forgetToolFilterRoute();
+  const calls = routeAnswers(422);
+  assert.equal(await canFilterTools(), true);
+  assert.equal(await canFilterTools(), true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "/api/mcp/servers/_/tools");
+  assert.deepEqual(JSON.parse(calls[0].body), { include: "" });
+});
+
+test("a Hermes without the route (405 or 404) shows no switches, and is asked once", async () => {
+  for (const status of [405, 404]) {
+    forgetToolFilterRoute();
+    const calls = routeAnswers(status);
+    assert.equal(await canFilterTools(), false);
+    assert.equal(await canFilterTools(), false);
+    assert.equal(calls.length, 1);
+  }
+});
+
+test("any other answer hides the switches this time and asks again next time", async () => {
+  forgetToolFilterRoute();
+  const calls = routeAnswers(502);
+  assert.equal(await canFilterTools(), false);
+  assert.equal(await canFilterTools(), false);
+  assert.equal(calls.length, 2);
+  forgetToolFilterRoute();
+});
+
+test("config warnings are none when the route is missing or the config cannot be read", async () => {
+  for (const status of [404, 503]) {
+    routeAnswers(status);
+    assert.deepEqual(await configIssues("kai"), []);
+  }
+  globalThis.fetch = (async (url: string) => {
+    assert.equal(url, "/api/config/issues?profile=kai");
+    return Response.json({ issues: [{ severity: "warning", message: "Unknown timezone", hint: "Use an IANA name" }] });
+  }) as typeof fetch;
+  assert.deepEqual(await configIssues("kai"), [{ severity: "warning", message: "Unknown timezone", hint: "Use an IANA name" }]);
 });

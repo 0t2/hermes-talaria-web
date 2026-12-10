@@ -4,6 +4,7 @@ import { reportPreview } from "./reports";
 import { readImageDataUrl } from "./agentFiles";
 import type { ServerRequest } from "./gateway";
 import { copyText, Markdown } from "./MarkdownView";
+import { errorHint } from "./problemText";
 import { Skeleton } from "./Skeleton";
 import { t } from "./strings";
 import type { AssistantItem, Attachment, Item, OutputItem, ReportItem, SubagentItem, ToolItem, UserItem } from "./transcript";
@@ -292,6 +293,7 @@ function AssistantView({ item, cls, running, branch, quote, react, sessionId }: 
   const [picking, setPicking] = useState(false);
   if (!item.text && !item.reasoning && !item.failed) return null;
   const mine = item.reactions?.find((r) => r.author === "user")?.emoji;
+  const hint = item.failed ? errorHint(item.surface) : undefined;
   return (
     // The emoji picker pops out above the row: content-visibility would clip it.
     <div className={`tl-turn tl-turn-assistant${picking ? "" : cls}`}>
@@ -303,7 +305,10 @@ function AssistantView({ item, cls, running, branch, quote, react, sessionId }: 
       )}
       {item.text &&
         (item.failed ? (
-          <div className="tl-bubble tl-assistant tl-error">{item.text}</div>
+          <>
+            <div className="tl-bubble tl-assistant tl-error">{item.text}</div>
+            {hint && <div className="tl-error-hint">{hint}</div>}
+          </>
         ) : (
           <Markdown
             text={item.text}
