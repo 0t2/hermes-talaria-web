@@ -49,6 +49,20 @@ test("KaTeX embeds the math alphabets and uses device fonts for its generic fami
   assert.ok(faces.every((face) => !/KaTeX_(?:SansSerif|Typewriter)|url\(fonts\//.test(face)));
 });
 
+test("the built page carries the app icon as its tab icon", () => {
+  // Inside the page, so a proxy has nothing more to serve (build.mjs). The same wing as the app's
+  // own mark, drawn larger on the tile so that it can be made out at a tab's size.
+  const page = read("../site/index.html");
+  const href = /<link rel="icon" type="image\/svg\+xml" sizes="any" href="(data:image\/svg\+xml,[^"]*)">/.exec(page)?.[1];
+  assert.ok(href, "site/index.html has no icon");
+  const drawn = decodeURIComponent(href.slice("data:image/svg+xml,".length));
+  const appIcon = read("../docs/images/icon.svg").replace(/>\s+</g, "><").trim();
+  assert.equal(drawn, appIcon.replace('<g transform="', '<g transform="translate(54 54) scale(1.7) translate(-54 -54) '));
+  assert.notEqual(drawn, appIcon);
+  const wing = /const WING =\s*"([^"]+)"/.exec(read("src/BrandMark.tsx"))?.[1];
+  assert.ok(wing && drawn.includes(`d="${wing}"`), "docs/images/icon.svg and BrandMark.tsx draw different wings");
+});
+
 test("the changelog has a section for the version", () => {
   const version = JSON.parse(read("package.json")).version;
   assert.ok(read("../CHANGELOG.md").includes(`## [${version}]`), `CHANGELOG.md has no "## [${version}]"`);
