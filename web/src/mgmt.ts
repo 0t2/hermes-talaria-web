@@ -2,8 +2,9 @@
 // request can never land on another one because the user switched meanwhile.
 // Shapes: hermes-talaria docs/api/04-profiles-models-capabilities.md, 05-tasks-ops.md and
 // docs/features/capabilities-and-providers.md. Stored secrets are never read: no /api/env/reveal,
-// no /api/config/raw, and preview fields are not used. /api/config is read only by agentDefaults,
-// which keeps two fields and drops the rest at once, as the Android settings do.
+// no /api/config/raw, and preview fields are not used. /api/config is read only by agentDefaults
+// and terminalBackend, which keep the fields they need and drop the rest at once, as the Android
+// settings do.
 import { sdk } from "./sdk";
 
 function query(params: Record<string, string | number | boolean | undefined | null>) {
@@ -538,6 +539,16 @@ export async function agentDefaults(profile: string): Promise<AgentDefaults> {
     reasoning: typeof agent.reasoning_effort === "string" ? agent.reasoning_effort : "",
     speed: typeof agent.service_tier === "string" ? agent.service_tier : "",
   };
+}
+
+/**
+ * The profile's `terminal.backend` as its config holds it, or undefined when the config has none.
+ * Nothing else of the config is kept.
+ */
+export async function terminalBackend(profile?: string | null): Promise<unknown> {
+  const raw = await sdk.fetchJSON<Record<string, unknown>>(`/api/config${query({ profile })}`);
+  const terminal = raw?.terminal;
+  return terminal && typeof terminal === "object" ? (terminal as Record<string, unknown>).backend : undefined;
 }
 
 /** Saves one default. The server merges it into the profile's config; nothing else is sent. */

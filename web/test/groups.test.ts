@@ -125,3 +125,88 @@ test("room rows group a run by one author, name the members and mark replies to 
   assert.match(messages[5].label, /Nightly$/);
   assert.deepEqual(messages[5].attachments.map((a) => a.name), ["a.txt", "file"]);
 });
+
+// ---- Changing the members ---------------------------------------------------------------------------
+
+const { formerSeats, membersChangedText, membersError, rosterRequest } = await import("../src/groups");
+const { RpcError } = await import("../src/gateway");
+const { t } = await import("../src/strings");
+type Member = import("../src/groups").Member;
+
+const seat = (id: string, more: Partial<Member> = {}): Member => ({
+  member_id: id,
+  profile: id,
+  handle: id,
+  target: { kind: "local", profile: id },
+  ...more,
+});
+const peer: Member = {
+  member_id: "far",
+  profile: "far",
+  handle: "far",
+  target: { kind: "peer", profile: "far", peer_id: "p1", installation_id: "i1", capability_digest: "a".repeat(64) } as Member["target"],
+};
+const roomOf = (members: Member[]): Room => ({ room_id: "r1", name: "Room", authority_epoch: 1, revision: 4, members });
+
+test("the roster sent back keeps every kept seat as stored and adds new bots as groups.create does", () => {
+  // A seat as groups.state may show it: a null display name, and a key of its own.
+  const ada = { ...seat("ada"), display_name: null, connection_id: "c1" } as unknown as Member;
+  const bob = seat("bob", { display_name: "Bob" });
+  const old = { member_id: "cy", profile: "cy", handle: "cy" } as Member; // stored before targets were
+  const room = roomOf([ada, bob, old, peer]);
+  const roster = rosterRequest(room, new Set(["bob"]), [{ profile: "dee", title: "Dee" }, { profile: "eve", title: "eve" }]);
+  assert.deepEqual(roster, [
+    { member_id: "ada", profile: "ada", handle: "ada", target: { kind: "local", profile: "ada" } },
+    { member_id: "cy", profile: "cy", handle: "cy" },
+    peer,
+    { member_id: "dee", profile: "dee", handle: "dee", display_name: "Dee", target: { kind: "local", profile: "dee" } },
+    { member_id: "eve", profile: "eve", handle: "eve", target: { kind: "local", profile: "eve" } },
+  ]);
+});
+
+test("a bot that comes back takes the seat it had", () => {
+  const before = [seat("ada"), seat("bob"), seat("m-cy", { profile: "cy", handle: "cyrus", target: { kind: "local", profile: "cy" } })];
+  const room = roomOf([seat("ada"), seat("bob")]);
+  const events: RoomEvent[] = [
+    { seq: 1, event_id: "x", kind: "room.members_changed", actor: { kind: "system", id: "room-control" }, created_at: 1, payload: { previous_members: before, members: room.members } },
+  ];
+  const former = formerSeats(events, room);
+  assert.deepEqual(former.map((m) => m.member_id), ["m-cy"]);
+  const roster = rosterRequest(room, new Set(), [{ profile: "cy", title: "Cy" }], former);
+  assert.deepEqual(roster[2], { member_id: "m-cy", profile: "cy", handle: "cyrus", target: { kind: "local", profile: "cy" } });
+});
+
+test("the room log says who joined and who left", () => {
+  const names = (profile: string) => ({ ada: "Ada", dee: "Dee" })[profile];
+  const before = [seat("ada"), seat("bob", { display_name: "Bob B." }), seat("cy")];
+  const after = [seat("ada"), seat("dee")];
+  const text = membersChangedText({ previous_members: before, members: after }, names);
+  assert.equal(text, `${t.roomMembersAdded.replace("{names}", "Dee")} ${t.roomMembersRemoved.replace("{names}", "Bob B., cy")}`);
+  assert.equal(membersChangedText({ previous_members: before.slice(0, 1), members: before }, names), t.roomMembersAdded.replace("{names}", "Bob B., cy"));
+  // A payload it cannot read still says the members changed.
+  assert.equal(membersChangedText({}, names), t.roomMembersChanged);
+  const rows = buildRoomRows(
+    [{ seq: 1, event_id: "x", kind: "room.members_changed", actor: { kind: "system", id: "room-control" }, created_at: 1, payload: { previous_members: before, members: after } }],
+    roomOf(after),
+    names,
+  );
+  assert.deepEqual(rows.map((r) => r.kind === "notice" && r.text), [text]);
+});
+
+test("refused member changes are said in words", () => {
+  const refusal = (reason: string, more: Record<string, unknown> = {}) => new RpcError(4001, reason, { reason, ...more });
+  assert.equal(membersError(refusal("room_membership_busy")), t.roomMembersBusy);
+  assert.equal(membersError(refusal("room_membership_conflict")), t.roomMembersConflict);
+  assert.equal(membersError(refusal("room_membership_identity")), t.roomMembersIdentity);
+  assert.equal(membersError(refusal("room_membership_lead")), t.roomMembersLead);
+  assert.equal(membersError(refusal("room_membership_peer")), t.roomMembersPeer);
+  assert.equal(membersError(refusal("authority_conflict")), t.roomAuthority);
+  // A bot Hermes will not seat names the roster, even with a reason that elsewhere means "gone".
+  assert.equal(
+    membersError(refusal("permission_denied", { field: "members", detail: "member 2 profile 'x': only a host-scoped connection seats a served profile without an entry" })),
+    `${t.roomMembersSeat} member 2 profile 'x': only a host-scoped connection seats a served profile without an entry`,
+  );
+  assert.equal(membersError(refusal("invalid_params", { field: "hosted_rooms.profiles.x" })), t.roomMembersSeat);
+  assert.equal(membersError(refusal("permission_denied")), t.roomGone);
+  assert.equal(membersError(new RpcError(-32601, "unknown method", { reason: "unknown_method" })), t.roomTooOld);
+});

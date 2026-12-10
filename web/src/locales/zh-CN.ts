@@ -236,6 +236,15 @@ const strings: Strings = {
   roomCreated: "已创建群聊",
   roomRenamed: "群聊已改名",
   roomMembersChanged: "成员有变动",
+  roomMembersAdded: "{names} 加入了群聊。",
+  roomMembersRemoved: "{names} 离开了群聊。",
+  roomMembersBusy: "请先等群聊当前的工作完成，再修改成员。",
+  roomMembersConflict: "这个群聊刚刚有变动。请检查成员后再保存一次。",
+  roomMembersSeat: "你添加的机器人无法加入这个群聊。",
+  roomMembersIdentity: "以前成员的名称或 ID 不能给另一个机器人使用。",
+  roomMembersLead: "移除这位成员前，请先选另一位主持人。",
+  roomMembersPeer: "另一个 Hermes 上的机器人不能在这里添加或移除。",
+  addBots: "添加机器人",
   roomDisbanded: "这个群聊已解散",
   roomAuthorityLost: "这个 Hermes 不再负责这个群聊",
   reasonRateLimit: "模型提供商目前限制请求次数。",
@@ -509,6 +518,7 @@ const strings: Strings = {
   moveTo: "移动到（完整路径）",
   absolutePath: "请输入以 / 开头的完整路径。",
   targetExists: "目标位置已有同名项目，没有做任何更改。",
+  renameNotHere: "Hermes 无法为这个机器人重命名这个文件夹或链接，所以没有做任何更改。",
   transferTooLarge: "只有不超过 100 MB 的文件可以在这里复制或移动。",
 
   // New project

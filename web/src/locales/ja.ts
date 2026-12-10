@@ -236,6 +236,15 @@ const strings: Strings = {
   roomCreated: "グループチャットを作成しました",
   roomRenamed: "グループチャットの名前が変わりました",
   roomMembersChanged: "メンバーが変わりました",
+  roomMembersAdded: "{names} がグループチャットに参加しました。",
+  roomMembersRemoved: "{names} がグループチャットから抜けました。",
+  roomMembersBusy: "メンバーを変更する前に、グループチャットの処理が終わるのを待ってください。",
+  roomMembersConflict: "このグループチャットは途中で変更されました。メンバーを確認して、もう一度保存してください。",
+  roomMembersSeat: "追加したボットはこのグループチャットに参加できません。",
+  roomMembersIdentity: "以前のメンバーのハンドルや ID を別のボットに使うことはできません。",
+  roomMembersLead: "このメンバーを外す前に、別のリーダーを選んでください。",
+  roomMembersPeer: "別の Hermes のボットは、ここでは追加も削除もできません。",
+  addBots: "ボットを追加",
   roomDisbanded: "このグループチャットは解散しました",
   roomAuthorityLost: "この Hermes はこのグループチャットのホストではなくなりました",
   reasonRateLimit: "モデルプロバイダがリクエストを制限しています。",
@@ -509,6 +518,7 @@ const strings: Strings = {
   moveTo: "移動先（フルパス）",
   absolutePath: "/ から始まるフルパスを指定してください。",
   targetExists: "同じ名前の項目が既にあるため、何も変更しませんでした。",
+  renameNotHere: "Hermes はこのボットではこのフォルダーやリンクの名前を変更できないため、何も変更しませんでした。",
   transferTooLarge: "ここでコピーや移動ができるのは 100 MB までのファイルです。",
 
   // New project

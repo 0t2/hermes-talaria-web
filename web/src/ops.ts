@@ -1,6 +1,7 @@
 // Files, scheduled jobs and the Kanban board: REST routes the Hermes gateway serves.
 // Shapes: hermes-talaria docs/api/03-sessions-files.md (Files) and 05-tasks-ops.md (cron, Kanban).
 import { base64OfBytes, decodeText, languageOf, TEXT_PREVIEW_MAX, totalSize } from "./fileText";
+import { terminalBackend } from "./mgmt";
 import { sdk, selectedProfile } from "./sdk";
 import { saveBlob } from "./util";
 
@@ -352,9 +353,10 @@ export async function probeFile(path: string, opts: { sessionId?: string; profil
   return { exists: true as const, size: Number.isFinite(size) ? size : undefined };
 }
 
-// No route renames, moves or copies. For one file up to 100 MiB the browser can: read it, write
-// it under the new path without overwriting, check the size, and only then delete the original.
-// The file's mode, owner and date are not kept.
+// No route moves or copies, and before Hermes 1.0.0 none renames (see "Rename in place" below).
+// For one file up to 100 MiB the browser can: read it, write it under the new path without
+// overwriting, check the size, and only then delete the original. The file's mode, owner and date
+// are not kept.
 
 const split = (path: string) => {
   const at = path.lastIndexOf("/");
@@ -376,4 +378,96 @@ export async function copyFileTo(from: FileEntry, to: string) {
 export async function moveFileTo(from: FileEntry, to: string) {
   await copyFileTo(from, to);
   await deletePath(from.path, false);
+}
+
+// ---- Rename in place ------------------------------------------------------------------------------
+// Hermes 1.0.0 renames in place itself: `POST /api/fs/rename` (hermes_cli/web_fs_rename.py). One
+// request keeps the date and mode, works on a folder, renames a link rather than what it points
+// to, and never replaces a name that is taken (409). The route follows the bot's terminal backend,
+// though: with an SSH backend it renames on that machine, not on the disk the Files tab lists. So
+// it is used only where Hermes announces it (`fs_rename` in `/api/status`) and the bot's terminal
+// is the Hermes host. Elsewhere a file is carried as above, and a folder or a link is not renamed.
+
+export interface RenameSupport {
+  /** `/api/status` says the route renames for this bot (`fs_rename`). Hermes 0.23.6 does not say it. */
+  announced: boolean;
+  /** The bot's terminal is the Hermes host; null when its config could not be read. */
+  local: boolean | null;
+}
+
+/** Whether a `terminal.backend` value is the host itself, as Hermes reads it: unset, empty or "local". */
+export function backendIsLocal(backend: unknown): boolean {
+  if (!backend) return true;
+  return String(backend).trim().toLowerCase() === "local";
+}
+
+let routeMissing = false;
+
+/** The route answered as a Hermes without it does, once: later renames on this page do not ask. */
+export const renameRouteMissing = () => routeMissing;
+
+/** Whether a rename for this bot goes through Hermes's route. */
+export function renameByRoute(support: RenameSupport | null, missing: boolean): boolean {
+  return !missing && !!support?.announced && support.local === true;
+}
+
+/**
+ * How an entry is renamed: by Hermes's route, by carrying the file through this browser, or not at
+ * all. A folder cannot be carried, and carrying a link would delete what it points to.
+ */
+export function renamePlan(entry: { is_directory: boolean }, link: boolean, byRoute: boolean): "route" | "carry" | "none" {
+  if (byRoute) return "route";
+  return entry.is_directory || link ? "none" : "carry";
+}
+
+/** What the Files tab needs to know to offer the route for `profile`. A failed read counts as no. */
+export async function renameSupport(profile?: string | null): Promise<RenameSupport> {
+  const [status, local] = await Promise.all([
+    sdk.fetchJSON<{ fs_rename?: unknown }>(`/api/status${query({ profile })}`).catch(() => null),
+    terminalBackend(profile).then(backendIsLocal, () => null),
+  ]);
+  return { announced: status?.fs_rename === true, local };
+}
+
+/** The bot's terminal backend read now: a rename must not land on a machine it moved to meanwhile. */
+export const terminalIsLocal = (profile?: string | null) => terminalBackend(profile).then(backendIsLocal, () => null);
+
+export type RenameAnswer =
+  | { kind: "done" }
+  /** This Hermes has no such route. */
+  | { kind: "missing" }
+  /** 501: not for this backend, or no atomic rename on this filesystem. */
+  | { kind: "unsupported" }
+  | { kind: "refused"; status: number; detail: string; taken: boolean };
+
+/**
+ * What an answer to `POST /api/fs/rename` means. Hermes 0.23.6 has no such route: its page serves
+ * any other path to GET only, so a POST answers 405; a Hermes serving no page answers 404 "Not
+ * Found". The route's own 404s say what is missing ("Path not found", "Parent directory not found").
+ */
+export function renameAnswer(status: number, body: unknown): RenameAnswer {
+  const fields = (body && typeof body === "object" ? body : {}) as { detail?: unknown; code?: unknown };
+  const detail = typeof fields.detail === "string" ? fields.detail : "";
+  if (status >= 200 && status < 300) return { kind: "done" };
+  if (status === 405 || (status === 404 && (detail === "Not Found" || detail.startsWith("No such API endpoint")))) {
+    return { kind: "missing" };
+  }
+  if (status === 501 && (fields.code === "rename_backend_unsupported" || fields.code === "atomic_rename_unsupported")) {
+    return { kind: "unsupported" };
+  }
+  return { kind: "refused", status, detail: detail || `HTTP ${status}`, taken: status === 409 && detail === "Path already exists" };
+}
+
+/** Renames `path` to `name` in its own folder through Hermes's route. */
+export async function renameInPlace(path: string, name: string, profile?: string | null): Promise<RenameAnswer> {
+  const response = await sdk.authedFetch(`/api/fs/rename${query({ profile })}`, json("POST", { path, name }));
+  let body: unknown = null;
+  try {
+    body = await response.json();
+  } catch {
+    // not JSON: the status says enough
+  }
+  const answer = renameAnswer(response.status, body);
+  if (answer.kind === "missing") routeMissing = true;
+  return answer;
 }

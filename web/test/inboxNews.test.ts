@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NEWS_SEEN_MAX, inboxNews, type NewsItem, type NewsState } from "../src/inboxNews";
+import { NEWS_SEEN_MAX, inboxNews, isSilence, type NewsItem, type NewsState } from "../src/inboxNews";
 
 const item = (sessionId: string, deliveredAt: number, more: Partial<NewsItem> = {}): NewsItem => ({
   sessionId,
@@ -93,4 +93,39 @@ test("remembered ids are capped, keeping those still listed", () => {
   assert.equal(state!.seen.length, NEWS_SEEN_MAX);
   assert.ok(state!.seen.includes("keep"));
   assert.ok(!state!.seen.includes("s0"));
+});
+
+// ---- Runs that had nothing to say ----------------------------------------------------------------
+
+test("the marks of silence open the answer or are the whole of it, in any case", () => {
+  for (const said of ["[SILENT]", "  [silent] nothing new today", "[Silent]\nno mail", "SILENT", " silent ", "NO_REPLY", "no reply", "No Reply\n"]) {
+    assert.equal(isSilence(said), true, JSON.stringify(said));
+  }
+  // A report that only mentions silence is still a report.
+  for (const said of ["", "Stayed [SILENT] all night", "SILENT NIGHT", "NO_REPLY needed", "NOREPLY", "Nothing to report, so [SILENT]"]) {
+    assert.equal(isSilence(said), false, JSON.stringify(said));
+  }
+});
+
+test("a silent run is remembered as seen and never announced, now or later", () => {
+  const silent = item("b", 20, { preview: "[SILENT]" });
+  const second = after([item("a", 10)], [silent, item("c", 15, { preview: "NO_REPLY" }), item("d", 16, { preview: "Two new invoices" }), item("a", 10)]);
+  assert.deepEqual(ids(second.fresh), ["d"]);
+  assert.deepEqual(second.state.seen.slice(0, 3), ["b", "c", "d"]);
+  // Marked unread again, or still unread on the next read: still not news.
+  const third = inboxNews(second.state, "p", [silent, item("a", 10)]);
+  assert.deepEqual(third.fresh, []);
+});
+
+test("a silent run that was still going is not announced when it finishes", () => {
+  const second = after([item("a", 10)], [item("b", 20, { running: true }), item("a", 10)]);
+  const done = inboxNews(second.state, "p", [item("b", 20, { preview: "silent" }), item("a", 10)]);
+  assert.deepEqual(done.fresh, []);
+  assert.deepEqual(done.state.pending, []);
+  assert.ok(done.state.seen.includes("b"));
+});
+
+test("an item without a preview is still news: the caller reads the report to decide", () => {
+  const second = after([item("a", 10)], [item("b", 20, { preview: null }), item("a", 10)]);
+  assert.deepEqual(ids(second.fresh), ["b"]);
 });

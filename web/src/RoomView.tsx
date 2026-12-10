@@ -3,8 +3,12 @@ import { Icon } from "./Icon";
 import { type Roster } from "./bots";
 import {
   buildRoomRows,
+  formerSeats,
+  isPeerSeat,
   memberLabel,
+  membersError,
   roomError,
+  rosterRequest,
   useRoom,
   ROOM_FILE_MAX,
   ROOM_FILES_TOTAL,
@@ -14,15 +18,17 @@ import {
   type Member,
   type PendingAction,
   type Room,
+  type RoomEvent,
   type RoomMessage,
 } from "./groups";
 import { RoomMarkdown, copyText } from "./MarkdownView";
 import { notify } from "./notify";
 import { recordNotice } from "./noticeLog";
-import { MemberDisc, memberColor, useNames } from "./RoomsList";
+import { BotAvatar } from "./BotList";
+import { MemberDisc, PickRow, RESERVED, memberColor, useNames } from "./RoomsList";
 import { Skeleton } from "./Skeleton";
 import { t } from "./strings";
-import { clockTime, fullTime, saveBlob } from "./util";
+import { clockTime, fullTime, saveBlob, uuid } from "./util";
 
 // ---- The conversation ----------------------------------------------------------------------------
 // The list section and the new-room dialog are in RoomsList.tsx: this file loads when a room opens.
@@ -240,18 +246,20 @@ export function RoomView({
                 {caps?.methods.has("groups.rename") && !disbanded && conn && (
                   <RoomRename key={room.name} room={room} conn={conn} />
                 )}
-                <div className="tl-popover-section">
-                  <div className="tl-popover-label">{t.members.replace("{count}", String(room.members.length))}</div>
-                  {room.members.map((m) => (
-                    <div key={m.member_id} className="tl-detail-member">
-                      <MemberDisc member={m} roster={roster} size={22} />
-                      <span className="tl-pick-name">{memberLabel(room, m.member_id, names.name)}</span>
-                      <span className="tl-pick-sub">@{m.handle}</span>
-                      {m.target?.kind === "peer" && <span className="tl-pick-sub">{t.onAnotherHermes}</span>}
-                      {pill(m) && <span className="tl-pill">{pill(m)!.text}</span>}
-                    </div>
-                  ))}
-                </div>
+                <RoomMembers
+                  key={room.room_id}
+                  room={room}
+                  events={state.events}
+                  lead={state.context?.routing === "lead" ? state.context.lead_member_id ?? null : null}
+                  seatable={caps?.seatable ?? []}
+                  conn={conn}
+                  roster={roster}
+                  names={names}
+                  pill={pill}
+                  canEdit={
+                    !!caps?.driver && !!caps.methods.has("groups.members.update") && !disbanded && !!conn && typeof room.revision === "number"
+                  }
+                />
                 {caps?.methods.has("groups.context") && !disbanded && conn && (
                   <RoomContextEditor
                     key={JSON.stringify(state.context ?? {})}
@@ -729,6 +737,174 @@ function RoomRename({ room, conn }: { room: Room; conn: RoomConnection }) {
           {t.cancel}
         </button>
         <button className="tl-button tl-primary" onClick={save} disabled={busy || !name.trim()}>
+          {t.save}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The members, and changing them (`groups.members.update`, where Hermes lists it). The whole roster
+ * is sent: the seats kept as they are, and the bots added. Hermes keeps 2 to 6, will not let a bot
+ * from another Hermes come or go, and will not let the lead go while the room routes to it.
+ */
+function RoomMembers({
+  room,
+  events,
+  lead,
+  seatable,
+  conn,
+  roster,
+  names,
+  pill,
+  canEdit,
+}: {
+  room: Room;
+  events: RoomEvent[];
+  lead: string | null;
+  seatable: string[];
+  conn: RoomConnection | null;
+  roster: Roster;
+  names: ReturnType<typeof useNames>;
+  pill: (m: Member) => { text: string; tone: string } | null;
+  canEdit: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [removed, setRemoved] = useState<Set<string>>(() => new Set());
+  const [added, setAdded] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // One id per change: a retry of the same roster on the same revision sends the same one.
+  const change = useRef<{ key: string; id: string } | null>(null);
+  const former = useMemo(() => formerSeats(events, room), [events, room]);
+  const label = (id: string) => memberLabel(room, id, names.name);
+
+  if (!editing) {
+    return (
+      <div className="tl-popover-section">
+        <span className="tl-popover-label">
+          {t.members.replace("{count}", String(room.members.length))}
+          {canEdit && (
+            <button
+              className="tl-inline-action"
+              onClick={() => {
+                setRemoved(new Set());
+                setAdded([]);
+                setError(null);
+                setEditing(true);
+              }}
+            >
+              {t.edit}
+            </button>
+          )}
+        </span>
+        {room.members.map((m) => (
+          <div key={m.member_id} className="tl-detail-member">
+            <MemberDisc member={m} roster={roster} size={22} />
+            <span className="tl-pick-name">{label(m.member_id)}</span>
+            <span className="tl-pick-sub">@{m.handle}</span>
+            {isPeerSeat(m) && <span className="tl-pick-sub">{t.onAnotherHermes}</span>}
+            {pill(m) && <span className="tl-pill">{pill(m)!.text}</span>}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  const title = (profile: string) => names.name(profile) ?? profile;
+  const seated = new Set(room.members.filter((m) => !isPeerSeat(m)).map((m) => m.profile));
+  // Added meanwhile by someone else: it is in the room already.
+  const adding = added.filter((p) => !seated.has(p));
+  // The server's list is asked again when the bots change; until it answers, a deleted bot is already out.
+  const candidates = seatable.filter((p) => !seated.has(p) && (!roster.names || roster.names.has(p)));
+  const handleOf = (profile: string) => former.find((m) => m.profile === profile && !isPeerSeat(m))?.handle ?? profile;
+  const count = room.members.filter((m) => !removed.has(m.member_id)).length + adding.length;
+  const why = (profile: string): string | null => {
+    const handle = handleOf(profile).toLowerCase();
+    if (RESERVED.has(handle)) return t.reservedName;
+    const taken = room.members.some((m) => !removed.has(m.member_id) && m.handle.toLowerCase() === handle);
+    if (taken || adding.some((p) => p !== profile && handleOf(p).toLowerCase() === handle)) return t.sameName;
+    return null;
+  };
+  const changed = room.members.some((m) => removed.has(m.member_id)) || adding.length > 0;
+  const valid = changed && count >= 2 && count <= 6 && adding.every((p) => !why(p));
+
+  const save = async () => {
+    if (!valid || busy || !conn || typeof room.revision !== "number") return;
+    const members = rosterRequest(room, removed, adding.map((profile) => ({ profile, title: names.name(profile) })), former);
+    const key = JSON.stringify([room.revision, members]);
+    if (change.current?.key !== key) change.current = { key, id: uuid() };
+    setBusy(true);
+    setError(null);
+    try {
+      await conn.updateMembers(members, change.current.id, room.revision);
+      setEditing(false);
+    } catch (e) {
+      setError(membersError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="tl-popover-section">
+      <span className="tl-popover-label">
+        {t.pickMembers} ({count})
+      </span>
+      <div className="tl-pick-list">
+        {room.members.map((m) => {
+          const kept = !removed.has(m.member_id);
+          const fixed = isPeerSeat(m) || m.member_id === lead;
+          return (
+            <PickRow
+              key={m.member_id}
+              checked={kept}
+              disabled={busy || fixed || (!kept && count >= 6)}
+              onChange={() => {
+                const next = new Set(removed);
+                if (kept) next.add(m.member_id);
+                else next.delete(m.member_id);
+                setRemoved(next);
+              }}
+              disc={<MemberDisc member={m} roster={roster} size={22} />}
+              name={label(m.member_id)}
+              sub={isPeerSeat(m) ? t.onAnotherHermes : `@${m.handle}`}
+              why={m.member_id === lead ? t.routing_lead : null}
+            />
+          );
+        })}
+      </div>
+      {candidates.length > 0 && (
+        <>
+          <span className="tl-popover-label">{t.addBots}</span>
+          <div className="tl-pick-list">
+            {candidates.map((profile) => {
+              const bot = names.bot(profile);
+              const picked = adding.includes(profile);
+              const reserved = RESERVED.has(handleOf(profile).toLowerCase());
+              return (
+                <PickRow
+                  key={profile}
+                  checked={picked}
+                  disabled={busy || reserved || (!picked && count >= 6)}
+                  onChange={() => setAdded(picked ? adding.filter((p) => p !== profile) : [...adding, profile])}
+                  disc={bot ? <BotAvatar bot={bot} avatars={roster.avatars} size={22} /> : null}
+                  name={title(profile)}
+                  sub={title(profile) !== profile ? profile : undefined}
+                  why={picked || reserved ? why(profile) : null}
+                />
+              );
+            })}
+          </div>
+        </>
+      )}
+      {error && <div className="tl-note tl-error">{error}</div>}
+      <div className="tl-modal-actions">
+        <button className="tl-button" onClick={() => setEditing(false)} disabled={busy}>
+          {t.cancel}
+        </button>
+        <button className="tl-button tl-primary" onClick={save} disabled={busy || !valid}>
           {t.save}
         </button>
       </div>

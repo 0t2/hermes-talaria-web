@@ -8,7 +8,37 @@ import { createRoom, memberLabel, roomError, type Capabilities, type Member, typ
 import { t } from "./strings";
 import { relativeTime, uuid } from "./util";
 
-const RESERVED = new Set(["all", "everyone"]);
+/** Mention words Hermes keeps for itself: no member may take them as a handle. */
+export const RESERVED = new Set(["all", "everyone"]);
+
+/** One row of a bot picker: making a group chat, and changing its members. */
+export function PickRow({
+  checked,
+  disabled,
+  onChange,
+  disc,
+  name,
+  sub,
+  why,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  onChange: () => void;
+  disc?: React.ReactNode;
+  name: string;
+  sub?: string;
+  why?: string | null;
+}) {
+  return (
+    <label className={`tl-pick ${disabled ? "tl-pick-off" : ""}`}>
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={onChange} />
+      {disc}
+      <span className="tl-pick-name">{name}</span>
+      {sub && <span className="tl-pick-sub">{sub}</span>}
+      {why && <span className="tl-pick-why">{why}</span>}
+    </label>
+  );
+}
 
 export function useNames(roster: Roster) {
   return useMemo(() => {
@@ -178,13 +208,16 @@ export function NewRoomDialog({
             const reason = picked.includes(profile) || RESERVED.has(profile.toLowerCase()) ? why(profile) : null;
             const disabled = RESERVED.has(profile.toLowerCase()) || (!picked.includes(profile) && picked.length >= 6);
             return (
-              <label key={profile} className={`tl-pick ${disabled ? "tl-pick-off" : ""}`}>
-                <input type="checkbox" checked={picked.includes(profile)} disabled={disabled} onChange={() => toggle(profile)} />
-                {bot ? <BotAvatar bot={bot} avatars={roster.avatars} size={22} /> : null}
-                <span className="tl-pick-name">{title(profile)}</span>
-                {title(profile) !== profile && <span className="tl-pick-sub">{profile}</span>}
-                {reason && <span className="tl-pick-why">{reason}</span>}
-              </label>
+              <PickRow
+                key={profile}
+                checked={picked.includes(profile)}
+                disabled={disabled}
+                onChange={() => toggle(profile)}
+                disc={bot ? <BotAvatar bot={bot} avatars={roster.avatars} size={22} /> : null}
+                name={title(profile)}
+                sub={title(profile) !== profile ? profile : undefined}
+                why={reason}
+              />
             );
           })}
         </div>

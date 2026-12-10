@@ -235,6 +235,15 @@ const en = {
   roomCreated: "Group chat created",
   roomRenamed: "The group chat was renamed",
   roomMembersChanged: "The members changed",
+  roomMembersAdded: "{names} joined the group chat.",
+  roomMembersRemoved: "{names} left the group chat.",
+  roomMembersBusy: "Finish the current group chat work before editing members.",
+  roomMembersConflict: "This group chat changed meanwhile. Check the members and save again.",
+  roomMembersSeat: "A bot you added cannot join this group chat.",
+  roomMembersIdentity: "A former member's handle or id cannot go to a different bot.",
+  roomMembersLead: "Choose another lead before removing this member.",
+  roomMembersPeer: "Bots on another Hermes cannot be added or removed here.",
+  addBots: "Add bots",
   roomDisbanded: "This group chat was disbanded",
   roomAuthorityLost: "This Hermes no longer runs this group chat",
   reasonRateLimit: "The model provider is limiting requests.",
@@ -508,6 +517,7 @@ const en = {
   moveTo: "Move to (full path)",
   absolutePath: "Give a full path starting with /.",
   targetExists: "Something with that name is already there; nothing was changed.",
+  renameNotHere: "Hermes cannot rename this folder or link for this bot, so it was left as it is.",
   transferTooLarge: "Only files up to 100 MB can be copied or moved here.",
 
   // New project
