@@ -41,7 +41,7 @@ Two static files and no server of its own: it talks to the gateway you already r
   <img src="docs/images/screenshots/chat.png" width="100%" alt="A Talaria chat with a reply that has a table">
 </p>
 <p align="center">
-  <img src="docs/images/screenshots/group.png" width="49%" alt="A group chat with three bots">
+  <img src="docs/images/screenshots/group-dark.png" width="49%" alt="A group chat with three bots">
   <img src="docs/images/screenshots/boards.png" width="49%" alt="A Kanban board">
 </p>
 <p align="center">
