@@ -1,6 +1,6 @@
 // Bots: every profile is a bot with one Bot Chat, found by its name in that profile's store.
 // Protocol: hermes-talaria docs/api/06-bots-groups.md, sections 1-2; layout: docs/features/bots-tab.md.
-import { useCallback, useEffect, useRef, useState } from "./react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "./react";
 import { getSession } from "./api";
 import { RpcError, type Gateway } from "./gateway";
 import { readActiveList, RUNNING_STATUSES, type ActiveSession } from "./activeList";
@@ -360,7 +360,10 @@ export function useRoster(gateway: Gateway, visible: boolean): Roster {
     [gateway, refresh],
   );
 
-  return { bots, names, error, avatars, running, approvals, refresh, forget, setPinned, patchMeta, setAvatar };
+  return useMemo(
+    () => ({ bots, names, error, avatars, running, approvals, refresh, forget, setPinned, patchMeta, setAvatar }),
+    [bots, names, error, avatars, running, approvals, refresh, forget, setPinned, patchMeta, setAvatar],
+  );
 }
 
 /** Pinned, then talked to in the last 30 days, then the rest; each in roster order (newest first). */

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { base64OfBytes, decodeText, fromEditor, languageOf, linkTarget, looksBinary, sameBytes, toEditor, totalSize } from "../src/fileText";
+import { base64OfBytes, canHighlightFile, decodeText, fromEditor, languageOf, linkTarget, looksBinary, sameBytes, toEditor, totalSize } from "../src/fileText";
 
 const bytes = (...values: number[]) => new Uint8Array(values);
 const utf8 = (text: string) => new TextEncoder().encode(text);
@@ -81,4 +81,10 @@ test("an entry whose path is not in the folder shown is a link to somewhere else
   assert.equal(linkTarget("/srv/site", entry("data", "/mnt/big/data")), "/mnt/big/data");
   // A link whose target is gone is listed with the target it names.
   assert.equal(linkTarget("/srv/site", entry("old", "/srv/site/old", true)), "/srv/site/old");
+});
+
+test("code previews up to 300,000 characters can be coloured", () => {
+  assert.equal(canHighlightFile("x".repeat(250_000)), true);
+  assert.equal(canHighlightFile("x".repeat(300_000)), true);
+  assert.equal(canHighlightFile("x".repeat(300_001)), false);
 });

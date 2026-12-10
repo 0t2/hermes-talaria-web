@@ -129,6 +129,8 @@ The address cannot be `localhost` or `127.0.0.1`: with one of those Hermes leave
 
 **nginx**
 
+Compression reduces the JavaScript download on first visits and after updates.
+
 ```nginx
 map $http_upgrade $connection_upgrade {
     default upgrade;
@@ -143,6 +145,9 @@ server {
 
     location = /talaria { return 301 /talaria/; }
     location /talaria/ {
+        gzip on;
+        gzip_types text/javascript application/javascript;
+        gzip_vary on;
         alias /srv/hermes-talaria-web/site/;
         index index.html;
         add_header Cache-Control no-cache;
@@ -170,6 +175,7 @@ server {
 hermes.example.com {
     redir /talaria /talaria/
     handle_path /talaria/* {
+        encode zstd gzip
         root * /srv/hermes-talaria-web/site
         header Cache-Control no-cache
         header Content-Security-Policy "frame-ancestors 'none'"
@@ -211,6 +217,7 @@ The Caddyfile (`/opt/homebrew/etc/Caddyfile` with Homebrew, `/etc/caddy/Caddyfil
     bind 127.0.0.1
     redir /talaria /talaria/
     handle_path /talaria/* {
+        encode zstd gzip
         root * /srv/hermes-talaria-web/site
         header Cache-Control no-cache
         header Content-Security-Policy "frame-ancestors 'none'"

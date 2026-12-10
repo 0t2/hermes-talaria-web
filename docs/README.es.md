@@ -129,6 +129,8 @@ La dirección no puede ser `localhost` ni `127.0.0.1`: con cualquiera de ellas H
 
 **nginx**
 
+La compresión reduce el tamaño de la descarga de JavaScript en la primera visita y después de las actualizaciones.
+
 ```nginx
 map $http_upgrade $connection_upgrade {
     default upgrade;
@@ -143,6 +145,9 @@ server {
 
     location = /talaria { return 301 /talaria/; }
     location /talaria/ {
+        gzip on;
+        gzip_types text/javascript application/javascript;
+        gzip_vary on;
         alias /srv/hermes-talaria-web/site/;
         index index.html;
     }
@@ -167,6 +172,7 @@ server {
 hermes.example.com {
     redir /talaria /talaria/
     handle_path /talaria/* {
+        encode zstd gzip
         root * /srv/hermes-talaria-web/site
         file_server
     }
@@ -205,6 +211,7 @@ El Caddyfile (`/opt/homebrew/etc/Caddyfile` con Homebrew, `/etc/caddy/Caddyfile`
     bind 127.0.0.1
     redir /talaria /talaria/
     handle_path /talaria/* {
+        encode zstd gzip
         root * /srv/hermes-talaria-web/site
         header Cache-Control no-cache
         file_server

@@ -26,6 +26,11 @@ const CARD_MAX_HEIGHT = 900;
  * used are kept, up to 50 files and 30 MB of text.
  */
 const cache = new Lru<Promise<string>>(50, 30_000_000);
+// Missing chat pictures stay missing until the reader reloads Talaria, even after an LRU eviction.
+const missingImages = new Set<string>();
+
+// A relative path names a different file under each bot's profile and in each chat's folder.
+const fileKey = (path: string, sessionId?: string) => `${chatProfile() ?? ""}\0${sessionId ?? ""}\0${path}`;
 
 function query(path: string, sessionId?: string) {
   const params = new URLSearchParams({ path });
@@ -40,11 +45,10 @@ function query(path: string, sessionId?: string) {
  * that chat's own folder, as the chat's file panel and the Android app look them up.
  */
 export function readDataUrl(path: string, fresh = false, sessionId?: string): Promise<string> {
-  // A relative path names a different file under each bot's profile, and in each chat's folder.
-  const key = `${chatProfile() ?? ""}\0${sessionId ?? ""}\0${path}`;
+  const key = fileKey(path, sessionId);
   const cached = fresh ? undefined : cache.get(key);
   if (cached) return cached;
-  const promise = sdk.fetchJSON<{ dataUrl: string }>(`/api/fs/read-data-url?${query(path, sessionId)}`).then((r) => r.dataUrl);
+  const promise = sdk.fetchJSON<{ dataUrl: string }>(`/api/fs/read-data-url?${query(path, sessionId)}`, { cache: "no-store" }).then((r) => r.dataUrl);
   if (fresh) {
     // A fresh read is of a file being rewritten: keep it out of the cache, and drop the old copy.
     cache.delete(key);
@@ -61,6 +65,20 @@ export function readDataUrl(path: string, fresh = false, sessionId?: string): Pr
     },
   );
   return promise;
+}
+
+/** Read a picture in a chat. Reloading the page lets a repaired picture be requested again. */
+export async function readImageDataUrl(path: string, sessionId?: string): Promise<string> {
+  const key = fileKey(path, sessionId);
+  if (missingImages.has(key)) throw new Error("Image unavailable");
+  try {
+    const url = await readDataUrl(path, false, sessionId);
+    if (url.startsWith("data:image/")) return url;
+    throw new Error("Not an image");
+  } catch (error) {
+    missingImages.add(key);
+    throw error;
+  }
 }
 
 function decodeText(dataUrl: string): string {
@@ -94,9 +112,8 @@ function markUnavailable(node: HTMLElement) {
 }
 
 function drawImage(node: HTMLElement, path: string, sessionId?: string) {
-  readDataUrl(path, false, sessionId)
+  readImageDataUrl(path, sessionId)
     .then((dataUrl) => {
-      if (!dataUrl.startsWith("data:image/")) throw new Error("not an image");
       const image = document.createElement("img");
       image.className = "tl-file-image";
       image.alt = path.split("/").pop() ?? "";

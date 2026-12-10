@@ -1,7 +1,7 @@
 import { setThemeChoice, themeLabel, useTheme } from "./theme";
 import { fontStyle, useFontChoice } from "./fontChoice";
 import { textSizeStyle, useTextSize } from "./textSize";
-import React, { useEffect, useLayoutEffect, useRef, useState } from "./react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { Brand, setBrandHome, setSideCollapse } from "./BrandMark";
 import { BotAvatar, BotList } from "./BotList";
@@ -235,7 +235,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     saveLastChat({ id, room: true });
   };
 
-  const changeMode = (next: Mode) => {
+  const changeMode = useCallback((next: Mode) => {
     setMode(next);
     setToolDetail(false);
     try {
@@ -243,7 +243,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     } catch {
       // Not remembered.
     }
-  };
+  }, []);
 
   // Keyboard shortcuts. Ctrl on Windows and Linux, ⌘ on a Mac.
   //   ⌘⇧O new chat · ⌘K search · Alt+1…5 switch tabs · Esc leaves the search field.
@@ -389,7 +389,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     ? bot ? botName(bot) : chat.bot
     : chat.title || row?.title || row?.preview || (chat.selected ? "" : t.newChat);
 
-  const switcher = (
+  const switcher = useMemo(() => (
     <>
     {focus && away && (
       <button className="tl-focus-return" onClick={() => setAway(null)}>
@@ -429,8 +429,8 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
       })}
     </div>
     </>
-  );
-  const footer = (
+  ), [focus, away, shown, list.unreadCount, inboxUnread, changeMode]);
+  const footer = useMemo(() => (
     <div className="tl-foot-links">
       <ProfileSwitch roster={roster} dashboardHref={dashboardHref()} onFallback={() => onRestart(settings ? { tab: settings.tab } : null)} />
       <span className="tl-foot-actions">
@@ -447,7 +447,26 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
         </button>
       </span>
     </div>
-  );
+  ), [roster, onRestart, settings, theme.choice, theme.dark]);
+
+  const openFromList = useCallback((id: string) => {
+    setRoomId(null);
+    void chat.openChat(id);
+  }, [chat.openChat]);
+  const newFromList = useCallback(() => {
+    setRoomId(null);
+    setComposing(true);
+    chat.newChat();
+  }, [chat.newChat]);
+  const newInProject = useCallback((cwd: string, label: string) => {
+    setRoomId(null);
+    setComposing(true);
+    chat.newChat({ cwd, label });
+  }, [chat.newChat]);
+  const deletedFromList = useCallback((id: string) => {
+    if (id === chat.selected) chat.newChat();
+  }, [chat.selected, chat.newChat]);
+
   const dialogs = (
     <>
       {noticesOpen && <NoticePanel notices={notices} roster={roster} onOpen={openNotice} onClose={() => setNoticesOpen(false)} />}
@@ -723,10 +742,10 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
         <ChatList
           list={list}
           selected={chat.bot ? null : chat.selected}
-          onOpen={(id) => (setRoomId(null), chat.openChat(id))}
-          onNew={() => (setRoomId(null), setComposing(true), chat.newChat())}
-          onNewIn={(cwd, label) => (setRoomId(null), setComposing(true), chat.newChat({ cwd, label }))}
-          onDeleted={(id) => id === chat.selected && chat.newChat()}
+          onOpen={openFromList}
+          onNew={newFromList}
+          onNewIn={newInProject}
+          onDeleted={deletedFromList}
           switcher={switcher}
           footer={footer}
         />

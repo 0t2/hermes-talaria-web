@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "./react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "./react";
 import { Icon, type IconName } from "./Icon";
 import { Markdown } from "./MarkdownView";
 import { NewEntries, NewEntry } from "./NewEntry";
@@ -26,7 +26,7 @@ import { selectedProfile } from "./sdk";
 import { Skeleton } from "./Skeleton";
 import { t } from "./strings";
 import { errorText, formatSize, httpStatus, relativeTime, language } from "./util";
-import { fromEditor, linkTarget, sameBytes, toEditor } from "./fileText";
+import { canHighlightFile, fromEditor, linkTarget, sameBytes, toEditor } from "./fileText";
 import { placeMenu } from "./menuPlace";
 
 const IMAGE = /\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i;
@@ -406,6 +406,7 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
   const [notice, setNotice] = useState<string | null>(null);
   const [raw, setRaw] = useState(false);
   const isImage = IMAGE.test(entry.name);
+  const isMarkdown = MARKDOWN.test(entry.name);
 
   useEffect(() => {
     let cancelled = false;
@@ -472,7 +473,7 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
         {text && !text.binary && (
           <>
             <div className="tl-file-tools">
-              {MARKDOWN.test(entry.name) && !editing && (
+              {isMarkdown && !editing && (
                 <button className="tl-inline-action" onClick={() => setRaw(!raw)}>
                   {raw ? t.rendered : t.source}
                 </button>
@@ -511,7 +512,7 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
                   </button>
                 </div>
               </div>
-            ) : MARKDOWN.test(entry.name) && !raw ? (
+            ) : isMarkdown && !raw ? (
               <Markdown text={text.text} className="tl-file-md" />
             ) : (
               <CodeView text={text.text} language={text.language} />
@@ -525,18 +526,31 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
 }
 
 function CodeView({ text, language }: { text: string; language: string }) {
-  const [html, setHtml] = useState<string | null>(null);
-  useEffect(() => {
-    setHtml(null);
-    if (!language || text.length > 300_000) return;
+  const [coloured, setColoured] = useState<{ text: string; language: string; html: string } | null>(null);
+  useLayoutEffect(() => {
+    if (!language || !canHighlightFile(text)) return;
     let live = true;
-    highlighter()
-      .then((h) => live && setHtml(h.highlight(text, language)))
-      .catch(() => {});
+    let timer: number | undefined;
+    const colour = () => {
+      highlighter().then((h) => {
+        if (!live) return;
+        const html = h.highlight(text, language);
+        if (html) setColoured({ text, language, html });
+      }).catch(() => {});
+    };
+    // Leave time for the browser to present the plain frame before colouring on the main thread.
+    let frame = window.requestAnimationFrame(() => {
+      frame = window.requestAnimationFrame(() => {
+        timer = window.setTimeout(colour, 50);
+      });
+    });
     return () => {
       live = false;
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
     };
   }, [text, language]);
+  const html = coloured?.text === text && coloured.language === language ? coloured.html : null;
   return (
     <pre className="tl-file-code">
       {html ? <code className="hljs" dangerouslySetInnerHTML={{ __html: html }} /> : <code>{text}</code>}

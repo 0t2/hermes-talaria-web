@@ -25,9 +25,28 @@ test("the built page lets no frame in it load an address", () => {
   // What keeps an agent-written preview from leaving for another site (build.mjs, agentFiles.ts).
   const page = read("../site/index.html");
   const policy = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(page)?.[1];
-  assert.equal(policy, "frame-src 'none'");
+  assert.ok(policy);
+  assert.deepEqual(policy.split("; "), [
+    "frame-src 'none'",
+    "img-src 'self' data: blob:",
+    "media-src 'self' data: blob:",
+    "connect-src 'self'",
+    "font-src data: https://fonts.gstatic.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "object-src 'none'",
+    "base-uri 'none'",
+  ]);
   // A policy in the page counts only from where it stands: it must come before the script.
   assert.ok(page.indexOf("Content-Security-Policy") < page.indexOf("<script"));
+});
+
+test("KaTeX embeds the math alphabets and uses device fonts for its generic families", () => {
+  const bundle = read("../site/app.js");
+  const faces = bundle.match(/@font-face\{[^}]+\}/g) ?? [];
+  assert.ok(faces.some((face) => face.includes("KaTeX_Fraktur") && face.includes("data:font/woff2;base64,")));
+  assert.ok(faces.some((face) => face.includes("KaTeX_Caligraphic") && face.includes("data:font/woff2;base64,")));
+  assert.ok(faces.some((face) => face.includes("KaTeX_Script") && face.includes("data:font/woff2;base64,")));
+  assert.ok(faces.every((face) => !/KaTeX_(?:SansSerif|Typewriter)|url\(fonts\//.test(face)));
 });
 
 test("the changelog has a section for the version", () => {

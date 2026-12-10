@@ -56,3 +56,18 @@ test("attachment lines are split out of a user message", () => {
     { kind: "file", ref: "notes.md" },
   ]);
 });
+
+
+test("a failed turn reopens as a single failure from the stored transcript", () => {
+  const items = buildTranscript([
+    row(21, "user", "Test prompt"),
+    row(22, "assistant", "The provider could not be reached.", { display_kind: "failed_turn" }),
+  ]);
+  assert.equal(items.length, 2);
+  const failed = items[1];
+  assert.equal(failed.kind, "assistant");
+  if (failed.kind === "assistant") {
+    assert.equal(failed.failed, true);
+    assert.equal(failed.text, "The provider could not be reached.");
+  }
+});

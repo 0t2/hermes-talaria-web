@@ -1,5 +1,5 @@
 import { useDark } from "./theme";
-import React, { useEffect, useMemo, useRef } from "./react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from "./react";
 import { highlightCached, Lru, renderMarkdown, renderRoomMarkdown, setHighlighter } from "./markdown";
 import { highlighter, mathRenderer } from "./lazy";
 import { drawAgentFiles, forgetDetached, rethemePreviews } from "./agentFiles";
@@ -26,68 +26,109 @@ function colourCode(element: HTMLElement, cancelled: () => boolean) {
     });
 }
 
-// Each delta of a streaming reply replaces its HTML, so every formula in it comes back undrawn.
-// KaTeX output is kept by display mode and source so drawing it again is a lookup.
+// KaTeX output is kept by display mode and source, including when the same reply is drawn again.
 const formulasDrawn = new Lru<string>(300);
 
+function decorateMarkdown(element: HTMLElement, cancelled: () => boolean) {
+  colourCode(element, cancelled);
+
+  const formulas = Array.from(element.querySelectorAll<HTMLElement>(".tl-math:not([data-drawn])"));
+  if (formulas.length > 0) {
+    mathRenderer()
+      .then((math) => {
+        if (cancelled()) return;
+        for (const node of formulas) {
+          if (!node.isConnected) continue;
+          // KaTeX escapes the source and, with trust off, writes no links or raw HTML.
+          const tex = node.dataset.tex ?? "";
+          const display = node.dataset.display === "1";
+          const key = `${display ? "d" : "i"}:${tex}`;
+          let drawn = formulasDrawn.get(key);
+          if (drawn === undefined) {
+            drawn = math.render(tex, display);
+            formulasDrawn.set(key, drawn);
+          }
+          node.innerHTML = drawn;
+          node.dataset.drawn = "1";
+        }
+      })
+      .catch(() => {
+        // The source stays on screen as text.
+      });
+  }
+}
+
+/** Keep the longest unchanged prefix of top-level nodes, including any selection inside it. */
+function replaceLiveMarkdown(element: HTMLElement, html: string, previous: string[]): string[] {
+  // Only renderMarkdown output enters this template.
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  const nodes = Array.from(template.content.childNodes);
+  const parts = nodes.map((node) => node instanceof Element ? node.outerHTML : node.textContent ?? "");
+  let prefix = 0;
+  while (prefix < parts.length && parts[prefix] === previous[prefix]) prefix++;
+  while (element.childNodes.length > prefix) element.lastChild?.remove();
+  for (let index = 0; index < prefix; index++) nodes[index].remove();
+  element.append(template.content);
+  return parts;
+}
+
+const LONG_REPLY = 8 * 1024;
+const LIVE_MARKDOWN_MS = 125;
+
 /**
- * A reply as Markdown. `live` is true while it is still streaming: formulas are drawn as they
- * arrive, and files the reply names are previewed only once it is complete. `sessionId` is the
- * chat the reply is in, which is where the paths it names are looked up.
+ * A reply as Markdown. While streaming, keep unchanged blocks in the DOM and update long replies
+ * at most every 125 ms. At completion, render the entire reply normally, including files.
  */
 export function Markdown({ text, className, live, sessionId }: { text: string; className?: string; live?: boolean; sessionId?: string }) {
-  const html = useMemo(() => renderMarkdown(text), [text]);
+  const html = useMemo(() => live ? null : renderMarkdown(text), [text, live]);
   const root = useRef<HTMLDivElement>(null);
+  const stream = useRef({ parts: [] as string[], last: 0 });
   const dark = useDark();
   const drawnDark = useRef(dark);
 
+  useLayoutEffect(() => {
+    const element = root.current;
+    if (!live || !element) {
+      stream.current = { parts: [], last: 0 };
+      return;
+    }
+    let timer: number | undefined;
+    let cancelled = false;
+    const draw = () => {
+      const next = renderMarkdown(text, true);
+      stream.current = { parts: replaceLiveMarkdown(element, next, stream.current.parts), last: performance.now() };
+      decorateMarkdown(element, () => cancelled);
+    };
+    const delay = stream.current.last + LIVE_MARKDOWN_MS - performance.now();
+    if (text.length >= LONG_REPLY && stream.current.last > 0 && delay > 0) timer = window.setTimeout(draw, delay);
+    else draw();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [live, text]);
+
   useEffect(() => {
     const element = root.current;
-    if (!element) return;
-    let cancelled = false;
-
-    // Previews carry the theme they were drawn in: redraw them when it changes.
-    if (drawnDark.current !== dark) {
+    if (element && drawnDark.current !== dark) {
       drawnDark.current = dark;
       rethemePreviews(element);
     }
+  }, [dark]);
 
-    colourCode(element, () => cancelled);
-
-    const formulas = Array.from(element.querySelectorAll<HTMLElement>(".tl-math:not([data-drawn])"));
-    if (formulas.length > 0) {
-      mathRenderer()
-        .then((math) => {
-          if (cancelled) return;
-          for (const node of formulas) {
-            if (!node.isConnected) continue;
-            // KaTeX escapes the source and, with trust off, writes no links or raw HTML.
-            const tex = node.dataset.tex ?? "";
-            const display = node.dataset.display === "1";
-            const key = `${display ? "d" : "i"}:${tex}`;
-            let drawn = formulasDrawn.get(key);
-            if (drawn === undefined) {
-              drawn = math.render(tex, display);
-              formulasDrawn.set(key, drawn);
-            }
-            node.innerHTML = drawn;
-            node.dataset.drawn = "1";
-          }
-        })
-        .catch(() => {
-          // The source stays on screen as text.
-        });
-    }
-
-    // A file named in a running reply is often still being written.
-    if (!live) drawAgentFiles(element, sessionId);
-
+  useEffect(() => {
+    const element = root.current;
+    if (live || !element) return;
+    let cancelled = false;
+    decorateMarkdown(element, () => cancelled);
+    drawAgentFiles(element, sessionId);
     return () => {
       cancelled = true;
-      // Runs after React has replaced or removed this reply's HTML: let go of its old previews.
+      // The old HTML was replaced or removed: let go of its previews.
       forgetDetached();
     };
-  }, [html, live, dark, sessionId]);
+  }, [html, live, sessionId]);
 
   return (
     <div
@@ -97,7 +138,7 @@ export function Markdown({ text, className, live, sessionId }: { text: string; c
         copyCode(e.target as HTMLElement);
       }}
       // Safe: renderMarkdown escapes raw HTML and refuses unsafe link protocols (see markdown.ts).
-      dangerouslySetInnerHTML={{ __html: html }}
+      dangerouslySetInnerHTML={html === null ? undefined : { __html: html }}
     />
   );
 }

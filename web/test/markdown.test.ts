@@ -127,3 +127,14 @@ test("folds nested past a limit are shown as text instead of being rendered ever
   // Ordinary nesting is untouched.
   assert.equal(renderMarkdown("<details>\n<summary>a</summary>\n<details>\nb\n</details>\n</details>").split("<details").length - 1, 2);
 });
+
+
+test("a long open fence is plain during streaming and uses the normal renderer at completion", () => {
+  const open = "```javascript\n" + "let a = '<tag>';\n".repeat(300);
+  const live = renderMarkdown(open, true);
+  assert.doesNotMatch(live, /data-lang|data-lit|<tag>/);
+  assert.match(live, /&lt;tag&gt;/);
+  assert.match(renderMarkdown(open), /data-lang="javascript"/);
+  const closed = open + "```";
+  assert.equal(renderMarkdown(closed, true), renderMarkdown(closed));
+});

@@ -5,6 +5,9 @@
 /** How much of a file is read to show it; a longer one is shown in part and not edited. */
 export const TEXT_PREVIEW_MAX = 512 * 1024;
 
+/** The largest code preview that gets syntax colours. */
+export const canHighlightFile = (text: string) => text.length <= 300_000;
+
 /** The server's own test for its text preview: a NUL, or many control bytes, in the first 4 KiB. */
 export function looksBinary(bytes: Uint8Array): boolean {
   const head = bytes.subarray(0, 4096);
