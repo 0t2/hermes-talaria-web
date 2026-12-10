@@ -3,6 +3,7 @@
 import type { GatewayEvent } from "./gateway";
 import type { AssistantItem, Item, SubagentItem, ToolItem, UserItem } from "./transcript";
 import { summarizeArgs } from "./transcript";
+import { readSurface } from "./problemText";
 import { t } from "./strings";
 import { clip, prettyJson } from "./util";
 
@@ -245,10 +246,12 @@ export function applyEvent(state: LiveState, event: GatewayEvent): LiveState {
       items = sealStreaming(items);
       if (status === "error") {
         const message = str(p.error) ?? t.failed;
+        const surface = readSurface(p);
+        const extra = surface ? { surface } : {};
         const lastIndex = items.length - 1;
         const last = items[lastIndex];
-        if (last?.kind === "assistant") items[lastIndex] = { ...last, failed: true, text: last.text || message };
-        else items.push({ kind: "assistant", key: nextKey("l"), text: message, failed: true });
+        if (last?.kind === "assistant") items[lastIndex] = { ...last, failed: true, text: last.text || message, ...extra };
+        else items.push({ kind: "assistant", key: nextKey("l"), text: message, failed: true, ...extra });
       }
       if (status === "interrupted") {
         if (!p.paused) items.push({ kind: "notice", key: nextKey("n"), text: t.interrupted });
@@ -259,7 +262,8 @@ export function applyEvent(state: LiveState, event: GatewayEvent): LiveState {
 
     case "error": {
       const items = sealStreaming(state.items);
-      items.push({ kind: "assistant", key: nextKey("l"), text: str(p.message) ?? t.failed, failed: true });
+      const surface = readSurface(p);
+      items.push({ kind: "assistant", key: nextKey("l"), text: str(p.message) ?? t.failed, failed: true, ...(surface ? { surface } : {}) });
       return { ...state, items, status: undefined };
     }
 

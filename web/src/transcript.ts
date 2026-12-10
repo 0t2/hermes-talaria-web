@@ -1,6 +1,7 @@
 // What the conversation view draws, built from stored rows (REST, authoritative) or live events.
 // Row shapes and rules: hermes-talaria docs/api/03-sessions-files.md, chat/Transcript.kt.
 import type { MessageRow, Reaction, ToolCall } from "./api";
+import type { ErrorSurface } from "./problemText";
 import { parseReport } from "./reports";
 import { clip, prettyJson } from "./util";
 
@@ -28,6 +29,8 @@ export interface AssistantItem {
   text: string;
   reasoning?: string;
   failed?: boolean;
+  /** How Hermes classified a failure seen live; stored rows carry none. */
+  surface?: ErrorSurface;
   streaming?: boolean;
   rowId?: number;
   time?: number;

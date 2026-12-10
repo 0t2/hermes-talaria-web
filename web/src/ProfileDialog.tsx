@@ -8,10 +8,11 @@ import { BotAvatar } from "./BotList";
 import { botMeta, botName, type Bot, type Roster } from "./bots";
 import { Markdown, RoomMarkdown } from "./MarkdownView";
 import * as m from "./mgmt";
+import { severityLabel, type ConfigIssue } from "./problemText";
 import { ProvidersTab } from "./Providers";
 import { Skeleton } from "./Skeleton";
 import { t } from "./strings";
-import { errorText, formatTokens } from "./util";
+import { errorText, formatTokens, httpStatus } from "./util";
 
 type Tab = "info" | "providers" | "skills" | "hub" | "tools" | "mcp";
 /** What most people change. The rest waits behind "More". Built when drawn: the labels are in the language picked by then. */
@@ -64,6 +65,7 @@ export function ProfilePanel({ bot, roster, onDeleted }: { bot: Bot; roster: Ros
         </button>
       </div>
       <div className="tl-mgmt-body">
+        <ConfigIssues profile={profile} />
         {tab === "info" && <InfoTab bot={live} roster={roster} onDeleted={onDeleted} />}
         {tab === "providers" && <ProvidersTab profile={profile} onModelSaved={roster.refresh} />}
         {tab === "skills" && <SkillsTab profile={profile} />}
@@ -72,6 +74,31 @@ export function ProfilePanel({ bot, roster, onDeleted }: { bot: Bot; roster: Ros
         {tab === "mcp" && <McpTab profile={profile} />}
       </div>
     </>
+  );
+}
+
+/** What Hermes 1.0.0 warns about in this bot's config. Nothing at all when there is none, or no such route. */
+function ConfigIssues({ profile }: { profile: string }) {
+  const [issues, setIssues] = useState<ConfigIssue[]>([]);
+  useEffect(() => {
+    let live = true;
+    setIssues([]);
+    m.configIssues(profile).then((list) => live && setIssues(list));
+    return () => void (live = false);
+  }, [profile]);
+  if (issues.length === 0) return null;
+  return (
+    <ul className="tl-config-issues" aria-label={t.configIssues}>
+      {issues.map((issue, i) => (
+        <li key={i} className="tl-config-issue">
+          <span className={`tl-tag ${issue.severity === "error" ? "tl-tag-error" : "tl-tag-warn"}`}>{severityLabel(issue.severity)}</span>
+          <span className="tl-config-issue-text">
+            {issue.message}
+            {issue.hint && <span className="tl-mgmt-sub">{issue.hint}</span>}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -821,6 +848,9 @@ function McpTab({ profile }: { profile: string }) {
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [adding, setAdding] = useState(false);
+  // Tools a Test listed, by server, where Hermes stores tool filters; and the server being saved.
+  const [listed, setListed] = useState<Record<string, { name: string; description?: string }[]>>({});
+  const [saving, setSaving] = useState<string | null>(null);
   // The profile is the one the flow was started for: polling and cancelling must name it.
   const [flow, setFlow] = useState<{ server: string; id: string; profile: string; url?: string } | null>(null);
 
@@ -848,8 +878,29 @@ function McpTab({ profile }: { profile: string }) {
     try {
       const r = await m.testMcp(profile, server.name);
       note(server.name, r.ok ? t.mcpToolsFound.replace("{n}", String(r.tools.length)) : r.error || t.failed);
+      // Hermes routes `{name}` without slashes: a name with one cannot reach the filter route.
+      const tools = r.ok && !server.name.includes("/") && r.tools.length > 0 && (await m.canFilterTools()) ? r.tools : null;
+      setListed(({ [server.name]: _, ...rest }) => (tools ? { ...rest, [server.name]: tools } : rest));
     } catch (e) {
       note(server.name, errorText(e));
+    }
+  };
+
+  const setServerTools = (name: string, tools: unknown) =>
+    setServers((list) => list?.map((s) => (s.name === name ? { ...s, tools } : s)) ?? list);
+
+  const setTool = async (server: m.McpServer, tool: string, on: boolean) => {
+    const filter = m.toolFilterChange(m.readToolFilter(server.tools), tool, on);
+    setServerTools(server.name, filter);
+    setSaving(server.name);
+    try {
+      const saved = await m.putToolFilter(profile, server.name, filter);
+      setServerTools(server.name, saved.tools);
+    } catch (e) {
+      setServerTools(server.name, server.tools);
+      note(server.name, httpStatus(e) === 403 ? t.mcpToolsManaged : errorText(e));
+    } finally {
+      setSaving(null);
     }
   };
 
@@ -974,6 +1025,14 @@ function McpTab({ profile }: { profile: string }) {
                 </div>
                 <Switch on={server.enabled} label={server.name} onChange={(on) => toggle(server, on)} />
               </div>
+              {listed[server.name] && (
+                <McpTools
+                  server={server}
+                  tools={listed[server.name]}
+                  busy={saving === server.name}
+                  onChange={(tool, on) => setTool(server, tool, on)}
+                />
+              )}
             </div>
           );
         })}
@@ -988,6 +1047,38 @@ function McpTab({ profile }: { profile: string }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** One switch per tool a Test listed. A tool decided by a glob in the config cannot be switched by name. */
+function McpTools({
+  server,
+  tools,
+  busy,
+  onChange,
+}: {
+  server: m.McpServer;
+  tools: { name: string; description?: string }[];
+  busy: boolean;
+  onChange: (tool: string, on: boolean) => void;
+}) {
+  const filter = m.readToolFilter(server.tools);
+  return (
+    <ul className="tl-mcp-tools" aria-label={t.mcpToolsOf.replace("{name}", server.name)}>
+      {tools.map((tool) => {
+        const pattern = m.toolPattern(filter, tool.name);
+        return (
+          <li key={tool.name} className="tl-mcp-tool">
+            <span className="tl-mgmt-main">
+              <span className="tl-mcp-tool-name">{tool.name}</span>
+              {tool.description && <span className="tl-mgmt-sub">{tool.description}</span>}
+              {pattern && <span className="tl-mgmt-sub">{t.mcpToolPattern.replace("{pattern}", pattern)}</span>}
+            </span>
+            <Switch on={m.toolOn(filter, tool.name)} disabled={busy || !!pattern} label={tool.name} onChange={(on) => onChange(tool.name, on)} />
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

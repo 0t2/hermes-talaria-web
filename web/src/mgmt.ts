@@ -5,6 +5,7 @@
 // no /api/config/raw, and preview fields are not used. /api/config is read only by agentDefaults
 // and terminalBackend, which keep the fields they need and drop the rest at once, as the Android
 // settings do.
+import { readIssues, type ConfigIssue } from "./problemText";
 import { sdk } from "./sdk";
 
 function query(params: Record<string, string | number | boolean | undefined | null>) {
@@ -215,6 +216,118 @@ export const mcpFlow = (profile: string, id: string) =>
   sdk.fetchJSON<McpFlow>(`/api/mcp/oauth/flows/${enc(id)}${query({ profile })}`);
 export const cancelMcpFlow = (profile: string, id: string) =>
   sdk.fetchJSON(`/api/mcp/oauth/flows/${enc(id)}${query({ profile })}`, { method: "DELETE" });
+
+// ---- MCP tool filter (Hermes 1.0.0) ------------------------------------------------------------
+// A server's `tools` setting picks which of its tools the agent gets: `include` lists the only ones
+// offered, `exclude` the ones held back. Entries are exact names or globs (`*`, `?`, `[`), and
+// include wins over exclude. A Test (`refresh=true`, a fresh probe) lists every tool the server
+// has, whatever the filter, so the switches can be drawn from it alone.
+
+export interface McpToolFilter {
+  include?: string[];
+  exclude?: string[];
+}
+
+const nameList = (value: unknown): string[] | undefined =>
+  typeof value === "string" ? [value] : Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : undefined;
+
+/** A server's `tools` as Hermes applies it: include wins over exclude, and an empty exclude is no filter. */
+export function readToolFilter(tools: unknown): McpToolFilter | null {
+  if (!tools || typeof tools !== "object") return null;
+  const raw = tools as Record<string, unknown>;
+  const include = nameList(raw.include);
+  if (include) return { include };
+  const exclude = nameList(raw.exclude);
+  return exclude?.length ? { exclude } : null;
+}
+
+const isPattern = (entry: string) => /[*?[]/.test(entry);
+
+/** Python's fnmatchcase, which Hermes matches globs with. */
+function globMatch(pattern: string, name: string): boolean {
+  let source = "";
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i];
+    if (c === "*") source += "[\\s\\S]*";
+    else if (c === "?") source += "[\\s\\S]";
+    else if (c === "[" && pattern.indexOf("]", i + 2) > 0) {
+      const end = pattern.indexOf("]", i + 2);
+      let set = pattern.slice(i + 1, end).replace(/\\/g, "\\\\");
+      if (set.startsWith("!")) set = `^${set.slice(1)}`;
+      else if (set.startsWith("^")) set = `\\${set}`;
+      source += `[${set}]`;
+      i = end;
+    } else source += c.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  }
+  try {
+    return new RegExp(`^${source}$`).test(name);
+  } catch {
+    return false;
+  }
+}
+
+const matches = (entries: string[], name: string) => entries.includes(name) || entries.some((e) => isPattern(e) && globMatch(e, name));
+
+/** Whether the agent gets this tool under the filter. */
+export function toolOn(filter: McpToolFilter | null, name: string): boolean {
+  if (!filter) return true;
+  if (filter.include) return matches(filter.include, name);
+  return !matches(filter.exclude ?? [], name);
+}
+
+/** The glob that decides this tool, if one does: a switch that edits names cannot change it. */
+export function toolPattern(filter: McpToolFilter | null, name: string): string | undefined {
+  return (filter?.include ?? filter?.exclude ?? []).find((e) => isPattern(e) && globMatch(e, name));
+}
+
+/** The filter with one tool turned on or off: the include list when the server has one, else the exclude list. */
+export function toolFilterChange(filter: McpToolFilter | null, name: string, on: boolean): McpToolFilter {
+  if (filter?.include) {
+    const rest = filter.include.filter((e) => e !== name);
+    return { include: on ? [...rest, name] : rest };
+  }
+  const rest = (filter?.exclude ?? []).filter((e) => e !== name);
+  return { exclude: on ? rest : [...rest, name] };
+}
+
+/** 403 when the install, or this setting, is managed by an administrator. */
+export const putToolFilter = (profile: string, name: string, filter: McpToolFilter) =>
+  sdk.fetchJSON<{ ok: boolean; name: string; tools: McpToolFilter | null }>(
+    `/api/mcp/servers/${enc(name)}/tools${query({ profile })}`,
+    json("PUT", { ...filter, profile }),
+  );
+
+let toolFilterRoute: Promise<boolean> | null = null;
+
+/**
+ * Whether this Hermes stores tool filters. Nothing announces the route, so the page asks once with
+ * a body the route refuses before it reads any setting (`include` must be a list): Hermes 1.0.0
+ * answers 422 and changes nothing; 0.23.6, which has no such route, answers 405 (404 behind some
+ * proxies). Either answer is kept for the page's life; any other is not, and is asked again next time.
+ */
+export function canFilterTools(): Promise<boolean> {
+  toolFilterRoute ??= sdk.authedFetch("/api/mcp/servers/_/tools", json("PUT", { include: "" })).then(
+    (response) => {
+      if (response.status === 422) return true;
+      if (response.status !== 404 && response.status !== 405) toolFilterRoute = null;
+      return false;
+    },
+    () => ((toolFilterRoute = null), false),
+  );
+  return toolFilterRoute;
+}
+
+/** For tests: forget the answer. */
+export const forgetToolFilterRoute = () => void (toolFilterRoute = null);
+
+// ---- Config warnings (Hermes 1.0.0) ---------------------------------------------------------------
+
+/**
+ * The warnings Hermes prints about a bot's config.yaml when it starts. Advisory, so any failure is
+ * no warnings: 0.23.6 has no such route (404), and 1.0.0 answers 503 while the config cannot be read.
+ */
+export const configIssues = (profile: string): Promise<ConfigIssue[]> =>
+  sdk.fetchJSON(`/api/config/issues${query({ profile })}`).then(readIssues, () => []);
 
 // ---- Host status ---------------------------------------------------------------------------------
 
