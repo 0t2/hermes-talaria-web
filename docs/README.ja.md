@@ -317,7 +317,7 @@ Talaria ウェブ版は Android アプリに追従しています。同じ機能
 
 ## 謝辞
 
-Talaria は kaishi00 による iOS クライアント [hermes-conduit](https://github.com/kaishi00/hermes-conduit) に着想を得て、Hermes のネイティブ API に沿ってゼロから実装したものです。名前は Hermes の翼のついたサンダルに由来します。[Hermes Agent](https://github.com/NousResearch/hermes-agent) は Nous Research によるものです。アイコンは [Phosphor Icons](https://phosphoricons.com) を使用しています。
+Talaria は kaishi00 による iOS クライアント [hermes-conduit](https://github.com/kaishi00/hermes-conduit) に着想を得ています。ただし別個のプロジェクトで、Hermes のネイティブ API をもとにゼロから作りました。hermes-conduit とコードは共有しておらず、Conduit のプラグインやプロトコルとの互換性もありません。名前は Hermes の翼のついたサンダルに由来します。[Hermes Agent](https://github.com/NousResearch/hermes-agent) は Nous Research によるものです。アイコンは [Phosphor Icons](https://phosphoricons.com) を使用しています。
 
 ## ライセンス
 

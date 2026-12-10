@@ -317,7 +317,7 @@ Talaria 网页版跟随 Android 应用：移植相同的功能，也遵循相同
 
 ## 致谢
 
-Talaria 参考 kaishi00 开发的 iOS 客户端 [hermes-conduit](https://github.com/kaishi00/hermes-conduit) 设计，并对照 Hermes 原生 API 从零实现。名字取自 Hermes 脚上那双带翅膀的凉鞋。[Hermes Agent](https://github.com/NousResearch/hermes-agent) 由 Nous Research 开发。图标来自 [Phosphor Icons](https://phosphoricons.com)。
+Talaria 的灵感来自 kaishi00 开发的 iOS 客户端 [hermes-conduit](https://github.com/kaishi00/hermes-conduit)。它是独立的项目，对照 Hermes 原生 API 从零实现：没有共用 hermes-conduit 的代码，也不兼容 Conduit 的插件和协议。名字取自 Hermes 脚上那双带翅膀的凉鞋。[Hermes Agent](https://github.com/NousResearch/hermes-agent) 由 Nous Research 开发。图标来自 [Phosphor Icons](https://phosphoricons.com)。
 
 ## 许可证
 
