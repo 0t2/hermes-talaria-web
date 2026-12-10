@@ -810,6 +810,15 @@ const strings: Strings = {
   // Board: one with no tasks
   boardEmpty: "이 보드에는 작업이 없습니다.",
   boardEmptyHint: "보드는 Hermes 워커에게 맡길 작업을 모아 두는 곳입니다. 작업을 추가하면 진행에 따라 열을 옮겨 갑니다.",
+  // Board: making, editing and archiving one
+  newBoard: "새 보드",
+  editBoard: "보드 수정",
+  boardName: "이름",
+  boardSlug: "짧은 이름",
+  boardSlugHint: "영문 소문자, 숫자, 하이픈, 밑줄을 쓸 수 있습니다. Hermes가 보드 폴더 이름으로 쓰므로 나중에 바꿀 수 없습니다.",
+  boardSlugInvalid: "영문 소문자, 숫자, 하이픈, 밑줄로 1~64자를 쓰고, 영문자나 숫자로 시작하세요.",
+  boardSlugTaken: "이 짧은 이름의 보드가 이미 있습니다.",
+  archiveBoardConfirm: "‘{name}’ 보드를 보관할까요?\n\n모든 작업({n}개)과 함께 여기와 Hermes의 보드 목록에서 사라지고, 워커도 더 이상 맡지 않습니다. Hermes는 호스트의 boards/_archived/에 보관하지만, Talaria에서도 Hermes에서도 되돌릴 수 없습니다.",
   // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
   outcome_completed: "완료",
   outcome_crashed: "비정상 종료",

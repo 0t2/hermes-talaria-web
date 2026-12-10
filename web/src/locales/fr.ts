@@ -810,6 +810,15 @@ const strings: Strings = {
   // Board: one with no tasks
   boardEmpty: "Ce tableau ne contient aucune tâche.",
   boardEmptyHint: "Un tableau regroupe des tâches pour les agents d’exécution de Hermes. Ajoutez une tâche : elle passe de colonne en colonne à mesure qu’elle avance.",
+  // Board: making, editing and archiving one
+  newBoard: "Nouveau tableau",
+  editBoard: "Modifier le tableau",
+  boardName: "Nom",
+  boardSlug: "Nom court",
+  boardSlugHint: "Minuscules, chiffres, tirets et tirets bas. Hermes en fait le nom du dossier du tableau : il ne pourra plus être changé.",
+  boardSlugInvalid: "De 1 à 64 minuscules, chiffres, tirets et tirets bas, en commençant par une lettre ou un chiffre.",
+  boardSlugTaken: "Un tableau porte déjà ce nom court.",
+  archiveBoardConfirm: "Archiver le tableau « {name} » ?\n\nIl quitte la liste des tableaux, ici et dans Hermes, avec toutes ses tâches ({n}), et les agents d’exécution ne les prennent plus. Hermes le garde dans boards/_archived/ sur sa machine, mais ni Talaria ni Hermes ne peuvent le rétablir.",
   // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
   outcome_completed: "Terminée",
   outcome_crashed: "Plantée",

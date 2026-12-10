@@ -809,6 +809,15 @@ const en = {
   // Board: one with no tasks
   boardEmpty: "This board has no tasks.",
   boardEmptyHint: "A board holds tasks for Hermes workers. Add a task and it moves from column to column as it is worked on.",
+  // Board: making, editing and archiving one
+  newBoard: "New board",
+  editBoard: "Edit board",
+  boardName: "Name",
+  boardSlug: "Short name",
+  boardSlugHint: "Lowercase letters, digits, dashes and underscores. Hermes names the board’s folder with it, so it cannot be changed later.",
+  boardSlugInvalid: "Use 1 to 64 lowercase letters, digits, dashes and underscores, starting with a letter or digit.",
+  boardSlugTaken: "There is already a board with this short name.",
+  archiveBoardConfirm: "Archive the board “{name}”?\n\nIt leaves the board list, here and in Hermes, with all its tasks ({n}), and workers stop taking them. Hermes keeps it in boards/_archived/ on its host, but neither Talaria nor Hermes can bring it back.",
   // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
   outcome_completed: "Completed",
   outcome_crashed: "Crashed",

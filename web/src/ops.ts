@@ -301,6 +301,28 @@ export interface TaskDetail {
 }
 
 export const listBoards = () => sdk.fetchJSON<{ boards: BoardMeta[]; current: string }>(`${KB}/boards`);
+
+// Boards themselves (hermes_cli/kanban_db_boards.py; the same in 0.23.6 and 1.0.0). The slug is the
+// board's folder and never changes. POST is "mkdir -p": a slug in use answers with that board after
+// writing the name and description sent over its own, so the page refuses a slug in its list first.
+// DELETE without `?delete=true` archives, as Hermes's dashboard does: the folder moves to
+// boards/_archived/ on the host and leaves a tombstone, no route brings it back, and `default`
+// cannot go (400).
+
+export interface BoardFields {
+  name: string;
+  description: string;
+}
+
+const boardPath = (slug: string) => `${KB}/boards/${encodeURIComponent(slug)}`;
+
+export const createBoard = (slug: string, fields: BoardFields) =>
+  sdk.fetchJSON<{ board: BoardMeta; current: string }>(`${KB}/boards`, json("POST", { slug, ...fields }));
+export const updateBoard = (slug: string, fields: BoardFields) =>
+  sdk.fetchJSON<{ board: BoardMeta }>(boardPath(slug), json("PATCH", fields));
+/** `current`: the server's current board afterwards, `default` when the archived one was it. */
+export const archiveBoard = (slug: string) =>
+  sdk.fetchJSON<{ result: { slug: string; action: string }; current: string }>(boardPath(slug), { method: "DELETE" });
 export const getWorkflow = () => sdk.fetchJSON<Workflow>(`${KB}/workflow`);
 export const getBoard = (board: string, includeArchived: boolean) =>
   sdk.fetchJSON<BoardData>(`${KB}/board${query({ board, include_archived: includeArchived || undefined })}`);

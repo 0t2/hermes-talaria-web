@@ -810,6 +810,15 @@ const strings: Strings = {
   // Board: one with no tasks
   boardEmpty: "Este quadro não tem tarefas.",
   boardEmptyHint: "Um quadro reúne tarefas para os executores do Hermes. Adicione uma tarefa e ela passa de coluna em coluna conforme é feita.",
+  // Board: making, editing and archiving one
+  newBoard: "Novo quadro",
+  editBoard: "Editar quadro",
+  boardName: "Nome",
+  boardSlug: "Nome curto",
+  boardSlugHint: "Letras minúsculas, dígitos, hifens e sublinhados. O Hermes dá esse nome à pasta do quadro, então não é possível mudá-lo depois.",
+  boardSlugInvalid: "Use de 1 a 64 letras minúsculas, dígitos, hifens e sublinhados, começando com uma letra ou um dígito.",
+  boardSlugTaken: "Já existe um quadro com esse nome curto.",
+  archiveBoardConfirm: "Arquivar o quadro “{name}”?\n\nEle sai da lista de quadros, aqui e no Hermes, com todas as tarefas ({n}), e os executores deixam de pegá-las. O Hermes o guarda em boards/_archived/ no host, mas nem o Talaria nem o Hermes conseguem trazê-lo de volta.",
   // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
   outcome_completed: "Concluída",
   outcome_crashed: "Travou",

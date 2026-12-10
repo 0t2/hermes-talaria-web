@@ -810,6 +810,15 @@ const strings: Strings = {
   // Board: one with no tasks
   boardEmpty: "Dieses Board enthält keine Aufgaben.",
   boardEmptyHint: "Ein Board sammelt Aufgaben für Hermes-Worker. Eine neue Aufgabe wandert von Spalte zu Spalte, während sie bearbeitet wird.",
+  // Board: making, editing and archiving one
+  newBoard: "Neues Board",
+  editBoard: "Board bearbeiten",
+  boardName: "Name",
+  boardSlug: "Kurzname",
+  boardSlugHint: "Kleinbuchstaben, Ziffern, Binde- und Unterstriche. Hermes benennt damit den Ordner des Boards, daher lässt er sich später nicht ändern.",
+  boardSlugInvalid: "1 bis 64 Kleinbuchstaben, Ziffern, Binde- und Unterstriche, am Anfang ein Buchstabe oder eine Ziffer.",
+  boardSlugTaken: "Es gibt schon ein Board mit diesem Kurznamen.",
+  archiveBoardConfirm: "Das Board „{name}“ archivieren?\n\nEs verschwindet mit allen Aufgaben ({n}) aus der Board-Liste, hier und in Hermes, und Worker übernehmen sie nicht mehr. Hermes bewahrt es auf seinem Host unter boards/_archived/ auf, aber weder Talaria noch Hermes können es zurückholen.",
   // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
   outcome_completed: "Abgeschlossen",
   outcome_crashed: "Abgestürzt",

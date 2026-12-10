@@ -810,6 +810,15 @@ const strings: Strings = {
   // Board: one with no tasks
   boardEmpty: "ボードにタスクはありません。",
   boardEmptyHint: "ボードは Hermes のワーカーに任せるタスクをまとめる場所です。タスクを追加すると、進み具合に合わせて列を移動します。",
+  // Board: making, editing and archiving one
+  newBoard: "新しいボード",
+  editBoard: "ボードを編集",
+  boardName: "名前",
+  boardSlug: "短い名前",
+  boardSlugHint: "英小文字、数字、ハイフン、アンダースコアが使えます。Hermes はこれをボードのフォルダー名にするため、後から変更できません。",
+  boardSlugInvalid: "英小文字、数字、ハイフン、アンダースコアで 1〜64 文字にし、先頭は英字か数字にしてください。",
+  boardSlugTaken: "この短い名前のボードはすでにあります。",
+  archiveBoardConfirm: "ボード「{name}」をアーカイブしますか？\n\nすべてのタスク（{n} 件）とともに、ここと Hermes のボード一覧から消え、ワーカーも取り組まなくなります。Hermes はホストの boards/_archived/ に保管しますが、Talaria からも Hermes からも元に戻せません。",
   // Board: how a worker's run of a task ended (Hermes's task_runs.outcome and .status)
   outcome_completed: "完了",
   outcome_crashed: "クラッシュ",

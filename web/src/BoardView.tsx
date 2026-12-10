@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from "./react";
-import { runOutcomeLabel } from "./boardText";
+import { boardAfterArchive, boardSlug, boardTaskCount, DEFAULT_BOARD, runOutcomeLabel, slugProblem } from "./boardText";
 import { useDialog } from "./dialog";
 import { Icon } from "./Icon";
 import { Markdown } from "./MarkdownView";
 import { NewEntries, NewEntry } from "./NewEntry";
 import {
   addComment,
+  archiveBoard,
+  createBoard,
   createTask,
   deleteTask,
   getBoard,
@@ -14,6 +16,7 @@ import {
   listBoards,
   reclaimTask,
   taskLog,
+  updateBoard,
   updateTask,
   type BoardData,
   type BoardMeta,
@@ -67,22 +70,30 @@ export function BoardView({ head, footer, onDetail }: Props) {
   const [archived, setArchived] = useState(false);
   const [openTask, setOpenTask] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  /** The board form, open for a new board (`meta` null) or for the one being edited. */
+  const [boardForm, setBoardForm] = useState<{ meta: BoardMeta | null } | null>(null);
   const [dragging, setDragging] = useState<Task | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const boardRef = useRef(board);
   boardRef.current = board;
 
+  const loadBoards = useCallback(
+    () =>
+      listBoards()
+        .then((reply) => {
+          setBoards(reply.boards);
+          if (!boardRef.current || !reply.boards.some((b) => b.slug === boardRef.current)) setBoard(reply.current);
+        })
+        .catch((e) => setError(errorText(e))),
+    [],
+  );
+
   useEffect(() => {
-    listBoards()
-      .then((reply) => {
-        setBoards(reply.boards);
-        if (!boardRef.current || !reply.boards.some((b) => b.slug === boardRef.current)) setBoard(reply.current);
-      })
-      .catch((e) => setError(errorText(e)));
+    loadBoards();
     getWorkflow()
       .then(setWorkflow)
       .catch(() => {});
-  }, []);
+  }, [loadBoards]);
 
   // Polled every 5 s, backing off to 30 s while nothing changes; a user action looks at once.
   // usePoll drops a slow reply for the board just left (or the other archive setting).
@@ -143,6 +154,21 @@ export function BoardView({ head, footer, onDetail }: Props) {
 
   const select = (id: string | null) => setOpenTask(id);
 
+  /** Archives the open board after saying what goes with it, then shows the server's current board. */
+  const archive = async (b: BoardMeta) => {
+    const words = t.archiveBoardConfirm.replace("{name}", b.name || b.slug).replace("{n}", String(boardTaskCount(b)));
+    if (!window.confirm(words)) return;
+    try {
+      const reply = await archiveBoard(b.slug);
+      boardRef.current = boardAfterArchive(b.slug, reply.current);
+      setBoard(boardRef.current);
+      select(null);
+    } catch (e) {
+      setNotice(errorText(e));
+    }
+    loadBoards();
+  };
+
   const columns = (workflow?.columns.map((c) => c.key) ?? data?.columns.map((c) => c.name) ?? [])
     .concat(archived ? ["archived"] : [])
     .map((key) => ({ key, tasks: data?.columns.find((c) => c.name === key)?.tasks ?? [] }))
@@ -158,6 +184,7 @@ export function BoardView({ head, footer, onDetail }: Props) {
         <div className="tl-list-body">
           <NewEntries>
             <NewEntry label={t.newTask} onClick={() => setCreating(true)} disabled={!board} />
+            <NewEntry label={t.newBoard} onClick={() => setBoardForm({ meta: null })} disabled={!boards} />
           </NewEntries>
           <div className="tl-group">{t.boards}</div>
           {(boards ?? []).map((b) => (
@@ -205,6 +232,18 @@ export function BoardView({ head, footer, onDetail }: Props) {
             <Icon name="caret-left" /> {t.boards}
           </button>
           <span className="tl-chat-title">{meta?.name ?? t.boards}</span>
+          {meta && (
+            <div className="tl-head-controls">
+              <button className="tl-chip" onClick={() => setBoardForm({ meta })}>
+                {t.edit}
+              </button>
+              {meta.slug !== DEFAULT_BOARD && (
+                <button className="tl-chip" onClick={() => archive(meta)}>
+                  {t.archive}
+                </button>
+              )}
+            </div>
+          )}
         </div>
         {notice && (
           <div className="tl-toast" onClick={() => setNotice(null)}>
@@ -304,6 +343,23 @@ export function BoardView({ head, footer, onDetail }: Props) {
               if (warning) setNotice(warning);
               refresh();
               if (id) select(id);
+            }}
+          />
+        )}
+        {boardForm && (
+          <BoardDialog
+            meta={boardForm.meta}
+            boards={boards ?? []}
+            onClose={() => setBoardForm(null)}
+            onSaved={(slug) => {
+              setBoardForm(null);
+              if (slug !== board) {
+                boardRef.current = slug;
+                setBoard(slug);
+                select(null);
+                onDetail(true);
+              }
+              loadBoards();
             }}
           />
         )}
@@ -667,6 +723,89 @@ function NewTaskDialog({
           </button>
           <button className="tl-button tl-primary" onClick={submit} disabled={saving || !title.trim()}>
             {saving ? t.creating : t.create}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Makes a board (no `meta`) or changes the name and description of `meta`; its slug stays. */
+function BoardDialog({
+  meta,
+  boards,
+  onClose,
+  onSaved,
+}: {
+  meta: BoardMeta | null;
+  boards: BoardMeta[];
+  onClose: () => void;
+  onSaved: (slug: string) => void;
+}) {
+  const [name, setName] = useState(meta?.name ?? "");
+  const [slug, setSlug] = useState("");
+  const [description, setDescription] = useState(meta?.description ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const problem = meta ? null : slugProblem(slug, boards);
+
+  const submit = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const fields = { name: name.trim(), description: description.trim() };
+      const reply = meta ? await updateBoard(meta.slug, fields) : await createBoard(slug.trim().toLowerCase(), fields);
+      onSaved(reply.board?.slug ?? meta?.slug ?? slug.trim().toLowerCase());
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const title = meta ? t.editBoard : t.newBoard;
+  const ready = !saving && !!name.trim() && !problem;
+  // Enter in a one-line field saves, as in the other naming dialogs.
+  const onEnter = (e: { key: string; nativeEvent: { isComposing?: boolean } }) => {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing && ready) void submit();
+  };
+  const dialog = useDialog(() => !saving && onClose());
+  return (
+    <div className="tl-modal-back" onMouseDown={(e) => e.target === e.currentTarget && !saving && onClose()}>
+      <div ref={dialog} tabIndex={-1} className="tl-modal" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="tl-modal-title">{title}</div>
+        <label className="tl-popover-label">{t.boardName}</label>
+        <input
+          className="tl-field"
+          value={name}
+          autoFocus
+          onKeyDown={onEnter}
+          onChange={(e) => {
+            // The slug follows the name until it is typed over.
+            if (!meta && slug === boardSlug(name)) setSlug(boardSlug(e.target.value));
+            setName(e.target.value);
+          }}
+        />
+        {!meta && (
+          <>
+            <label className="tl-popover-label">{t.boardSlug}</label>
+            <input className="tl-field" value={slug} spellCheck={false} autoCapitalize="none" onKeyDown={onEnter} onChange={(e) => setSlug(e.target.value)} />
+            {slug.trim() && problem ? (
+              <div className="tl-note tl-error">{problem === "taken" ? t.boardSlugTaken : t.boardSlugInvalid}</div>
+            ) : (
+              <div className="tl-form-hint">{t.boardSlugHint}</div>
+            )}
+          </>
+        )}
+        <label className="tl-popover-label">{t.description}</label>
+        <textarea className="tl-field tl-form-area" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+        {error && <div className="tl-note tl-error">{error}</div>}
+        <div className="tl-modal-actions">
+          <button className="tl-button" onClick={onClose} disabled={saving}>
+            {t.cancel}
+          </button>
+          <button className="tl-button tl-primary" onClick={submit} disabled={!ready}>
+            {meta ? t.save : saving ? t.creating : t.create}
           </button>
         </div>
       </div>
