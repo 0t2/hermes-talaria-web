@@ -7,7 +7,7 @@
 **Your Hermes Agent, in a browser tab**
 
 A web app for [Hermes Agent](https://github.com/NousResearch/hermes-agent), served at the same address as your Hermes gateway.<br>
-Two static files and no server of its own: it talks to the gateway you already run.
+A few static files and no server of its own: it talks to the gateway you already run.
 
 <a href="README.md"><kbd>&nbsp;<b>English</b>&nbsp;</kbd></a>
 <a href="docs/README.zh-TW.md"><kbd>&nbsp;繁體中文&nbsp;</kbd></a>
@@ -55,7 +55,7 @@ Two static files and no server of its own: it talks to the gateway you already r
 
 - Replies stream in with Markdown, thinking and tool calls. Stop a reply, or send a message while one runs: queue it or steer the agent.
 - Approve tool calls (once, for the chat, always, or deny), answer the agent's questions, and give it a key when it asks. Talaria never asks for your administrator password: when the agent wants one, it shows the command so you can run it in a terminal yourself, or skip it.
-- Code blocks with syntax colours, formulas (KaTeX), and files the agent points to, previewed in the reply. Mermaid diagrams show as their source.
+- Code blocks with syntax colours, formulas (KaTeX), and files the agent points to, previewed in the reply. Mermaid diagrams are drawn once the reply is complete.
 - Pictures and files in both directions, dropped or pasted. Slash commands, reactions, branching from any reply, usage and context compression.
 - Pick the model, thinking level and speed for each chat.
 - The chat list shows which chats are replying, waiting for you or unread. Chats are searchable, can be pinned, renamed and archived, and are grouped by project.
@@ -93,7 +93,7 @@ Two static files and no server of its own: it talks to the gateway you already r
 | **[Tailscale](#example-caddy-behind-tailscale-serve)** | Caddy on loopback, and one `tailscale serve` line for HTTPS. No certificate to manage, no port opened. | The Hermes host is on a tailnet and you open it from your own devices only. |
 | **One computer** | A name such as `http://talaria.localhost:8080`, no HTTPS. | You want to try it on the computer Hermes runs on. |
 
-Talaria is two files, `site/index.html` and `site/app.js`. A reverse proxy serves them under `/talaria/` and passes every other request, WebSocket included, to the Hermes gateway. The browser then sees Talaria and Hermes at one address, so Hermes's sign-in covers both.
+Talaria is the folder `site/`: `index.html`, `app.js`, and `mermaid/`, which the browser fetches from only when a reply has a diagram. A reverse proxy serves the folder under `/talaria/` and passes every other request, WebSocket included, to the Hermes gateway. The browser then sees Talaria and Hermes at one address, so Hermes's sign-in covers both.
 
 You need:
 
@@ -188,7 +188,7 @@ hermes.example.com {
 }
 ```
 
-Any other proxy works the same way: `/talaria/` is a folder of static files, and everything else goes to the gateway with WebSocket upgrades allowed. The three headers on `/talaria/` do this: `Cache-Control: no-cache` makes the browser ask whether the files changed, so an update shows on the next reload; `frame-ancestors 'none'` keeps other sites from showing Talaria inside a frame; `nosniff` keeps the browser from guessing a file's type. The page carries one more policy itself, `frame-src 'none'`, so that the preview of a page an agent wrote cannot take its frame to another address. Do not add a `script-src` policy: the previews of pages an agent wrote run inside frames that would inherit it and stop working. Keep the gateway's port closed to other machines; only the proxy should reach it.
+Any other proxy works the same way: `/talaria/` is a folder of static files, sub-folders included, and everything else goes to the gateway with WebSocket upgrades allowed. Serve `.js` files with a JavaScript `Content-Type`, such as `text/javascript`, as nginx's standard `mime.types` and Caddy do: browsers do not run a module script of another type. The three headers on `/talaria/` do this: `Cache-Control: no-cache` makes the browser ask whether the files changed, so an update shows on the next reload; `frame-ancestors 'none'` keeps other sites from showing Talaria inside a frame; `nosniff` keeps the browser from guessing a file's type. The page carries one more policy itself, `frame-src 'none'`, so that the preview of a page an agent wrote cannot take its frame to another address. Do not add a `script-src` policy: the previews of pages an agent wrote run inside frames that would inherit it and stop working. Keep the gateway's port closed to other machines; only the proxy should reach it.
 
 **Hermes in Docker.** A gateway that listens on `127.0.0.1` inside its container cannot be reached from another container. Run the proxy in the Hermes container's network (`--network container:<name>`, or `network_mode: "container:<name>"` in Compose) and publish the proxy's port on the Hermes container.
 
@@ -317,7 +317,7 @@ npm test           # unit tests: bundles test/*.test.ts with esbuild and runs no
 npm run typecheck
 ```
 
-`site/` is committed, so a build is part of every change. `app.js` holds everything: React, every language, the stylesheet, KaTeX with its fonts, highlight.js and the licences of the bundled packages that Settings → About shows.
+`site/` is committed, so a build is part of every change. `app.js` holds the app: React, every language, the stylesheet, KaTeX with its fonts, highlight.js and the licences that Settings → About shows, Mermaid's included. Mermaid is built separately into `mermaid/`, as ES modules split per kind of diagram, because it is several megabytes and most replies have no diagram; `app.js` loads it only when a reply has one.
 
 ## Status
 

@@ -612,6 +612,17 @@
   font-size: var(--tl-text-13);
   line-height: 1.55;
 }
+/* A drawn Mermaid diagram takes the place of its source in the code block; the head keeps the
+   language and the copy button, which copies the source. Wide diagrams scroll sideways. */
+.tl-mermaid-chart {
+  padding: 12px 14px;
+  overflow-x: auto;
+  text-align: center;
+}
+.tl-mermaid-chart svg {
+  max-width: 100%;
+  height: auto;
+}
 
 /* Signed out: a bar of its own at the top of the window. The page and what opens over it start below. */
 .tl-signed-out {

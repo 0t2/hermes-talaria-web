@@ -7,7 +7,7 @@
 **Votre Hermes Agent, dans un onglet du navigateur**
 
 Une application web pour [Hermes Agent](https://github.com/NousResearch/hermes-agent), servie à la même adresse que votre passerelle Hermes.<br>
-Deux fichiers statiques et aucun serveur propre : elle communique avec la passerelle que vous faites déjà tourner.
+Quelques fichiers statiques et aucun serveur propre : elle communique avec la passerelle que vous faites déjà tourner.
 
 <a href="../README.md"><kbd>&nbsp;English&nbsp;</kbd></a>
 <a href="README.zh-TW.md"><kbd>&nbsp;繁體中文&nbsp;</kbd></a>
@@ -55,7 +55,7 @@ Deux fichiers statiques et aucun serveur propre : elle communique avec la passer
 
 - Les réponses s’affichent en direct, avec Markdown, réflexion et appels d’outils. Arrêtez une réponse, ou envoyez un message pendant qu’elle s’écrit : mettez-le en file d’attente ou guidez l’agent.
 - Autorisez les appels d’outils (une fois, pour la discussion, toujours, ou refusez-les), répondez aux questions de l’agent et fournissez-lui une clé quand il la demande. Talaria ne vous demande jamais votre mot de passe administrateur : quand l’agent en veut un, il affiche la commande pour que vous la lanciez vous-même dans un terminal, ou que vous passiez la demande.
-- Blocs de code avec coloration syntaxique, formules (KaTeX) et fichiers désignés par l’agent, prévisualisés dans la réponse. Les diagrammes Mermaid s’affichent sous forme de source.
+- Blocs de code avec coloration syntaxique, formules (KaTeX) et fichiers désignés par l’agent, prévisualisés dans la réponse. Les diagrammes Mermaid sont dessinés une fois la réponse terminée.
 - Images et fichiers dans les deux sens, par glisser-déposer ou par collage. Commandes slash, réactions, nouvelle discussion à partir de n’importe quelle réponse, utilisation et compression du contexte.
 - Choisissez le modèle, le niveau de réflexion et la vitesse de chaque discussion.
 - La liste des discussions indique celles qui répondent, qui vous attendent ou qui sont non lues. Les discussions peuvent être recherchées, épinglées, renommées et archivées, et sont regroupées par projet.
@@ -93,7 +93,7 @@ Deux fichiers statiques et aucun serveur propre : elle communique avec la passer
 | **[Tailscale](#exemple--caddy-derrière-tailscale-serve)** | Caddy en loopback, et une ligne `tailscale serve` pour le HTTPS. Aucun certificat à gérer, aucun port ouvert. | L’hôte Hermes est sur un tailnet et vous ne l’ouvrez que depuis vos propres appareils. |
 | **Un seul ordinateur** | Un nom tel que `http://talaria.localhost:8080`, sans HTTPS. | Vous voulez l’essayer sur l’ordinateur où tourne Hermes. |
 
-Talaria tient en deux fichiers, `site/index.html` et `site/app.js`. Un proxy inverse les sert sous `/talaria/` et transmet toutes les autres requêtes, WebSocket compris, à la passerelle Hermes. Le navigateur voit ainsi Talaria et Hermes à une seule adresse, si bien que la connexion de Hermes vaut pour les deux.
+Talaria est le dossier `site/` : `index.html`, `app.js` et `mermaid/`, où le navigateur ne va chercher des fichiers que lorsqu’une réponse contient un diagramme. Un proxy inverse sert le dossier sous `/talaria/` et transmet toutes les autres requêtes, WebSocket compris, à la passerelle Hermes. Le navigateur voit ainsi Talaria et Hermes à une seule adresse, si bien que la connexion de Hermes vaut pour les deux.
 
 Il vous faut :
 
@@ -182,7 +182,7 @@ hermes.example.com {
 }
 ```
 
-Tout autre proxy fonctionne de la même façon : `/talaria/` est un dossier de fichiers statiques, et tout le reste va à la passerelle, mises à niveau WebSocket autorisées. Gardez le port de la passerelle fermé aux autres machines ; seul le proxy doit pouvoir l’atteindre.
+Tout autre proxy fonctionne de la même façon : `/talaria/` est un dossier de fichiers statiques, sous-dossiers compris, et tout le reste va à la passerelle, mises à niveau WebSocket autorisées. Servez les fichiers `.js` avec un `Content-Type` JavaScript, comme `text/javascript`, ainsi que le font le `mime.types` habituel de nginx et Caddy : les navigateurs n’exécutent pas un script de module d’un autre type. Gardez le port de la passerelle fermé aux autres machines ; seul le proxy doit pouvoir l’atteindre.
 
 **Hermes dans Docker.** Une passerelle qui écoute sur `127.0.0.1` à l’intérieur de son conteneur est injoignable depuis un autre conteneur. Lancez le proxy dans le réseau du conteneur Hermes (`--network container:<name>`, ou `network_mode: "container:<name>"` dans Compose) et publiez le port du proxy sur le conteneur Hermes.
 
@@ -309,7 +309,7 @@ npm test           # unit tests: bundles test/*.test.ts with esbuild and runs no
 npm run typecheck
 ```
 
-`site/` est versionné : chaque modification comprend donc une compilation. `app.js` contient tout : React, toutes les langues, la feuille de style, KaTeX et ses polices, highlight.js et les licences des paquets inclus qu’affiche Paramètres → À propos.
+`site/` est versionné : chaque modification comprend donc une compilation. `app.js` contient l’application : React, toutes les langues, la feuille de style, KaTeX et ses polices, highlight.js et les licences qu’affiche Paramètres → À propos, y compris celles de Mermaid. Mermaid est compilé à part dans `mermaid/`, en modules ES découpés par type de diagramme, parce qu’il pèse plusieurs mégaoctets et que la plupart des réponses n’ont pas de diagramme ; `app.js` ne le charge que lorsqu’une réponse en contient un.
 
 ## État du projet
 

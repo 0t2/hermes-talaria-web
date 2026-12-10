@@ -7,7 +7,7 @@
 **Ihr Hermes Agent, in einem Browser-Tab**
 
 Eine Web-App für [Hermes Agent](https://github.com/NousResearch/hermes-agent), bereitgestellt unter derselben Adresse wie Ihr Hermes-Gateway.<br>
-Zwei statische Dateien und kein eigener Server: Sie spricht mit dem Gateway, das Sie bereits betreiben.
+Ein paar statische Dateien und kein eigener Server: Sie spricht mit dem Gateway, das Sie bereits betreiben.
 
 <a href="../README.md"><kbd>&nbsp;English&nbsp;</kbd></a>
 <a href="README.zh-TW.md"><kbd>&nbsp;繁體中文&nbsp;</kbd></a>
@@ -55,7 +55,7 @@ Zwei statische Dateien und kein eigener Server: Sie spricht mit dem Gateway, das
 
 - Antworten erscheinen live, mit Markdown, Denkprozess und Tool-Aufrufen. Stoppen Sie eine Antwort oder senden Sie eine Nachricht, während sie noch läuft: Stellen Sie sie in die Warteschlange oder lenken Sie den Agenten.
 - Geben Sie Tool-Aufrufe frei (einmal, für den Chat, immer – oder lehnen Sie sie ab), beantworten Sie Rückfragen des Agenten und geben Sie ihm einen Schlüssel, wenn er danach fragt. Talaria fragt nie nach Ihrem Administratorpasswort: Braucht der Agent eines, zeigt Talaria den Befehl an, damit Sie ihn selbst in einem Terminal ausführen oder überspringen können.
-- Codeblöcke mit Syntaxhervorhebung, Formeln (KaTeX) und Dateien, auf die der Agent verweist, als Vorschau in der Antwort. Mermaid-Diagramme werden als Quelltext angezeigt.
+- Codeblöcke mit Syntaxhervorhebung, Formeln (KaTeX) und Dateien, auf die der Agent verweist, als Vorschau in der Antwort. Mermaid-Diagramme werden gezeichnet, sobald die Antwort vollständig ist.
 - Bilder und Dateien in beide Richtungen, per Ablegen oder Einfügen. Slash-Befehle, Reaktionen, Verzweigen ab jeder Antwort, Nutzung und Kontextkomprimierung.
 - Wählen Sie Modell, Denktiefe und Geschwindigkeit für jeden Chat.
 - Die Chatliste zeigt, welche Chats gerade antworten, auf Sie warten oder ungelesen sind. Chats lassen sich durchsuchen, anheften, umbenennen und archivieren und sind nach Projekt gruppiert.
@@ -93,7 +93,7 @@ Zwei statische Dateien und kein eigener Server: Sie spricht mit dem Gateway, das
 | **[Tailscale](#beispiel-caddy-hinter-tailscale-serve)** | Caddy auf Loopback und eine Zeile `tailscale serve` für HTTPS. Kein Zertifikat zu verwalten, kein Port geöffnet. | der Hermes-Host in einem Tailnet ist und Sie ihn nur von Ihren eigenen Geräten aus öffnen. |
 | **Ein einziger Rechner** | Ein Name wie `http://talaria.localhost:8080`, ohne HTTPS. | Sie es auf dem Rechner ausprobieren möchten, auf dem Hermes läuft. |
 
-Talaria besteht aus zwei Dateien, `site/index.html` und `site/app.js`. Ein Reverse-Proxy liefert sie unter `/talaria/` aus und leitet alle anderen Anfragen, auch WebSocket, an das Hermes-Gateway weiter. Der Browser sieht Talaria und Hermes dadurch unter einer Adresse, sodass die Anmeldung von Hermes für beide gilt.
+Talaria ist der Ordner `site/`: `index.html`, `app.js` und `mermaid/`, aus dem der Browser nur dann etwas lädt, wenn eine Antwort ein Diagramm enthält. Ein Reverse-Proxy liefert den Ordner unter `/talaria/` aus und leitet alle anderen Anfragen, auch WebSocket, an das Hermes-Gateway weiter. Der Browser sieht Talaria und Hermes dadurch unter einer Adresse, sodass die Anmeldung von Hermes für beide gilt.
 
 Sie benötigen:
 
@@ -182,7 +182,7 @@ hermes.example.com {
 }
 ```
 
-Jeder andere Proxy funktioniert genauso: `/talaria/` ist ein Ordner mit statischen Dateien, und alles andere geht an das Gateway, wobei WebSocket-Upgrades erlaubt sind. Halten Sie den Port des Gateways für andere Rechner geschlossen; nur der Proxy sollte ihn erreichen.
+Jeder andere Proxy funktioniert genauso: `/talaria/` ist ein Ordner mit statischen Dateien samt Unterordnern, und alles andere geht an das Gateway, wobei WebSocket-Upgrades erlaubt sind. Liefern Sie `.js`-Dateien mit einem JavaScript-`Content-Type` wie `text/javascript` aus, wie es die üblichen `mime.types` von nginx und Caddy tun: Ein Modul-Skript mit einem anderen Typ führen Browser nicht aus. Halten Sie den Port des Gateways für andere Rechner geschlossen; nur der Proxy sollte ihn erreichen.
 
 **Hermes in Docker.** Ein Gateway, das in seinem Container auf `127.0.0.1` lauscht, ist von einem anderen Container aus nicht erreichbar. Lassen Sie den Proxy im Netzwerk des Hermes-Containers laufen (`--network container:<name>`, in Compose `network_mode: "container:<name>"`) und veröffentlichen Sie den Port des Proxys am Hermes-Container.
 
@@ -309,7 +309,7 @@ npm test           # unit tests: bundles test/*.test.ts with esbuild and runs no
 npm run typecheck
 ```
 
-`site/` ist eingecheckt, daher gehört zu jeder Änderung ein Build. `app.js` enthält alles: React, alle Sprachen, das Stylesheet, KaTeX samt Schriften, highlight.js und die Lizenzen der gebündelten Pakete, die unter Einstellungen → Info angezeigt werden.
+`site/` ist eingecheckt, daher gehört zu jeder Änderung ein Build. `app.js` enthält die App: React, alle Sprachen, das Stylesheet, KaTeX samt Schriften, highlight.js und die Lizenzen, die unter Einstellungen → Info angezeigt werden, auch die von Mermaid. Mermaid wird getrennt nach `mermaid/` gebaut, als ES-Module, aufgeteilt nach Diagrammart, weil es mehrere Megabyte groß ist und die meisten Antworten kein Diagramm haben; `app.js` lädt es erst, wenn eine Antwort eines enthält.
 
 ## Status
 

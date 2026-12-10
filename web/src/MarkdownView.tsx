@@ -1,7 +1,7 @@
 import { useDark } from "./theme";
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from "./react";
 import { highlightCached, Lru, renderMarkdown, renderRoomMarkdown, setHighlighter } from "./markdown";
-import { highlighter, mathRenderer } from "./lazy";
+import { highlighter, mathRenderer, mermaidRenderer } from "./lazy";
 import { drawAgentFiles, forgetDetached, rethemePreviews } from "./agentFiles";
 import { t } from "./strings";
 
@@ -56,6 +56,110 @@ function decorateMarkdown(element: HTMLElement, cancelled: () => boolean) {
         // The source stays on screen as text.
       });
   }
+}
+
+// ---- Mermaid ------------------------------------------------------------------------------
+
+/** Drawn diagrams by theme, font and source, so a reply drawn again (a chat opened again) is a lookup. */
+const diagrams = new Lru<string>(100, 8_000_000);
+/** Sources Mermaid could not read: not parsed again on every theme change or redraw. */
+const unreadable = new Lru<true>(100, 2_000_000);
+
+/** The nearest box around `node` that scrolls. */
+function scrollBox(node: HTMLElement): HTMLElement | null {
+  for (let box = node.parentElement; box; box = box.parentElement) {
+    const overflow = getComputedStyle(box).overflowY;
+    if ((overflow === "auto" || overflow === "scroll") && box.scrollHeight > box.clientHeight) return box;
+  }
+  return null;
+}
+
+/**
+ * Runs `change`, which resizes `node`, without moving what the reader sees: when the node starts
+ * above the top of its scrolling box, the box scrolls by as much as the content below it moved.
+ * Where the browser's own scroll anchoring has already done that, nothing is left to do.
+ */
+function keepPlace(node: HTMLElement, change: () => void) {
+  const box = scrollBox(node);
+  if (!box || node.getBoundingClientRect().top >= box.getBoundingClientRect().top) {
+    change();
+    return;
+  }
+  const height = box.scrollHeight;
+  const top = box.scrollTop;
+  change();
+  const moved = box.scrollHeight - height - (box.scrollTop - top);
+  if (moved) box.scrollTop += moved;
+}
+
+/** Puts a drawn diagram in its code block. The source stays in the block, hidden, for the copy button. */
+function showDiagram(block: HTMLElement, svg: string, drawn: string) {
+  keepPlace(block, () => {
+    let chart = block.querySelector<HTMLElement>(":scope > .tl-mermaid-chart");
+    if (!chart) {
+      chart = document.createElement("div");
+      chart.className = "tl-mermaid-chart";
+      block.append(chart);
+    }
+    // Safe: Mermaid's strict security level sanitises the SVG it writes.
+    chart.innerHTML = svg;
+    // A link in a diagram opens like a link in a reply: in a new tab, with no way back to this one.
+    for (const link of Array.from(chart.querySelectorAll("a"))) {
+      link.setAttribute("target", "_blank");
+      link.setAttribute("rel", "noopener noreferrer nofollow");
+    }
+    const source = block.querySelector<HTMLElement>(":scope > pre");
+    if (source) source.hidden = true;
+    block.dataset.drawn = drawn;
+  });
+}
+
+/**
+ * Draws the closed `mermaid` fences of a finished reply (markdown.ts `data-mermaid`) in the current
+ * theme, and draws again those drawn in another. Diagrams already drawn are put in at once; the
+ * others wait for Mermaid, which is fetched the first time. When Mermaid cannot be fetched or a
+ * diagram does not parse, the code block stays as it is.
+ */
+function drawDiagrams(element: HTMLElement, dark: boolean, cancelled: () => boolean) {
+  const blocks = Array.from(element.querySelectorAll<HTMLElement>(".tl-mermaid[data-mermaid]"));
+  const waiting: { block: HTMLElement; source: string; font: string; drawn: string; key: string }[] = [];
+  for (const block of blocks) {
+    const source = block.querySelector(":scope > pre > code")?.textContent ?? "";
+    if (!source.trim() || unreadable.has(source)) continue;
+    // The page's font, so labels are measured in the face they are shown in.
+    const font = getComputedStyle(block).fontFamily;
+    const drawn = `${dark ? "dark" : "light"} ${font}`;
+    if (block.dataset.drawn === drawn) continue;
+    const key = `${drawn}\0${source}`;
+    const svg = diagrams.get(key);
+    if (svg !== undefined) showDiagram(block, svg, drawn);
+    else waiting.push({ block, source, font, drawn, key });
+  }
+  if (waiting.length === 0) return;
+  mermaidRenderer()
+    .then(async (mermaid) => {
+      for (const { block, source, font, drawn, key } of waiting) {
+        if (cancelled()) return;
+        if (!block.isConnected) continue;
+        let svg = diagrams.get(key);
+        if (svg === undefined) {
+          try {
+            svg = await mermaid.render(source, dark, font);
+          } catch (error) {
+            // Not a diagram Mermaid can read: the source stays, as a code block. A chunk that could
+            // not be fetched (a TypeError in every browser) is not the diagram's fault: try again later.
+            if (!(error instanceof TypeError)) unreadable.set(source, true, source.length);
+            continue;
+          }
+          diagrams.set(key, svg, key.length + svg.length);
+        }
+        if (cancelled()) return;
+        if (block.isConnected) showDiagram(block, svg, drawn);
+      }
+    })
+    .catch(() => {
+      // Mermaid could not be fetched: the sources stay, and the next reply tries again.
+    });
 }
 
 /** Keep the longest unchanged prefix of top-level nodes, including any selection inside it. */
@@ -116,6 +220,18 @@ export function Markdown({ text, className, live, sessionId }: { text: string; c
       rethemePreviews(element);
     }
   }, [dark]);
+
+  // Diagrams once the reply is complete (half a diagram does not parse), drawn again in the new
+  // theme when it changes. Before paint, so a diagram drawn before is in place at once.
+  useLayoutEffect(() => {
+    const element = root.current;
+    if (live || !element) return;
+    let cancelled = false;
+    drawDiagrams(element, dark, () => cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [html, live, dark]);
 
   useEffect(() => {
     const element = root.current;
