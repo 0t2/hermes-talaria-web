@@ -164,6 +164,7 @@ const strings: Strings = {
   download: "下載",
   fileUnavailable: "無法讀取檔案",
   back: "對話",
+  goBack: "返回",
 
   viewBots: "Bots",
   searchBots: "搜尋 bot 和群組",
@@ -410,6 +411,14 @@ const strings: Strings = {
   securityScan: "安全掃描",
   scanning: "掃描中…",
   scanBlocked: "伺服器的政策不允許從這裡安裝這個技能。",
+  // Skill hub: the installed hub skills whose source has a newer version
+  hubUpdates: "更新",
+  hubCheckUpdates: "檢查",
+  hubUpdatesChecking: "正在詢問每個技能的來源，可能要幾分鐘。",
+  hubUpdatesNone: "來自商店的技能都是最新的。",
+  hubUpdateAvailable: "有更新",
+  hubUpdateHint: "Hermes 會一次全部更新。每個新版本都會先掃描，政策不允許的會略過；在伺服器上改過的技能維持原樣。",
+  hubUpdateAll: "全部更新",
   findings: "{n} 項發現",
   toolsHint: "這個 Bot 能用的工具組。工具組需要的金鑰請在 Hermes 設定。",
   needsSetup: "需要設定",
@@ -782,6 +791,13 @@ const strings: Strings = {
   deliverLocal: "只儲存，不傳送",
   deliverBot: "{name} 的 bot 對話",
   jobProfile: "Profile",
+  // Scheduled jobs: a new job from one of Hermes's templates, and the words for its options
+  jobFromTemplate: "從範本建立",
+  jobTemplates: "排程範本",
+  jobTemplatesEmpty: "這個 bot 沒有排程範本。",
+  deliverOrigin: "主頻道",
+  tplWeekdays: "週一至週五",
+  tplWeekends: "週末",
   // Board: one with no tasks
   boardEmpty: "這個看板沒有任務。",
   boardEmptyHint: "看板用來放交給 Hermes worker 的任務。新增任務後，它會隨著處理進度在各欄之間移動。",

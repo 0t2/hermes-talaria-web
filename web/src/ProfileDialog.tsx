@@ -551,6 +551,11 @@ function HubTab({ profile }: { profile: string }) {
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<m.HubSkill | null>(null);
+  // The skills with an update, once asked for: the check asks every source and can take minutes.
+  const [updates, setUpdates] = useState<m.HubUpdate[] | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const checkingFor = useRef(profile);
 
   const loadSources = useCallback(() => {
     m.hubSources(profile)
@@ -561,6 +566,28 @@ function HubTab({ profile }: { profile: string }) {
       .catch((e) => setError(errorText(e)));
   }, [profile]);
   useEffect(loadSources, [loadSources]);
+  useEffect(() => {
+    checkingFor.current = profile;
+    setUpdates(null);
+    setChecking(false);
+    setUpdateError(null);
+  }, [profile]);
+  // Once the update job ends the list is out of date: it is asked for again only when wanted.
+  const updated = useAction(useCallback(() => (setUpdates(null), loadSources()), [loadSources]));
+
+  const checkUpdates = async () => {
+    setChecking(true);
+    setUpdateError(null);
+    updated.clear();
+    try {
+      const found = await m.hubUpdates(profile);
+      if (checkingFor.current === profile) setUpdates(found);
+    } catch (e) {
+      if (checkingFor.current === profile) setUpdateError(errorText(e));
+    } finally {
+      if (checkingFor.current === profile) setChecking(false);
+    }
+  };
 
   useEffect(() => {
     const q = query.trim();
@@ -643,6 +670,45 @@ function HubTab({ profile }: { profile: string }) {
         </>
       ) : (
         <>
+          <div className="tl-group">
+            {t.hubUpdates}
+            {updates === null && !checking && !updated.running && (
+              <button className="tl-inline-action" onClick={checkUpdates}>
+                {t.hubCheckUpdates}
+              </button>
+            )}
+          </div>
+          {checking && <div className="tl-note">{t.hubUpdatesChecking}</div>}
+          {updateError && <div className="tl-note tl-error">{updateError}</div>}
+          {updates?.length === 0 && <div className="tl-note">{t.hubUpdatesNone}</div>}
+          {updates && updates.length > 0 && (
+            <>
+              {/* A row opens the skill's page, whose scan reads the new version. */}
+              <div className="tl-mgmt-list">
+                {updates.map((u) => (
+                  <div key={u.identifier || u.name} className="tl-mgmt-item">
+                    <button
+                      className="tl-mgmt-row tl-mgmt-main"
+                      onClick={() => setPicked({ name: u.name, identifier: u.identifier, source: u.source, description: "", trust_level: "" })}
+                    >
+                      <span className="tl-mgmt-name">
+                        {u.name}
+                        <span className="tl-tag tl-tag-on">{t.hubUpdateAvailable}</span>
+                      </span>
+                      <span className="tl-mgmt-sub">{u.identifier}</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div className="tl-form-hint">{t.hubUpdateHint}</div>
+              <div className="tl-panel-actions">
+                <button className="tl-button tl-primary" disabled={updated.running} onClick={() => updated.start(async () => (await m.hubUpdateAll(profile)).name)}>
+                  {t.hubUpdateAll}
+                </button>
+              </div>
+            </>
+          )}
+          {(updated.running || updated.done) && <ActionLog lines={updated.lines} done={updated.running ? t.working : updated.done} />}
           {featured === null && !error && <Skeleton />}
           {featured && featured.length > 0 && (
             <>
@@ -709,14 +775,14 @@ function HubDetail({
   return (
     <div className="tl-mgmt-stack">
       <button className="tl-back tl-mgmt-back" onClick={onBack}>
-        <Icon name="caret-left" /> {t.back}
+        <Icon name="caret-left" /> {t.goBack}
       </button>
       <div className="tl-panel">
         <div className="tl-panel-title">
           {skill.name}
-          <span className="tl-tag">{skill.trust_level}</span>
+          {(skill.trust_level || preview?.trust_level) && <span className="tl-tag">{skill.trust_level || preview?.trust_level}</span>}
         </div>
-        <div className="tl-snippet">{skill.description}</div>
+        <div className="tl-snippet">{skill.description || preview?.description}</div>
         <div className="tl-mgmt-sub">{skill.identifier}</div>
       </div>
       <div className={`tl-panel tl-scan tl-scan-${scan?.policy ?? "pending"}`}>

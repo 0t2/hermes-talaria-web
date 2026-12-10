@@ -170,6 +170,7 @@ const strings: Strings = {
   download: "Scarica",
   fileUnavailable: "File non disponibile",
   back: "Chat",
+  goBack: "Indietro",
 
   // Bots
   viewBots: "Bot",
@@ -419,6 +420,14 @@ const strings: Strings = {
   securityScan: "Analisi di sicurezza",
   scanning: "Analisi…",
   scanBlocked: "I criteri del server non consentono di installare questa competenza da qui.",
+  // Skill hub: the installed hub skills whose source has a newer version
+  hubUpdates: "Aggiornamenti",
+  hubCheckUpdates: "Controlla",
+  hubUpdatesChecking: "Si interroga la fonte di ogni competenza. Può richiedere un paio di minuti.",
+  hubUpdatesNone: "Tutte le competenze della raccolta sono aggiornate.",
+  hubUpdateAvailable: "Aggiornamento disponibile",
+  hubUpdateHint: "Hermes le aggiorna tutte insieme. Analizza ogni nuova versione e tralascia quelle che i criteri non consentono, e lascia com’erano le competenze modificate sul server.",
+  hubUpdateAll: "Aggiorna tutte",
   findings: "{n} segnalazioni",
   toolsHint: "Le raccolte di strumenti che questo bot può usare. Le chiavi di una raccolta si configurano in Hermes.",
   needsSetup: "Da configurare",
@@ -791,6 +800,13 @@ const strings: Strings = {
   deliverLocal: "Salva soltanto",
   deliverBot: "Chat del bot {name}",
   jobProfile: "Profilo",
+  // Scheduled jobs: a new job from one of Hermes's templates, and the words for its options
+  jobFromTemplate: "Da un modello",
+  jobTemplates: "Modelli di attività",
+  jobTemplatesEmpty: "Questo bot non ha modelli di attività.",
+  deliverOrigin: "Canale principale",
+  tplWeekdays: "Dal lunedì al venerdì",
+  tplWeekends: "Nel fine settimana",
   // Board: one with no tasks
   boardEmpty: "Questa bacheca non contiene attività.",
   boardEmptyHint: "Una bacheca raccoglie le attività per gli esecutori di Hermes. Aggiungi un’attività: passerà di colonna in colonna man mano che viene svolta.",
