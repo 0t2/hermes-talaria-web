@@ -116,6 +116,15 @@ const policy = [
   "object-src 'none'",
   "base-uri 'none'",
 ].join("; ");
+
+// The tab's icon is the app icon (docs/images/icon.svg, the artwork BrandMark.tsx draws), written
+// into the page itself, so a proxy has no further address to serve; the policy's `img-src` allows
+// a `data:` address. The app icon leaves a launcher's margin around the wing, which at a tab's 16
+// pixels leaves the wing a few pixels: here it is drawn 1.7 times as large about the tile's centre.
+const appIcon = (await readFile("../docs/images/icon.svg", "utf8")).replace(/>\s+</g, "><").trim();
+const tabIcon = appIcon.replace('<g transform="', '<g transform="translate(54 54) scale(1.7) translate(-54 -54) ');
+if (tabIcon === appIcon) throw new Error("docs/images/icon.svg: the wing's group was not found");
+const icon = `data:image/svg+xml,${encodeURIComponent(tabIcon)}`;
 const page = (stamp) => `<!doctype html>
 <html>
 <head>
@@ -124,6 +133,7 @@ const page = (stamp) => `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Talaria</title>
+<link rel="icon" type="image/svg+xml" sizes="any" href="${icon}">
 </head>
 <body>
 <div id="root"></div>
