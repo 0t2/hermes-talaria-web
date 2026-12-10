@@ -3,7 +3,10 @@
 // data: URLs. Every rule below escapes what it writes, so the output is safe to set as innerHTML.
 //
 // Formulas come out as placeholders holding their escaped source; MarkdownView.tsx draws them once
-// KaTeX has loaded. A Mermaid diagram is shown as its source, in a code block like any other.
+// KaTeX has loaded. A closed `mermaid` fence is a code block marked `data-mermaid`: it is shown as
+// its source, and once the reply is complete MarkdownView.tsx draws the diagram in its place
+// (Mermaid is fetched from site/mermaid/ the first time, see lazy.ts). The source stays in the
+// block, hidden, for the copy button and for when a diagram cannot be drawn.
 import MarkdownIt from "markdown-it";
 import type { StateBlock, StateCore, StateInline } from "markdown-it";
 import type { Highlighter } from "./lazy";
@@ -136,7 +139,7 @@ function markOpenFences(state: StateCore) {
  * A code block. `remember` is false for a fence still open: it changes on every delta, so keeping
  * each version would fill the cache with entries never read again and push useful ones out.
  */
-function codeBlock(content: string, lang: string, remember = true, colour = true): string {
+function codeBlock(content: string, lang: string, remember = true, colour = true, diagram = false): string {
   let code = `<code class="hljs">${escape(content)}</code>`;
   if (lang && colour) {
     const coloured = highlighter
@@ -148,7 +151,7 @@ function codeBlock(content: string, lang: string, remember = true, colour = true
     else if (!highlighter) code = `<code class="hljs" data-lang="${escape(lang)}">${escape(content)}</code>`;
   }
   return (
-    `<div class="tl-code"><div class="tl-code-head"><span>${escape(lang)}</span>` +
+    `<div class="tl-code${diagram ? ' tl-mermaid" data-mermaid="1' : ""}"><div class="tl-code-head"><span>${escape(lang)}</span>` +
     `<button type="button" class="tl-copy" data-copy>${t.copy}</button></div>` +
     `<pre>${code}</pre></div>`
   );
@@ -159,6 +162,8 @@ md.renderer.rules.fence = (tokens, idx, _options, env) => {
   const lang = (token.info.trim().split(/\s+/)[0] ?? "").toLowerCase();
   if (lang === "math") return mathPlaceholder(token.content.trim(), true);
   const open = token.meta?.open === true;
+  // highlight.js has no Mermaid grammar: no need to load it for one.
+  if (lang === "mermaid") return codeBlock(token.content, lang, false, false, !open);
   const colour = !env?.live || !open || token.content.length <= LIVE_FENCE_COLOUR_LIMIT;
   return codeBlock(token.content, lang, !open, colour);
 };

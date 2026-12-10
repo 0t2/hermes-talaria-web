@@ -67,6 +67,7 @@ const HOSTILE: Record<string, string> = {
   "a fence language with a quote": '```js" onmouseover="alert(1)\ncode\n```',
   "a fence language with a tag": '```"><img src=x onerror=alert(1)>\ncode\n```',
   "code that is markup": "```html\n</code></pre><script>alert(1)</script>\n```",
+  "a diagram that is markup": "```mermaid\ngraph TD\n</code></pre><script>alert(1)</script>\n```",
   "script links": "[x](javascript:alert(1)) [z](JaVaScRiPt:alert(1)) [v](vbscript:alert(1)) <javascript:alert(1)>",
   "data links": "[y](data:text/html,<script>alert(1)</script>) [w](data:text/html;base64,PHNjcmlwdD4=)",
   "an allowed tag with an attribute": '<b onclick="alert(1)">x</b> <i style="x">y</i>',

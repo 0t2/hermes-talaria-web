@@ -1,5 +1,5 @@
-// Open-source licences: every npm package bundled into app.js, with its licence text.
-// build.mjs makes the list from the bundle's metafile; nothing is kept by hand.
+// Open-source licences: every npm package bundled into app.js or into mermaid/, with its licence
+// text. build.mjs makes the list from the bundles' metafiles; nothing is kept by hand.
 import React, { useEffect, useMemo, useState } from "./react";
 import { Icon } from "./Icon";
 import { Skeleton } from "./Skeleton";
@@ -17,9 +17,14 @@ interface Licence {
 declare const __TALARIA_VERSION__: string;
 export const appVersion = typeof __TALARIA_VERSION__ === "string" ? __TALARIA_VERSION__ : "";
 
-declare const __TALARIA_LICENCES__: Licence[];
+// Each licence text is written once; a row names its text by its place in `texts`.
+declare const __TALARIA_LICENCES__: { texts: string[]; rows: (Omit<Licence, "text"> & { text: number })[] };
 const loadLicences = (): Promise<Licence[]> =>
-  Promise.resolve(typeof __TALARIA_LICENCES__ === "undefined" ? [] : __TALARIA_LICENCES__);
+  Promise.resolve(
+    typeof __TALARIA_LICENCES__ === "undefined"
+      ? []
+      : __TALARIA_LICENCES__.rows.map((row) => ({ ...row, text: __TALARIA_LICENCES__.texts[row.text] ?? "" })),
+  );
 
 export function LicencesView({ onBack }: { onBack: () => void }) {
   const [rows, setRows] = useState<Licence[] | null>(null);

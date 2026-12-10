@@ -7,7 +7,7 @@
 **你的 Hermes Agent，就在浏览器的一个标签页里**
 
 [Hermes Agent](https://github.com/NousResearch/hermes-agent) 的网页应用，与你的 Hermes gateway 通过同一个地址提供。<br>
-只有两个静态文件，没有自己的服务器：它直接和你已经在运行的 gateway 通信。
+只有几个静态文件，没有自己的服务器：它直接和你已经在运行的 gateway 通信。
 
 <a href="../README.md"><kbd>&nbsp;English&nbsp;</kbd></a>
 <a href="README.zh-TW.md"><kbd>&nbsp;繁體中文&nbsp;</kbd></a>
@@ -55,7 +55,7 @@
 
 - 回复以流式呈现，支持 Markdown、思考过程和工具调用。可以停止回复，也能在回复进行中发送消息：排队等待，或引导 agent。
 - 审批工具调用（允许一次、这个对话都允许、一律允许或拒绝），回答 agent 的提问，并在它需要时提供密钥。Talaria 从不索要你的管理员密码：agent 需要时，它会列出那条命令，让你自己在终端中运行，或跳过这个请求。
-- 代码块带语法高亮，支持公式（KaTeX），agent 提到的文件直接在回复中预览。Mermaid 图表会显示为源代码。
+- 代码块带语法高亮，支持公式（KaTeX），agent 提到的文件直接在回复中预览。Mermaid 图表在回复完成后画成图。
 - 双向收发图片和文件，支持拖放或粘贴。支持斜杠命令、表情回应、从任意一条回复分支，以及用量查看和上下文压缩。
 - 每个对话可以单独选择模型、思考程度和速度。
 - 对话列表会标出哪些对话正在回复、需要你处理或未读。对话可以搜索，也能置顶、重命名、归档，并按项目分组。
@@ -93,7 +93,7 @@
 | **[Tailscale](#示例caddy-配合-tailscale-serve)** | Caddy 监听 loopback，再用一行 `tailscale serve` 提供 HTTPS。无需管理证书，也无需开放端口。 | Hermes 主机在 tailnet 中，而且只从你自己的设备打开。 |
 | **一台电脑** | 使用 `http://talaria.localhost:8080` 这类名称，不用 HTTPS。 | 想在运行 Hermes 的那台电脑上试用。 |
 
-Talaria 只有两个文件：`site/index.html` 和 `site/app.js`。反向代理在 `/talaria/` 下提供它们，其余请求（包括 WebSocket）全部转发给 Hermes gateway。这样浏览器看到的 Talaria 和 Hermes 在同一个地址，Hermes 的登录就同时覆盖两者。
+Talaria 就是 `site/` 文件夹：`index.html`、`app.js`，以及只在回复里有图表时浏览器才会去取的 `mermaid/`。反向代理在 `/talaria/` 下提供这个文件夹，其余请求（包括 WebSocket）全部转发给 Hermes gateway。这样浏览器看到的 Talaria 和 Hermes 在同一个地址，Hermes 的登录就同时覆盖两者。
 
 你需要：
 
@@ -182,7 +182,7 @@ hermes.example.com {
 }
 ```
 
-其他代理的做法也一样：`/talaria/` 是一个静态文件文件夹，其余请求全部转发给 gateway，并允许 WebSocket 升级。gateway 的端口不要对其他机器开放，只让代理能访问它。
+其他代理的做法也一样：`/talaria/` 是一个静态文件文件夹（包括子文件夹），其余请求全部转发给 gateway，并允许 WebSocket 升级。`.js` 文件要用 `text/javascript` 这类 JavaScript 的 `Content-Type` 提供，nginx 的标准 `mime.types` 和 Caddy 都是这样；类型不对时，浏览器不会运行模块脚本。gateway 的端口不要对其他机器开放，只让代理能访问它。
 
 **Hermes 在 Docker 里。** gateway 如果在容器内监听 `127.0.0.1`，其他容器就访问不到它。请让代理运行在 Hermes 容器的网络里（`--network container:<name>`，Compose 中则是 `network_mode: "container:<name>"`），并在 Hermes 容器上发布代理的端口。
 
@@ -309,7 +309,7 @@ npm test           # unit tests: bundles test/*.test.ts with esbuild and runs no
 npm run typecheck
 ```
 
-`site/` 会一起提交，因此每次修改都包含一次构建。`app.js` 包含全部内容：React、所有语言、样式表、KaTeX 及其字体、highlight.js，以及“设置 → 关于”中显示的内置软件包许可证。
+`site/` 会一起提交，因此每次修改都包含一次构建。`app.js` 包含应用本身：React、所有语言、样式表、KaTeX 及其字体、highlight.js，以及“设置 → 关于”中显示的许可证（包括 Mermaid 的）。Mermaid 有好几 MB，而大多数回复没有图表，所以它单独构建到 `mermaid/`，按图表类型拆成 ES 模块，只有回复里有图表时 `app.js` 才会加载它。
 
 ## 项目状态
 

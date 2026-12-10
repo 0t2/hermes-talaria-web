@@ -1,13 +1,19 @@
-// Bundles src/ into ../site/, the static site at the repository root: index.html and app.js.
-// Run from web/. Everything is inside app.js: every language, the stylesheet, KaTeX with its
-// fonts, highlight.js and the licence texts, so the site is two files to serve.
+// Bundles src/ into ../site/, the static site at the repository root: index.html, app.js and the
+// mermaid/ folder. Run from web/.
+//
+// app.js holds the app: every language, the stylesheet, KaTeX with its fonts, highlight.js and the
+// licence texts. Mermaid is the exception. It is several megabytes, so it is a second build of its
+// own (src/extras/mermaid.ts) into mermaid/: ES modules split per kind of diagram, which app.js
+// imports only when a finished reply holds a diagram (src/lazy.ts). A page that shows no diagram
+// asks for nothing from that folder.
 import * as esbuild from "esbuild";
 import { createHash } from "node:crypto";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 
 const version = JSON.parse(await readFile("package.json", "utf8")).version;
 const watch = process.argv.includes("--watch");
 const out = "../site/app.js";
+const mermaidDir = "../site/mermaid";
 
 const minified = async (css) => (watch ? css : (await esbuild.transform(css, { loader: "css", minify: true })).code);
 
@@ -31,7 +37,7 @@ async function katexCss() {
   return css;
 }
 
-const options = async (rows) => ({
+const options = async (licenceList, mermaidStamp) => ({
   entryPoints: ["src/main.tsx"],
   outfile: out,
   bundle: true,
@@ -53,12 +59,42 @@ const options = async (rows) => ({
     "process.env.NODE_ENV": JSON.stringify(watch ? "development" : "production"),
     __TALARIA_CSS__: JSON.stringify(await minified(await readFile("src/style.css", "utf8"))),
     __KATEX_CSS__: JSON.stringify(await katexCss()),
-    __TALARIA_LICENCES__: JSON.stringify(rows),
+    __TALARIA_LICENCES__: JSON.stringify(licenceList),
+    __MERMAID_STAMP__: JSON.stringify(mermaidStamp),
   },
   // markdown-it's entity decoding, done by the browser instead of 50 KB of tables. The unit tests
   // (scripts/test.mjs) keep the real package.
   alias: { entities: "./src/entities-shim.ts" },
 });
+
+// mermaid/: the entry mermaid.js and its chunks, named by their contents, so a build of the same
+// source gives the same files on every machine. The folder is emptied first: chunks of an older
+// build are not left behind.
+async function buildMermaid() {
+  await rm(mermaidDir, { recursive: true, force: true });
+  const result = await esbuild.build({
+    entryPoints: ["src/extras/mermaid.ts"],
+    outdir: mermaidDir,
+    entryNames: "[name]",
+    chunkNames: "chunk-[hash]",
+    bundle: true,
+    format: "esm",
+    splitting: true,
+    target: "es2020",
+    legalComments: "none",
+    minify: true,
+    charset: "utf8",
+    logLevel: "warning",
+    metafile: true,
+  });
+  // app.js imports mermaid.js with this stamp, so a browser holding an older copy fetches the new one.
+  const files = (await readdir(mermaidDir)).filter((f) => !f.startsWith(".")).sort();
+  const hash = createHash("sha256");
+  for (const f of files) hash.update(f).update("\0").update(await readFile(`${mermaidDir}/${f}`)).update("\0");
+  const stamp = hash.digest("hex").slice(0, 12);
+  console.log(`mermaid: ${files.length} files`);
+  return { inputs: Object.keys(result.metafile.inputs), stamp };
+}
 
 // The page names app.js by what is in it. A browser that has an older app.js then fetches the new
 // one as soon as it has the new page, release or not; the page itself should be served with
@@ -97,22 +133,28 @@ const page = (stamp) => `<!doctype html>
 `;
 
 await mkdir("../site", { recursive: true });
+const mermaid = await buildMermaid();
 if (watch) {
-  // Rebuilt in place while watching: reload with the cache off.
+  // Rebuilt in place while watching: reload with the cache off. mermaid/ is built once.
   await writeFile("../site/index.html", page("watch"));
-  await (await esbuild.context(await options([]))).watch();
+  await (await esbuild.context(await options({ texts: [], rows: [] }, mermaid.stamp))).watch();
 } else {
-  // Twice: the first pass only says which packages are in the bundle, the second has their licences in it.
-  const dry = await esbuild.build({ ...(await options([])), write: false, logLevel: "silent" });
-  const rows = await licences(Object.keys(dry.metafile.inputs));
-  await esbuild.build(await options(rows));
-  console.log(`licences: ${rows.length} packages`);
+  // Twice: the first pass only says which packages are in the bundle, the second has their licences
+  // in it, those of mermaid/ included.
+  const dry = await esbuild.build({ ...(await options({ texts: [], rows: [] }, mermaid.stamp)), write: false, logLevel: "silent" });
+  const inputs = Object.keys(dry.metafile.inputs);
+  if (inputs.some((input) => /node_modules\/mermaid\//.test(input))) throw new Error("Mermaid ended up in app.js");
+  const list = await licences([...inputs, ...mermaid.inputs]);
+  await esbuild.build(await options(list, mermaid.stamp));
+  console.log(`licences: ${list.rows.length} packages, ${list.texts.length} texts`);
   const stamp = createHash("sha256").update(await readFile(out)).digest("hex").slice(0, 12);
   await writeFile("../site/index.html", page(stamp));
 }
 
-// The open-source licences page (src/Licences.tsx): every npm package that has a file in the
-// bundle, with its licence text. Nothing is kept by hand.
+// The open-source licences page (src/Licences.tsx): every npm package that has a file in app.js
+// or in mermaid/, with its licence text. Nothing is kept by hand. Each text is written once and
+// rows name it by its place in `texts`: many packages ship the very same file (Mermaid's
+// dependencies carry five copies of the Apache licence, and the d3 modules one ISC text each).
 async function licences(inputs) {
   const dirs = new Set();
   for (const input of inputs) {
@@ -122,13 +164,18 @@ async function licences(inputs) {
     if (m) dirs.add(m[1]);
   }
   const rows = [];
+  const shared = [];
+  const textIndex = new Map();
   const seen = new Set();
   for (const dir of dirs) {
     const pkg = JSON.parse(await readFile(`${dir}/package.json`, "utf8"));
     const key = `${pkg.name}@${pkg.version}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const files = (await readdir(dir)).filter((f) => /^(licen[cs]e|copying|notice)([-.]|$)/i.test(f)).sort();
+    // Not a script that happens to be named license-something (cytoscape has license-update.mjs).
+    const files = (await readdir(dir))
+      .filter((f) => /^(licen[cs]e|copying|notice)([-.]|$)/i.test(f) && !/\.(?:[cm]?js|ts|json)$/i.test(f))
+      .sort();
     const texts = [];
     for (const f of files) texts.push((await readFile(`${dir}/${f}`, "utf8")).trim());
     let license = typeof pkg.license === "string" ? pkg.license : pkg.license?.type ?? (pkg.licenses ?? []).map((l) => l.type).join(" OR ");
@@ -143,6 +190,13 @@ async function licences(inputs) {
       text: texts.join("\n\n"),
     });
   }
-  rows.sort((a, b) => a.name.localeCompare(b.name));
-  return rows;
+  rows.sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
+  for (const row of rows) {
+    if (!textIndex.has(row.text)) {
+      textIndex.set(row.text, shared.length);
+      shared.push(row.text);
+    }
+    row.text = textIndex.get(row.text);
+  }
+  return { texts: shared, rows };
 }

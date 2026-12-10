@@ -7,7 +7,7 @@
 **你的 Hermes Agent，就在瀏覽器分頁裡**
 
 [Hermes Agent](https://github.com/NousResearch/hermes-agent) 的網頁應用程式，和你的 Hermes 閘道用同一個網址提供。<br>
-只有兩個靜態檔案，沒有自己的伺服器：它直接跟你原本在跑的閘道溝通。
+只有幾個靜態檔案，沒有自己的伺服器：它直接跟你原本在跑的閘道溝通。
 
 <a href="../README.md"><kbd>&nbsp;English&nbsp;</kbd></a>
 <a href="README.zh-TW.md"><kbd>&nbsp;<b>繁體中文</b>&nbsp;</kbd></a>
@@ -55,7 +55,7 @@
 
 - 回覆即時串流，支援 Markdown、思考過程與工具呼叫。可以停止回覆，或在回覆進行中送出訊息：排隊，或引導 agent。
 - 批准工具呼叫（一次、這個對話、永遠，或拒絕），回答 agent 的問題，並在它需要時提供金鑰。Talaria 從不要你的管理員密碼：agent 需要時，它會列出那條指令，讓你自己到終端機執行，或略過這個請求。
-- 程式碼區塊上色、數學公式（KaTeX），agent 提到的檔案直接在回覆裡預覽。Mermaid 圖表會顯示原始碼。
+- 程式碼區塊上色、數學公式（KaTeX），agent 提到的檔案直接在回覆裡預覽。Mermaid 圖表在回覆完成後畫成圖。
 - 圖片與檔案雙向傳送，可以拖放或貼上。斜線指令、表情回應、從任一則回覆分支、用量與上下文壓縮。
 - 每個對話可以分別選擇模型、思考程度和速度。
 - 對話列表會標出回覆中、等你回應和未讀的對話。對話可以搜尋、釘選、重新命名、封存，並依專案分組。
@@ -93,7 +93,7 @@
 | **[Tailscale](#範例caddy-搭配-tailscale-serve)** | Caddy 監聽 loopback，再用一行 `tailscale serve` 取得 HTTPS。不用管理憑證，也不用開放連接埠。 | Hermes 主機在 tailnet 裡，而且只會從你自己的裝置開啟。 |
 | **單一電腦** | 使用 `http://talaria.localhost:8080` 這類名稱，不用 HTTPS。 | 想在執行 Hermes 的那台電腦上試用。 |
 
-Talaria 只有兩個檔案：`site/index.html` 和 `site/app.js`。反向代理把它們放在 `/talaria/` 底下提供，其他請求（包含 WebSocket）全部轉給 Hermes 閘道。這樣瀏覽器看到的 Talaria 和 Hermes 在同一個網址，Hermes 的登入就同時涵蓋兩者。
+Talaria 就是 `site/` 資料夾：`index.html`、`app.js`，以及只在回覆裡有圖表時瀏覽器才會去拿的 `mermaid/`。反向代理把這個資料夾放在 `/talaria/` 底下提供，其他請求（包含 WebSocket）全部轉給 Hermes 閘道。這樣瀏覽器看到的 Talaria 和 Hermes 在同一個網址，Hermes 的登入就同時涵蓋兩者。
 
 你需要：
 
@@ -182,7 +182,7 @@ hermes.example.com {
 }
 ```
 
-其他代理的做法都一樣：`/talaria/` 是一個靜態檔案資料夾，其餘全部轉給閘道，並允許 WebSocket 升級。閘道的連接埠不要對其他機器開放，只讓代理連得到。
+其他代理的做法都一樣：`/talaria/` 是一個靜態檔案資料夾（含子資料夾），其餘全部轉給閘道，並允許 WebSocket 升級。`.js` 檔要用 `text/javascript` 這類 JavaScript 的 `Content-Type` 提供，nginx 標準的 `mime.types` 和 Caddy 都是如此；類型不對的話，瀏覽器不會執行模組腳本。閘道的連接埠不要對其他機器開放，只讓代理連得到。
 
 **Hermes 在 Docker 裡。** 閘道如果在容器內監聽 `127.0.0.1`，其他容器就連不到它。請讓代理跑在 Hermes 容器的網路裡（`--network container:<name>`，Compose 則是 `network_mode: "container:<name>"`），並在 Hermes 容器上發布代理的連接埠。
 
@@ -309,7 +309,7 @@ npm test           # 單元測試：用 esbuild 打包 test/*.test.ts，再以 n
 npm run typecheck
 ```
 
-`site/` 會一起 commit，所以每次修改都要重新建置。`app.js` 包含所有東西：React、所有語言、樣式表、KaTeX 和它的字型、highlight.js，以及「設定 → 關於」裡列出的套件授權。
+`site/` 會一起 commit，所以每次修改都要重新建置。`app.js` 包含 app 本身：React、所有語言、樣式表、KaTeX 和它的字型、highlight.js，以及「設定 → 關於」裡列出的套件授權（包括 Mermaid 的）。Mermaid 有好幾 MB，而大部分回覆沒有圖表，所以它另外建置到 `mermaid/`，依圖表種類拆成 ES 模組，只有回覆裡有圖表時 `app.js` 才會載入。
 
 ## 專案狀態
 
