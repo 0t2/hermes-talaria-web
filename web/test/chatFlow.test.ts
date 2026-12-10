@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { afterRelease, interruptParams, mayRelease, newestRow, queueAction, readServerQueue, routeMessage, settleLive, storedSince, unstoredSame, type ServerQueue } from "../src/chatFlow";
+import { afterRelease, coveredFailure, interruptParams, mayRelease, newestRow, queueAction, readServerQueue, routeMessage, settleLive, storedSince, unstoredSame, type ServerQueue } from "../src/chatFlow";
 import { ownChatOf } from "../src/lastChat";
 import { emptyLive, type LiveState } from "../src/live";
 import type { Item } from "../src/transcript";
@@ -70,6 +70,33 @@ test("a later message whose bubble is gone settles as if nothing was sent", () =
   const prev = live([bubble("ux1", "first")]);
   const { live: next } = settleLive(prev, [stored(1, "first")], { key: "ux9", text: "gone", afterRow: 1, ahead: 0 });
   assert.deepEqual(next.items, []);
+});
+
+const NOTICE = "Your request was not processed. Send it again if you still want me to carry it out.";
+const closing = (rowId: number, text = NOTICE): Item => ({ kind: "assistant", key: `m${rowId}`, text, failed: true, rowId });
+
+test("a failure card stands in for Hermes's closing row of the same failed turn", () => {
+  // message.complete (status error) said the reason and then the notice; the turn's stored row is the notice alone.
+  const card: Item = { kind: "assistant", key: "l3", text: `custom rejected your API key.\n\nProvider said: HTTP 401\n\n${NOTICE}`, failed: true };
+  const agent = { kind: "subagent", key: "s1" } as Item;
+  assert.deepEqual(coveredFailure([stored(5, "Say hi"), closing(6)], [card, agent]), { row: "m6", card: "l3" });
+  // The card that failed last is the one compared.
+  const older: Item = { kind: "assistant", key: "l1", text: "boom", failed: true };
+  assert.deepEqual(coveredFailure([stored(5, "Say hi"), closing(6)], [older, card]), { row: "m6", card: "l3" });
+});
+
+test("a failure card leaves stored rows alone when they do not say what it says", () => {
+  const card: Item = { kind: "assistant", key: "l3", text: "Connection lost", failed: true };
+  // A closing row with other words, an ordinary reply, an empty failed row and an empty history all stay.
+  assert.equal(coveredFailure([stored(5, "hi"), closing(6)], [card]), null);
+  assert.equal(coveredFailure([stored(5, "hi"), answer(6, "Connection lost")], [card]), null);
+  assert.equal(coveredFailure([stored(5, "hi"), closing(6, " ")], [card]), null);
+  assert.equal(coveredFailure([], [card]), null);
+  // Nothing failed among the kept items.
+  assert.equal(coveredFailure([stored(5, "hi"), closing(6)], [{ kind: "subagent", key: "s1" } as Item]), null);
+  // The closing row is not the newest row: a later turn already followed it.
+  const full: Item = { ...card, text: `Reason\n\n${NOTICE}` };
+  assert.equal(coveredFailure([closing(6), stored(7, "again")], [full]), null);
 });
 
 test("a waiting message goes only when the chat is idle, connected and not held", () => {

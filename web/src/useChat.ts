@@ -8,7 +8,7 @@ import { isCommand, parseCatalog, routeCommand, type Catalog } from "./commands"
 import { ConnectionLost, Gateway, RpcError, isShownRequest, type ConnectionState, type GatewayEvent, type ServerRequest } from "./gateway";
 import { BotChatUnsure, resolveBotChat, type Bot } from "./bots";
 import { Flight } from "./flight";
-import { afterRelease, interruptParams, mayRelease, newestRow, queueAction, readServerQueue, routeMessage, settleLive, storedSince, unstoredSame, type Sent, type SentMark, type ServerQueue } from "./chatFlow";
+import { afterRelease, coveredFailure, interruptParams, mayRelease, newestRow, queueAction, readServerQueue, routeMessage, settleLive, storedSince, unstoredSame, type Sent, type SentMark, type ServerQueue } from "./chatFlow";
 import { ownChatOf, readLastChat, saveLastChat } from "./lastChat";
 import { addLocalUser, applyEvent, applyEvents, BATCHED_EVENTS, emptyLive, liveFromInflight, setTodos, type LiveState } from "./live";
 import { chatProfile, selectedProfile, session, setChatProfile } from "./sdk";
@@ -64,6 +64,8 @@ export interface Unsent {
 interface Extra {
   item: Item;
   after: string | null;
+  /** A stored row this item already shows: the row is left out and the item stands in its place. */
+  covers?: string;
 }
 
 let localCounter = 0;
@@ -339,10 +341,13 @@ export function useChat(onListChanged: () => void) {
     setCutKey(null);
     updateLive((prev) => {
       const { live: next, kept } = settleLive(prev, historyRef.current, later);
-      // Sub-agent cards and failures are not stored rows: a reload would make them vanish.
+      // Sub-agent cards and failures are not stored rows: a reload would make them vanish. Hermes
+      // does store a short closing row for a failed turn; the card, which also has the reason, shows it.
       if (kept.length) {
         const after = historyRef.current[historyRef.current.length - 1]?.key ?? null;
-        setExtras((list) => [...list.filter((e) => !kept.some((k) => k.key === e.item.key)), ...kept.map((item) => ({ item, after }))]);
+        const covered = coveredFailure(historyRef.current, kept);
+        const extra = (item: Item): Extra => (item.key === covered?.card ? { item, after, covers: covered.row } : { item, after });
+        setExtras((list) => [...list.filter((e) => !kept.some((k) => k.key === e.item.key)), ...kept.map(extra)]);
       }
       return next;
     });
@@ -1690,9 +1695,10 @@ export function useChat(onListChanged: () => void) {
     const placed = new Set<Extra>();
     const extrasAt = (key: string | null) =>
       extras.filter((extra) => extra.after === key && !placed.has(extra) && placed.add(extra));
+    const covered = new Set(extras.map((extra) => extra.covers));
     for (const extra of extrasAt(null)) list.push(extra.item);
     for (const item of visibleHistory) {
-      list.push(item);
+      if (!covered.has(item.key)) list.push(item);
       for (const extra of extrasAt(item.key)) list.push(extra.item);
     }
     for (const extra of extras) if (!placed.has(extra)) list.push(extra.item);

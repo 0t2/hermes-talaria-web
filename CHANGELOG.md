@@ -59,6 +59,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Fixed
 
+- When a reply fails, "Your request was not processed…" appears once, after the reason, instead of also on a line of its own above it.
 - When an action in the Files tab fails (a name that is taken, a file that cannot be deleted), the reason stays on screen. It used to be cleared at once when the folder was read again.
 - A scheduled run that had nothing to say (it answered `[SILENT]`, `SILENT` or `NO_REPLY`, which Hermes does not deliver) no longer sends a browser notification or appears under Recent in the bell. It stays in the inbox and its unread count as Hermes lists it.
 - Signing in to an MCP server for a bot other than the one Hermes runs as now finishes, and cancelling it gives the sign-in up. With Hermes 1.0.0 the page lost track of such a sign-in.

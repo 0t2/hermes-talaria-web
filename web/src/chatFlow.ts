@@ -59,6 +59,21 @@ export function settleLive(prev: LiveState, history: readonly Item[], later: Sen
   return { live: { ...prev, items: rest }, kept };
 }
 
+/**
+ * The stored row a kept failure card already shows, if any. Hermes closes a failed turn with a row of
+ * its own ("Your request was not processed…"), and the reply's final text ends with those words after
+ * the reason. The card then takes that row's place, so the notice is not drawn twice; a reload shows
+ * the row alone. Only the newest row counts, and only when the card holds its words.
+ */
+export function coveredFailure(history: readonly Item[], kept: readonly Item[]): { row: string; card: string } | null {
+  const last = history[history.length - 1];
+  if (last?.kind !== "assistant" || !last.failed) return null;
+  const words = last.text.trim();
+  if (!words) return null;
+  const card = [...kept].reverse().find((item) => item.kind === "assistant" && item.failed === true);
+  return card?.kind === "assistant" && card.text.includes(words) ? { row: last.key, card: card.key } : null;
+}
+
 export type SendOutcome = "sent" | "refused" | "unsure" | "moved";
 
 /** Whether the next waiting message may be sent now. */
