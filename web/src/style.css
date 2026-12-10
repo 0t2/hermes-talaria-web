@@ -376,6 +376,12 @@
 .tl-error {
   color: var(--tl-danger);
 }
+/* What to do about a failed turn, from how Hermes classified the failure. */
+.tl-error-hint {
+  margin-top: 4px;
+  color: var(--tl-muted);
+  font-size: var(--tl-text-13-5);
+}
 .tl-pulse {
   animation: tl-pulse 1.4s ease-in-out infinite;
 }
@@ -3522,6 +3528,58 @@ button.tl-mgmt-row {
 .tl-mgmt-hint {
   font-size: var(--tl-text-12-5);
   color: var(--tl-muted);
+}
+/* What Hermes warns about in a bot's config, above every tab of its settings. */
+.tl-config-issues {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 1px solid var(--tl-border);
+  border-radius: var(--tl-radius-lg);
+}
+.tl-config-issue {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: var(--tl-text-13-5);
+}
+.tl-config-issue + .tl-config-issue {
+  border-top: 1px solid var(--tl-border);
+}
+.tl-config-issue .tl-tag {
+  flex-shrink: 0;
+}
+.tl-config-issue-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tl-modal .tl-tag-error {
+  background: color-mix(in srgb, var(--tl-danger) 12%, transparent);
+  color: var(--tl-danger);
+}
+/* The tools a Test listed, each with its switch, under the server's row. */
+.tl-mcp-tools {
+  list-style: none;
+  margin: 0;
+  padding: 0 12px 6px 24px;
+}
+.tl-mcp-tool {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+}
+.tl-mcp-tool + .tl-mcp-tool {
+  border-top: 1px solid var(--tl-border);
+}
+.tl-mcp-tool-name {
+  font-family: var(--tl-font-mono);
+  font-size: var(--tl-text-13);
+  overflow-wrap: anywhere;
 }
 .tl-frontmatter {
   margin: 8px 0;
