@@ -134,12 +134,15 @@ async function signIn(text: string): Promise<boolean> {
   return new Promise(() => {});
 }
 
+const TICKET_TIMEOUT_MS = 10_000;
+
 /** The URL of a WebSocket route, with what signs it in: a single-use ticket, or the session token. */
 async function buildWsUrl(path: string, params?: Record<string, string>): Promise<string> {
   const query = new URLSearchParams(params);
   const token = window.__HERMES_SESSION_TOKEN__;
   if (token) query.set("token", token);
-  else query.set("ticket", (await fetchJSON<{ ticket: string }>("/api/auth/ws-ticket", { method: "POST" })).ticket);
+  // Bounded: a hung ticket request would hold the reconnect that waits for it.
+  else query.set("ticket", (await fetchJSON<{ ticket: string }>("/api/auth/ws-ticket", { method: "POST", signal: AbortSignal.timeout(TICKET_TIMEOUT_MS) })).ticket);
   return `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}${path}?${query}`;
 }
 

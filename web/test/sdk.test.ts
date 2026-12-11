@@ -124,3 +124,21 @@ test("the session check asks who is signed in, and a failure of its own is not a
   }) as typeof fetch;
   await sdk.checkSession();
 });
+
+test("the socket's ticket request is bounded, so a hung one cannot hold a reconnect", async () => {
+  const seen: (RequestInit | undefined)[] = [];
+  globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+    seen.push(init);
+    return new Response('{"ticket":"t1"}', { status: 200 });
+  }) as typeof fetch;
+  const url = await sdk.buildWsUrl("/api/ws");
+  assert.match(url, /ticket=t1/);
+  assert.ok(seen[0]?.signal instanceof AbortSignal);
+  assert.equal(seen[0]?.method, "POST");
+
+  // A request given up on fails the URL, and the gateway tries again.
+  globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+    throw init?.signal?.reason ?? new DOMException("The operation timed out.", "TimeoutError");
+  }) as typeof fetch;
+  await assert.rejects(sdk.buildWsUrl("/api/ws"));
+});

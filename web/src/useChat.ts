@@ -5,12 +5,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "./react";
 import { loadMessages, PAGE_SIZE, type MessageRow, type Reaction } from "./api";
 import { base64Of, type Pending } from "./attachments";
 import { isCommand, parseCatalog, routeCommand, type Catalog } from "./commands";
-import { ConnectionLost, Gateway, RpcError, isShownRequest, type ConnectionState, type GatewayEvent, type ServerRequest } from "./gateway";
+import { ConnectionLost, Gateway, RpcError, type ConnectionState, type GatewayEvent, type ServerRequest } from "./gateway";
 import { BotChatUnsure, resolveBotChat, type Bot } from "./bots";
 import { Flight } from "./flight";
-import { afterRelease, coveredFailure, interruptParams, mayRelease, newestRow, queueAction, readServerQueue, redirectOutcome, routeMessage, settleLive, storedSince, unstoredSame, type Sent, type SentMark, type ServerQueue } from "./chatFlow";
+import { afterRelease, afterReplay, answeredGeneration, askReplay, HeldFrames, interruptParams, mayRelease, mergeRequests, newestRow, overlayLive, placeKept, queueAction, readOpenRequests, readServerQueue, Recovery, recoveryVerdict, redirectOutcome, rejoinLive, rejoinTarget, ReplayCursor, routeMessage, settleLive, stillAsked, storedSince, unstoredSame, type RecoveryJob, type Sent, type SentMark, type ServerQueue } from "./chatFlow";
 import { ownChatOf, readLastChat, saveLastChat } from "./lastChat";
-import { addLocalUser, applyEvent, applyEvents, BATCHED_EVENTS, emptyLive, liveFromInflight, setTodos, type LiveState } from "./live";
+import { addLocalUser, applyEvent, applyEvents, BATCHED_EVENTS, emptyLive, type LiveState } from "./live";
 import { chatProfile, selectedProfile, session, setChatProfile } from "./sdk";
 import { recordNotice, type NoticeKind } from "./noticeLog";
 import { editAllowed, readRewindSnapshot, reasonOf, rewindMatches, rewindRefusal, turnsFrom, withRestoredTurn } from "./rewind";
@@ -92,12 +92,19 @@ function chatCallsFor(profile = chatProfile()): typeof chatCall {
 }
 
 /**
+ * Told of each `session.resume` sent outside the chat's own attach (a model change, a compression,
+ * an edit): Hermes makes the socket a viewer of the chat with it too.
+ */
+let resumeSeen: (snapshot: unknown) => void = () => {};
+
+/**
  * A change to a stored chat (its model, a compression). The gateway takes it only for the state the
  * caller last saw: both fences are read from one snapshot, and a conflict goes back to the caller.
  */
 async function mutateSession(id: string, operation: string, payload: Record<string, unknown>, timeoutMs = 60_000) {
   const call = chatCallsFor();
   const snapshot = await call("session.resume", { session_id: id, omit_messages: true }, 60_000);
+  resumeSeen(snapshot);
   if (!isNumber(snapshot?.revision) || !isNumber(snapshot?.execution_generation)) throw new Error("The gateway did not describe this chat");
   return call(
     "session.mutate",
@@ -132,6 +139,12 @@ export function promptRequest(payload: Record<string, any>, eventGeneration?: nu
   return null;
 }
 
+/** Events about the gateway or another chat, handled whatever is open: never held for a resume. */
+const BROADCASTS = new Set(["sessions.changed", "skills.changed", "approval.cancelled", "session.reclaimed"]);
+
+/** After the tab was hidden longer than this, the chat list is read again when it shows. */
+const LIST_AFTER_HIDDEN_MS = 30_000;
+
 /** Waits before each look for a timed-out prompt in stored history: at once, then at ~5 s and ~15 s. */
 const RECHECK_AFTER_TIMEOUT_MS = [0, 5_000, 10_000];
 
@@ -151,7 +164,6 @@ export function useChat(onListChanged: () => void) {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [live, setLive] = useState<LiveState>(emptyLive);
   const [extras, setExtras] = useState<Extra[]>([]);
-  const [cutKey, setCutKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [running, setRunning] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -204,12 +216,29 @@ export function useChat(onListChanged: () => void) {
   const sending = useRef<Promise<unknown> | null>(null);
   const rows = useRef(new Map<number, MessageRow>());
   /** A message whose prompt.submit lost its answer to a dropped connection: sent or not is unknown. */
-  const uncertain = useRef<(Unsent & SentMark & { submissionId?: string }) | null>(null);
+  const uncertain = useRef<(Unsent & SentMark & { submissionId?: string; key?: string }) | null>(null);
   /** The messages this page sent to the open chat, newest last: a reload that began before one must not take its bubble away. */
-  const sentLog = useRef<(Sent & { seq: number })[]>([]);
-  const sendSeq = useRef(0);
-  /** The chat's first attach failed: the next time the socket opens it is tried again. */
-  const needsResync = useRef(false);
+  const sentLog = useRef<Sent[]>([]);
+  /**
+   * Reads the open chat again when a read or an attach failed, or the socket came back: one at a
+   * time, with growing waits between failed tries while the socket is open (chatFlow.ts `Recovery`).
+   * The jobs are read through a ref, so the latest callbacks run.
+   */
+  const recoveryJobs = useRef<(job: RecoveryJob) => Promise<void>>(async () => {});
+  const recovery = useRef<Recovery | null>(null);
+  recovery.current ??= new Recovery((job) => recoveryJobs.current(job), () => gateway.state === "open");
+  /** The open chat's event numbering: each frame is applied once, replayed, caught up or live (chatFlow.ts `ReplayCursor`). */
+  const replayCursor = useRef(new ReplayCursor()).current;
+  /**
+   * The socket's handler for the open chat's events, which a replay goes through as well. A replayed
+   * frame (`replayed`) changes the transcript only: it neither settles, nor says whether a reply runs
+   * (the resume after it does), nor notifies; approvals and questions it brings are noted in `asks`.
+   */
+  const chatEvent = useRef<(event: GatewayEvent, replayed?: { asks: ServerRequest[] }) => void>(() => {});
+  /** Frames that come while a resume is awaited for a chat whose id is not known yet (chatFlow.ts `HeldFrames`). */
+  const heldFrames = useRef(new HeldFrames()).current;
+  /** The chats this socket is a viewer of: a resume of one of them may still have frames queued behind its answer. */
+  const viewing = useRef(new Set<string>()).current;
   /** Every message.complete is followed by one session.info {running:false} that may come late. */
   const staleInfo = useRef(0);
   const runningRef = useRef(false);
@@ -223,6 +252,8 @@ export function useChat(onListChanged: () => void) {
 
   const markRunning = useCallback((value: boolean) => {
     runningRef.current = value;
+    // A probe of a silent socket waits once more while a reply runs (gateway.ts `wake`).
+    gateway.working = value;
     setRunning(value);
     if (!value) setStopping(false);
   }, []);
@@ -325,36 +356,49 @@ export function useChat(onListChanged: () => void) {
     }
   }, [loadingOlder, rebuild]);
 
-  /** The live overlay goes once the stored rows have it; background agents and outputs stay. */
-  const settle = useCallback(async () => {
+  /**
+   * The live overlay of replies that ended goes once the stored rows have it; background agents and
+   * outputs stay. A read that fails throws, and `settle` leaves it to recovery to try again.
+   */
+  const settleOnce = useCallback(async () => {
     flushDeltas();
     const id = storedId.current;
     if (!id) return;
     const token = openToken.current;
-    const seq = sendSeq.current;
-    try {
-      if (!(await reloadNewest(id))) return;
-    } catch {
-      return;
-    }
+    if (!(await reloadNewest(id))) return;
     if (token !== openToken.current) return;
-    // A waiting message goes the moment a reply ends, while this read is still under way: the rows
-    // read may lack it, and clearing the overlay would take its bubble and its reply's start away.
-    const later = sentLog.current.find((sent) => sent.seq > seq) ?? null;
-    setCutKey(null);
-    updateLive((prev) => {
-      const { live: next, kept } = settleLive(prev, historyRef.current, later);
-      // Sub-agent cards and failures are not stored rows: a reload would make them vanish. Hermes
-      // does store a short closing row for a failed turn; the card, which also has the reason, shows it.
+    settleOverlay();
+  }, [flushDeltas, reloadNewest]);
+
+  /**
+   * The overlay once the rows were read again: what replies that ended left in it goes, and what
+   * came after stays, however late this runs (chatFlow.ts `settleLive`). Sub-agent cards and
+   * failures are not stored rows, so a reload would make them vanish: they are kept beside the rows,
+   * a failure in place of the newest failed row whose words it holds (`placeKept`).
+   */
+  function settleOverlay() {
+    flushDeltas();
+    setLive((prev) => {
+      const { live: next, kept } = settleLive(prev, historyRef.current, sentLog.current);
       if (kept.length) {
-        const after = historyRef.current[historyRef.current.length - 1]?.key ?? null;
-        const covered = coveredFailure(historyRef.current, kept);
-        const extra = (item: Item): Extra => (item.key === covered?.card ? { item, after, covers: covered.row } : { item, after });
-        setExtras((list) => [...list.filter((e) => !kept.some((k) => k.key === e.item.key)), ...kept.map(extra)]);
+        setExtras((list) => {
+          const rest = list.filter((e) => !kept.some((k) => k.key === e.item.key));
+          const taken = new Set(rest.flatMap((e) => (e.covers ? [e.covers] : [])));
+          const places = placeKept(historyRef.current, kept, taken);
+          return [...rest, ...kept.map((item, i): Extra => ({ item, after: places[i].after, ...(places[i].covers ? { covers: places[i].covers } : {}) }))];
+        });
       }
       return next;
     });
-  }, [flushDeltas, reloadNewest, updateLive]);
+  }
+
+  const settle = useCallback(async () => {
+    try {
+      await settleOnce();
+    } catch {
+      recovery.current!.request("settle");
+    }
+  }, [settleOnce]);
 
   const applyQueue = useCallback((value: Record<string, unknown>, reset = false) => {
     if (!gateway.sessionAuthority) return;
@@ -384,53 +428,70 @@ export function useChat(onListChanged: () => void) {
 
   /** The cards still waiting when a chat is attached: requests on this socket, and the gateway's own prompts. */
   const takeOpenRequests = useCallback((list: unknown, prompts?: unknown) => {
-    const open = Array.isArray(list) ? (list as ServerRequest[]) : [];
     const asked = (Array.isArray(prompts) ? prompts : []).map((row) => promptRequest(row ?? {})).filter((r): r is ServerRequest => !!r);
-    setRequests([
-      ...open.filter((r) => isShownRequest(r.method)).map((r) => ({ id: r.id, method: r.method, params: r.params ?? {} })),
-      ...asked,
-    ]);
+    setRequests([...readOpenRequests(list), ...asked]);
   }, []);
 
   /**
    * Attaches the socket to the stored chat and takes over its live state: a reply still running
-   * keeps streaming from its partial text, and prompts still waiting come back as cards.
+   * keeps streaming, and prompts still waiting come back as cards. The rows were just read and hold
+   * every step Hermes stored, so they all stay in view (the resume of the session-authority dialect,
+   * the only one Hermes 0.23.6 and 1.0.0 speak, carries no partial reply). What the overlay held when
+   * the resume was sent goes; what came while it was awaited stays (`rejoinLive`). After a replay
+   * (`replayed`) the overlay is the reply as it went on, missed part included, and all of it stays.
+   * Every chat frame that comes while the resume is awaited, whether the page knows this chat's id
+   * yet or not, is held and applied after its answer (`HeldFrames`). The answer, or false when
+   * another chat was opened meanwhile.
    */
   const attach = useCallback(
-    async (id: string, token: number) => {
+    async (id: string, token: number, replayed = false): Promise<Record<string, any> | false> => {
       infoSeen.current = false;
       const call = chatCallsFor();
-      const result = await call("session.resume", { session_id: id, omit_messages: true }, 60_000);
-      if (token !== openToken.current) return;
+      // The socket is a viewer of the chat before the reply comes: mark what the overlay holds now.
+      // Updates run in order, so this one has run by the time the one after the reply does.
+      flushDeltas();
+      const before = { keys: new Set<string>() };
+      if (!replayed) {
+        setLive((prev) => {
+          before.keys = new Set(prev.items.map((item) => item.key));
+          return prev;
+        });
+      }
+      // Hermes reads what its answer describes, makes the socket a viewer, then answers: every chat
+      // frame that comes meanwhile, this chat's included, is newer, so it is held and applied after.
+      const hold = heldFrames.open();
+      let result: Record<string, any>;
+      try {
+        result = await call("session.resume", { session_id: id, omit_messages: true }, 60_000);
+      } catch (e) {
+        // Still the chat's frames if the socket was its viewer before: they go on as live ones.
+        const frames = heldFrames.take(hold, token === openToken.current ? runtimeId.current : null);
+        for (const event of frames) chatEvent.current(event);
+        throw e;
+      }
+      if (token !== openToken.current) {
+        heldFrames.take(hold, null);
+        return false;
+      }
+      const same = runtimeId.current === result.session_id;
+      const wasViewer = viewing.has(result.session_id);
       runtimeId.current = result.session_id;
-      generation.current = isNumber(result.execution_generation) ? result.execution_generation : 0;
+      replayCursor.bind(result.session_id);
+      viewing.add(result.session_id);
+      // A turn counter never goes back within a chat: a frame may already have named a newer turn.
+      generation.current = answeredGeneration(generation.current, result.execution_generation, same);
       if (isString(result.stored_session_id) && result.stored_session_id) storedId.current = result.stored_session_id;
       else if (isString(result.session_key)) storedId.current = result.session_key;
       applyInfo(result.info);
       applyQueue(result, true);
       if (result.info && result.info.lazy !== true) markInfoSeen();
-      if (result.running) {
-        markRunning(true);
-        const partial = isString(result.inflight?.assistant) ? result.inflight.assistant : "";
-        updateLive(() => setTodos(liveFromInflight(partial), result.todo_state ?? null));
-        // Steer, redirect and queued rows can sit after the real prompt: cut at the prompt.
-        const user = isString(result.inflight?.user) ? result.inflight.user.trim() : "";
-        const items = historyRef.current;
-        let cut = -1;
-        for (let i = items.length - 1; i >= 0; i--) {
-          const item = items[i];
-          if (item.kind === "user" && (!user || item.text.trim() === user)) {
-            cut = i;
-            break;
-          }
-        }
-        setCutKey(cut >= 0 ? items[cut].key : null);
-      } else {
-        markRunning(false);
-        setCutKey(null);
-        updateLive(() => setTodos(emptyLive(), result.todo_state ?? null));
-      }
+      markRunning(result.running === true);
+      updateLive((prev) => rejoinLive(prev, before.keys, result.todo_state ?? null));
       takeOpenRequests(result.open_requests, result.prompts);
+      // Came after the socket became a viewer, before the answer: newer than what it describes (or a
+      // replay's catch-up), so applied over it, and counted before the answer's watermark is.
+      for (const event of heldFrames.take(hold, result.session_id)) chatEvent.current(event);
+      replayCursor.resumed(result.session_id, result.replay_epoch, result.last_sequence, wasViewer);
       // Background agents still working come back as cards.
       call("subagent.list", { session_id: result.session_id }, 30_000)
         .then((reply) => {
@@ -446,9 +507,10 @@ export function useChat(onListChanged: () => void) {
           }
         })
         .catch(() => {});
+      return result;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [applyInfo, applyQueue, markRunning, takeOpenRequests, updateLive],
+    [applyInfo, applyQueue, flushDeltas, markRunning, takeOpenRequests, updateLive],
   );
 
   function markInfoSeen() {
@@ -475,30 +537,71 @@ export function useChat(onListChanged: () => void) {
     if (!held) return true;
     uncertain.current = null;
     if (queueRef.current.pending.some((input) => held.submissionId && input.inputId === held.submissionId) || isStored(held)) return true;
+    // Its bubble gives way to the banner that offers to send it again.
+    if (held.key) updateLive((prev) => ({ ...prev, items: prev.items.filter((item) => item.key !== held.key) }));
     setUnsentItem(held);
     return false;
-  }, []);
+  }, [updateLive]);
 
   /** Whether a stored row newer than the ones held when it was sent is this message: the same words said before are not it. */
   function isStored(held: SentMark) {
     return storedSince(historyRef.current, held);
   }
 
-  const resync = useCallback(async () => {
+  /**
+   * Reads the newest rows and attaches again. In between, the events missed since the last one
+   * applied are asked for (`session.events.since`) and applied as the transcript's own, then the same
+   * chat is resumed on the same socket, which writes what came after that answer before the live
+   * frames; nothing is applied twice (`ReplayCursor`). A running reply goes on from where this page
+   * left it. With no position to ask from, or an answer that cannot be trusted, the resume and the
+   * rows alone say where the chat is. Rows stored between the first read and the attach reached
+   * neither (a reply that ended meanwhile, a step stored meanwhile), so the rows are read once more
+   * after it, and the overlay is settled against them: what replies that ended left in it goes,
+   * whichever attempt applied their end (`settleOverlay`). Throws when it failed.
+   */
+  const resyncOnce = useCallback(async () => {
     const id = storedId.current;
     if (!id) return;
     const token = openToken.current;
+    const call = chatCallsFor();
     try {
       if (!(await reloadNewest(id))) return;
-      await attach(storedId.current ?? id, token);
+      const replay = await askReplay(call, replayCursor, runtimeId.current);
       if (token !== openToken.current) return;
-      needsResync.current = false;
+      const asks: ServerRequest[] = [];
+      if (replay) {
+        for (const event of replay.events) chatEvent.current(event, { asks });
+        setRequests((list) => mergeRequests(list, replay.requests));
+        // A bubble for a message the rows just read hold is drawn from its row.
+        updateLive((prev) => afterReplay(prev, historyRef.current, sentLog.current));
+      }
+      // The same id as the replay: Hermes writes the catch-up only to a resume naming it.
+      const result = await attach(rejoinTarget(replay, storedId.current, id), token, replay !== null);
+      if (!result) return;
+      if (!(await reloadNewest(storedId.current ?? id))) return;
+      if (token !== openToken.current) return;
+      settleOverlay();
+      if (replay) {
+        const prompts = Array.isArray(result.prompts) ? result.prompts : [];
+        const open = [...readOpenRequests(result.open_requests), ...prompts.map((row: any) => promptRequest(row ?? {})).filter((r: ServerRequest | null): r is ServerRequest => !!r)];
+        for (const ask of stillAsked(asks, open)) {
+          noteOpenChat("ask");
+          notify(t.notifyNeedsApproval, titleRef.current || "", `talaria-ask-${ask.id}`);
+        }
+      }
       decideUncertain();
       setError(null);
     } catch (e) {
       if (token === openToken.current && !(e instanceof ConnectionLost)) setError(message(e));
+      throw e;
     }
-  }, [attach, decideUncertain, reloadNewest]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attach, decideUncertain, reloadNewest, updateLive]);
+
+  recoveryJobs.current = (job) => (job === "resync" ? resyncOnce() : settleOnce());
+
+  /** Reads the open chat again and attaches: at once, or after the socket opens, and again until it works. */
+  const resync = useCallback(() => recovery.current!.request("resync"), []);
 
   /** The slash menu is the open chat's: its commands run in that chat's profile, so they are listed from it. */
   const loadCatalog = useCallback(() => {
@@ -528,15 +631,34 @@ export function useChat(onListChanged: () => void) {
         setConnection(state);
         // The next socket must announce queue holding for itself.
         if (state !== "open" || reconnected) queueRef.current = { ...queueRef.current, held: undefined };
+        // Waits between tries count only while the socket is open; its reopening tries again.
+        if (state !== "open") recovery.current!.pause();
+        // Another socket: a viewer of no chat yet.
+        if (state !== "open" || reconnected) viewing.clear();
         // A first connection that opens late is no reconnection, but a chat whose attach failed
         // while it was down still has to be attached.
-        if (state === "open" && (reconnected || needsResync.current)) {
+        if (state === "open" && (reconnected || recovery.current!.wanted)) {
           resync();
           listChanged();
         }
       }),
     [resync, listChanged],
   );
+
+  // A resume sent outside `attach` (a model change, a compression, an edit) makes the socket a viewer
+  // of the chat too. On a socket that was not one yet, what Hermes published before it is not
+  // coming, and no replay from the count would bring it: the next resync reads the rows instead.
+  useEffect(() => {
+    resumeSeen = (snapshot) => {
+      const sid = (snapshot as { session_id?: unknown } | null)?.session_id;
+      if (!isString(sid) || sid !== runtimeId.current || viewing.has(sid)) return;
+      viewing.add(sid);
+      replayCursor.lost();
+    };
+    return () => {
+      resumeSeen = () => {};
+    };
+  }, [replayCursor, viewing]);
 
   // Signed in again: what was refused meanwhile (the chat that was being opened, the list) is read again.
   useEffect(
@@ -600,7 +722,10 @@ export function useChat(onListChanged: () => void) {
     rows.current = new Map();
     uncertain.current = null;
     sentLog.current = [];
-    needsResync.current = false;
+    recovery.current!.reset();
+    replayCursor.reset();
+    heldFrames.clear();
+    generation.current = 0;
     // Deltas still gathered belong to the chat being left.
     cancelDeltaFlush();
     deltaQueue.current = [];
@@ -611,7 +736,6 @@ export function useChat(onListChanged: () => void) {
     setHasOlder(false);
     setLive(emptyLive());
     setExtras([]);
-    setCutKey(null);
     markRunning(false);
     setCompressing(false);
     setRequests([]);
@@ -672,11 +796,15 @@ export function useChat(onListChanged: () => void) {
         }
         if (token === openToken.current) setLoading(false);
         // Attach the socket so a reply already running keeps streaming here.
-        await attach(storedId.current ?? id, token);
+        if (!(await attach(storedId.current ?? id, token))) return;
+        // A reply that ended, or a step stored, between that read and the attach reached neither.
+        if (!(await reloadNewest(storedId.current ?? id))) return;
+        if (token === openToken.current) settleOverlay();
       } catch (e) {
         if (token === openToken.current) {
-          setError(message(e));
-          needsResync.current = true;
+          if (!(e instanceof ConnectionLost)) setError(message(e));
+          // Tried again, now or once the socket opens, until it works or cannot (chatFlow.ts `recoveryVerdict`).
+          if (recoveryVerdict(e) === "retry") resync();
         }
       } finally {
         if (token === openToken.current) setLoading(false);
@@ -769,7 +897,10 @@ export function useChat(onListChanged: () => void) {
 
   async function startSession(): Promise<string> {
     if (storedId.current) {
-      await attach(storedId.current, openToken.current);
+      if (await attach(storedId.current, openToken.current)) {
+        // Rows stored between the last read and this attach reached neither: read them, not waiting.
+        settle();
+      }
       if (!runtimeId.current) throw new ConnectionLost("Chat closed");
       return runtimeId.current;
     }
@@ -787,6 +918,8 @@ export function useChat(onListChanged: () => void) {
     const result = await call("session.create", params, 60_000);
     if (token !== openToken.current) throw new ConnectionLost("Chat changed");
     runtimeId.current = result.session_id;
+    replayCursor.resumed(result.session_id, result.replay_epoch, result.last_sequence, viewing.has(result.session_id));
+    viewing.add(result.session_id);
     generation.current = isNumber(result.execution_generation) ? result.execution_generation : 0;
     storedId.current = result.stored_session_id;
     applyInfo(result.info);
@@ -896,7 +1029,7 @@ export function useChat(onListChanged: () => void) {
     const shown: Attachment[] = attachments.map((a) =>
       a.kind === "image" ? { kind: "image", ref: a.dataUrl } : { kind: "file", ref: a.name },
     );
-    const sent = { seq: ++sendSeq.current, key, text, afterRow: newestRow(historyRef.current), ahead: unstoredSame(liveRef.current.items, text) };
+    const sent = { key, text, afterRow: newestRow(historyRef.current), ahead: unstoredSame(liveRef.current.items, text) };
     sentLog.current = [...sentLog.current.slice(-7), sent];
     updateLive((prev) => addLocalUser(prev, { kind: "user", key, text, attachments: shown, tag, time: Date.now() / 1000 }));
     return sent;
@@ -995,7 +1128,7 @@ export function useChat(onListChanged: () => void) {
         if (e instanceof ConnectionLost && progress.submitted) {
           // It may have reached the server. Decide after the reconnect, from stored history;
           // the files are kept so that a Resend brings them back too.
-          uncertain.current = { text: shownText, attachments, afterRow: shown.afterRow, ahead: shown.ahead };
+          uncertain.current = { text: shownText, attachments, afterRow: shown.afterRow, ahead: shown.ahead, key };
           // A call that timed out leaves the socket open, so no reconnect will come to decide.
           if (e.message.endsWith(" timed out")) decideAfterTimeout(key, token);
           return "unsure";
@@ -1259,7 +1392,7 @@ export function useChat(onListChanged: () => void) {
         if (token !== openToken.current) return;
         if (e instanceof ConnectionLost && progress.submitted) {
           uncertain.current = { ...mark, attachments: files, submissionId: progress.id };
-          if (gateway.state === "open") void resync();
+          if (gateway.state === "open") resync();
         } else {
           giveBack(text, files);
           setError(message(e));
@@ -1414,17 +1547,32 @@ export function useChat(onListChanged: () => void) {
   }, [listChanged]);
 
   useEffect(() => {
+    let hiddenAt = document.hidden ? Date.now() : null;
     const onVisibility = () => {
       // Gathered deltas switch between frames and the hidden-tab timer.
       flushDeltas();
-      if (!document.hidden && listDirty.current) {
+      if (document.hidden) {
+        hiddenAt ??= Date.now();
+        return;
+      }
+      // Away a while: list events may have been missed (a frozen tab reads nothing), so read it anyway.
+      const away = hiddenAt !== null && Date.now() - hiddenAt > LIST_AFTER_HIDDEN_MS;
+      hiddenAt = null;
+      if (listDirty.current || away) {
         listDirty.current = false;
         listChanged();
       }
+      recovery.current!.nudge();
     };
+    // Back in the window or on the network: a read that is waiting to be tried again goes now.
+    const onReturn = () => recovery.current!.nudge();
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", onReturn);
+    window.addEventListener("online", onReturn);
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", onReturn);
+      window.removeEventListener("online", onReturn);
       if (listTimer.current !== null) window.clearTimeout(listTimer.current);
       listTimer.current = null;
       cancelDeltaFlush();
@@ -1432,7 +1580,13 @@ export function useChat(onListChanged: () => void) {
   }, [cancelDeltaFlush, flushDeltas, listChanged]);
 
   useEffect(() => {
-    const offEvent = gateway.onEvent((event: GatewayEvent) => {
+    // A frame from the socket. While a resume is awaited, frames of chats are held and applied after
+    // its answer (`attach`), which describes the chat as it was before them.
+    const onEvent = (event: GatewayEvent) => {
+      if (event.session_id && !BROADCASTS.has(event.type) && heldFrames.hold(event)) return;
+      applyChatEvent(event);
+    };
+    const applyChatEvent = (event: GatewayEvent, replayed?: { asks: ServerRequest[] }) => {
       const p = (event.payload ?? {}) as Record<string, any>;
       // Broadcasts first: they are not addressed to the open chat.
       if (event.type === "sessions.changed") {
@@ -1449,6 +1603,7 @@ export function useChat(onListChanged: () => void) {
         return;
       }
       if (event.type === "session.reclaimed") {
+        if (isString(p.session_id)) viewing.delete(p.session_id);
         if (p.session_id === runtimeId.current) {
           runtimeId.current = null;
           markRunning(false);
@@ -1457,6 +1612,15 @@ export function useChat(onListChanged: () => void) {
         return;
       }
       if (!event.session_id || event.session_id !== runtimeId.current) return;
+      // The server fell too far behind on this socket and ended its subscription to the chat; the
+      // socket itself is fine, so no reconnect will come. Read the chat again and attach.
+      if (event.type === "session.replay_gap") {
+        viewing.delete(event.session_id);
+        resync();
+        return;
+      }
+      // Already applied: a replay and the frames after it can carry the same event.
+      if (!replayCursor.admit(event)) return;
       if (isNumber(event.execution_generation)) generation.current = Math.max(generation.current, event.execution_generation);
 
       switch (event.type) {
@@ -1464,8 +1628,12 @@ export function useChat(onListChanged: () => void) {
         case "clarify.request": {
           const request = promptRequest(p, event.execution_generation);
           if (!request) return;
-          noteOpenChat("ask");
-          notify(t.notifyNeedsApproval, titleRef.current || "", `talaria-ask-${request.id}`);
+          // A replayed one may have been answered meanwhile: noted only if the resume still has it.
+          if (replayed) replayed.asks.push(request);
+          else {
+            noteOpenChat("ask");
+            notify(t.notifyNeedsApproval, titleRef.current || "", `talaria-ask-${request.id}`);
+          }
           setRequests((list) => (list.some((r) => r.id === request.id) ? list : [...list, request]));
           return;
         }
@@ -1473,36 +1641,40 @@ export function useChat(onListChanged: () => void) {
         case "clarify.settled":
           if (isString(p.prompt_id)) removeRequest(p.prompt_id);
           return;
+        // Whether a reply runs: a replay leaves that to the resume after it.
         case "message.start":
           staleInfo.current = 0;
-          markRunning(true);
+          if (!replayed) markRunning(true);
           break;
         case "message.delta":
         case "reasoning.delta":
         case "tool.start":
-          if (!runningRef.current) markRunning(true);
+          if (!replayed && !runningRef.current) markRunning(true);
           break;
         case "message.complete":
           staleInfo.current = 1;
-          markRunning(false);
-          noteOpenChat("reply");
-          notify(titleRef.current || t.notifyReplyDone, isString(p.text) ? p.text : t.notifyReplyDone, `talaria-chat-${event.session_id}`);
+          // A replayed end may be long past and read elsewhere: no notice for it.
+          if (!replayed) {
+            markRunning(false);
+            noteOpenChat("reply");
+            notify(titleRef.current || t.notifyReplyDone, isString(p.text) ? p.text : t.notifyReplyDone, `talaria-chat-${event.session_id}`);
+          }
           if (p.usage) setUsage((prev) => mergeUsage(prev, p.usage));
           break;
         case "error":
-          markRunning(false);
+          if (!replayed) markRunning(false);
           break;
         case "session.info": {
           applyInfo(p);
           applyQueue(p);
           if (p.lazy !== true) markInfoSeen();
-          if (p.running === true && !runningRef.current) markRunning(true);
+          if (!replayed && p.running === true && !runningRef.current) markRunning(true);
           // An admitted prompt that is about to start is not idle. A held queue or an unknown
           // execution can stay idle with pending inputs until the user acts.
           const blocked = queueRef.current.held || queueRef.current.pending.some((input) => input.status === "unknown");
           if (p.running === false && (blocked || !(Array.isArray(p.pending) && p.pending.length > 0))) {
             if (staleInfo.current > 0) staleInfo.current--;
-            else if (runningRef.current) {
+            else if (!replayed && runningRef.current) {
               markRunning(false);
               flushDeltas();
               settle();
@@ -1527,11 +1699,14 @@ export function useChat(onListChanged: () => void) {
 
       if (BATCHED_EVENTS.has(event.type)) queueDelta(event);
       else updateLive((prev) => applyEvent(prev, event));
-      if (event.type === "message.complete" || event.type === "error") {
+      // A replay settles once, after it (resyncOnce).
+      if (!replayed && (event.type === "message.complete" || event.type === "error")) {
         settle();
         listChanged();
       }
-    });
+    };
+    chatEvent.current = applyChatEvent;
+    const offEvent = gateway.onEvent(onEvent);
     const offRequest = gateway.onRequest((request) => {
       // Requests for chats open elsewhere are left for the client that owns them.
       if (request.params.session_id !== runtimeId.current) return;
@@ -1744,7 +1919,9 @@ export function useChat(onListChanged: () => void) {
       setRewinding(true);
       try {
         const words = await withSession(async () => {
-          const snapshot = readRewindSnapshot(await call("session.resume", { session_id: id }, 60_000));
+          const resumed = await call("session.resume", { session_id: id }, 60_000);
+          resumeSeen(resumed);
+          const snapshot = readRewindSnapshot(resumed);
           if (token !== openToken.current) throw new ConnectionLost("Chat changed");
           // The message is not there as shown any more: nothing is taken back.
           if (!snapshot || !rewindMatches(snapshot, rowId, shown)) throw new RpcError(4000, "invalid_params");
@@ -1789,15 +1966,11 @@ export function useChat(onListChanged: () => void) {
     !rewinding &&
     editAllowed({ open: connection === "open", running, compressing, requests: requests.length, waiting: waiting.length, queued: serverQueue.pending.length });
 
-  // A visible transcript: stored items up to the cut while a rejoined reply runs, then extras.
-  // Kept as the same array until one of its parts changes, so the view can skip work.
+  // A visible transcript: the stored items with the live part laid over them (`overlayLive`), and
+  // the extras. Kept as the same array until one of its parts changes, so the view can skip work.
   const liveItems = live.items;
   const items = useMemo(() => {
-    const visibleHistory = (() => {
-      if (!cutKey) return history;
-      const index = history.findIndex((item) => item.key === cutKey);
-      return index >= 0 ? history.slice(0, index + 1) : history;
-    })();
+    const { history: visibleHistory, tail } = overlayLive(history, liveItems, running);
     const list: Item[] = [];
     const placed = new Set<Extra>();
     const extrasAt = (key: string | null) =>
@@ -1809,9 +1982,9 @@ export function useChat(onListChanged: () => void) {
       for (const extra of extrasAt(item.key)) list.push(extra.item);
     }
     for (const extra of extras) if (!placed.has(extra)) list.push(extra.item);
-    list.push(...liveItems);
+    list.push(...tail);
     return list;
-  }, [history, cutKey, extras, liveItems]);
+  }, [history, extras, liveItems, running]);
 
   /** The banner's Resend: the text and files come back to the composer together. */
   const unsentRef = useRef(unsent);

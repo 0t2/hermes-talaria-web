@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { afterRelease, coveredFailure, interruptParams, mayRelease, newestRow, queueAction, readServerQueue, redirectOutcome, routeMessage, settleLive, storedSince, unstoredSame, type ServerQueue } from "../src/chatFlow";
+import { afterRelease, interruptParams, mayRelease, newestRow, queueAction, readServerQueue, redirectOutcome, placeKept, routeMessage, settleLive, storedSince, unstoredSame, type ServerQueue } from "../src/chatFlow";
 import { ownChatOf } from "../src/lastChat";
-import { emptyLive, type LiveState } from "../src/live";
+import { addLocalUser, applyEvent, emptyLive, type LiveState } from "../src/live";
 import type { Item } from "../src/transcript";
 
 const stored = (rowId: number, text: string): Item => ({ kind: "user", key: `m${rowId}`, text, attachments: [], rowId });
@@ -31,45 +31,63 @@ test("the same words sent just before, not yet in the rows read, are not mistake
   assert.equal(unstoredSame([bubble("ux1", "ok"), stored(5, "ok"), bubble("ux2", "other")], "ok "), 1);
 });
 
-test("settling with nothing sent meanwhile clears the overlay and keeps what no row holds", () => {
+test("settling takes away what the replies that ended left, and keeps what no row holds", () => {
   const failed: Item = { kind: "assistant", key: "l1", text: "boom", failed: true };
   const agent = { kind: "subagent", key: "s1" } as Item;
-  const prev = live([bubble("ux1", "hi"), { kind: "assistant", key: "l0", text: "hello" }, failed, agent]);
-  const { live: next, kept } = settleLive(prev, [stored(1, "hi"), answer(2, "hello")], null);
+  const prev = { ...live([bubble("ux1", "hi"), { kind: "assistant", key: "l0", text: "hello" }, failed, agent]), ended: ["ux1", "l0", "l1", "s1"] };
+  const { live: next, kept } = settleLive(prev, [stored(1, "hi"), answer(2, "hello")], []);
   assert.deepEqual(next.items, []);
+  assert.deepEqual(next.ended, []);
   assert.deepEqual(kept.map((i) => i.key), ["l1", "s1"]);
   assert.equal(next.todos.length, 1);
   assert.equal(next.todoRevision, 4);
 });
 
-test("a message sent while the rows were being read keeps its bubble and the reply that follows it", () => {
+test("a message sent after the reply ended keeps its bubble and the reply that follows it", () => {
   const failed: Item = { kind: "assistant", key: "l9", text: "boom", failed: true };
-  const prev = live([
-    bubble("ux1", "first"),
-    failed,
-    bubble("ux2", "second"),
-    { kind: "assistant", key: "l1", text: "work", streaming: true },
-  ]);
+  const prev = {
+    ...live([bubble("ux1", "first"), failed, bubble("ux2", "second"), { kind: "assistant", key: "l1", text: "work", streaming: true }]),
+    ended: ["ux1", "l9"],
+  };
   // The rows were read before "second" was stored.
   const history = [stored(1, "first"), answer(2, "done")];
-  const { live: next, kept } = settleLive(prev, history, { key: "ux2", text: "second", afterRow: 0, ahead: 0 });
+  const { live: next, kept } = settleLive(prev, history, [{ key: "ux2", text: "second", afterRow: 2, ahead: 0 }]);
   assert.deepEqual(next.items.map((i) => i.key), ["ux2", "l1"]);
-  // What came before the bubble settles as it always did.
   assert.deepEqual(kept.map((i) => i.key), ["l9"]);
   assert.equal(next.todoRevision, 4);
 });
 
-test("a kept bubble is dropped when the rows read already show its message", () => {
-  const prev = live([bubble("ux1", "first"), bubble("ux2", "second"), { kind: "assistant", key: "l1", text: "work", streaming: true }]);
+test("a bubble that stays is dropped when the rows read already show its message", () => {
+  const prev = { ...live([bubble("ux1", "first"), bubble("ux2", "second"), { kind: "assistant", key: "l1", text: "work", streaming: true }]), ended: ["ux1"] };
   const history = [stored(1, "first"), answer(2, "done"), stored(3, "second")];
-  const { live: next } = settleLive(prev, history, { key: "ux2", text: "second", afterRow: 0, ahead: 0 });
+  const { live: next } = settleLive(prev, history, [{ key: "ux2", text: "second", afterRow: 2, ahead: 0 }]);
   assert.deepEqual(next.items.map((i) => i.key), ["l1"]);
 });
 
-test("a later message whose bubble is gone settles as if nothing was sent", () => {
-  const prev = live([bubble("ux1", "first")]);
-  const { live: next } = settleLive(prev, [stored(1, "first")], { key: "ux9", text: "gone", afterRow: 1, ahead: 0 });
-  assert.deepEqual(next.items, []);
+// A reply ended, its settle's read failed, and the next message was sent and its reply began before
+// the read was tried again. The late settle must take only the first reply away.
+test("a settle that runs late, or again, keeps the reply that followed", () => {
+  let state = applyEvent(addLocalUser(emptyLive(), { kind: "user", key: "ux1", text: "first", attachments: [] }), { type: "message.start", session_id: "s" });
+  state = applyEvent(state, { type: "message.delta", session_id: "s", payload: { text: "done" } });
+  state = applyEvent(state, { type: "message.complete", session_id: "s", payload: { text: "done" } });
+  state = addLocalUser(state, { kind: "user", key: "ux2", text: "second", attachments: [] });
+  state = applyEvent(state, { type: "message.start", session_id: "s" });
+  state = applyEvent(state, { type: "message.delta", session_id: "s", payload: { text: "So far" } });
+  const history = [stored(1, "first"), answer(2, "done")];
+  const { live: next } = settleLive(state, history, [{ key: "ux2", text: "second", afterRow: 2, ahead: 0 }]);
+  assert.deepEqual(next.items.map((i) => (i as any).text), ["second", "So far"]);
+  // Again, with the second prompt stored: its bubble gives way to its row, the reply's text stays.
+  const again = settleLive(next, [...history, stored(3, "second")], [{ key: "ux2", text: "second", afterRow: 2, ahead: 0 }]).live;
+  assert.deepEqual(again.items.map((i) => (i as any).text), ["So far"]);
+});
+
+test("a bubble waiting for its own reply is not ended with the reply before it", () => {
+  let state = addLocalUser(emptyLive(), { kind: "user", key: "uq", text: "later", attachments: [], tag: "queued" });
+  state = applyEvent(state, { type: "message.complete", session_id: "s", payload: { text: "ok" } });
+  assert.equal(state.ended.includes("uq"), false);
+  assert.equal(state.ended.length, 1);
+  // An error ends a reply too.
+  assert.equal(applyEvent(emptyLive(), { type: "error", session_id: "s", payload: { message: "x" } }).ended.length, 1);
 });
 
 const NOTICE = "Your request was not processed. Send it again if you still want me to carry it out.";
@@ -79,24 +97,42 @@ test("a failure card stands in for Hermes's closing row of the same failed turn"
   // message.complete (status error) said the reason and then the notice; the turn's stored row is the notice alone.
   const card: Item = { kind: "assistant", key: "l3", text: `custom rejected your API key.\n\nProvider said: HTTP 401\n\n${NOTICE}`, failed: true };
   const agent = { kind: "subagent", key: "s1" } as Item;
-  assert.deepEqual(coveredFailure([stored(5, "Say hi"), closing(6)], [card, agent]), { row: "m6", card: "l3" });
-  // The card that failed last is the one compared.
+  assert.deepEqual(placeKept([stored(5, "Say hi"), closing(6)], [card, agent]), [
+    { key: "l3", after: "m6", covers: "m6" },
+    { key: "s1", after: "m6" },
+  ]);
+  // The card that failed last is matched first.
   const older: Item = { kind: "assistant", key: "l1", text: "boom", failed: true };
-  assert.deepEqual(coveredFailure([stored(5, "Say hi"), closing(6)], [older, card]), { row: "m6", card: "l3" });
+  assert.deepEqual(placeKept([stored(5, "Say hi"), closing(6)], [older, card]), [
+    { key: "l1", after: "m6" },
+    { key: "l3", after: "m6", covers: "m6" },
+  ]);
+});
+
+// The reply failed while the page was away, and the next one ran (or ran and ended) before the page
+// came back: the card goes to its own turn's closing row, not below the later reply.
+test("a failure card goes to its own turn when later turns follow it", () => {
+  const card: Item = { kind: "assistant", key: "l3", text: `Reason\n\n${NOTICE}`, failed: true };
+  const history = [stored(5, "first"), closing(6), stored(7, "again"), answer(8, "fine")];
+  assert.deepEqual(placeKept(history, [card]), [{ key: "l3", after: "m6", covers: "m6" }]);
+  // Two failed turns: each card takes the newest row it covers that no other card took.
+  const second: Item = { ...card, key: "l4" };
+  const two = [stored(5, "first"), closing(6), stored(7, "again"), closing(8)];
+  assert.deepEqual(placeKept(two, [card, second]), [
+    { key: "l3", after: "m6", covers: "m6" },
+    { key: "l4", after: "m8", covers: "m8" },
+  ]);
+  // A row a card already covers is not taken again.
+  assert.deepEqual(placeKept(two, [second], new Set(["m8"])), [{ key: "l4", after: "m6", covers: "m6" }]);
 });
 
 test("a failure card leaves stored rows alone when they do not say what it says", () => {
   const card: Item = { kind: "assistant", key: "l3", text: "Connection lost", failed: true };
-  // A closing row with other words, an ordinary reply, an empty failed row and an empty history all stay.
-  assert.equal(coveredFailure([stored(5, "hi"), closing(6)], [card]), null);
-  assert.equal(coveredFailure([stored(5, "hi"), answer(6, "Connection lost")], [card]), null);
-  assert.equal(coveredFailure([stored(5, "hi"), closing(6, " ")], [card]), null);
-  assert.equal(coveredFailure([], [card]), null);
-  // Nothing failed among the kept items.
-  assert.equal(coveredFailure([stored(5, "hi"), closing(6)], [{ kind: "subagent", key: "s1" } as Item]), null);
-  // The closing row is not the newest row: a later turn already followed it.
-  const full: Item = { ...card, text: `Reason\n\n${NOTICE}` };
-  assert.equal(coveredFailure([closing(6), stored(7, "again")], [full]), null);
+  // A closing row with other words, an ordinary reply, an empty failed row and an empty history: after the newest row.
+  assert.deepEqual(placeKept([stored(5, "hi"), closing(6)], [card]), [{ key: "l3", after: "m6" }]);
+  assert.deepEqual(placeKept([stored(5, "hi"), answer(6, "Connection lost")], [card]), [{ key: "l3", after: "a6" }]);
+  assert.deepEqual(placeKept([stored(5, "hi"), closing(6, " ")], [card]), [{ key: "l3", after: "m6" }]);
+  assert.deepEqual(placeKept([], [card]), [{ key: "l3", after: null }]);
 });
 
 test("a waiting message goes only when the chat is idle, connected and not held", () => {
