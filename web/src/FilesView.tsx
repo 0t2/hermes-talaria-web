@@ -36,6 +36,8 @@ import { t } from "./strings";
 import { errorText, formatSize, httpStatus, relativeTime, language } from "./util";
 import { canHighlightFile, fromEditor, linkTarget, sameBytes, toEditor } from "./fileText";
 import { placeMenu } from "./menuPlace";
+import { mediaKind, type MediaKind } from "./media";
+import { drawMedia } from "./mediaView";
 
 const IMAGE = /\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i;
 const MARKDOWN = /\.(md|markdown|mdx)$/i;
@@ -476,9 +478,12 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
   const [raw, setRaw] = useState(false);
   const isImage = IMAGE.test(entry.name);
   const isMarkdown = MARKDOWN.test(entry.name);
+  // Audio, video and PDFs are shown by the browser (FileMedia below), not read as text.
+  const media = isImage ? null : mediaKind(entry.name);
 
   useEffect(() => {
     let cancelled = false;
+    if (media) return;
     if (isImage) {
       if ((entry.size ?? 0) > PREVIEW_IMAGE_MAX) {
         setError(t.tooLargeToPreview);
@@ -495,7 +500,7 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
     return () => {
       cancelled = true;
     };
-  }, [entry.path, isImage, entry.size]);
+  }, [entry.path, isImage, media, entry.size]);
 
   const save = async () => {
     if (!text || !text.editable || savingNow.current) return;
@@ -538,6 +543,7 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
           </div>
         )}
         {isImage && image && <img className="tl-file-image" src={image} alt={entry.name} />}
+        {media && <FileMedia entry={entry} kind={media} />}
         {text && text.binary && <div className="tl-note">{t.binaryFile}</div>}
         {text && !text.binary && (
           <>
@@ -588,10 +594,23 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
             )}
           </>
         )}
-        {!error && !image && !text && <Skeleton kind="text" />}
+        {!error && !image && !text && !media && <Skeleton kind="text" />}
       </div>
     </div>
   );
+}
+
+/** A sound or a video of the host's disk, in the browser's player, or a PDF in its viewer. */
+function FileMedia({ entry, kind }: { entry: FileEntry; kind: MediaKind }) {
+  const box = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const node = box.current;
+    if (!node) return;
+    // The listing's date and size name this copy of the file, so a rewritten one is fetched anew.
+    const version = `${entry.mtime ?? ""}-${entry.size ?? ""}`;
+    return drawMedia(node, entry.path, kind, { host: true, version }, { size: entry.size ?? undefined });
+  }, [entry.path, entry.size, entry.mtime, kind]);
+  return <div ref={box} className={`tl-file-media tl-file-media-${kind}`} />;
 }
 
 function CodeView({ text, language }: { text: string; language: string }) {

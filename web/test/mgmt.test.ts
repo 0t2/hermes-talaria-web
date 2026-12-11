@@ -99,9 +99,16 @@ const TODAY = new Date(2026, 2, 2, 15, 30);
 
 test("days without use are drawn as empty days, oldest first", () => {
   const filled = fillDays([day("2026-03-02", 5), day("2026-02-27", 7)], 5, TODAY);
-  assert.deepEqual(filled.map((d) => d.day), ["2026-02-26", "2026-02-27", "2026-02-28", "2026-03-01", "2026-03-02"]);
-  assert.deepEqual(filled.map((d) => d.input_tokens), [0, 7, 0, 0, 5]);
-  assert.deepEqual(filled[0], { day: "2026-02-26", input_tokens: 0, output_tokens: 0, sessions: 0, api_calls: 0 });
+  assert.deepEqual(filled.map((d) => d.day), ["2026-02-25", "2026-02-26", "2026-02-27", "2026-02-28", "2026-03-01", "2026-03-02"]);
+  assert.deepEqual(filled.map((d) => d.input_tokens), [0, 0, 7, 0, 0, 5]);
+  assert.deepEqual(filled[0], { day: "2026-02-25", input_tokens: 0, output_tokens: 0, sessions: 0, api_calls: 0 });
+});
+
+test("a chat on the partial first day of Hermes's window still gets a bar per day", () => {
+  // Hermes counts 5 × 24 hours back from now, so its answer can start on the 5th day back.
+  const filled = fillDays([day("2026-02-25", 3), day("2026-03-02", 5)], 5, TODAY);
+  assert.deepEqual(filled.map((d) => d.day), ["2026-02-25", "2026-02-26", "2026-02-27", "2026-02-28", "2026-03-01", "2026-03-02"]);
+  assert.deepEqual(filled.map((d) => d.input_tokens), [3, 0, 0, 0, 0, 5]);
 });
 
 test("no rows stay no rows, and rows outside this calendar are kept as they came", () => {

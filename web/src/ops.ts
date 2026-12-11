@@ -1,6 +1,7 @@
 // Files, scheduled jobs and the Kanban board: REST routes the Hermes gateway serves.
 // Shapes: hermes-talaria docs/api/03-sessions-files.md (Files) and 05-tasks-ops.md (cron, Kanban).
 import { base64OfBytes, decodeText, languageOf, TEXT_PREVIEW_MAX, totalSize } from "./fileText";
+import { streamQuery } from "./media";
 import { terminalBackend } from "./mgmt";
 import { sdk, selectedProfile } from "./sdk";
 import { saveBlob } from "./util";
@@ -146,6 +147,77 @@ export async function downloadFile(path: string, opts: { sessionId?: string; pro
   );
   if (!response.ok) throw await httpError(response);
   saveBlob(await response.blob(), path);
+}
+
+// ---- Playing and previewing (media.ts) ----------------------------------------------------------
+
+/**
+ * Where an <audio> or <video> plays a file from: `/api/files/stream`. The player fetches it itself,
+ * not through `sdk`: the page and Hermes are one origin, so the sign-in cookie goes with every range
+ * it asks for, and that is the only sign-in Talaria has (behind Hermes's sign-in gate, the route's
+ * `?ticket=` is never read). `version` changes with the file: Hermes sends no Cache-Control, so
+ * the browser could answer the same address from what it kept of the file before it was rewritten.
+ */
+export function streamAddress(path: string, opts: { profile?: string; sessionId?: string; version?: string } = {}): string {
+  return `/api/files/stream?${streamQuery(path, opts)}`;
+}
+
+/** What `HEAD` of a stream address answers, to say why it did not play; null when nothing answered. */
+export async function streamStatus(address: string): Promise<number | null> {
+  try {
+    return (await sdk.authedFetch(address, { ...UNCACHED, method: "HEAD" })).status;
+  } catch {
+    return null;
+  }
+}
+
+/** A file longer than a caller would read into the page. */
+export class TooLargeError extends Error {}
+
+/**
+ * A PDF's bytes, read like a download: from the Hermes host's disk for the Files tab
+ * (`/api/files/download`), or as a chat names it (`/api/fs/download`, which has no size cap).
+ * Past `max` bytes the read stops with `TooLargeError`, by the length Hermes sends or, where it
+ * sends none (a file on an SSH machine), as the bytes arrive.
+ */
+export async function readFileBytes(
+  path: string,
+  from: { host: true } | { profile?: string; sessionId?: string },
+  max = Infinity,
+  signal?: AbortSignal,
+): Promise<Uint8Array> {
+  const url =
+    "host" in from
+      ? `/api/files/download${query({ path })}`
+      : `/api/fs/download${query({ path, profile: from.profile ?? selectedProfile(), session_id: from.sessionId })}`;
+  const response = await sdk.authedFetch(url, { ...UNCACHED, signal });
+  if (!response.ok) throw await httpError(response);
+  const length = Number(response.headers.get("Content-Length"));
+  if (response.headers.has("Content-Length") && length > max) {
+    await response.body?.cancel().catch(() => {});
+    throw new TooLargeError(`${length} bytes`);
+  }
+  if (!response.body) return new Uint8Array(await response.arrayBuffer());
+  const reader = response.body.getReader();
+  const parts: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > max) {
+      await reader.cancel().catch(() => {});
+      throw new TooLargeError(`over ${max} bytes`);
+    }
+    parts.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let at = 0;
+  for (const part of parts) {
+    bytes.set(part, at);
+    at += part.length;
+  }
+  return bytes;
 }
 
 async function httpError(response: Response): Promise<Error> {

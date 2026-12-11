@@ -1,5 +1,6 @@
 // Paths to files on the Hermes host that a reply names become links: markdown.ts marks them with
 // these rules, which are Android's (chat/PathLinks.kt). What a click does is in agentFiles.ts.
+import { mediaKind } from "./media";
 import type { PathInfo } from "./ops";
 
 /** File types common enough that a name ending in one is a file. */
@@ -86,9 +87,13 @@ export function folderTarget(path: string, cwd?: string): string | null {
   return `/${parts.join("/")}`;
 }
 
-/** What a click does with what Hermes said of the path. */
-export function pathAction(info: PathInfo, path: string): "image" | "download" | "folder" | "missing" | "refused" {
-  if (info.status === 200) return IMAGE.test(path) ? "image" : "download";
+/** What a click does with what Hermes said of the path: a sound or a video plays, a PDF shows (media.ts). */
+export function pathAction(info: PathInfo, path: string): "image" | "media" | "pdf" | "download" | "folder" | "missing" | "refused" {
+  if (info.status === 200) {
+    if (IMAGE.test(path)) return "image";
+    const kind = mediaKind(path);
+    return kind === "pdf" ? "pdf" : kind ? "media" : "download";
+  }
   if (info.status === 400) return "folder";
   if (info.status === 404) return "missing";
   return "refused";
