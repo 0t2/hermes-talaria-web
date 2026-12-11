@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { ConnectionLost, Gateway, pingTick, type ConnectionState, type PingWatch } from "../src/gateway";
+import { ConnectionLost, Gateway, pingTick, probeVerdict, type ConnectionState, type PingWatch } from "../src/gateway";
 
 // A socket that does what the test tells it: nothing arrives, opens or closes by itself.
 class FakeSocket {
@@ -42,9 +42,26 @@ class FakeSocket {
   }
 }
 
-const noop = () => {};
-Object.assign(globalThis, { WebSocket: FakeSocket, addEventListener: noop, removeEventListener: noop });
-Object.assign(document, { addEventListener: noop, removeEventListener: noop, visibilityState: "visible" });
+/** The window's and the document's listeners, so a test can say the tab came back. */
+function listenerTable() {
+  const table = new Map<string, Set<() => void>>();
+  return {
+    table,
+    addEventListener: (type: string, listener: () => void) => {
+      if (!table.has(type)) table.set(type, new Set());
+      table.get(type)!.add(listener);
+    },
+    removeEventListener: (type: string, listener: () => void) => void table.get(type)?.delete(listener),
+  };
+}
+const windowListeners = listenerTable();
+const documentListeners = listenerTable();
+Object.assign(globalThis, { WebSocket: FakeSocket, addEventListener: windowListeners.addEventListener, removeEventListener: windowListeners.removeEventListener });
+Object.assign(document, { addEventListener: documentListeners.addEventListener, removeEventListener: documentListeners.removeEventListener, visibilityState: "visible" });
+const fire = (target: "window" | "document", type: string) =>
+  [...((target === "window" ? windowListeners : documentListeners).table.get(type) ?? [])].forEach((listener) => listener());
+const listening = () =>
+  [...windowListeners.table.values(), ...documentListeners.table.values()].reduce((sum, set) => sum + set.size, 0);
 // Signs the socket in without a request for a ticket.
 (window as any).__HERMES_SESSION_TOKEN__ = "test-token";
 
@@ -285,4 +302,119 @@ test("a socket that goes quiet in a throttled tab is still dropped", async () =>
   } finally {
     clock.now = now;
   }
+});
+
+test("a ping judged a moment short of the deadline still drops the socket", () => {
+  const silent = () => 0;
+  // Ticks are never exactly 15 s apart: 44.999 s after the ping is the deadline, not one tick before it.
+  assert.deepEqual(ticks([15_000, 30_000, 45_000, 59_999], silent), ["ping", "ping", "ping", "drop"]);
+  assert.deepEqual(ticks([15_000, 30_000, 45_000, 58_000], silent), ["ping", "ping", "ping", "ping"]);
+});
+
+test("an unanswered probe drops at once when nothing runs, and is asked once more while a reply runs", () => {
+  assert.equal(probeVerdict({ working: false, failures: 1 }), "drop");
+  assert.equal(probeVerdict({ working: true, failures: 1 }), "reprobe");
+  assert.equal(probeVerdict({ working: true, failures: 2 }), "drop");
+});
+
+test("coming back with a socket that closed without a word replaces it at once", async () => {
+  const socket = await connected();
+  const { outcome } = await calling(socket, "session.resume");
+  // A page restored from the back/forward cache: the socket is closed, its close event not yet run.
+  socket.readyState = FakeSocket.CLOSED;
+  fire("window", "pageshow");
+  const result = await outcome;
+  assert.ok("error" in result && result.error instanceof ConnectionLost);
+  await settle();
+  assert.equal(FakeSocket.all.length, 2, "no waiting out a back-off");
+  last().ready();
+  await settle();
+  assert.deepEqual(states.at(-1), ["open", true]);
+  // The late close of the old one changes nothing.
+  socket.closed();
+  await settle();
+  assert.equal(FakeSocket.all.length, 2);
+});
+
+test("coming back with no socket connects now", async () => {
+  const socket = await connected();
+  socket.closed();
+  // Waiting 500 ms before the next try; the network is back.
+  fire("window", "online");
+  await settle();
+  assert.equal(FakeSocket.all.length, 2);
+});
+
+test("coming back with an open socket asks it for a sign of life, and keeps it when it answers", async () => {
+  const socket = await connected();
+  fire("document", "visibilitychange");
+  fire("window", "focus");
+  fire("document", "resume");
+  // Several signals at once: one probe.
+  assert.equal(socket.calls("gateway.ping").length, 1);
+  // Any frame counts, not only the pong.
+  mock.timers.tick(1_000);
+  socket.receive({ jsonrpc: "2.0", method: "event", params: { type: "message.delta", session_id: "s" } });
+  mock.timers.tick(4_000);
+  await settle();
+  assert.equal(socket.readyState, FakeSocket.OPEN);
+  assert.deepEqual(states.at(-1), ["open", false]);
+  // A later return probes again.
+  fire("window", "focus");
+  assert.equal(socket.calls("gateway.ping").length, 2);
+});
+
+test("a silent socket is dropped 5 s after the probe when nothing runs", async () => {
+  const socket = await connected();
+  fire("window", "focus");
+  mock.timers.tick(4_999);
+  assert.equal(socket.readyState, FakeSocket.OPEN);
+  mock.timers.tick(1);
+  await settle();
+  assert.equal(socket.readyState, FakeSocket.CLOSING);
+  // Replaced at once.
+  assert.equal(FakeSocket.all.length, 2);
+  last().ready();
+  await settle();
+  assert.deepEqual(states.at(-1), ["open", true]);
+});
+
+test("while a reply runs, a silent socket is asked once more 3 s later before it is dropped", async () => {
+  const socket = await connected();
+  gateway.working = true;
+  fire("window", "focus");
+  mock.timers.tick(5_000);
+  assert.equal(socket.readyState, FakeSocket.OPEN);
+  mock.timers.tick(3_000);
+  assert.equal(socket.calls("gateway.ping").length, 2);
+  mock.timers.tick(5_000);
+  await settle();
+  assert.equal(socket.readyState, FakeSocket.CLOSING);
+  assert.equal(FakeSocket.all.length, 2);
+});
+
+test("a call still waiting also earns the second probe, and an answer to it keeps the socket", async () => {
+  const socket = await connected();
+  await calling(socket, "session.resume");
+  fire("window", "focus");
+  mock.timers.tick(5_000);
+  mock.timers.tick(3_000);
+  assert.equal(socket.calls("gateway.ping").length, 2);
+  socket.receive({ jsonrpc: "2.0", id: socket.calls("gateway.ping")[1].id, result: {} });
+  mock.timers.tick(5_000);
+  await settle();
+  assert.equal(socket.readyState, FakeSocket.OPEN);
+  assert.equal(FakeSocket.all.length, 1);
+});
+
+test("a gateway that was never asked to connect, or was closed, ignores the signals and drops its listeners", async () => {
+  fire("window", "focus");
+  fire("window", "pageshow");
+  await settle();
+  assert.equal(FakeSocket.all.length, 0);
+  const before = listening();
+  const other = new Gateway();
+  assert.equal(listening(), before + 5);
+  other.close();
+  assert.equal(listening(), before);
 });

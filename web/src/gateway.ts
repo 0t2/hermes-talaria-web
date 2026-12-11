@@ -6,7 +6,9 @@ export interface GatewayEvent {
   type: string;
   session_id: string;
   payload?: Record<string, unknown>;
+  /** The event's number within the chat, and the numbering it belongs to (`session.events.since`). */
   seq?: number;
+  replay_epoch?: string;
   /** The turn the event belongs to: calls that act on the running turn name it. */
   execution_generation?: number;
 }
@@ -38,6 +40,11 @@ interface Pending {
 }
 
 type Listener = (event: GatewayEvent) => void;
+/** What the adopted socket last said: when, and how many frames so far. */
+interface Inbound {
+  at: number;
+  frames: number;
+}
 type RequestListener = (request: ServerRequest) => void;
 type StateListener = (state: ConnectionState, reconnected: boolean) => void;
 
@@ -55,6 +62,8 @@ const CALL_TIMEOUT_MS = 180_000;
 // The reference web client pings every 15 s and gives up after 45 s.
 const PING_EVERY_MS = 15_000;
 const PING_DEADLINE_MS = 45_000;
+// Ticks never land exactly 15 s apart: without this, a ping judged at 44.999 s waits a whole tick more.
+const PING_SLACK_MS = 1_000;
 
 /** What the ping timer remembers between ticks. */
 export interface PingWatch {
@@ -79,13 +88,29 @@ export function pingTick(watch: PingWatch, now: number, lastInbound: number): "p
     watch.unanswered = null;
     watch.graced = false;
   }
-  if (watch.unanswered !== null && now - watch.unanswered >= PING_DEADLINE_MS) {
+  if (watch.unanswered !== null && now - watch.unanswered >= PING_DEADLINE_MS - PING_SLACK_MS) {
     if (!late || watch.graced) return "drop";
     watch.graced = true;
   }
   watch.unanswered ??= now;
   return "ping";
 }
+/**
+ * How long a probe waits for anything from the socket, and when it asks once more. Hermes's own clients
+ * use the same numbers (apps/shared/src/gateway-liveness-policy.ts in Hermes 1.0.0).
+ */
+export const PROBE_TIMEOUT_MS = 5_000;
+export const REPROBE_DELAY_MS = 3_000;
+
+/**
+ * What a probe that went unanswered means. With nothing under way, silence has no innocent reason: the
+ * socket is gone. While a reply runs or a call waits, a busy server can be slow to answer even a ping,
+ * so the first silence only earns one more probe; a second one drops the socket all the same.
+ */
+export function probeVerdict(state: { working: boolean; failures: number }): "drop" | "reprobe" {
+  return state.working && state.failures < 2 ? "reprobe" : "drop";
+}
+
 // An open socket that never says gateway.ready would otherwise hold every call forever.
 const READY_DEADLINE_MS = 15_000;
 const RETRY_DELAYS_MS = [500, 1_000, 2_000, 4_000, 8_000, 15_000];
@@ -104,31 +129,52 @@ export class Gateway {
   private retryTimer = 0;
   /** The adopted socket's ping; each socket clears only its own. */
   private pingTimer = 0;
+  /** The adopted socket, with when it last said anything and how to give it up. */
+  private held: { socket: WebSocket; lastInbound: Inbound; drop: () => void } | null = null;
+  /** A probe of the held socket is under way: further nudges wait for its answer. */
+  private probing = false;
+  private probeTimer = 0;
   state: ConnectionState = "connecting";
+  /**
+   * Set by the chat while a reply of the open chat runs. A probe that goes unanswered then is asked
+   * once more before the socket is dropped (`probeVerdict`).
+   */
+  working = false;
   /** True when the server speaks the session-authority dialect (the Hermes gateway). */
   sessionAuthority = false;
   /** From `client.capabilities`: the server wants window-owned requests declined explicitly. */
   private declinesNotShown = false;
   private closed = false;
-  private onOnline = () => this.reconnectNow();
+  private onWake = () => this.wake();
   private onVisible = () => {
-    if (document.visibilityState === "visible") this.reconnectNow();
+    if (document.visibilityState === "visible") this.wake();
   };
 
   constructor() {
-    // Come back at once when the network or the tab returns instead of waiting out a delay.
-    window.addEventListener("online", this.onOnline);
+    // Come back at once when the network or the tab returns instead of waiting out a delay, and
+    // check that a socket still held is alive: after sleep, a network change or a page restored
+    // from the back/forward cache it may be dead without having said so.
+    window.addEventListener("online", this.onWake);
+    window.addEventListener("focus", this.onWake);
+    window.addEventListener("pageshow", this.onWake);
     document.addEventListener("visibilitychange", this.onVisible);
+    document.addEventListener("resume", this.onWake);
   }
 
   /** Closes for good. Used for a short-lived second socket (a branch attaches its own socket). */
   close() {
     this.closed = true;
     this.wanted = false;
-    window.removeEventListener("online", this.onOnline);
+    window.removeEventListener("online", this.onWake);
+    window.removeEventListener("focus", this.onWake);
+    window.removeEventListener("pageshow", this.onWake);
     document.removeEventListener("visibilitychange", this.onVisible);
+    document.removeEventListener("resume", this.onWake);
     window.clearTimeout(this.retryTimer);
     window.clearInterval(this.pingTimer);
+    window.clearTimeout(this.probeTimer);
+    this.probing = false;
+    this.held = null;
     this.socket?.close();
     this.socket = null;
   }
@@ -200,12 +246,14 @@ export class Gateway {
       // Given up on after a silence: whatever it still says or does is ignored.
       let dropped = false;
       let pingTimer = 0;
-      const lastInbound = { at: Date.now() };
+      const lastInbound: Inbound = { at: Date.now(), frames: 0 };
       // The browser can take a long time to report the close of a socket whose other end is gone,
       // so a silent socket is let go of here and now rather than in its onclose.
       const drop = () => {
+        if (dropped) return;
         dropped = true;
         window.clearInterval(pingTimer);
+        if (this.held?.socket === socket) this.held = null;
         this.failAll(socket, new ConnectionLost("Chat connection went silent"));
         if (this.socket === socket) {
           this.socket = null;
@@ -221,6 +269,7 @@ export class Gateway {
       socket.onmessage = (message) => {
         if (dropped) return;
         lastInbound.at = Date.now();
+        lastInbound.frames++;
         const frame = safeParse(message.data);
         if (!frame) return;
         if (!ready && frame.method === "event" && frame.params?.type === "gateway.ready") {
@@ -229,6 +278,7 @@ export class Gateway {
           window.clearTimeout(readyTimer);
           window.clearTimeout(this.retryTimer);
           this.socket = socket;
+          this.held = { socket, lastInbound, drop };
           this.sessionAuthority = frame.params?.payload?.session_authority === true;
           // Without this the server never sends approvals and blocks the command instead.
           // Its own call, so a refused client label cannot take server_requests with it.
@@ -260,6 +310,7 @@ export class Gateway {
       socket.onclose = (close) => {
         window.clearTimeout(readyTimer);
         window.clearInterval(pingTimer);
+        if (this.held?.socket === socket) this.held = null;
         this.failAll(socket, new ConnectionLost("Chat connection closed"));
         // Never adopted: open() rejects and schedules the retry.
         if (!ready) {
@@ -286,14 +337,69 @@ export class Gateway {
     this.retryTimer = window.setTimeout(() => this.connect().catch(() => {}), delay);
   }
 
-  private reconnectNow() {
-    if (!this.wanted || this.socket || this.opening) return;
-    this.retry = 0;
-    this.connect().catch(() => {});
+  /**
+   * The tab, the window or the network came back. With no socket, connect now instead of waiting out
+   * a back-off. A socket held but no longer open is let go of and replaced at once. An open one is
+   * asked for a sign of life (`gateway.ping`, which Hermes answers from its socket reader even while
+   * a handler is busy); anything it says counts, and silence drops it (`probeVerdict`).
+   */
+  wake() {
+    if (this.closed || !this.wanted) return;
+    const held = this.held;
+    if (!held || this.socket !== held.socket) {
+      if (this.socket || this.opening) return;
+      this.retry = 0;
+      this.connect().catch(() => {});
+      return;
+    }
+    if (held.socket.readyState !== WebSocket.OPEN) {
+      this.retry = 0;
+      held.drop();
+      this.connect().catch(() => {});
+      return;
+    }
+    if (this.probing) return;
+    this.probing = true;
+    const heard = held.lastInbound.frames;
+    let failures = 0;
+    const ask = () => {
+      if (held.socket.readyState === WebSocket.OPEN) {
+        held.socket.send(JSON.stringify({ jsonrpc: "2.0", id: this.nextId++, method: "gateway.ping" }));
+      }
+      this.probeTimer = window.setTimeout(judge, PROBE_TIMEOUT_MS);
+    };
+    const judge = () => {
+      this.probeTimer = 0;
+      // Replaced, closed or dropped meanwhile: nothing left to judge.
+      if (this.held !== held || this.closed) {
+        this.probing = false;
+        return;
+      }
+      if (held.lastInbound.frames > heard) {
+        this.probing = false;
+        return;
+      }
+      failures++;
+      const busy = this.working || this.hasPending(held.socket);
+      if (probeVerdict({ working: busy, failures }) === "reprobe") {
+        this.probeTimer = window.setTimeout(ask, REPROBE_DELAY_MS);
+        return;
+      }
+      this.probing = false;
+      this.retry = 0;
+      held.drop();
+      this.connect().catch(() => {});
+    };
+    ask();
+  }
+
+  private hasPending(socket: WebSocket): boolean {
+    for (const pending of this.pending.values()) if (pending.socket === socket && pending.timer !== 0) return true;
+    return false;
   }
 
   /** A socket can die without a close event (sleep, NAT timeout): ping, and drop it on silence. */
-  private startPing(socket: WebSocket, lastInbound: { at: number }, drop: () => void) {
+  private startPing(socket: WebSocket, lastInbound: Inbound, drop: () => void) {
     lastInbound.at = Date.now();
     const watch: PingWatch = { lastTick: Date.now(), unanswered: null, graced: false };
     return window.setInterval(() => {

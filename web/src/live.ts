@@ -22,9 +22,22 @@ export interface LiveState {
   status?: string;
   todos: Todo[];
   todoRevision: number;
+  /**
+   * The items of replies that ended (`message.complete` or `error`), by key: everything the overlay
+   * held then except a bubble still waiting for its own reply. The rows hold them once read again,
+   * so the next settle takes them away (chatFlow.ts `settleLive`), and nothing that came after.
+   */
+  ended: string[];
 }
 
-export const emptyLive = (): LiveState => ({ items: [], received: {}, sealed: [], todos: [], todoRevision: -1 });
+export const emptyLive = (): LiveState => ({ items: [], received: {}, sealed: [], todos: [], todoRevision: -1, ended: [] });
+
+/** The overlay with the reply that just ended marked as ended. */
+function endTurn(state: LiveState): LiveState {
+  const done = new Set(state.ended);
+  for (const item of state.items) if (!(item.kind === "user" && item.tag === "queued")) done.add(item.key);
+  return { ...state, ended: [...done] };
+}
 
 let counter = 0;
 const nextKey = (prefix: string) => `${prefix}${counter++}`;
@@ -44,13 +57,6 @@ function sealStreaming(items: Item[]): Item[] {
   return items
     .map((item) => (item.kind === "assistant" && item.streaming ? { ...item, streaming: false } : item))
     .filter((item) => !(item.kind === "assistant" && !item.text && !item.reasoning));
-}
-
-/** Seeds the overlay with a reply that was already running when this page attached. */
-export function liveFromInflight(assistant: string): LiveState {
-  const state = emptyLive();
-  state.items = [{ kind: "assistant", key: nextKey("l"), text: assistant, streaming: true }];
-  return state;
 }
 
 export function addLocalUser(state: LiveState, item: UserItem): LiveState {
@@ -257,14 +263,14 @@ export function applyEvent(state: LiveState, event: GatewayEvent): LiveState {
         if (!p.paused) items.push({ kind: "notice", key: nextKey("n"), text: t.interrupted });
         items = items.map((item) => (item.kind === "user" && item.tag === "queued" ? { ...item, tag: "dropped" } : item));
       }
-      return { ...state, items, status: undefined };
+      return endTurn({ ...state, items, status: undefined });
     }
 
     case "error": {
       const items = sealStreaming(state.items);
       const surface = readSurface(p);
       items.push({ kind: "assistant", key: nextKey("l"), text: str(p.message) ?? t.failed, failed: true, ...(surface ? { surface } : {}) });
-      return { ...state, items, status: undefined };
+      return endTurn({ ...state, items, status: undefined });
     }
 
     default:

@@ -66,6 +66,13 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Fixed
 
+- **A reply that is still running no longer disappears from view when you come back to it.** After the tab was away (asleep, in the background, restored with the Back button) or the page was reloaded, or when you opened a chat whose reply was still running, the chat jumped back to your message and showed nothing more until the reply ended. It now shows every step Hermes has already stored, with the tool that is running marked as running; the step Hermes is still writing continues from where the page joined, and the rest of the reply follows below without repeating a step.
+- When the connection comes back while a reply is running, the reply goes on from exactly where the page left it: the text Hermes wrote meanwhile, including the part of a step it was still writing, is filled in instead of the reply going on mid-sentence. A question or request that is still waiting for you comes back too. When Hermes no longer holds what the page missed (a long time away, or Hermes restarted), the chat is read again as before.
+- When the chat cannot be read again after the connection comes back (the network is still waking, or Hermes is busy), Talaria keeps trying, at once when you return to the tab, instead of staying on an old view until you reload.
+- Coming back to the tab, to the window or to the network checks the connection at once. A connection that died while you were away is replaced within a few seconds, where the page used to look connected and frozen for up to a minute.
+- A chat whose updates Hermes had to stop (the page fell too far behind) is read again and keeps updating.
+- After the tab was hidden for a while, the chat list is read again when you return.
+
 - In the Skill hub, a skill's page has a Back button on wide screens too (it was only shown on narrow ones) and it says Back instead of Chats, and the skill rows have their padding again, so names no longer touch the edge.
 - When a reply fails, "Your request was not processed…" appears once, after the reason, instead of also on a line of its own above it.
 - When an action in the Files tab fails (a name that is taken, a file that cannot be deleted), the reason stays on screen. It used to be cleared at once when the folder was read again.
