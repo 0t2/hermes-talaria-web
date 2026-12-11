@@ -100,7 +100,7 @@ Talaria는 `site/` 폴더입니다. `index.html`, `app.js`, 답변에 다이어�
 
 필요한 것:
 
-- Talaria는 Hermes 0.23.6과 1.0.0을 지원하며 두 버전에서 모두 테스트합니다. `hermes config set webapp.enabled true`로 게이트웨이의 Webapp을 활성화하세요. Hermes가 게이트웨이 대기열을 일시 중지할 수 있으면 ‘중지’를 눌렀을 때 대기 중인 메시지가 일시 중지됩니다. 이 기능이 없는 서버에서는 메시지가 페이지에서 대기합니다.
+- Talaria는 Hermes 0.23.6과 1.0.0을 지원하며 두 버전에서 모두 테스트합니다. `hermes config set webapp.enabled true`로 게이트웨이의 Webapp을 활성화하세요. ‘중지’는 응답을 끝내고, 대기 중인 메시지는 이어서 전송됩니다(게이트웨이 대기열에서, 대기열이 없는 서버에서는 페이지에서).
 - Hermes용 로그인 제공자. Talaria에는 자체 로그인이 없으며 Hermes의 로그인 페이지로 보냅니다. Hermes 문서의 [Authentication](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard#authentication-gated-mode)을 참고하세요.
 - Hermes 호스트나 그 옆에서 직접 운영하는 리버스 프록시(예: nginx, Caddy).
 
@@ -300,7 +300,7 @@ restart the gateway: a restart interrupts the chats that are running, this one i
 - 파일 탭을 사용하거나 파일을 첨부할 때만 Hermes 호스트의 파일을 읽고 씁니다. 이때 게이트웨이의 파일 경로를 거치며, 접근할 수 있는 범위는 게이트웨이가 결정합니다.
 - 파일 탭에서 터미널을 열 때만 Webapp 자체의 터미널 소켓을 통해 Hermes 호스트에 셸을 엽니다. 셸은 Hermes를 실행하는 사용자로, 그 사용자의 권한으로 실행됩니다. 터미널을 닫으면 셸이 끝나고, 창 없이 남은 셸(새로 고침, 연결 끊김)은 15분 뒤 Hermes가 끝냅니다.
 - 이 브라우저의 로컬 저장소에 몇 가지 설정(테마, 글자 크기, 글꼴, 마지막 채팅과 탭, 집중 모드, 파일 탭의 폴더, 알림)을 보관합니다. 로그인은 Hermes가 관리합니다.
-- 관리자 비밀번호를 절대 묻지 않습니다. 에이전트가 명령 실행에 비밀번호가 필요하면 Talaria는 그 명령을 보여 주고 요청을 건너뛸 수 있게 합니다. 실행하고 싶다면 직접 실행하세요. 에이전트가 스스로 `sudo`를 사용하게 하려면 비밀번호를 Hermes에 맡기세요. Hermes 홈의 `.env`(`~/.hermes/.env`)에 `SUDO_PASSWORD`를 추가하고 게이트웨이를 재시작하면 됩니다. 그러면 Hermes가 묻지 않고 이 비밀번호를 사용하며, 비밀번호는 브라우저를 거치지 않습니다.
+- 에이전트의 명령에 `sudo`가 필요하면 Talaria는 그 명령을 보여 주고 호스트의 비밀번호를 묻습니다. 요청을 건너뛸 수도 있습니다. 비밀번호는 Hermes 서버로만 전송되며 서버가 다시 시작될 때까지 보관됩니다. Talaria는 저장하지 않습니다. 묻지 않고 `sudo`를 사용하게 하려면 Hermes 홈의 `.env`(`~/.hermes/.env`)에 `SUDO_PASSWORD`를 추가하고 게이트웨이를 재시작하세요.
 - 브라우저 알림은 직접 켜기 전까지 꺼져 있습니다.
 - 마이크는 음성 입력하는 동안에만 엽니다. 마이크 버튼을 누르고 브라우저에서 허용한 뒤에만 그렇습니다. 녹음은 글자로 옮기도록 Hermes로 보내지며 브라우저에 남지 않습니다.
 

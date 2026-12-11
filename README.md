@@ -100,7 +100,7 @@ Talaria is the folder `site/`: `index.html`, `app.js`, `mermaid/`, which the bro
 
 You need:
 
-- Talaria supports and is tested on Hermes 0.23.6 and 1.0.0. Enable the gateway Webapp with `hermes config set webapp.enabled true`. When Hermes can hold its gateway queue, Stop pauses queued messages. On servers without that capability, queued messages wait in the page.
+- Talaria supports and is tested on Hermes 0.23.6 and 1.0.0. Enable the gateway Webapp with `hermes config set webapp.enabled true`. Stop ends the reply; queued messages are sent next, from Hermes's gateway queue or, on servers without one, from the page.
 - A sign-in provider for Hermes. Talaria has no sign-in of its own and sends you to Hermes's sign-in page. See [Authentication](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard#authentication-gated-mode) in the Hermes documentation.
 - A reverse proxy you run on the Hermes host or next to it, such as nginx or Caddy.
 
@@ -308,7 +308,7 @@ The Files tab reopens the folder you last looked at in this browser. When the de
 - It reads and writes files on the Hermes host only when you use the Files tab or attach a file, through the gateway's file routes, which decide what may be reached.
 - It opens a shell on the Hermes host only when you open a terminal in the Files tab, through the Webapp's own terminal socket. The shell runs as the user Hermes runs as, with that user's rights. Closing the terminal ends it; a shell left without a window (a reload, a lost connection) is ended by Hermes after 15 minutes.
 - It keeps a few settings in this browser's local storage (theme, text size, font, the last chat and tab, focus mode, the Files tab's folder, notifications). Sign-in stays with Hermes.
-- It never asks for your administrator password. When the agent needs one for a command, Talaria shows the command and lets you skip the request; you run the command yourself if you want it. To let the agent use `sudo` on its own, give the password to Hermes instead: add `SUDO_PASSWORD` to the `.env` in your Hermes home (`~/.hermes/.env`) and restart the gateway. Hermes then uses it without asking, and it never passes through the browser.
+- When a command the agent runs needs `sudo`, Talaria shows the command and asks for the host's password, or lets you skip the request. The password goes only to your Hermes server, which keeps it until it restarts; Talaria does not store it. To let the agent use `sudo` without asking, add `SUDO_PASSWORD` to the `.env` in your Hermes home (`~/.hermes/.env`) and restart the gateway.
 - Browser notifications are off until you turn them on.
 - It opens the microphone only while you dictate, after you press the microphone button and allow it in the browser. The recording goes to Hermes to be turned into words and is not kept in the browser.
 

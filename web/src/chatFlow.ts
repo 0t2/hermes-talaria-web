@@ -165,12 +165,9 @@ export function readServerQueue(queue: ServerQueue, info: Record<string, unknown
   return { held: typeof info.queue_held === "boolean" ? info.queue_held : queue.held, pending };
 }
 
-export function interruptParams(sessionId: string, generation: number, queue: ServerQueue) {
-  return {
-    session_id: sessionId,
-    execution_generation: generation,
-    ...(queue.held !== undefined ? { hold_queue: true } : {}),
-  };
+/** Stop ends the running turn only: what is queued runs on, as it does in Hermes's own clients. */
+export function interruptParams(sessionId: string, generation: number) {
+  return { session_id: sessionId, execution_generation: generation };
 }
 
 export function queueAction(sessionId: string, input?: Extract<PendingInput, { status: "unknown" }>) {

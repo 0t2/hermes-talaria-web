@@ -100,7 +100,7 @@ Talaria es la carpeta `site/`: `index.html`, `app.js`, `mermaid/`, de la que el 
 
 Necesitas:
 
-- Talaria es compatible con Hermes 0.23.6 y 1.0.0 y se prueba con ambas versiones. Activa la Webapp de la pasarela con `hermes config set webapp.enabled true`. Cuando Hermes puede detener la cola de la pasarela, «Detener» pausa los mensajes en cola. En servidores sin esa función, los mensajes en cola esperan en la página.
+- Talaria es compatible con Hermes 0.23.6 y 1.0.0 y se prueba con ambas versiones. Activa la Webapp de la pasarela con `hermes config set webapp.enabled true`. «Detener» termina la respuesta; los mensajes en cola se envían a continuación, desde la cola de la pasarela o, en servidores sin ella, desde la página.
 - Un proveedor de inicio de sesión para Hermes. Talaria no tiene inicio de sesión propio y te envía a la página de inicio de sesión de Hermes. Consulta [Authentication](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard#authentication-gated-mode) en la documentación de Hermes.
 - Un proxy inverso que gestiones tú, en el host de Hermes o junto a él, como nginx o Caddy.
 
@@ -300,7 +300,7 @@ La pestaña Archivos vuelve a abrir la última carpeta que viste en este navegad
 - Lee y escribe archivos en el host de Hermes solo cuando usas la pestaña Archivos o adjuntas un archivo, a través de las rutas de archivos de la pasarela, que deciden a qué se puede acceder.
 - Abre una shell en el host de Hermes solo cuando abres un terminal en la pestaña Archivos, a través del propio socket de terminal de la Webapp. La shell se ejecuta como el usuario con el que se ejecuta Hermes, con sus permisos. Al cerrar el terminal, la shell termina; una shell que se queda sin ventana (al recargar o perder la conexión) la termina Hermes a los 15 minutos.
 - Guarda unos pocos ajustes en el almacenamiento local de este navegador (tema, tamaño del texto, fuente, el último chat y la última pestaña, el modo enfoque, la carpeta de la pestaña Archivos, las notificaciones). El inicio de sesión queda en manos de Hermes.
-- Nunca te pide tu contraseña de administrador. Cuando el agente la necesita para un comando, Talaria muestra el comando y te deja omitir la solicitud; si quieres ejecutarlo, lo haces tú mismo. Para que el agente use `sudo` por su cuenta, dale la contraseña a Hermes: añade `SUDO_PASSWORD` al `.env` de tu directorio de Hermes (`~/.hermes/.env`) y reinicia la pasarela. Así Hermes la usa sin preguntar, y nunca pasa por el navegador.
+- Cuando un comando del agente necesita `sudo`, Talaria muestra el comando y te pide la contraseña del equipo, o te deja omitir la solicitud. La contraseña va solo a tu servidor Hermes, que la guarda hasta reiniciarse; Talaria no la guarda. Para que el agente use `sudo` sin preguntar, añade `SUDO_PASSWORD` al `.env` de tu directorio de Hermes (`~/.hermes/.env`) y reinicia la pasarela.
 - Las notificaciones del navegador están desactivadas hasta que las actives.
 - Solo abre el micrófono mientras dictas, después de que pulses el botón del micrófono y lo permitas en el navegador. La grabación va a Hermes para pasarla a texto y no se guarda en el navegador.
 

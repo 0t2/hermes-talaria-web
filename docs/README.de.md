@@ -100,7 +100,7 @@ Talaria ist der Ordner `site/`: `index.html`, `app.js`, `mermaid/`, aus dem der 
 
 Sie benötigen:
 
-- Talaria unterstützt Hermes 0.23.6 und 1.0.0 und wird mit beiden Versionen getestet. Aktiviere die Webapp des Gateways mit `hermes config set webapp.enabled true`. Wenn Hermes seine Warteschlange im Gateway anhalten kann, pausiert „Stoppen“ die wartenden Nachrichten. Auf Servern ohne diese Funktion warten die Nachrichten auf der Seite.
+- Talaria unterstützt Hermes 0.23.6 und 1.0.0 und wird mit beiden Versionen getestet. Aktiviere die Webapp des Gateways mit `hermes config set webapp.enabled true`. „Stoppen“ beendet die Antwort; wartende Nachrichten werden danach gesendet, aus der Warteschlange des Gateways oder, auf Servern ohne eine, aus der Seite.
 - Einen Anmeldeanbieter für Hermes. Talaria hat keine eigene Anmeldung und schickt Sie zur Anmeldeseite von Hermes. Siehe [Authentifizierung](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard#authentication-gated-mode) in der Hermes-Dokumentation.
 - Einen Reverse-Proxy, den Sie auf dem Hermes-Host oder daneben betreiben, etwa nginx oder Caddy.
 
@@ -300,7 +300,7 @@ Der Tab „Dateien“ öffnet wieder den Ordner, den Sie in diesem Browser zulet
 - Es liest und schreibt Dateien auf dem Hermes-Host nur, wenn Sie den Tab „Dateien“ verwenden oder eine Datei anhängen, und zwar über die Dateirouten des Gateways, die entscheiden, worauf zugegriffen werden darf.
 - Es öffnet eine Shell auf dem Hermes-Host nur, wenn Sie im Tab „Dateien“ ein Terminal öffnen, über den eigenen Terminal-Socket der Webapp. Die Shell läuft als der Benutzer, unter dem Hermes läuft, mit dessen Rechten. Schließen beendet sie; eine Shell ohne Fenster (nach einem Neuladen oder Verbindungsabbruch) beendet Hermes nach 15 Minuten.
 - Es speichert einige Einstellungen im lokalen Speicher dieses Browsers (Design, Textgröße, Schrift, letzter Chat und Tab, Fokusmodus, Ordner des Tabs „Dateien“, Benachrichtigungen). Die Anmeldung bleibt bei Hermes.
-- Es fragt nie nach Ihrem Administratorpasswort. Braucht der Agent eines für einen Befehl, zeigt Talaria den Befehl an und lässt Sie die Anfrage überspringen; wenn Sie den Befehl ausführen möchten, tun Sie das selbst. Soll der Agent `sudo` eigenständig verwenden, geben Sie das Passwort stattdessen Hermes: Fügen Sie `SUDO_PASSWORD` zur `.env` in Ihrem Hermes-Home-Verzeichnis (`~/.hermes/.env`) hinzu und starten Sie das Gateway neu. Hermes verwendet es dann ohne Rückfrage, und es gelangt nie in den Browser.
+- Braucht ein Befehl des Agenten `sudo`, zeigt Talaria den Befehl und fragt nach dem Passwort des Hosts, oder Sie überspringen die Anfrage. Das Passwort geht nur an Ihren Hermes-Server, der es bis zum Neustart behält; Talaria speichert es nicht. Soll der Agent `sudo` ohne Rückfrage verwenden, fügen Sie `SUDO_PASSWORD` zur `.env` in Ihrem Hermes-Home-Verzeichnis (`~/.hermes/.env`) hinzu und starten Sie das Gateway neu.
 - Browserbenachrichtigungen sind aus, bis Sie sie einschalten.
 - Das Mikrofon wird nur geöffnet, während Sie diktieren: nachdem Sie die Mikrofontaste gedrückt und es im Browser erlaubt haben. Die Aufnahme geht zur Umwandlung in Text an Hermes und wird im Browser nicht aufbewahrt.
 
