@@ -5245,3 +5245,69 @@ button.tl-brand:focus-visible {
     height: 44px;
   }
 }
+
+/* ---- Bot screen ---------------------------------------------------------------------------------
+   The viewer of a bot's screen (BotScreen.tsx): the screen as large as the window allows, in its own
+   proportions so a pointer lands where it is drawn, and ringed in the primary colour while the
+   reader has control. The keys and buttons under it are ordinary fields and buttons, so they take
+   the targets above. */
+.tl-modal.tl-screen-modal {
+  width: min(1200px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px - var(--tl-signed-out, 0px));
+  padding: 0;
+  gap: 0;
+}
+.tl-screen-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 16px;
+}
+.tl-screen-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  border: 1px solid var(--tl-border);
+  border-radius: var(--tl-radius-md);
+  overflow: hidden;
+}
+.tl-screen-frame .tl-skeleton {
+  flex: 1;
+  padding: 0 16px;
+}
+.tl-screen {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: calc(100vh - 260px - var(--tl-signed-out, 0px));
+}
+.tl-screen[hidden] {
+  display: none;
+}
+.tl-screen-control {
+  outline: 2px solid var(--tl-primary);
+  outline-offset: -2px;
+  touch-action: none;
+}
+.tl-screen-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tl-screen-keys .tl-field {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.tl-screen-actions {
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  padding: 12px 16px 16px;
+}
+.tl-screen-actions .tl-mgmt-hint {
+  margin-right: auto;
+}

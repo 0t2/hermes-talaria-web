@@ -72,6 +72,7 @@ Pochi file statici e nessun server proprio: comunica con il gateway che usi già
 - Sfoglia, visualizza in anteprima, modifica, carica e scarica i file sul computer che esegue Hermes.
 - Attività pianificate: crea, modifica, metti in pausa ed esegui. I loro resoconti si raccolgono in una posta in arrivo da leggere come la posta elettronica.
 - Bacheche Kanban: attività, assegnatari, commenti e gli esecutori che ci lavorano.
+- Lo schermo di un bot, quando Hermes gli fa girare un desktop: guardalo, avvialo o arrestalo e prendi il controllo.
 - Competenze, raccolta di competenze, strumenti, server MCP, fornitori e modelli per ogni profilo, e nuovi bot.
 - Lo stato del gateway, l’utilizzo degli ultimi giorni e i plugin installati in Hermes.
 

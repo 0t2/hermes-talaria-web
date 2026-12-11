@@ -143,10 +143,19 @@ async function buildWsUrl(path: string, params?: Record<string, string>): Promis
   if (token) query.set("token", token);
   // Bounded: a hung ticket request would hold the reconnect that waits for it.
   else query.set("ticket", (await fetchJSON<{ ticket: string }>("/api/auth/ws-ticket", { method: "POST", signal: AbortSignal.timeout(TICKET_TIMEOUT_MS) })).ticket);
+  return socketUrl(path, query);
+}
+
+/**
+ * The same-origin URL of a WebSocket route that a ticket of its own signs in (a bot screen's
+ * `display_ticket`), with nothing added.
+ */
+function socketUrl(path: string, params?: Record<string, string> | URLSearchParams): string {
+  const query = new URLSearchParams(params);
   return `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}${path}?${query}`;
 }
 
-export const sdk = { fetchJSON, authedFetch, buildWsUrl, checkSession };
+export const sdk = { fetchJSON, authedFetch, buildWsUrl, socketUrl, checkSession };
 
 // Which bot's (profile's) chats Talaria shows. Picked in Talaria's own switcher and sent as the
 // native `profile` param on every call, the way the apps do. A `?profile=` in the address wins
