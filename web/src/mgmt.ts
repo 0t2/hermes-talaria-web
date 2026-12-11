@@ -7,6 +7,7 @@
 // settings do.
 import { readIssues, type ConfigIssue } from "./problemText";
 import { sdk } from "./sdk";
+import { forgetVoiceOffers } from "./voice";
 
 function query(params: Record<string, string | number | boolean | undefined | null>) {
   const search = new URLSearchParams();
@@ -178,11 +179,15 @@ export interface Toolset {
 }
 
 export const listToolsets = (profile: string) => sdk.fetchJSON<Toolset[]>(`/api/tools/toolsets${query({ profile })}`);
-export const toggleToolset = (profile: string, name: string, enabled: boolean) =>
-  sdk.fetchJSON<{ ok: boolean; post_setup_started?: unknown }>(
+export const toggleToolset = async (profile: string, name: string, enabled: boolean) => {
+  const reply = await sdk.fetchJSON<{ ok: boolean; post_setup_started?: unknown }>(
     `/api/tools/toolsets/${enc(name)}${query({ profile })}`,
     json("PUT", { enabled, profile }),
   );
+  // Speech-to-text decides whether the message box offers dictation.
+  if (name === "stt") forgetVoiceOffers();
+  return reply;
+};
 
 // ---- MCP servers -------------------------------------------------------------------------------
 

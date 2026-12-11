@@ -5222,6 +5222,43 @@ button.tl-brand:focus-visible {
   border: 0;
 }
 
+/* ---- Voice ------------------------------------------------------------------------------------
+   The microphone beside the message box, the line above it while a dictation runs, and "Read
+   aloud" under a reply (an ordinary .tl-action). The microphone takes the primary colour while it
+   records. */
+.tl-dictate-on,
+.tl-dictate-on:hover {
+  border-color: var(--tl-primary);
+  color: var(--tl-primary) !important;
+}
+.tl-dictation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--tl-text-13);
+  color: var(--tl-muted);
+}
+.tl-dictation-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tl-danger);
+}
+.tl-dictation-time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.tl-dictation-heard {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--tl-fg);
+}
+
 /* ---- Targets ----------------------------------------------------------------------------------
    Whatever can be clicked is at least 32px in its smaller dimension for a mouse, and 44px for a
    finger (`pointer: coarse`). Controls drawn at that size are set so where they are defined (tabs,
