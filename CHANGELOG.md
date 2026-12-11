@@ -72,7 +72,7 @@ Every change a user would notice is listed here, newest first. The format follow
 - Coming back to the tab, to the window or to the network checks the connection at once. A connection that died while you were away is replaced within a few seconds, where the page used to look connected and frozen for up to a minute.
 - A chat whose updates Hermes had to stop (the page fell too far behind) is read again and keeps updating.
 - After the tab was hidden for a while, the chat list is read again when you return.
-
+- The usage chart in Settings shows a bar for every day again when there was a chat on the first day of the period. Hermes counts the period back from this hour, so its first day is a partial one; the chart now starts on that day, and a period of 7 days shows 8 bars. It used to fall back to only the days with chats.
 - In the Skill hub, a skill's page has a Back button on wide screens too (it was only shown on narrow ones) and it says Back instead of Chats, and the skill rows have their padding again, so names no longer touch the edge.
 - When a reply fails, "Your request was not processed…" appears once, after the reason, instead of also on a line of its own above it.
 - When an action in the Files tab fails (a name that is taken, a file that cannot be deleted), the reason stays on screen. It used to be cleared at once when the folder was read again.
