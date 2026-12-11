@@ -69,7 +69,7 @@ Unos pocos archivos estáticos y ningún servidor propio: se comunica con la pas
 
 ### Tu host de Hermes
 
-- Explora, previsualiza, edita, sube y descarga archivos del equipo donde se ejecuta Hermes.
+- Explora, previsualiza, edita, sube y descarga archivos del equipo donde se ejecuta Hermes. El audio y el vídeo se reproducen en la página y los PDF se abren en el visor del propio navegador, en la pestaña Archivos y en los chats.
 - Tareas programadas: créalas, edítalas, páusalas y ejecútalas. Sus informes se reúnen en una bandeja de entrada que puedes leer como el correo.
 - Tableros Kanban: tareas, personas asignadas, comentarios y los ejecutores que trabajan en ellas.
 - Habilidades, el centro de habilidades, herramientas, servidores MCP, proveedores y modelos de cada perfil, y bots nuevos.

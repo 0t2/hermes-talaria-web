@@ -846,6 +846,16 @@ const strings: Strings = {
   pathLarge: "Diese Datei ist {size} groß. Trotzdem herunterladen?",
   pathFolder: "{path} ist ein Ordner, den der Tab „Dateien“ von hier aus nicht öffnen kann.",
   pathOpenFailed: "Der Pfad konnte nicht geöffnet werden.",
+  // Audio, video and PDFs shown in the page
+  play: "Abspielen",
+  mediaUnplayable: "Dieser Browser kann diese Datei nicht abspielen. Laden Sie sie herunter, um sie in einer anderen App zu öffnen.",
+  mediaGone: "Hermes hat diese Datei nicht gefunden.",
+  mediaType: "Hermes streamt diesen Dateityp nicht. Laden Sie die Datei stattdessen herunter.",
+  mediaRefused: "Hermes hat diese Datei nicht gesendet (HTTP {status}). Laden Sie sie stattdessen herunter.",
+  mediaUnreachable: "Diese Datei konnte nicht geladen werden. Laden Sie sie stattdessen herunter.",
+  mediaElsewhere: "Hermes streamt Audio und Video von seinem SSH-Rechner, nicht von diesem Datenträger, daher kann der Tab „Dateien“ diese Datei nicht abspielen. Laden Sie sie stattdessen herunter.",
+  pdfNotPdf: "Diese Datei ist kein PDF, das hier angezeigt werden kann. Laden Sie sie herunter, um sie zu öffnen.",
+  pdfNoViewer: "Dieser Browser speichert PDFs, statt sie anzuzeigen. Laden Sie die Datei herunter, um sie zu öffnen.",
 };
 
 export default strings;

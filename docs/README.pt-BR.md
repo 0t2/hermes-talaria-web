@@ -69,7 +69,7 @@ Poucos arquivos estáticos e nenhum servidor próprio: ele se comunica com o gat
 
 ### Seu host do Hermes
 
-- Navegue, visualize, edite, envie e baixe arquivos do computador que executa o Hermes.
+- Navegue, visualize, edite, envie e baixe arquivos do computador que executa o Hermes. Áudio e vídeo tocam na própria página e PDFs abrem no visualizador do navegador, na aba Arquivos e nos chats.
 - Tarefas agendadas: crie, edite, pause e execute. Os relatórios delas se acumulam em uma caixa de entrada que você lê como e-mail.
 - Quadros Kanban: tarefas, responsáveis, comentários e os executores que trabalham nelas.
 - Habilidades, o hub de habilidades, ferramentas, servidores MCP, provedores e modelos de cada perfil, além de novos bots.

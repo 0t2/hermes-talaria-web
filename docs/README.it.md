@@ -69,7 +69,7 @@ Pochi file statici e nessun server proprio: comunica con il gateway che usi già
 
 ### Il tuo host Hermes
 
-- Sfoglia, visualizza in anteprima, modifica, carica e scarica i file sul computer che esegue Hermes.
+- Sfoglia, visualizza in anteprima, modifica, carica e scarica i file sul computer che esegue Hermes. Audio e video si riproducono nella pagina e i PDF si aprono nel visualizzatore del browser, nella scheda File e nelle chat.
 - Attività pianificate: crea, modifica, metti in pausa ed esegui. I loro resoconti si raccolgono in una posta in arrivo da leggere come la posta elettronica.
 - Bacheche Kanban: attività, assegnatari, commenti e gli esecutori che ci lavorano.
 - Competenze, raccolta di competenze, strumenti, server MCP, fornitori e modelli per ogni profilo, e nuovi bot.

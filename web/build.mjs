@@ -100,14 +100,17 @@ async function buildMermaid() {
 // one as soon as it has the new page, release or not; the page itself should be served with
 // `Cache-Control: no-cache` (README, "Install").
 //
-// The page's own policy lets no frame in it load an address. The only frames are the previews of
-// pages an agent wrote, built from text (`srcdoc`), which that does not stop; what it stops is such
-// a page taking its frame to another address, and carrying what it holds along (agentFiles.ts).
+// The page's own policy lets no frame in it load an address on any network. The previews of pages
+// an agent wrote are built from text (`srcdoc`), which that does not stop; what it stops is such a
+// page taking its frame to another address, and carrying what it holds along (agentFiles.ts). The
+// one address a frame may load is `blob:`, made in this browser: a PDF read from Hermes, shown in
+// the browser's own viewer (mediaView.ts). A `blob:` address a preview made itself opens with the
+// preview's policy and sandbox, so it reaches nothing more than the preview could.
 // A preview's frame inherits this policy. Keep inline styles for previews and KaTeX, and
 // leave scripts to the preview's own sandbox policy. The two Google origins are used only
 // when the reader opts into Google Fonts.
 const policy = [
-  "frame-src 'none'",
+  "frame-src blob:",
   "img-src 'self' data: blob:",
   "media-src 'self' data: blob:",
   "connect-src 'self'",

@@ -837,6 +837,16 @@ const strings: Strings = {
   pathLarge: "這個檔案有 {size}，仍要下載嗎？",
   pathFolder: "{path} 是資料夾，無法從這裡在「檔案」分頁開啟。",
   pathOpenFailed: "無法開啟這個路徑。",
+  // Audio, video and PDFs shown in the page
+  play: "播放",
+  mediaUnplayable: "這個瀏覽器無法播放這個檔案，請下載後用其他 App 開啟。",
+  mediaGone: "Hermes 找不到這個檔案。",
+  mediaType: "Hermes 不串流這種類型的檔案，請改為下載。",
+  mediaRefused: "Hermes 沒有傳送這個檔案（HTTP {status}），請改為下載。",
+  mediaUnreachable: "無法載入這個檔案，請改為下載。",
+  mediaElsewhere: "Hermes 從它的 SSH 機器串流音訊和影片，不是從這個磁碟，所以「檔案」分頁無法播放這個檔案，請改為下載。",
+  pdfNotPdf: "這個檔案不是能在這裡顯示的 PDF，請下載後開啟。",
+  pdfNoViewer: "這個瀏覽器會把 PDF 存檔而不顯示，請下載後開啟。",
 };
 
 export default strings;

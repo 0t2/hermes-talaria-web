@@ -846,6 +846,16 @@ const strings: Strings = {
   pathLarge: "Este arquivo tem {size}. Baixar mesmo assim?",
   pathFolder: "{path} é uma pasta, que a aba Arquivos não consegue abrir daqui.",
   pathOpenFailed: "Não foi possível abrir o caminho.",
+  // Audio, video and PDFs shown in the page
+  play: "Reproduzir",
+  mediaUnplayable: "Este navegador não consegue reproduzir este arquivo. Baixe-o para abrir em outro app.",
+  mediaGone: "O Hermes não encontrou este arquivo.",
+  mediaType: "O Hermes não transmite este tipo de arquivo. Baixe o arquivo.",
+  mediaRefused: "O Hermes não enviou este arquivo (HTTP {status}). Baixe o arquivo.",
+  mediaUnreachable: "Não foi possível carregar este arquivo. Baixe o arquivo.",
+  mediaElsewhere: "O Hermes transmite áudio e vídeo da máquina SSH dele, não deste disco, então a aba Arquivos não consegue reproduzir este arquivo. Baixe o arquivo.",
+  pdfNotPdf: "Este arquivo não é um PDF que possa ser mostrado aqui. Baixe-o para abrir.",
+  pdfNoViewer: "Este navegador salva PDFs em vez de mostrá-los. Baixe-o para abrir.",
 };
 
 export default strings;
