@@ -73,6 +73,7 @@ Quelques fichiers statiques et aucun serveur propre : elle communique avec la pa
 - Parcourez, prévisualisez, modifiez, importez et téléchargez des fichiers sur l’ordinateur qui exécute Hermes. L’audio et la vidéo se lisent dans la page et les PDF s’ouvrent dans la visionneuse du navigateur, dans l’onglet Fichiers comme dans les chats.
 - Tâches planifiées : créez, modifiez, mettez en pause et lancez. Leurs rapports s’accumulent dans une boîte de réception que vous lisez comme vos e-mails.
 - Tableaux Kanban : tâches, responsables, commentaires et agents d’exécution qui s’en occupent.
+- L’écran d’un bot, quand Hermes lui fait tourner un bureau : regardez-le, démarrez-le ou arrêtez-le, et prenez le contrôle.
 - Compétences, centre de compétences, outils, serveurs MCP, fournisseurs et modèles de chaque profil, et création de bots.
 - L’état de la passerelle, l’utilisation des derniers jours et les extensions installées dans Hermes.
 

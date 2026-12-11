@@ -5,6 +5,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { BotAvatar } from "./BotList";
+import { ScreenPanel } from "./BotScreen";
 import { botMeta, botName, type Bot, type Roster } from "./bots";
 import { Markdown, RoomMarkdown } from "./MarkdownView";
 import * as m from "./mgmt";
@@ -344,6 +345,8 @@ function InfoTab({ bot, roster, onDeleted }: { bot: Bot; roster: Roster; onDelet
           </>
         )}
       </section>
+
+      <ScreenPanel profile={profile} title={botName(bot)} />
 
       <DeleteBot bot={bot} onDeleted={profile === "default" ? null : onDeleted} />
     </div>

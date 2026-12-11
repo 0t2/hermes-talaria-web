@@ -73,6 +73,7 @@ A few static files and no server of its own: it talks to the gateway you already
 - Browse, preview, edit, upload and download files on the computer Hermes runs on. Audio and video play in the page and PDFs open in the browser's own viewer, in the Files tab and in chats.
 - Scheduled tasks: create, edit, pause and run. Their reports collect in an inbox you can read like mail.
 - Kanban boards: tasks, assignees, comments and the workers on them.
+- A bot's screen, when Hermes runs a desktop for it: watch it, start or stop it, and take control.
 - Skills, the skill hub, tools, MCP servers, providers and models for each profile, and new bots.
 - The gateway's state, usage over recent days, and the plugins installed in Hermes.
 

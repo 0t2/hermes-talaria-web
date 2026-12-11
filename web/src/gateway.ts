@@ -230,6 +230,8 @@ export class Gateway {
     try {
       // A ticket is single-use, so every connection asks for a fresh URL.
       const url = await sdk.buildWsUrl("/api/ws");
+      // Closed for good while the address was on its way: open nothing.
+      if (this.closed) throw new ConnectionLost("Closed");
       await this.openSocket(url);
     } catch (error) {
       // A failed URL fetch retries too, or a reconnect would stop here for good.
@@ -274,6 +276,14 @@ export class Gateway {
         if (!frame) return;
         if (!ready && frame.method === "event" && frame.params?.type === "gateway.ready") {
           if (gaveUp) return;
+          // Closed for good while this socket was opening: it is not adopted, and nothing pings it.
+          if (this.closed) {
+            gaveUp = true;
+            window.clearTimeout(readyTimer);
+            reject(new ConnectionLost("Closed"));
+            socket.close();
+            return;
+          }
           ready = true;
           window.clearTimeout(readyTimer);
           window.clearTimeout(this.retryTimer);

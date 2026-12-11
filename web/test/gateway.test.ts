@@ -123,6 +123,25 @@ test("a socket that is ready announces what the client answers, and calls get th
   assert.deepEqual(await outcome, { value: { session_id: "abc" } });
 });
 
+test("a gateway closed while its socket opens adopts nothing and pings nothing", async () => {
+  const opening = gateway.call("display.observe", {}).then(
+    () => "answered",
+    (error: Error) => error,
+  );
+  await settle();
+  const socket = last();
+  gateway.close();
+  socket.ready();
+  assert.ok((await opening) instanceof ConnectionLost);
+  assert.equal(socket.readyState, FakeSocket.CLOSING, "the late socket is closed");
+  assert.equal(socket.calls("display.observe").length, 0);
+  assert.equal(socket.calls("client.capabilities").length, 0);
+  mock.timers.tick(60_000);
+  await settle();
+  assert.equal(socket.calls("gateway.ping").length, 0);
+  assert.equal(FakeSocket.all.length, 1, "and opens no other");
+});
+
 test("a closed socket fails the calls sent on it and a new one is opened", async () => {
   const socket = await connected();
   const { outcome } = await calling(socket, "prompt.submit");
