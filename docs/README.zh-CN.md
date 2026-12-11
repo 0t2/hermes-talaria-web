@@ -100,7 +100,7 @@ Talaria 就是 `site/` 文件夹：`index.html`、`app.js`、只在回复里有�
 
 你需要：
 
-- Talaria 支持 Hermes 0.23.6 和 1.0.0，并在这两个版本上测试。用 `hermes config set webapp.enabled true` 启用网关的 Webapp。Hermes 能暂停网关队列时，点击「停止」会暂停队列中的消息。没有这项功能的服务器上，排队消息会在页面内等待。
+- Talaria 支持 Hermes 0.23.6 和 1.0.0，并在这两个版本上测试。用 `hermes config set webapp.enabled true` 启用网关的 Webapp。「停止」只结束当前回复，排队的消息会接着发送（来自网关队列；服务器没有队列时来自页面）。
 - 为 Hermes 配置好登录提供方。Talaria 没有自己的登录，会把你带到 Hermes 的登录页面。参见 Hermes 文档中的 [Authentication](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard#authentication-gated-mode)。
 - 一个由你在 Hermes 主机上或它旁边运行的反向代理，例如 nginx 或 Caddy。
 
@@ -300,7 +300,7 @@ restart the gateway: a restart interrupts the chats that are running, this one i
 - 只有在你使用“文件”标签页或附加文件时，它才会通过 gateway 的文件路由读写 Hermes 主机上的文件，能访问到哪里由这些路由决定。
 - 只有在你从“文件”标签页打开终端时，它才会通过 Webapp 自己的终端套接字在 Hermes 主机上打开 shell。shell 以运行 Hermes 的用户身份、用该用户的权限运行。关闭终端会结束 shell；没有窗口的 shell（重新加载、连接中断）会在 15 分钟后由 Hermes 结束。
 - 它会在这个浏览器的 local storage 中保存几项设置（主题、文字大小、字体、上次的对话和标签页、专注模式、“文件”标签页的文件夹、通知）。登录状态仍由 Hermes 管理。
-- 它从不索要你的管理员密码。agent 运行某条命令需要密码时，Talaria 会列出那条命令，让你跳过这个请求；如果需要，请自己运行这条命令。想让 agent 自行使用 `sudo`，请把密码交给 Hermes：在 Hermes 主目录的 `.env`（`~/.hermes/.env`）中添加 `SUDO_PASSWORD`，然后重启 gateway。之后 Hermes 会直接使用它而不再询问，密码也不会经过浏览器。
+- agent 运行的命令需要 `sudo` 时，Talaria 会列出那条命令并询问主机的密码，也可以跳过这个请求。密码只发送到你的 Hermes 服务器，服务器重启前会保留；Talaria 不保存。想让 agent 不经询问就使用 `sudo`，请在 Hermes 主目录的 `.env`（`~/.hermes/.env`）中添加 `SUDO_PASSWORD`，然后重启 gateway。
 - 浏览器通知默认关闭，需要你自己开启。
 - 只有在你语音输入时才会打开麦克风：要先按下麦克风按钮并在浏览器里允许。录音会交给 Hermes 转成文字，不会留在浏览器里。
 

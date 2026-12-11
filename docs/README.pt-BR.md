@@ -100,7 +100,7 @@ O Talaria é a pasta `site/`: `index.html`, `app.js`, `mermaid/`, de onde o nave
 
 Você precisa de:
 
-- O Talaria é compatível com o Hermes 0.23.6 e 1.0.0 e é testado nas duas versões. Ative o Webapp do gateway com `hermes config set webapp.enabled true`. Quando o Hermes pode pausar a fila do gateway, “Parar” pausa as mensagens na fila. Nos servidores sem esse recurso, as mensagens aguardam na página.
+- O Talaria é compatível com o Hermes 0.23.6 e 1.0.0 e é testado nas duas versões. Ative o Webapp do gateway com `hermes config set webapp.enabled true`. “Parar” encerra a resposta; as mensagens na fila são enviadas em seguida, da fila do gateway ou, nos servidores sem fila, da página.
 - Um provedor de login para o Hermes. O Talaria não tem login próprio e manda você para a página de login do Hermes. Veja [Authentication](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard#authentication-gated-mode) na documentação do Hermes.
 - Um proxy reverso que você mesmo mantém, no host do Hermes ou ao lado dele, como nginx ou Caddy.
 
@@ -300,7 +300,7 @@ A aba Arquivos reabre a última pasta que você viu neste navegador. Quando a pa
 - Ele lê e grava arquivos no host do Hermes só quando você usa a aba Arquivos ou anexa um arquivo, pelas rotas de arquivos do gateway, que decidem o que pode ser acessado.
 - Ele abre um shell no host do Hermes só quando você abre um terminal na aba Arquivos, pelo próprio socket de terminal do Webapp. O shell roda como o usuário que executa o Hermes, com as permissões dele. Fechar o terminal encerra o shell; um shell que fica sem janela (ao recarregar, ao perder a conexão) é encerrado pelo Hermes depois de 15 minutos.
 - Ele guarda algumas configurações no armazenamento local deste navegador (tema, tamanho do texto, fonte, o último chat e a última aba, o modo foco, a pasta da aba Arquivos, as notificações). O login fica com o Hermes.
-- Ele nunca pede sua senha de administrador. Quando o agente precisa de uma para um comando, o Talaria mostra o comando e deixa você pular o pedido; você mesmo executa o comando, se quiser. Para deixar o agente usar `sudo` por conta própria, dê a senha ao Hermes: adicione `SUDO_PASSWORD` ao `.env` na pasta base do Hermes (`~/.hermes/.env`) e reinicie o gateway. O Hermes passa a usá-la sem perguntar, e ela nunca passa pelo navegador.
+- Quando um comando do agente precisa de `sudo`, o Talaria mostra o comando e pede a senha do host, ou deixa você pular o pedido. A senha vai só para o seu servidor Hermes, que a guarda até reiniciar; o Talaria não a guarda. Para deixar o agente usar `sudo` sem perguntar, adicione `SUDO_PASSWORD` ao `.env` na pasta base do Hermes (`~/.hermes/.env`) e reinicie o gateway.
 - As notificações do navegador ficam desativadas até você ativá-las.
 - Ele só abre o microfone enquanto você dita, depois que você aperta o botão do microfone e permite no navegador. A gravação vai para o Hermes ser transcrita e não fica guardada no navegador.
 

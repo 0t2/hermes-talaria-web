@@ -100,7 +100,7 @@ Talaria est le dossier `site/` : `index.html`, `app.js`, `mermaid/`, où le navi
 
 Il vous faut :
 
-- Talaria prend en charge Hermes 0.23.6 et 1.0.0 et est testé avec ces deux versions. Activez la Webapp de la passerelle avec `hermes config set webapp.enabled true`. Lorsque Hermes peut suspendre la file d’attente de la passerelle, le bouton « Arrêter » met les messages en attente en pause. Sur les serveurs sans cette fonction, les messages en attente restent dans la page.
+- Talaria prend en charge Hermes 0.23.6 et 1.0.0 et est testé avec ces deux versions. Activez la Webapp de la passerelle avec `hermes config set webapp.enabled true`. « Arrêter » termine la réponse ; les messages en attente sont envoyés ensuite, depuis la file d’attente de la passerelle ou, sur les serveurs qui n’en ont pas, depuis la page.
 - Un fournisseur de connexion pour Hermes. Talaria n’a pas de connexion propre et vous envoie vers la page de connexion de Hermes. Voir [Authentification](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard#authentication-gated-mode) dans la documentation de Hermes.
 - Un proxy inverse que vous faites tourner sur l’hôte Hermes ou à côté, par exemple nginx ou Caddy.
 
@@ -300,7 +300,7 @@ L’onglet Fichiers rouvre le dernier dossier que vous avez consulté dans ce na
 - Elle ne lit et n’écrit des fichiers sur l’hôte Hermes que lorsque vous utilisez l’onglet Fichiers ou joignez un fichier, via les routes de fichiers de la passerelle, qui décident de ce qui est accessible.
 - Elle n’ouvre un shell sur l’hôte Hermes que lorsque vous ouvrez un terminal dans l’onglet Fichiers, via le socket de terminal propre à la Webapp. Le shell tourne sous l’utilisateur qui exécute Hermes, avec ses droits. Fermer le terminal le termine ; un shell resté sans fenêtre (rechargement, connexion perdue) est terminé par Hermes au bout de 15 minutes.
 - Elle conserve quelques réglages dans le stockage local de ce navigateur (thème, taille du texte, police, dernière discussion et dernier onglet, mode Focus, dossier de l’onglet Fichiers, notifications). La connexion reste gérée par Hermes.
-- Elle ne vous demande jamais votre mot de passe administrateur. Quand l’agent en a besoin pour une commande, Talaria affiche la commande et vous laisse passer la demande ; vous lancez vous-même la commande si vous le souhaitez. Pour laisser l’agent utiliser `sudo` de lui-même, donnez plutôt le mot de passe à Hermes : ajoutez `SUDO_PASSWORD` au `.env` de votre répertoire Hermes (`~/.hermes/.env`) et redémarrez la passerelle. Hermes l’utilise alors sans demander, et il ne passe jamais par le navigateur.
+- Quand une commande de l’agent a besoin de `sudo`, Talaria affiche la commande et demande le mot de passe de l’hôte, ou vous laisse passer la demande. Le mot de passe va uniquement à votre serveur Hermes, qui le garde jusqu’à son redémarrage ; Talaria ne le stocke pas. Pour laisser l’agent utiliser `sudo` sans demander, ajoutez `SUDO_PASSWORD` au `.env` de votre répertoire Hermes (`~/.hermes/.env`) et redémarrez la passerelle.
 - Les notifications du navigateur restent désactivées tant que vous ne les activez pas.
 - Elle n’ouvre le micro que pendant que vous dictez, après que vous avez appuyé sur le bouton du micro et l’avez autorisé dans le navigateur. L’enregistrement part chez Hermes pour être transcrit et n’est pas conservé dans le navigateur.
 

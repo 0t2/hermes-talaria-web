@@ -159,12 +159,11 @@ test("a bot's own chat is told from its other chats, and chats remembered before
   assert.equal(ownChatOf({ id: "a" }), false);
 });
 
-test("Stop includes hold_queue only after its session announces queue_held", () => {
+test("Stop never holds the queue, and a session's queue_held is still read", () => {
+  assert.deepEqual(interruptParams("s", 4), { session_id: "s", execution_generation: 4 });
   const empty: ServerQueue = { pending: [] };
-  const older = readServerQueue(empty, { pending: [] });
-  assert.deepEqual(interruptParams("s", 4, older), { session_id: "s", execution_generation: 4 });
   const supported = readServerQueue(empty, { queue_held: false, pending: [] });
-  assert.deepEqual(interruptParams("s", 4, supported), { session_id: "s", execution_generation: 4, hold_queue: true });
+  assert.equal(supported.held, false);
   assert.strictEqual(readServerQueue(supported, { model: "new" }), supported);
 });
 

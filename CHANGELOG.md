@@ -6,8 +6,17 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ## [Unreleased]
 
+### Added
+
+- When a command the agent runs needs `sudo`, Talaria asks for the host's password, as the Android app does. It goes only to your Hermes server.
+
+### Fixed
+
+- A command stopped with the reply, or one that failed, no longer shows the green "done" dot: tool calls follow Hermes's own rule (a terminal command that exits with a code other than 0 failed), live and in stored chats.
+
 ### Changed
 
+- Stop ends the reply and queued messages are sent next, instead of waiting until you resume them.
 - The reverse-proxy examples compress the app download.
 - The nginx example accepts requests up to 40 MB (nginx's own limit is 1 MB), so a long dictation, and pictures and files, reach Hermes.
 - The KaTeX bundle is smaller and uses device fonts for sans-serif and typewriter formulas.

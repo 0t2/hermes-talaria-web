@@ -1160,16 +1160,12 @@ export function useChat(onListChanged: () => void) {
     const start = runtimeId.current ? null : starting.pending(token);
     if (!runtimeId.current && !start) return;
     setStopping(true);
-    // Messages still held by the composer need an explicit release after Stop.
-    setWaitingHeld(true);
     const call = chatCallsFor();
     const interrupt = async () => {
-      // If connect adopts a new socket, onState clears the previous socket's queue capability
-      // before connect resolves. Only a fresh announcement can enable hold_queue again.
       await gateway.connect();
       const id = runtimeId.current;
       if (!id || token !== openToken.current || !runningRef.current) return;
-      return call("session.interrupt", interruptParams(id, generation.current, queueRef.current));
+      return call("session.interrupt", interruptParams(id, generation.current));
     };
     const settled = (work: Promise<unknown> | null) => (work ? work.then(() => {}, () => {}) : Promise.resolve());
     (start

@@ -2,7 +2,7 @@
 // the turn is written. Rules: hermes-talaria docs/api/02-chat-streaming.md, chat/LiveTranscript.kt.
 import type { GatewayEvent } from "./gateway";
 import type { AssistantItem, Item, SubagentItem, ToolItem, UserItem } from "./transcript";
-import { summarizeArgs } from "./transcript";
+import { summarizeArgs, toolFailed } from "./transcript";
 import { readSurface } from "./problemText";
 import { t } from "./strings";
 import { clip, prettyJson } from "./util";
@@ -188,7 +188,8 @@ export function applyEvent(state: LiveState, event: GatewayEvent): LiveState {
       const id = str(p.tool_id);
       if (!id) return state;
       const resultText = p.result !== undefined && p.result !== null ? prettyJson(p.result) : str(p.result_text) ?? str(p.summary);
-      const failed = typeof p.result === "object" && p.result !== null && !!(p.result as { error?: unknown }).error;
+      // Hermes says so in `is_error`; a server that does not is judged by the same rule as stored rows.
+      const failed = p.is_error === true || toolFailed(str(p.name), p.result);
       const update = (card: ToolItem): ToolItem => ({
         ...card,
         name: str(p.name) ?? card.name,

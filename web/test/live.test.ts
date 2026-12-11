@@ -87,3 +87,19 @@ test("a session error keeps its code, and a failure without a classification has
   s = applyEvent(emptyLive(), { type: "message.complete", payload: { status: "error", text: "", error: "boom" } } as any);
   assert.equal("surface" in (s.items[0] as any), false);
 });
+
+test("a tool stopped with the reply is not drawn as having succeeded", () => {
+  let s = emptyLive();
+  s = applyEvent(s, { type: "tool.start", session_id: "s", payload: { tool_id: "c1", name: "terminal", args: { command: "sudo id" } } } as any);
+  s = applyEvent(s, {
+    type: "tool.complete",
+    session_id: "s",
+    payload: { tool_id: "c1", name: "terminal", is_error: true, result: '{"output": "[Command interrupted]", "exit_code": 130, "error": null}' },
+  } as any);
+  assert.deepEqual([(s.items[0] as any).running, (s.items[0] as any).failed], [false, true]);
+  // A server that sends no is_error is judged by the result.
+  s = applyEvent(s, { type: "tool.complete", session_id: "s", payload: { tool_id: "c1", name: "terminal", result: '{"output": "", "exit_code": 130}' } } as any);
+  assert.equal((s.items[0] as any).failed, true);
+  s = applyEvent(s, { type: "tool.complete", session_id: "s", payload: { tool_id: "c1", name: "terminal", result: '{"output": "uid=0", "exit_code": 0}' } } as any);
+  assert.equal((s.items[0] as any).failed, false);
+});

@@ -93,6 +93,30 @@ export interface ReportItem {
 export type Item = UserItem | AssistantItem | ToolItem | NoticeItem | OutputItem | SubagentItem | ReportItem;
 
 /** Text of a stored `content`: a string, or the text parts of a multi-part message. */
+/**
+ * Whether a tool's result says the call failed, by Hermes's own rule (`agent/display.py`
+ * `_detect_tool_failure`): a terminal command failed when it exited with a code other than 0 (a
+ * stopped one exits with 130); another tool when its result object says `success: false` with an
+ * `error` or `message`, carries a non-empty `error`, or has a `user_summary` (a denied approval).
+ * Anything that is not a JSON object did not fail.
+ */
+export function toolFailed(name: string | undefined, result: unknown): boolean {
+  let data: unknown = result;
+  if (typeof result === "string") {
+    try {
+      data = JSON.parse(result);
+    } catch {
+      return false;
+    }
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) return false;
+  const fields = data as Record<string, unknown>;
+  if (fields.user_summary) return true;
+  if (name === "terminal") return typeof fields.exit_code === "number" && fields.exit_code !== 0;
+  const error = fields.error || fields.message;
+  return !!error && (fields.success === false || "error" in fields);
+}
+
 export function contentText(content: unknown): string {
   if (typeof content === "string") return content;
   if (Array.isArray(content)) {
@@ -273,10 +297,12 @@ export function buildTranscript(rows: MessageRow[]): Item[] {
     }
 
     if (row.role === "tool") {
-      const result = clip(prettyJson(contentText(row.content) || row.content));
+      const raw = contentText(row.content) || row.content;
+      const result = clip(prettyJson(raw));
       const card = row.tool_call_id ? cards.get(row.tool_call_id) : undefined;
       if (card) {
         card.result = result;
+        if (toolFailed(card.name, raw)) card.failed = true;
       } else {
         items.push({
           kind: "tool",
@@ -284,6 +310,7 @@ export function buildTranscript(rows: MessageRow[]): Item[] {
           callId: row.tool_call_id ?? String(row.id),
           name: row.tool_name ?? "tool",
           result,
+          ...(toolFailed(row.tool_name ?? undefined, raw) ? { failed: true } : {}),
           time,
         });
       }

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { MessageRow } from "../src/api";
-import { buildTranscript, contentText, parseUserText } from "../src/transcript";
+import { buildTranscript, contentText, parseUserText, toolFailed } from "../src/transcript";
 
 const row = (id: number, role: MessageRow["role"], content: unknown, extra: Partial<MessageRow> = {}): MessageRow => ({
   id,
@@ -70,4 +70,29 @@ test("a failed turn reopens as a single failure from the stored transcript", () 
     assert.equal(failed.failed, true);
     assert.equal(failed.text, "The provider could not be reached.");
   }
+});
+
+test("a tool's result is a failure by Hermes's own rule", () => {
+  const stopped = '{"output": "[Command interrupted]", "exit_code": 130, "error": null}';
+  assert.equal(toolFailed("terminal", stopped), true);
+  assert.equal(toolFailed("terminal", '{"output": "uid=0", "exit_code": 0, "error": null}'), false);
+  assert.equal(toolFailed("terminal", '{"output": "x"}'), false);
+  assert.equal(toolFailed("read_file", { error: "no such file" }), true);
+  assert.equal(toolFailed("read_file", '{"success": false, "message": "denied"}'), true);
+  assert.equal(toolFailed("read_file", '{"content": "x", "error": null}'), false);
+  assert.equal(toolFailed("web_search", '{"user_summary": "You declined this command."}'), true);
+  assert.equal(toolFailed("terminal", "plain text"), false);
+  assert.equal(toolFailed("terminal", undefined), false);
+});
+
+test("a stored command that was stopped is drawn as failed, one that ran is not", () => {
+  const call = (id: string) => ({ id, type: "function", function: { name: "terminal", arguments: '{"command":"sudo id"}' } });
+  const items = buildTranscript([
+    row(1, "user", "run it"),
+    row(2, "assistant", "", { tool_calls: [call("a"), call("b")] } as Partial<MessageRow>),
+    row(3, "tool", '{"output": "[Command interrupted]", "exit_code": 130, "error": null}', { tool_call_id: "a", tool_name: "terminal" } as Partial<MessageRow>),
+    row(4, "tool", '{"output": "ok", "exit_code": 0, "error": null}', { tool_call_id: "b", tool_name: "terminal" } as Partial<MessageRow>),
+  ]);
+  const tools = items.filter((item) => item.kind === "tool") as { key: string; failed?: boolean }[];
+  assert.deepEqual(tools.map((tool) => [tool.key, tool.failed === true]), [["ta", true], ["tb", false]]);
 });

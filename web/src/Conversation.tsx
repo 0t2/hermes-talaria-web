@@ -477,7 +477,7 @@ function SubagentView({ item, cls }: { item: SubagentItem; cls: string }) {
 function RequestCard({ request, chat }: { request: ServerRequest; chat: Chat }) {
   if (request.method === "approval") return <ApprovalCard request={request} chat={chat} />;
   if (request.method === "clarify") return <ClarifyCard request={request} chat={chat} />;
-  if (request.method === "secret") return <SecretCard request={request} chat={chat} />;
+  if (request.method === "secret" || request.method === "sudo") return <SecretCard request={request} chat={chat} />;
   return <ElsewhereCard request={request} chat={chat} />;
 }
 
@@ -614,10 +614,16 @@ function ClarifyCard({ request, chat }: { request: ServerRequest; chat: Chat }) 
   );
 }
 
-/** A key the agent asked for. The value lives only in this field until it is sent, and is never logged. */
+/**
+ * A key the agent asked for, or the sudo password of the Hermes host for a command (`sudo`, with the
+ * command). The value lives only in this field until it is sent, and is never logged. Hermes keeps a
+ * sudo password until it restarts; an empty one declines and is not kept.
+ */
 function SecretCard({ request, chat }: { request: ServerRequest; chat: Chat }) {
   const field = useRef<HTMLInputElement | null>(null);
   const p = request.params;
+  const sudo = request.method === "sudo";
+  const command = sudo && typeof p.command === "string" ? p.command : "";
   const submit = (value: string) => {
     if (field.current) field.current.value = "";
     chat.answerSecret(request, value);
@@ -631,10 +637,17 @@ function SecretCard({ request, chat }: { request: ServerRequest; chat: Chat }) {
         submit(field.current?.value ?? "");
       }}
     >
-      <div className="tl-approval-title">{t.secretTitle}</div>
-      <div className="tl-approval-desc">
-        {p.prompt ? String(p.prompt) : ""} {p.env_var && <code>{String(p.env_var)}</code>}
-      </div>
+      <div className="tl-approval-title">{sudo ? t.sudoTitle : t.secretTitle}</div>
+      {sudo ? (
+        <>
+          {command && <pre className="tl-approval-command">{command}</pre>}
+          <div className="tl-approval-desc">{t.sudoNote}</div>
+        </>
+      ) : (
+        <div className="tl-approval-desc">
+          {p.prompt ? String(p.prompt) : ""} {p.env_var && <code>{String(p.env_var)}</code>}
+        </div>
+      )}
       <input
         ref={field}
         className="tl-field"
@@ -642,7 +655,7 @@ function SecretCard({ request, chat }: { request: ServerRequest; chat: Chat }) {
         autoComplete="new-password"
         autoFocus
         spellCheck={false}
-        placeholder={t.secretPlaceholder}
+        placeholder={sudo ? t.sudoPlaceholder : t.secretPlaceholder}
       />
       <div className="tl-approval-actions">
         <button type="submit" className="tl-button tl-primary">
@@ -657,9 +670,9 @@ function SecretCard({ request, chat }: { request: ServerRequest; chat: Chat }) {
 }
 
 /**
- * A request Talaria does not answer, such as an administrator password for a command: Talaria never
- * asks for one. It names the request and the command, so the user can run it in a terminal of their
- * own, and Skip tells the agent at once instead of leaving it to wait until the request times out.
+ * A request Talaria does not answer, such as a password manager's: it names the request and any
+ * command, so the user can run it in a terminal of their own, and Skip tells the agent at once
+ * instead of leaving it to wait until the request times out.
  */
 function ElsewhereCard({ request, chat }: { request: ServerRequest; chat: Chat }) {
   const command = typeof request.params.command === "string" ? request.params.command : "";
