@@ -42,6 +42,7 @@ import lightning from "@phosphor-icons/core/assets/regular/lightning.svg";
 import uploadSimple from "@phosphor-icons/core/assets/regular/upload-simple.svg";
 import filePlus from "@phosphor-icons/core/assets/regular/file-plus.svg";
 import robot from "@phosphor-icons/core/assets/regular/robot.svg";
+import terminalWindow from "@phosphor-icons/core/assets/regular/terminal-window.svg";
 
 const ICONS = {
   "list": list,
@@ -84,6 +85,7 @@ const ICONS = {
   "upload-simple": uploadSimple,
   "file-plus": filePlus,
   "robot": robot,
+  "terminal-window": terminalWindow,
 } as const;
 
 export type IconName = keyof typeof ICONS;

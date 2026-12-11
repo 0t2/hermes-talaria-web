@@ -338,6 +338,9 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   useEffect(() => setBell(notices.total, noticesOpen), [notices.total, noticesOpen]);
   const showReport = (sessionId: string) => {
     setOpenReport(sessionId);
+    // A terminal window stays open: leaving Files would close it and leave its shell running out
+    // of reach. The report opens when Jobs is next shown.
+    if (document.querySelector(".tl-terminal")) return;
     if (focus) setAway("jobs");
     else changeMode("jobs");
   };

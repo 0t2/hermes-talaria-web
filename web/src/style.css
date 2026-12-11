@@ -5128,6 +5128,104 @@ button.tl-brand:focus-visible {
   }
 }
 
+/* ---- Terminal on the Hermes host (HostTerminal.tsx) -------------------------------------------
+   The screen is xterm.js (site/terminal/), which takes its font, size and colours from
+   `.tl-terminal-screen` when it opens. A terminal is dark by day and at night, as on Android:
+   programs choose their colours for a dark screen, and xterm's sixteen colours are made for one.
+   Both values meet AA against each other. */
+.tl-root {
+  --tl-terminal-bg: #171a1f;
+  --tl-terminal-fg: #f4f4f4;
+}
+.tl-root.tl-dark {
+  --tl-terminal-bg: #16171b;
+  --tl-terminal-fg: #f2f2f4;
+}
+/* Inside what a phone's on-screen keyboard leaves visible (HostTerminal.tsx, followKeyboard): the
+   keyboard is drawn over the page, which keeps its height. */
+.tl-modal-back.tl-terminal-back {
+  top: calc(var(--tl-signed-out, 0px) + var(--tl-terminal-top, 0px));
+  bottom: var(--tl-terminal-covered, 0px);
+}
+.tl-modal.tl-modal-wide.tl-terminal {
+  width: min(1000px, calc(100vw - 32px));
+  height: min(820px, calc(100% - 48px));
+}
+.tl-terminal-place {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tl-muted);
+  font: var(--tl-text-12-5) var(--tl-font-mono);
+}
+.tl-terminal-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-height: 24px;
+  padding: 0 16px 8px;
+  color: var(--tl-muted);
+  font-size: var(--tl-text-13-5);
+}
+.tl-terminal-note.tl-error > span:first-child {
+  color: var(--tl-danger);
+}
+.tl-terminal-sub {
+  flex-basis: 100%;
+  font-size: var(--tl-text-12-5);
+}
+.tl-terminal-keyhint {
+  margin-left: auto;
+  font-size: var(--tl-text-12-5);
+}
+.tl-terminal-screen {
+  flex: 1;
+  min-height: 0;
+  margin: 0 16px 16px;
+  overflow: hidden;
+  border-radius: var(--tl-radius-sm);
+  background: var(--tl-terminal-bg);
+  color: var(--tl-terminal-fg);
+  font: var(--tl-text-13) var(--tl-font-mono);
+}
+/* xterm's own element. Its padding, not the screen's, is what xterm leaves out when it fits the
+   rows and columns to the screen. */
+.tl-terminal-screen > * {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 8px;
+}
+/* The keys a phone's keyboard lacks, on a touch screen only. */
+.tl-terminal-keys {
+  display: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -8px 16px 12px;
+}
+.tl-terminal-keys .tl-button {
+  min-width: 44px;
+}
+@media (pointer: coarse) {
+  .tl-terminal-keys {
+    display: flex;
+  }
+  /* Shift+Escape needs a keyboard. */
+  .tl-terminal-keyhint {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .tl-modal.tl-modal-wide.tl-terminal {
+    width: 100vw;
+    height: 100%;
+  }
+  .tl-terminal-screen {
+    margin: 0 8px 12px;
+  }
+}
+
 /* ---- Read out, not shown ----------------------------------------------------------------------
    Lines for a screen reader only: "Replying" when a reply starts, the state of the held messages. */
 .tl-sr {

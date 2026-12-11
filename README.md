@@ -70,6 +70,7 @@ A few static files and no server of its own: it talks to the gateway you already
 ### Your Hermes host
 
 - Browse, preview, edit, upload and download files on the computer Hermes runs on.
+- A terminal on that computer, opened from the Files tab in the folder it shows. Full-screen programs such as `top`, `vim` and `less` work in it. Closing it ends the shell.
 - Scheduled tasks: create, edit, pause and run. Their reports collect in an inbox you can read like mail.
 - Kanban boards: tasks, assignees, comments and the workers on them.
 - Skills, the skill hub, tools, MCP servers, providers and models for each profile, and new bots.
@@ -93,7 +94,7 @@ A few static files and no server of its own: it talks to the gateway you already
 | **[Tailscale](#example-caddy-behind-tailscale-serve)** | Caddy on loopback, and one `tailscale serve` line for HTTPS. No certificate to manage, no port opened. | The Hermes host is on a tailnet and you open it from your own devices only. |
 | **One computer** | A name such as `http://talaria.localhost:8080`, no HTTPS. | You want to try it on the computer Hermes runs on. |
 
-Talaria is the folder `site/`: `index.html`, `app.js`, and `mermaid/`, which the browser fetches from only when a reply has a diagram. A reverse proxy serves the folder under `/talaria/` and passes every other request, WebSocket included, to the Hermes gateway. The browser then sees Talaria and Hermes at one address, so Hermes's sign-in covers both.
+Talaria is the folder `site/`: `index.html`, `app.js`, `mermaid/`, which the browser fetches from only when a reply has a diagram, and `terminal/`, fetched only when you open a terminal. A reverse proxy serves the folder under `/talaria/` and passes every other request, WebSocket included, to the Hermes gateway. The browser then sees Talaria and Hermes at one address, so Hermes's sign-in covers both.
 
 You need:
 
@@ -301,6 +302,7 @@ The Files tab reopens the folder you last looked at in this browser. When the de
 - It runs in your browser. It is not a Hermes plugin: nothing is installed into Hermes, the agent gets no tools, hooks or middleware, and nothing runs in the Hermes process.
 - It talks only to the address it is loaded from, through the gateway's own REST routes and socket, signed in as you. It loads nothing from other sites and sends no telemetry. The one exception is a font you ask for: while "Load a font from Google Fonts" is on in Settings (it is off by default), the browser downloads that font's stylesheet and font files from Google each time the page opens.
 - It reads and writes files on the Hermes host only when you use the Files tab or attach a file, through the gateway's file routes, which decide what may be reached.
+- It opens a shell on the Hermes host only when you open a terminal in the Files tab, through the Webapp's own terminal socket. The shell runs as the user Hermes runs as, with that user's rights. Closing the terminal ends it; a shell left without a window (a reload, a lost connection) is ended by Hermes after 15 minutes.
 - It keeps a few settings in this browser's local storage (theme, text size, font, the last chat and tab, focus mode, the Files tab's folder, notifications). Sign-in stays with Hermes.
 - It never asks for your administrator password. When the agent needs one for a command, Talaria shows the command and lets you skip the request; you run the command yourself if you want it. To let the agent use `sudo` on its own, give the password to Hermes instead: add `SUDO_PASSWORD` to the `.env` in your Hermes home (`~/.hermes/.env`) and restart the gateway. Hermes then uses it without asking, and it never passes through the browser.
 - Browser notifications are off until you turn them on.
@@ -317,7 +319,7 @@ npm test           # unit tests: bundles test/*.test.ts with esbuild and runs no
 npm run typecheck
 ```
 
-`site/` is committed, so a build is part of every change. `app.js` holds the app: React, every language, the stylesheet, KaTeX with its fonts, highlight.js and the licences that Settings → About shows, Mermaid's included. Mermaid is built separately into `mermaid/`, as ES modules split per kind of diagram, because it is several megabytes and most replies have no diagram; `app.js` loads it only when a reply has one.
+`site/` is committed, so a build is part of every change. `app.js` holds the app: React, every language, the stylesheet, KaTeX with its fonts, highlight.js and the licences that Settings → About shows, Mermaid's included. Mermaid is built separately into `mermaid/`, as ES modules split per kind of diagram, because it is several megabytes and most replies have no diagram; `app.js` loads it only when a reply has one. xterm.js, which draws the terminal on the Hermes host, is built the same way into `terminal/`, with its stylesheet, and loaded only when a terminal opens.
 
 ## Status
 

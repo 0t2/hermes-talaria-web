@@ -70,6 +70,7 @@ Pochi file statici e nessun server proprio: comunica con il gateway che usi già
 ### Il tuo host Hermes
 
 - Sfoglia, visualizza in anteprima, modifica, carica e scarica i file sul computer che esegue Hermes.
+- Un terminale su quel computer, aperto dalla scheda File nella cartella mostrata. I programmi a schermo intero come `top`, `vim` e `less` funzionano. Chiuderlo termina la shell.
 - Attività pianificate: crea, modifica, metti in pausa ed esegui. I loro resoconti si raccolgono in una posta in arrivo da leggere come la posta elettronica.
 - Bacheche Kanban: attività, assegnatari, commenti e gli esecutori che ci lavorano.
 - Competenze, raccolta di competenze, strumenti, server MCP, fornitori e modelli per ogni profilo, e nuovi bot.
@@ -93,7 +94,7 @@ Pochi file statici e nessun server proprio: comunica con il gateway che usi già
 | **[Tailscale](#esempio-caddy-dietro-tailscale-serve)** | Caddy su loopback e una riga di `tailscale serve` per l’HTTPS. Nessun certificato da gestire, nessuna porta aperta. | L’host Hermes è in una tailnet e lo apri solo dai tuoi dispositivi. |
 | **Un solo computer** | Un nome come `http://talaria.localhost:8080`, senza HTTPS. | Vuoi provarlo sul computer su cui gira Hermes. |
 
-Talaria è la cartella `site/`: `index.html`, `app.js` e `mermaid/`, da cui il browser scarica qualcosa solo quando una risposta contiene un diagramma. Un reverse proxy serve la cartella sotto `/talaria/` e inoltra ogni altra richiesta, WebSocket compreso, al gateway di Hermes. Il browser vede così Talaria e Hermes a un unico indirizzo, quindi l’accesso di Hermes vale per entrambi.
+Talaria è la cartella `site/`: `index.html`, `app.js`, `mermaid/`, da cui il browser scarica qualcosa solo quando una risposta contiene un diagramma, e `terminal/`, scaricata solo quando apri un terminale. Un reverse proxy serve la cartella sotto `/talaria/` e inoltra ogni altra richiesta, WebSocket compreso, al gateway di Hermes. Il browser vede così Talaria e Hermes a un unico indirizzo, quindi l’accesso di Hermes vale per entrambi.
 
 Ti servono:
 
@@ -293,6 +294,7 @@ La scheda File riapre l’ultima cartella che hai visto in questo browser. Quand
 - Funziona nel tuo browser. Non è un plugin di Hermes: in Hermes non viene installato nulla, l’agente non riceve strumenti, hook né middleware, e nulla viene eseguito nel processo di Hermes.
 - Comunica solo con l’indirizzo da cui viene caricato, tramite le route REST e il socket del gateway stesso, con il tuo accesso. Non carica nulla da altri siti e non invia telemetria. L’unica eccezione è un carattere che chiedi tu: finché «Carica un carattere da Google Fonts» è attivo nelle Impostazioni (di norma è disattivato), il browser scarica da Google il foglio di stile e i file di quel carattere a ogni apertura della pagina.
 - Legge e scrive file sull’host Hermes solo quando usi la scheda File o alleghi un file, tramite le route dei file del gateway, che decidono che cosa è raggiungibile.
+- Apre una shell sull’host Hermes solo quando apri un terminale nella scheda File, tramite il socket del terminale della Webapp stessa. La shell gira come l’utente con cui gira Hermes, con i suoi permessi. Chiudere il terminale la termina; una shell rimasta senza finestra (un ricaricamento, una connessione persa) viene terminata da Hermes dopo 15 minuti.
 - Conserva alcune impostazioni nella memoria locale di questo browser (tema, dimensione del testo, carattere, ultima chat e scheda, modalità Focus, cartella della scheda File, notifiche). L’accesso resta gestito da Hermes.
 - Non chiede mai la tua password di amministratore. Quando l’agente ne ha bisogno per un comando, Talaria mostra il comando e ti permette di saltare la richiesta; se vuoi, esegui tu il comando. Per permettere all’agente di usare `sudo` da solo, dai invece la password a Hermes: aggiungi `SUDO_PASSWORD` al file `.env` nella tua home di Hermes (`~/.hermes/.env`) e riavvia il gateway. Hermes la userà senza chiedere, e non passerà mai dal browser.
 - Le notifiche del browser restano disattivate finché non le attivi.
@@ -309,7 +311,7 @@ npm test           # unit tests: bundles test/*.test.ts with esbuild and runs no
 npm run typecheck
 ```
 
-`site/` è inclusa nei commit, quindi ogni modifica comprende una build. `app.js` contiene l’app: React, tutte le lingue, il foglio di stile, KaTeX con i suoi font, highlight.js e le licenze mostrate in Impostazioni → Informazioni, comprese quelle di Mermaid. Mermaid viene compilato a parte in `mermaid/`, come moduli ES divisi per tipo di diagramma, perché pesa diversi megabyte e la maggior parte delle risposte non ha diagrammi; `app.js` lo carica solo quando una risposta ne contiene uno.
+`site/` è inclusa nei commit, quindi ogni modifica comprende una build. `app.js` contiene l’app: React, tutte le lingue, il foglio di stile, KaTeX con i suoi font, highlight.js e le licenze mostrate in Impostazioni → Informazioni, comprese quelle di Mermaid. Mermaid viene compilato a parte in `mermaid/`, come moduli ES divisi per tipo di diagramma, perché pesa diversi megabyte e la maggior parte delle risposte non ha diagrammi; `app.js` lo carica solo quando una risposta ne contiene uno. xterm.js, che disegna il terminale sull’host di Hermes, viene compilato allo stesso modo in `terminal/`, con il suo foglio di stile, e caricato solo quando si apre un terminale.
 
 ## Stato
 

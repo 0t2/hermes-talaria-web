@@ -70,6 +70,7 @@ Quelques fichiers statiques et aucun serveur propre : elle communique avec la pa
 ### Votre hôte Hermes
 
 - Parcourez, prévisualisez, modifiez, importez et téléchargez des fichiers sur l’ordinateur qui exécute Hermes.
+- Un terminal sur cet ordinateur, ouvert depuis l’onglet Fichiers dans le dossier affiché. Les programmes plein écran comme `top`, `vim` et `less` y fonctionnent. Le fermer termine le shell.
 - Tâches planifiées : créez, modifiez, mettez en pause et lancez. Leurs rapports s’accumulent dans une boîte de réception que vous lisez comme vos e-mails.
 - Tableaux Kanban : tâches, responsables, commentaires et agents d’exécution qui s’en occupent.
 - Compétences, centre de compétences, outils, serveurs MCP, fournisseurs et modèles de chaque profil, et création de bots.
@@ -93,7 +94,7 @@ Quelques fichiers statiques et aucun serveur propre : elle communique avec la pa
 | **[Tailscale](#exemple--caddy-derrière-tailscale-serve)** | Caddy en loopback, et une ligne `tailscale serve` pour le HTTPS. Aucun certificat à gérer, aucun port ouvert. | L’hôte Hermes est sur un tailnet et vous ne l’ouvrez que depuis vos propres appareils. |
 | **Un seul ordinateur** | Un nom tel que `http://talaria.localhost:8080`, sans HTTPS. | Vous voulez l’essayer sur l’ordinateur où tourne Hermes. |
 
-Talaria est le dossier `site/` : `index.html`, `app.js` et `mermaid/`, où le navigateur ne va chercher des fichiers que lorsqu’une réponse contient un diagramme. Un proxy inverse sert le dossier sous `/talaria/` et transmet toutes les autres requêtes, WebSocket compris, à la passerelle Hermes. Le navigateur voit ainsi Talaria et Hermes à une seule adresse, si bien que la connexion de Hermes vaut pour les deux.
+Talaria est le dossier `site/` : `index.html`, `app.js`, `mermaid/`, où le navigateur ne va chercher des fichiers que lorsqu’une réponse contient un diagramme, et `terminal/`, chargé seulement quand vous ouvrez un terminal. Un proxy inverse sert le dossier sous `/talaria/` et transmet toutes les autres requêtes, WebSocket compris, à la passerelle Hermes. Le navigateur voit ainsi Talaria et Hermes à une seule adresse, si bien que la connexion de Hermes vaut pour les deux.
 
 Il vous faut :
 
@@ -293,6 +294,7 @@ L’onglet Fichiers rouvre le dernier dossier que vous avez consulté dans ce na
 - Elle s’exécute dans votre navigateur. Ce n’est pas une extension Hermes : rien n’est installé dans Hermes, l’agent ne reçoit ni outil, ni hook, ni middleware, et rien ne s’exécute dans le processus Hermes.
 - Elle ne communique qu’avec l’adresse depuis laquelle elle est chargée, via les routes REST et le socket de la passerelle elle-même, connectée en votre nom. Elle ne charge rien depuis d’autres sites et n’envoie aucune télémétrie. La seule exception est une police que vous demandez vous-même : tant que « Charger une police depuis Google Fonts » est activé dans les Paramètres (désactivé par défaut), le navigateur télécharge chez Google la feuille de style et les fichiers de cette police à chaque ouverture de la page.
 - Elle ne lit et n’écrit des fichiers sur l’hôte Hermes que lorsque vous utilisez l’onglet Fichiers ou joignez un fichier, via les routes de fichiers de la passerelle, qui décident de ce qui est accessible.
+- Elle n’ouvre un shell sur l’hôte Hermes que lorsque vous ouvrez un terminal dans l’onglet Fichiers, via le socket de terminal propre à la Webapp. Le shell tourne sous l’utilisateur qui exécute Hermes, avec ses droits. Fermer le terminal le termine ; un shell resté sans fenêtre (rechargement, connexion perdue) est terminé par Hermes au bout de 15 minutes.
 - Elle conserve quelques réglages dans le stockage local de ce navigateur (thème, taille du texte, police, dernière discussion et dernier onglet, mode Focus, dossier de l’onglet Fichiers, notifications). La connexion reste gérée par Hermes.
 - Elle ne vous demande jamais votre mot de passe administrateur. Quand l’agent en a besoin pour une commande, Talaria affiche la commande et vous laisse passer la demande ; vous lancez vous-même la commande si vous le souhaitez. Pour laisser l’agent utiliser `sudo` de lui-même, donnez plutôt le mot de passe à Hermes : ajoutez `SUDO_PASSWORD` au `.env` de votre répertoire Hermes (`~/.hermes/.env`) et redémarrez la passerelle. Hermes l’utilise alors sans demander, et il ne passe jamais par le navigateur.
 - Les notifications du navigateur restent désactivées tant que vous ne les activez pas.
@@ -309,7 +311,7 @@ npm test           # unit tests: bundles test/*.test.ts with esbuild and runs no
 npm run typecheck
 ```
 
-`site/` est versionné : chaque modification comprend donc une compilation. `app.js` contient l’application : React, toutes les langues, la feuille de style, KaTeX et ses polices, highlight.js et les licences qu’affiche Paramètres → À propos, y compris celles de Mermaid. Mermaid est compilé à part dans `mermaid/`, en modules ES découpés par type de diagramme, parce qu’il pèse plusieurs mégaoctets et que la plupart des réponses n’ont pas de diagramme ; `app.js` ne le charge que lorsqu’une réponse en contient un.
+`site/` est versionné : chaque modification comprend donc une compilation. `app.js` contient l’application : React, toutes les langues, la feuille de style, KaTeX et ses polices, highlight.js et les licences qu’affiche Paramètres → À propos, y compris celles de Mermaid. Mermaid est compilé à part dans `mermaid/`, en modules ES découpés par type de diagramme, parce qu’il pèse plusieurs mégaoctets et que la plupart des réponses n’ont pas de diagramme ; `app.js` ne le charge que lorsqu’une réponse en contient un. xterm.js, qui dessine le terminal sur l’hôte Hermes, est compilé de la même façon dans `terminal/`, avec sa feuille de style, et chargé seulement à l’ouverture d’un terminal.
 
 ## État du projet
 
