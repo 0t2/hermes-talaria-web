@@ -865,6 +865,16 @@ const strings: Strings = {
   readFailed: "返信を読み上げられませんでした。",
   readCut: "読み上げが途中で止まりました。Hermes との接続が切れました。",
   voiceTimedOut: "Hermes の応答に時間がかかりすぎました。",
+  // Audio, video and PDFs shown in the page
+  play: "再生",
+  mediaUnplayable: "このブラウザではこのファイルを再生できません。ダウンロードして別のアプリで開いてください。",
+  mediaGone: "Hermes はこのファイルを見つけられませんでした。",
+  mediaType: "Hermes はこの種類のファイルをストリーミングしません。ダウンロードしてください。",
+  mediaRefused: "Hermes はこのファイルを送りませんでした（HTTP {status}）。ダウンロードしてください。",
+  mediaUnreachable: "このファイルを読み込めませんでした。ダウンロードしてください。",
+  mediaElsewhere: "Hermes は音声と動画をこのディスクではなく SSH マシンからストリーミングするため、ファイルタブではこのファイルを再生できません。ダウンロードしてください。",
+  pdfNotPdf: "このファイルはここで表示できる PDF ではありません。開くにはダウンロードしてください。",
+  pdfNoViewer: "このブラウザは PDF を表示せずに保存します。開くにはダウンロードしてください。",
 };
 
 export default strings;

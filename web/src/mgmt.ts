@@ -393,7 +393,9 @@ export function fillDays(rows: UsageDay[], days: number, today = new Date()): Us
   if (!rows.length) return rows;
   const byDay = new Map(rows.map((r) => [r.day, r]));
   const out: UsageDay[] = [];
-  for (let i = days - 1; i >= 0; i--) {
+  // Hermes counts back `days` × 24 hours from now and groups by the host's local date, so its
+  // answer spans days + 1 dates: the first one is partial, from that hour to midnight.
+  for (let i = days; i >= 0; i--) {
     const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     out.push(byDay.get(key) ?? { day: key, input_tokens: 0, output_tokens: 0, sessions: 0, api_calls: 0 });

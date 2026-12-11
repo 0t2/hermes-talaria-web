@@ -865,6 +865,16 @@ const strings: Strings = {
   readFailed: "답변을 소리 내어 읽지 못했습니다.",
   readCut: "읽기가 중간에 멈췄습니다. Hermes와의 연결이 끊어졌습니다.",
   voiceTimedOut: "Hermes의 응답이 너무 오래 걸렸습니다.",
+  // Audio, video and PDFs shown in the page
+  play: "재생",
+  mediaUnplayable: "이 브라우저는 이 파일을 재생할 수 없습니다. 다운로드해서 다른 앱으로 여세요.",
+  mediaGone: "Hermes가 이 파일을 찾지 못했습니다.",
+  mediaType: "Hermes는 이 형식의 파일을 스트리밍하지 않습니다. 대신 다운로드하세요.",
+  mediaRefused: "Hermes가 이 파일을 보내지 않았습니다(HTTP {status}). 대신 다운로드하세요.",
+  mediaUnreachable: "이 파일을 불러올 수 없습니다. 대신 다운로드하세요.",
+  mediaElsewhere: "Hermes는 오디오와 동영상을 이 디스크가 아닌 SSH 컴퓨터에서 스트리밍하므로 파일 탭에서 이 파일을 재생할 수 없습니다. 대신 다운로드하세요.",
+  pdfNotPdf: "이 파일은 여기서 보여 줄 수 있는 PDF가 아닙니다. 다운로드해서 여세요.",
+  pdfNoViewer: "이 브라우저는 PDF를 보여 주지 않고 저장합니다. 다운로드해서 여세요.",
 };
 
 export default strings;

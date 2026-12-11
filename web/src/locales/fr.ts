@@ -865,6 +865,16 @@ const strings: Strings = {
   readFailed: "Impossible de lire la réponse à voix haute.",
   readCut: "La lecture s’est arrêtée en cours de route : la connexion à Hermes a été coupée.",
   voiceTimedOut: "Hermes a mis trop de temps à répondre.",
+  // Audio, video and PDFs shown in the page
+  play: "Lire",
+  mediaUnplayable: "Ce navigateur ne peut pas lire ce fichier. Téléchargez-le pour l’ouvrir dans une autre app.",
+  mediaGone: "Hermes n’a pas trouvé ce fichier.",
+  mediaType: "Hermes ne diffuse pas ce type de fichier. Téléchargez-le plutôt.",
+  mediaRefused: "Hermes n’a pas envoyé ce fichier (HTTP {status}). Téléchargez-le plutôt.",
+  mediaUnreachable: "Ce fichier n’a pas pu être chargé. Téléchargez-le plutôt.",
+  mediaElsewhere: "Hermes diffuse l’audio et la vidéo depuis sa machine SSH, pas depuis ce disque : l’onglet Fichiers ne peut pas lire ce fichier. Téléchargez-le plutôt.",
+  pdfNotPdf: "Ce fichier n’est pas un PDF qui puisse être affiché ici. Téléchargez-le pour l’ouvrir.",
+  pdfNoViewer: "Ce navigateur enregistre les PDF au lieu de les afficher. Téléchargez-le pour l’ouvrir.",
 };
 
 export default strings;

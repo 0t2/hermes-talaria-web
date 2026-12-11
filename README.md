@@ -70,7 +70,7 @@ A few static files and no server of its own: it talks to the gateway you already
 
 ### Your Hermes host
 
-- Browse, preview, edit, upload and download files on the computer Hermes runs on.
+- Browse, preview, edit, upload and download files on the computer Hermes runs on. Audio and video play in the page and PDFs open in the browser's own viewer, in the Files tab and in chats.
 - Scheduled tasks: create, edit, pause and run. Their reports collect in an inbox you can read like mail.
 - Kanban boards: tasks, assignees, comments and the workers on them.
 - Skills, the skill hub, tools, MCP servers, providers and models for each profile, and new bots.
@@ -191,7 +191,7 @@ hermes.example.com {
 }
 ```
 
-Any other proxy works the same way: `/talaria/` is a folder of static files, sub-folders included, and everything else goes to the gateway with WebSocket upgrades allowed. Serve `.js` files with a JavaScript `Content-Type`, such as `text/javascript`, as nginx's standard `mime.types` and Caddy do: browsers do not run a module script of another type. The three headers on `/talaria/` do this: `Cache-Control: no-cache` makes the browser ask whether the files changed, so an update shows on the next reload; `frame-ancestors 'none'` keeps other sites from showing Talaria inside a frame; `nosniff` keeps the browser from guessing a file's type. The page carries one more policy itself, `frame-src 'none'`, so that the preview of a page an agent wrote cannot take its frame to another address. Do not add a `script-src` policy: the previews of pages an agent wrote run inside frames that would inherit it and stop working. Keep the gateway's port closed to other machines; only the proxy should reach it.
+Any other proxy works the same way: `/talaria/` is a folder of static files, sub-folders included, and everything else goes to the gateway with WebSocket upgrades allowed. Serve `.js` files with a JavaScript `Content-Type`, such as `text/javascript`, as nginx's standard `mime.types` and Caddy do: browsers do not run a module script of another type. The three headers on `/talaria/` do this: `Cache-Control: no-cache` makes the browser ask whether the files changed, so an update shows on the next reload; `frame-ancestors 'none'` keeps other sites from showing Talaria inside a frame; `nosniff` keeps the browser from guessing a file's type. The page carries one more policy itself, `frame-src blob:`, so that the preview of a page an agent wrote cannot take its frame to another address; `blob:` is an address made in the browser, which lets a PDF read from Hermes show in the browser's own viewer. Do not add a `script-src` policy: the previews of pages an agent wrote run inside frames that would inherit it and stop working. Keep the gateway's port closed to other machines; only the proxy should reach it.
 
 **Hermes in Docker.** A gateway that listens on `127.0.0.1` inside its container cannot be reached from another container. Run the proxy in the Hermes container's network (`--network container:<name>`, or `network_mode: "container:<name>"` in Compose) and publish the proxy's port on the Hermes container.
 

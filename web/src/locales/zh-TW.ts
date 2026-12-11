@@ -856,6 +856,16 @@ const strings: Strings = {
   readFailed: "無法朗讀這則回覆。",
   readCut: "朗讀中途停止：與 Hermes 的連線中斷了。",
   voiceTimedOut: "Hermes 回應時間過長。",
+  // Audio, video and PDFs shown in the page
+  play: "播放",
+  mediaUnplayable: "這個瀏覽器無法播放這個檔案，請下載後用其他 App 開啟。",
+  mediaGone: "Hermes 找不到這個檔案。",
+  mediaType: "Hermes 不串流這種類型的檔案，請改為下載。",
+  mediaRefused: "Hermes 沒有傳送這個檔案（HTTP {status}），請改為下載。",
+  mediaUnreachable: "無法載入這個檔案，請改為下載。",
+  mediaElsewhere: "Hermes 從它的 SSH 機器串流音訊和影片，不是從這個磁碟，所以「檔案」分頁無法播放這個檔案，請改為下載。",
+  pdfNotPdf: "這個檔案不是能在這裡顯示的 PDF，請下載後開啟。",
+  pdfNoViewer: "這個瀏覽器會把 PDF 存檔而不顯示，請下載後開啟。",
 };
 
 export default strings;

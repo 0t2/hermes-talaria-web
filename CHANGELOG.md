@@ -44,6 +44,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Added
 
+- **Audio, video and PDFs in the page.** Audio and video play in the browser's own player, and PDFs open in the browser's own PDF viewer: in the Files tab, in a reply that delivers them, from a path named in a reply, and from the chat's file list. A sound or a video a reply delivers plays in the reply. What the browser cannot play, a file Hermes does not send and a PDF over 50 MB say so and offer the download. A browser set to save PDFs rather than show them gets the download, and a connection that breaks while playing can be retried.
 - **A tab icon.** The browser tab, bookmarks and history show the Talaria icon, with the wing drawn larger than in the app so that it reads at that size. It is inside the page, so there is no further file to serve.
 - **Mermaid diagrams are drawn again.** A `mermaid` code block in a finished reply shows as the diagram, in the light or dark theme the page is in, and the block's Copy button still copies its source. While the reply is still being written, and when a diagram cannot be read, the block shows the source as before. A diagram cannot load pictures or other files, and cannot change how the rest of the page looks. Mermaid is not part of the first download: it is fetched from the `mermaid/` folder the first time a reply has a diagram, and each kind of diagram only when one is shown. Diagrams are drawn in replies, scheduled reports, task cards, skills and Markdown files in the Files tab, but not in group chats.
 - **Text size**, in Settings, General, under Appearance: Small (13px), Default (14px) or Large (15px). It changes text only; buttons, spacing and the layout keep their size. It is kept in this browser, like the theme.
@@ -74,7 +75,7 @@ Every change a user would notice is listed here, newest first. The format follow
 - Coming back to the tab, to the window or to the network checks the connection at once. A connection that died while you were away is replaced within a few seconds, where the page used to look connected and frozen for up to a minute.
 - A chat whose updates Hermes had to stop (the page fell too far behind) is read again and keeps updating.
 - After the tab was hidden for a while, the chat list is read again when you return.
-
+- The usage chart in Settings shows a bar for every day again when there was a chat on the first day of the period. Hermes counts the period back from this hour, so its first day is a partial one; the chart now starts on that day, and a period of 7 days shows 8 bars. It used to fall back to only the days with chats.
 - In the Skill hub, a skill's page has a Back button on wide screens too (it was only shown on narrow ones) and it says Back instead of Chats, and the skill rows have their padding again, so names no longer touch the edge.
 - When a reply fails, "Your request was not processed…" appears once, after the reason, instead of also on a line of its own above it.
 - When an action in the Files tab fails (a name that is taken, a file that cannot be deleted), the reason stays on screen. It used to be cleared at once when the folder was read again.
@@ -131,7 +132,7 @@ Every change a user would notice is listed here, newest first. The format follow
 ### Security
 
 - The README's proxy examples send `Content-Security-Policy: frame-ancestors 'none'` and `X-Content-Type-Options: nosniff` for `/talaria/`. Add them to a proxy set up earlier.
-- The page carries `frame-src 'none'` itself, so the preview of a page an agent wrote cannot take its frame to another address and carry what it shows away. Nothing has to change in the proxy.
+- The page carries `frame-src blob:` itself, so the preview of a page an agent wrote cannot take its frame to another address and carry what it shows away. The one address a frame may load is a `blob:` address the browser makes itself, for the PDF viewer. Nothing has to change in the proxy.
 
 ## [0.2.0] - 2026-12-05
 

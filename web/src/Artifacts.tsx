@@ -1,9 +1,11 @@
 // "Files in this chat": what one chat produced, worked out from its stored rows.
 // Rules: hermes-talaria docs/features/files-and-artifacts.md, section 8.
 import React, { useEffect, useMemo, useRef, useState } from "./react";
+import { openFileViewer } from "./agentFiles";
 import { useDialog } from "./dialog";
 import { Icon } from "./Icon";
 import { loadMessages, PAGE_SIZE, type MessageRow } from "./api";
+import { mediaKind } from "./media";
 import { downloadFile, probeFile } from "./ops";
 import { chatProfile } from "./sdk";
 import { Skeleton } from "./Skeleton";
@@ -163,6 +165,7 @@ export function ArtifactsPanel({
             {shown.map((a) => {
               const fact = facts[a.path];
               const gone = fact?.exists === false;
+              const kind = a.source === "link" || a.image ? null : mediaKind(a.path);
               return (
                 <div key={a.path} className={`tl-mgmt-item ${gone ? "tl-art-gone" : ""}`}>
                   <div className="tl-mgmt-row">
@@ -186,6 +189,14 @@ export function ArtifactsPanel({
                           </a>
                         ) : (
                           <>
+                            {!gone && kind && (
+                              <button
+                                className="tl-inline-action"
+                                onClick={(e) => openFileViewer(e.currentTarget, a.path, kind, { sessionId, profile }, fact?.size)}
+                              >
+                                {kind === "pdf" ? t.openFull : t.play}
+                              </button>
+                            )}
                             {!gone && (
                               <button
                                 className="tl-inline-action"
