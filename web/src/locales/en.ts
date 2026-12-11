@@ -846,6 +846,16 @@ const en = {
   pathLarge: "This file is {size}. Download it anyway?",
   pathFolder: "{path} is a folder, which the Files tab cannot open from here.",
   pathOpenFailed: "Could not open the path.",
+  // Audio, video and PDFs shown in the page
+  play: "Play",
+  mediaUnplayable: "This browser cannot play this file. Download it to open it in another app.",
+  mediaGone: "Hermes could not find this file.",
+  mediaType: "Hermes does not stream this type of file. Download it instead.",
+  mediaRefused: "Hermes did not send this file (HTTP {status}). Download it instead.",
+  mediaUnreachable: "This file could not be loaded. Download it instead.",
+  mediaElsewhere: "Hermes streams audio and video from its SSH machine, not from this disk, so the Files tab cannot play this file. Download it instead.",
+  pdfNotPdf: "This file is not a PDF that can be shown here. Download it to open it.",
+  pdfNoViewer: "This browser saves PDFs instead of showing them. Download it to open it.",
 };
 
 export type Strings = typeof en;

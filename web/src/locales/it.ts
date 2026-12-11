@@ -846,6 +846,16 @@ const strings: Strings = {
   pathLarge: "Questo file occupa {size}. Scaricarlo comunque?",
   pathFolder: "{path} è una cartella, che la scheda File non può aprire da qui.",
   pathOpenFailed: "Impossibile aprire il percorso.",
+  // Audio, video and PDFs shown in the page
+  play: "Riproduci",
+  mediaUnplayable: "Questo browser non può riprodurre questo file. Scaricalo per aprirlo in un’altra app.",
+  mediaGone: "Hermes non ha trovato questo file.",
+  mediaType: "Hermes non trasmette questo tipo di file. Scaricalo.",
+  mediaRefused: "Hermes non ha inviato questo file (HTTP {status}). Scaricalo.",
+  mediaUnreachable: "Impossibile caricare questo file. Scaricalo.",
+  mediaElsewhere: "Hermes trasmette audio e video dalla sua macchina SSH, non da questo disco, quindi la scheda File non può riprodurre questo file. Scaricalo.",
+  pdfNotPdf: "Questo file non è un PDF che si possa mostrare qui. Scaricalo per aprirlo.",
+  pdfNoViewer: "Questo browser salva i PDF invece di mostrarli. Scaricalo per aprirlo.",
 };
 
 export default strings;

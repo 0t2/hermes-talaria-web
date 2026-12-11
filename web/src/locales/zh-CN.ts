@@ -846,6 +846,16 @@ const strings: Strings = {
   pathLarge: "这个文件有 {size}，仍要下载吗？",
   pathFolder: "{path} 是文件夹，无法从这里在“文件”标签中打开。",
   pathOpenFailed: "无法打开这个路径。",
+  // Audio, video and PDFs shown in the page
+  play: "播放",
+  mediaUnplayable: "这个浏览器无法播放这个文件，请下载后用其他应用打开。",
+  mediaGone: "Hermes 找不到这个文件。",
+  mediaType: "Hermes 不串流这种类型的文件，请改为下载。",
+  mediaRefused: "Hermes 没有发送这个文件（HTTP {status}），请改为下载。",
+  mediaUnreachable: "无法加载这个文件，请改为下载。",
+  mediaElsewhere: "Hermes 从它的 SSH 机器串流音频和视频，而不是从这个磁盘，所以“文件”标签无法播放这个文件，请改为下载。",
+  pdfNotPdf: "这个文件不是能在这里显示的 PDF，请下载后打开。",
+  pdfNoViewer: "这个浏览器会把 PDF 保存下来而不显示，请下载后打开。",
 };
 
 export default strings;

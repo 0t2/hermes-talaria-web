@@ -8,11 +8,15 @@
 // images, media and fonts from the network, fetch and sockets, and forms. No policy inside the
 // frame, and no sandbox flag, keeps it from taking itself to another address while scripts run (a
 // script setting `location`, a link, a meta refresh), with whatever the page holds in that address.
-// That is closed from outside: the Talaria page's own policy, `frame-src 'none'` (build.mjs), is
-// what a browser asks before a frame in it loads an address, and it allows none. A frame built
-// from text, as these are, is not an address and still loads. The frame stays inside its card, and
-// cannot move the Talaria page, open a window or start a download.
+// That is closed from outside: the Talaria page's own policy, `frame-src blob:` (build.mjs), is
+// what a browser asks before a frame in it loads an address, and it allows no address on any
+// network. A frame built from text, as these are, is not an address and still loads. The one kind
+// it allows is a `blob:` address, made in the browser, for a PDF (mediaView.ts); one the preview
+// made itself would open with the preview's own policy and sandbox, so it reaches no further. The
+// frame stays inside its card, and cannot move the Talaria page, open a window or start a download.
 import { Lru } from "./markdown";
+import { mediaKind, type MediaKind } from "./media";
+import { drawMedia, saveFile, type FileOrigin } from "./mediaView";
 import { downloadFile, MAX_UPLOAD, pathInfo, terminalIsLocal, type PathInfo } from "./ops";
 import { folderTarget, pathAction } from "./pathLinks";
 import { chatProfile, sdk } from "./sdk";
@@ -97,7 +101,10 @@ export function drawAgentFiles(root: HTMLElement, sessionId?: string) {
   for (const node of Array.from(root.querySelectorAll<HTMLElement>(".tl-file:not([data-drawn])"))) {
     node.dataset.drawn = "1";
     const path = node.dataset.path ?? "";
-    if (node.dataset.preview === "1") drawPreview(node, path, sessionId);
+    const kind = mediaKind(path);
+    if (kind === "pdf") drawPdfChip(node, path, sessionId);
+    else if (kind) drawPlayer(node, path, kind, sessionId);
+    else if (node.dataset.preview === "1") drawPreview(node, path, sessionId);
     else if (IMAGE.test(path)) drawImage(node, path, sessionId);
     else drawDownload(node, path, sessionId);
   }
@@ -116,6 +123,7 @@ function markUnavailable(node: HTMLElement) {
 /** A picture of the chat, full screen. */
 async function showImage(from: HTMLElement, path: string, sessionId?: string) {
   const dataUrl = await readImageDataUrl(path, sessionId);
+  if (!from.isConnected) return;
   const name = path.split("/").pop() ?? path;
   openFullScreen(from, name, (frame) => {
     const big = document.createElement("img");
@@ -137,8 +145,7 @@ const KEEP_MS = 30_000;
 const answers = new Map<string, { at: number; answer: Promise<PathInfo> }>();
 
 /** What Hermes says of a path for this chat, asked at most once in `KEEP_MS`. A failed request is not kept. */
-function lookUp(path: string, sessionId?: string): Promise<PathInfo> {
-  const profile = chatProfile();
+function lookUp(path: string, profile: string | undefined, sessionId?: string): Promise<PathInfo> {
   const key = `${profile ?? ""}\0${sessionId ?? ""}\0${path}`;
   const now = Date.now();
   for (const [old, entry] of answers) if (now - entry.at > KEEP_MS) answers.delete(old);
@@ -164,8 +171,12 @@ export interface PathContext {
 export async function openPathLink(link: HTMLElement, path: string, ctx: PathContext) {
   if (link.getAttribute("aria-busy") === "true") return;
   link.setAttribute("aria-busy", "true");
+  // Read once: every step names the chat the click was in, whichever is open when Hermes answers.
+  const profile = chatProfile();
   try {
-    const info = await lookUp(path, ctx.sessionId);
+    const info = await lookUp(path, profile, ctx.sessionId);
+    // The reply was left meanwhile (another chat, another tab): nothing opens over the page now.
+    if (!link.isConnected) return;
     const action = pathAction(info, path);
     link.classList.toggle("tl-path-missing", action === "missing");
     if (action === "missing") {
@@ -175,14 +186,17 @@ export async function openPathLink(link: HTMLElement, path: string, ctx: PathCon
       ctx.notice(t.pathRefused.replace("{status}", String(info.status)));
     } else if (action === "image") {
       await showImage(link, path, ctx.sessionId);
+    } else if (action === "media" || action === "pdf") {
+      const kind = mediaKind(path);
+      if (kind) openFileViewer(link, path, kind, { profile, sessionId: ctx.sessionId }, info.size);
     } else if (action === "download") {
       if (info.size !== undefined && info.size > MAX_UPLOAD && !window.confirm(t.pathLarge.replace("{size}", formatSize(info.size)))) return;
-      await downloadFile(path, { profile: chatProfile(), sessionId: ctx.sessionId });
+      await downloadFile(path, { profile, sessionId: ctx.sessionId });
     } else {
       // The Files tab lists the Hermes host's disk; `/api/fs/*` answered for the bot's terminal.
       // Only when those are one machine is the folder the same one there.
       const folder = folderTarget(path, ctx.cwd);
-      const local = folder && ctx.openFolder ? await terminalIsLocal(chatProfile()) : null;
+      const local = folder && ctx.openFolder ? await terminalIsLocal(profile) : null;
       if (folder && local === true) ctx.openFolder?.(folder);
       else ctx.notice(t.pathFolder.replace("{path}", path));
     }
@@ -226,6 +240,64 @@ function drawDownload(node: HTMLElement, path: string, sessionId?: string) {
     }
   });
   node.replaceChildren(button);
+}
+
+// ---- Audio, video and PDFs (mediaView.ts) ---------------------------------------------------------
+
+/** A sound or a video the reply delivered: a player in the reply, with the download beside it. */
+function drawPlayer(node: HTMLElement, path: string, kind: "video" | "audio", sessionId?: string) {
+  const origin: FileOrigin = { profile: chatProfile(), sessionId };
+  const name = path.split("/").pop() || path;
+  const card = document.createElement("span");
+  card.className = "tl-media";
+  const box = document.createElement("span");
+  box.className = "tl-media-box";
+  const foot = document.createElement("span");
+  foot.className = "tl-media-foot";
+  const label = document.createElement("span");
+  label.className = "tl-media-name";
+  label.textContent = name;
+  label.title = path;
+  const save = document.createElement("button");
+  save.type = "button";
+  save.className = "tl-inline-action";
+  save.textContent = t.download;
+  save.addEventListener("click", () =>
+    saveFile(path, origin).catch(() => {
+      label.classList.add("tl-file-missing");
+      label.title = t.fileUnavailable;
+    }),
+  );
+  foot.append(label, save);
+  card.append(box, foot);
+  node.replaceChildren(card);
+  // Leaving the page pauses a player; nothing else holds on to it. A chat can hold many voice
+  // replies: a sound is read only when it is played, a video far enough for its first frame.
+  drawMedia(box, path, kind, origin, { preload: kind === "audio" ? "none" : "metadata" });
+}
+
+/** A PDF the reply names: a chip that opens it in the viewer. */
+function drawPdfChip(node: HTMLElement, path: string, sessionId?: string) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "tl-file-chip tl-file-download";
+  button.textContent = path.split("/").pop() || path;
+  button.title = `${t.openFull} ${path}`;
+  button.addEventListener("click", () => openFileViewer(button, path, "pdf", { profile: chatProfile(), sessionId }));
+  node.replaceChildren(button);
+}
+
+/** Plays a sound or a video, or shows a PDF, full screen; the bar offers the download. */
+export function openFileViewer(from: HTMLElement, path: string, kind: MediaKind, origin: FileOrigin, size?: number) {
+  const name = path.split("/").pop() || path;
+  const save = document.createElement("button");
+  save.type = "button";
+  save.className = "tl-viewer-close";
+  save.textContent = t.download;
+  save.addEventListener("click", () => {
+    saveFile(path, origin).catch(() => (save.textContent = t.fileUnavailable));
+  });
+  openFullScreen(from, name, (content) => drawMedia(content, path, kind, origin, { size, autoplay: kind !== "pdf" }), [save]);
 }
 
 function drawPreview(node: HTMLElement, path: string, sessionId?: string) {
@@ -356,8 +428,18 @@ export function forgetDetached() {
   }
 }
 
-function openFullScreen(from: HTMLElement, title: string, fill: (container: HTMLElement) => void) {
-  const host = from.closest(".tl-root") ?? document.body;
+function openFullScreen(
+  from: HTMLElement,
+  title: string,
+  fill: (container: HTMLElement) => void | (() => void),
+  actions: HTMLElement[] = [],
+) {
+  // Only over the page it was opened from: a viewer outside it would be hidden under the page, and
+  // would still play and take the keyboard. One viewer at a time.
+  const host = from.closest(".tl-root");
+  if (!host) return;
+  for (const dismissOther of Array.from(viewers.values())) dismissOther();
+  const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const overlay = document.createElement("div");
   overlay.className = "tl-viewer";
   overlay.setAttribute("role", "dialog");
@@ -370,24 +452,43 @@ function openFullScreen(from: HTMLElement, title: string, fill: (container: HTML
   close.type = "button";
   close.className = "tl-viewer-close";
   close.textContent = t.close;
-  bar.append(name, close);
+  const buttons = document.createElement("div");
+  buttons.className = "tl-viewer-actions";
+  buttons.append(...actions, close);
+  bar.append(name, buttons);
   const content = document.createElement("div");
   content.className = "tl-viewer-content";
-  fill(content);
+  const cleanup = fill(content);
   overlay.append(bar, content);
+  // Taken before a dialog under the viewer sees the key (dialog.ts listens without capture): Escape
+  // closes the viewer only, and Tab is the browser's to move, within the viewer.
   const onKey = (event: KeyboardEvent) => {
-    if (event.key === "Escape" || !overlay.isConnected) dismiss();
+    if (!overlay.isConnected) return dismiss();
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      dismiss();
+    } else if (event.key === "Tab") {
+      event.stopPropagation();
+    }
+  };
+  const onFocus = (event: FocusEvent) => {
+    if (overlay.isConnected && event.target instanceof Node && !overlay.contains(event.target)) close.focus();
   };
   const dismiss = () => {
     overlay.remove();
-    document.removeEventListener("keydown", onKey);
+    document.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("focusin", onFocus);
     viewers.delete(overlay);
+    if (typeof cleanup === "function") cleanup();
+    if (before && before.isConnected) before.focus();
   };
   close.addEventListener("click", dismiss);
   overlay.addEventListener("click", (event) => {
     if (event.target === content) dismiss();
   });
-  document.addEventListener("keydown", onKey);
+  document.addEventListener("keydown", onKey, true);
+  document.addEventListener("focusin", onFocus);
   viewers.set(overlay, dismiss);
   host.appendChild(overlay);
   close.focus();

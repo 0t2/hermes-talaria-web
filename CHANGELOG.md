@@ -43,6 +43,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Added
 
+- **Audio, video and PDFs in the page.** Audio and video play in the browser's own player, and PDFs open in the browser's own PDF viewer: in the Files tab, in a reply that delivers them, from a path named in a reply, and from the chat's file list. A sound or a video a reply delivers plays in the reply. What the browser cannot play, a file Hermes does not send and a PDF over 50 MB say so and offer the download. A browser set to save PDFs rather than show them gets the download, and a connection that breaks while playing can be retried.
 - **A tab icon.** The browser tab, bookmarks and history show the Talaria icon, with the wing drawn larger than in the app so that it reads at that size. It is inside the page, so there is no further file to serve.
 - **Mermaid diagrams are drawn again.** A `mermaid` code block in a finished reply shows as the diagram, in the light or dark theme the page is in, and the block's Copy button still copies its source. While the reply is still being written, and when a diagram cannot be read, the block shows the source as before. A diagram cannot load pictures or other files, and cannot change how the rest of the page looks. Mermaid is not part of the first download: it is fetched from the `mermaid/` folder the first time a reply has a diagram, and each kind of diagram only when one is shown. Diagrams are drawn in replies, scheduled reports, task cards, skills and Markdown files in the Files tab, but not in group chats.
 - **Text size**, in Settings, General, under Appearance: Small (13px), Default (14px) or Large (15px). It changes text only; buttons, spacing and the layout keep their size. It is kept in this browser, like the theme.
@@ -129,7 +130,7 @@ Every change a user would notice is listed here, newest first. The format follow
 ### Security
 
 - The README's proxy examples send `Content-Security-Policy: frame-ancestors 'none'` and `X-Content-Type-Options: nosniff` for `/talaria/`. Add them to a proxy set up earlier.
-- The page carries `frame-src 'none'` itself, so the preview of a page an agent wrote cannot take its frame to another address and carry what it shows away. Nothing has to change in the proxy.
+- The page carries `frame-src blob:` itself, so the preview of a page an agent wrote cannot take its frame to another address and carry what it shows away. The one address a frame may load is a `blob:` address the browser makes itself, for the PDF viewer. Nothing has to change in the proxy.
 
 ## [0.2.0] - 2026-12-05
 

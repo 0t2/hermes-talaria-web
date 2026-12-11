@@ -846,6 +846,16 @@ const strings: Strings = {
   pathLarge: "이 파일은 {size}입니다. 그래도 다운로드할까요?",
   pathFolder: "{path}은(는) 폴더이며, 여기서는 파일 탭으로 열 수 없습니다.",
   pathOpenFailed: "경로를 열 수 없습니다.",
+  // Audio, video and PDFs shown in the page
+  play: "재생",
+  mediaUnplayable: "이 브라우저는 이 파일을 재생할 수 없습니다. 다운로드해서 다른 앱으로 여세요.",
+  mediaGone: "Hermes가 이 파일을 찾지 못했습니다.",
+  mediaType: "Hermes는 이 형식의 파일을 스트리밍하지 않습니다. 대신 다운로드하세요.",
+  mediaRefused: "Hermes가 이 파일을 보내지 않았습니다(HTTP {status}). 대신 다운로드하세요.",
+  mediaUnreachable: "이 파일을 불러올 수 없습니다. 대신 다운로드하세요.",
+  mediaElsewhere: "Hermes는 오디오와 동영상을 이 디스크가 아닌 SSH 컴퓨터에서 스트리밍하므로 파일 탭에서 이 파일을 재생할 수 없습니다. 대신 다운로드하세요.",
+  pdfNotPdf: "이 파일은 여기서 보여 줄 수 있는 PDF가 아닙니다. 다운로드해서 여세요.",
+  pdfNoViewer: "이 브라우저는 PDF를 보여 주지 않고 저장합니다. 다운로드해서 여세요.",
 };
 
 export default strings;

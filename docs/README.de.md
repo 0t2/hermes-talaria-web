@@ -69,7 +69,7 @@ Ein paar statische Dateien und kein eigener Server: Sie spricht mit dem Gateway,
 
 ### Ihr Hermes-Host
 
-- Dateien auf dem Rechner, auf dem Hermes läuft, durchsuchen, in der Vorschau ansehen, bearbeiten, hochladen und herunterladen.
+- Dateien auf dem Rechner, auf dem Hermes läuft, durchsuchen, in der Vorschau ansehen, bearbeiten, hochladen und herunterladen. Audio und Video werden in der Seite abgespielt und PDFs im Viewer des Browsers geöffnet, im Tab „Dateien“ wie in Chats.
 - Geplante Aufgaben: erstellen, bearbeiten, pausieren und ausführen. Ihre Berichte sammeln sich in einem Posteingang, den Sie wie E-Mails lesen können.
 - Kanban-Boards: Aufgaben, Zuweisungen, Kommentare und die Worker, die daran arbeiten.
 - Skills, die Skill-Zentrale, Werkzeuge, MCP-Server, Anbieter und Modelle für jedes Profil sowie neue Bots.
