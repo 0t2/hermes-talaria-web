@@ -21,6 +21,7 @@ Everything is under `web/src/`. Start with the file for the behavior you are cha
 | Loading and layout | `main.tsx` is the entry: it picks the language, adds the stylesheet and renders `App`. `App.tsx` holds the layout, the tabs and the dialogs. `lazyScreen.tsx` and `lazy.ts` hold the screens and renderers that are set up on first use. |
 | Talking to Hermes | `sdk.ts` makes the signed-in requests, leads to Hermes's sign-in page when the session is gone, and holds which bot is picked. `api.ts`, `mgmt.ts` and `ops.ts` are the REST calls. `gateway.ts` is the JSON-RPC socket. |
 | Chat | `useChat.ts` drives the open conversation. `transcript.ts` reads stored rows and `live.ts` the events of a running reply. `Conversation.tsx`, `Composer.tsx` and `ChatHeader.tsx` draw it. |
+| Voice | `voice.ts` reads what Hermes offers (`/api/audio/voice-config`) and holds the audio formats and stream messages, with no browser in it; `voiceAudio.ts` drives the microphone, the two `/api/audio/*-stream` sockets and the speakers; `VoiceControls.tsx` is the microphone in the composer and Read aloud under a reply. |
 | Chat list and projects | `ChatList.tsx`, `activeList.ts`, `Projects.tsx`, `startFolder.tsx`. |
 | Bots and groups | `bots.ts` and `BotList.tsx`; `groups.ts`, `RoomsList.tsx` and `RoomView.tsx`; `ProfileSwitch.tsx` picks whose chats are shown. |
 | Settings | `SystemDialog.tsx` is the window. `ProfileDialog.tsx` and `Providers.tsx` manage a bot's skills, tools, MCP servers, keys and models. `BotAdmin.tsx` makes a bot. |

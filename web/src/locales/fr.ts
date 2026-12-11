@@ -846,6 +846,25 @@ const strings: Strings = {
   pathLarge: "Ce fichier fait {size}. Le télécharger quand même ?",
   pathFolder: "{path} est un dossier, que l’onglet Fichiers ne peut pas ouvrir d’ici.",
   pathOpenFailed: "Impossible d’ouvrir le chemin.",
+  // Voice: dictation and reading aloud
+  dictate: "Dicter",
+  dictateStop: "Arrêter et ajouter le texte",
+  dictateWorking: "Transcription en cours…",
+  dictateListening: "À l’écoute",
+  dictateCancel: "Abandonner",
+  dictateCancelHint: "Abandonner l’enregistrement (Échap)",
+  dictateNothing: "Aucune parole n’a été entendue dans l’enregistrement.",
+  dictateFailed: "L’enregistrement n’a pas pu être transcrit.",
+  micNeedsHttps: "Le micro ne fonctionne que si cette page est ouverte en HTTPS ou à une adresse localhost.",
+  micDenied: "Le navigateur n’a pas l’autorisation d’utiliser le micro. Autorisez-le dans les paramètres du site, puis réessayez.",
+  micMissing: "Aucun micro n’a été trouvé.",
+  micBusy: "Le micro est déjà utilisé par autre chose.",
+  micFailed: "Impossible de démarrer le micro.",
+  readAloud: "Lire à voix haute",
+  readStop: "Arrêter la lecture",
+  readFailed: "Impossible de lire la réponse à voix haute.",
+  readCut: "La lecture s’est arrêtée en cours de route : la connexion à Hermes a été coupée.",
+  voiceTimedOut: "Hermes a mis trop de temps à répondre.",
 };
 
 export default strings;

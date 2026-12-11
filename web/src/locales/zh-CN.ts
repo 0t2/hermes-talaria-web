@@ -846,6 +846,25 @@ const strings: Strings = {
   pathLarge: "这个文件有 {size}，仍要下载吗？",
   pathFolder: "{path} 是文件夹，无法从这里在“文件”标签中打开。",
   pathOpenFailed: "无法打开这个路径。",
+  // Voice: dictation and reading aloud
+  dictate: "语音输入",
+  dictateStop: "停止并填入文字",
+  dictateWorking: "正在转成文字…",
+  dictateListening: "正在聆听",
+  dictateCancel: "放弃",
+  dictateCancelHint: "放弃这段录音（Esc）",
+  dictateNothing: "录音里没有听到说话。",
+  dictateFailed: "无法把录音转成文字。",
+  micNeedsHttps: "只有通过 HTTPS 或 localhost 地址打开这个页面时，才能使用麦克风。",
+  micDenied: "浏览器没有获准使用麦克风。请在网站设置中允许后再试一次。",
+  micMissing: "没有找到麦克风。",
+  micBusy: "麦克风正被其他程序使用。",
+  micFailed: "无法启动麦克风。",
+  readAloud: "朗读",
+  readStop: "停止朗读",
+  readFailed: "无法朗读这条回复。",
+  readCut: "朗读中途停止：与 Hermes 的连接断开了。",
+  voiceTimedOut: "Hermes 响应时间过长。",
 };
 
 export default strings;

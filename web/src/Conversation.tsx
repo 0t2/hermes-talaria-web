@@ -11,6 +11,7 @@ import { t } from "./strings";
 import type { AssistantItem, Attachment, Item, OutputItem, ReportItem, SubagentItem, ToolItem, UserItem } from "./transcript";
 import type { Chat } from "./useChat";
 import { clockTime, dayKey, dayLabel, fullTime } from "./util";
+import { ReadAloudButton, useReadAloud } from "./VoiceControls";
 
 const REACTIONS = ["👍", "👎", "❤️", "😂", "🎉", "🤔"];
 
@@ -67,6 +68,7 @@ export function Conversation({ chat, onOpenFolder }: { chat: Chat; onOpenFolder?
     (path: string, link: HTMLElement) => void openPathLink(link, path, { sessionId, cwd, notice: setNotice, openFolder: onOpenFolder }),
     [sessionId, cwd, setNotice, onOpenFolder],
   );
+  const read = useReadAloud(setNotice);
 
   const liveText = items.some((item) => item.kind === "assistant" && item.streaming && item.text);
   const runningTool = items.some((item) => item.kind === "tool" && item.running);
@@ -129,6 +131,7 @@ export function Conversation({ chat, onOpenFolder }: { chat: Chat; onOpenFolder?
               canEdit={chat.canEdit}
               edit={chat.editMessage}
               onPath={onPath}
+              read={read}
             />
           </React.Fragment>
         ))}
@@ -172,6 +175,8 @@ interface RowActions {
   canEdit: boolean;
   edit: Chat["editMessage"];
   onPath: (path: string, link: HTMLElement) => void;
+  /** Reads a reply aloud; absent where Hermes offers no speech. */
+  read?: (key: string, text: string) => void;
 }
 
 interface ItemProps extends RowActions {
@@ -312,7 +317,7 @@ function AttachmentView({ attachment, sessionId }: { attachment: Attachment; ses
   return <span className={`tl-file-chip ${failed ? "tl-file-missing" : ""}`}>{name}</span>;
 }
 
-function AssistantView({ item, cls, running, branch, quote, react, sessionId, onPath }: { item: AssistantItem; cls: string } & RowActions) {
+function AssistantView({ item, cls, running, branch, quote, react, sessionId, onPath, read }: { item: AssistantItem; cls: string } & RowActions) {
   const [picking, setPicking] = useState(false);
   if (!item.text && !item.reasoning && !item.failed) return null;
   const mine = item.reactions?.find((r) => r.author === "user")?.emoji;
@@ -356,6 +361,7 @@ function AssistantView({ item, cls, running, branch, quote, react, sessionId, on
           <button className="tl-action" onClick={() => quote(item.text)}>
             {t.quote}
           </button>
+          {read && !item.failed && <ReadAloudButton id={item.key} text={item.text} read={read} />}
           {item.rowId !== undefined && (
             <>
               <span className="tl-react-wrap">

@@ -846,6 +846,25 @@ const strings: Strings = {
   pathLarge: "このファイルは {size} あります。ダウンロードしますか？",
   pathFolder: "{path} はフォルダです。ここからはファイルタブで開けません。",
   pathOpenFailed: "パスを開けませんでした。",
+  // Voice: dictation and reading aloud
+  dictate: "音声入力",
+  dictateStop: "停止して文字を入れる",
+  dictateWorking: "文字に起こしています…",
+  dictateListening: "聞き取り中",
+  dictateCancel: "破棄",
+  dictateCancelHint: "録音を破棄（Esc）",
+  dictateNothing: "録音から言葉を聞き取れませんでした。",
+  dictateFailed: "録音を文字に起こせませんでした。",
+  micNeedsHttps: "マイクは、このページを HTTPS か localhost のアドレスで開いたときだけ使えます。",
+  micDenied: "ブラウザにマイクの使用が許可されていません。サイトの設定で許可してから、もう一度お試しください。",
+  micMissing: "マイクが見つかりません。",
+  micBusy: "マイクはほかのアプリが使用中です。",
+  micFailed: "マイクを開始できませんでした。",
+  readAloud: "読み上げ",
+  readStop: "読み上げを停止",
+  readFailed: "返信を読み上げられませんでした。",
+  readCut: "読み上げが途中で止まりました。Hermes との接続が切れました。",
+  voiceTimedOut: "Hermes の応答に時間がかかりすぎました。",
 };
 
 export default strings;

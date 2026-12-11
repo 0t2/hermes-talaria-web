@@ -57,6 +57,7 @@ Unos pocos archivos estáticos y ningún servidor propio: se comunica con la pas
 - Aprueba llamadas a herramientas (una vez, en este chat, siempre, o deniégalas), responde a las preguntas del agente y dale una clave cuando te la pida. Talaria nunca te pide tu contraseña de administrador: cuando el agente la necesita, muestra el comando para que lo ejecutes tú mismo en una terminal, o lo omitas.
 - Bloques de código con resaltado de sintaxis, fórmulas (KaTeX) y los archivos que señala el agente, con vista previa en la respuesta. Los diagramas Mermaid se dibujan cuando la respuesta está completa.
 - Imágenes y archivos en ambos sentidos, arrastrados o pegados. Comandos con barra, reacciones, ramas desde cualquier respuesta, uso y compresión del contexto.
+- Dicta un mensaje con el micrófono y haz que se lea en voz alta una respuesta, con el reconocimiento y la síntesis de voz del propio Hermes. Si el proveedor del bot puede transmitirlas, las palabras aparecen mientras hablas.
 - Elige el modelo, el nivel de razonamiento y la velocidad de cada chat.
 - La lista de chats muestra cuáles están respondiendo, esperándote o sin leer. Puedes buscar, fijar, renombrar y archivar los chats, que se agrupan por proyecto.
 - Inicia un chat en un proyecto o en cualquier carpeta del host de Hermes.
@@ -162,6 +163,8 @@ server {
         proxy_set_header Connection $connection_upgrade;
         proxy_read_timeout 1h;
         proxy_buffering off;
+        # Dictations, pictures and files go to Hermes in one request; nginx refuses over 1 MB by default.
+        client_max_body_size 40m;
     }
 }
 ```
@@ -296,6 +299,7 @@ La pestaña Archivos vuelve a abrir la última carpeta que viste en este navegad
 - Guarda unos pocos ajustes en el almacenamiento local de este navegador (tema, tamaño del texto, fuente, el último chat y la última pestaña, el modo enfoque, la carpeta de la pestaña Archivos, las notificaciones). El inicio de sesión queda en manos de Hermes.
 - Nunca te pide tu contraseña de administrador. Cuando el agente la necesita para un comando, Talaria muestra el comando y te deja omitir la solicitud; si quieres ejecutarlo, lo haces tú mismo. Para que el agente use `sudo` por su cuenta, dale la contraseña a Hermes: añade `SUDO_PASSWORD` al `.env` de tu directorio de Hermes (`~/.hermes/.env`) y reinicia la pasarela. Así Hermes la usa sin preguntar, y nunca pasa por el navegador.
 - Las notificaciones del navegador están desactivadas hasta que las actives.
+- Solo abre el micrófono mientras dictas, después de que pulses el botón del micrófono y lo permitas en el navegador. La grabación va a Hermes para pasarla a texto y no se guarda en el navegador.
 
 ## Compilar desde el código fuente
 

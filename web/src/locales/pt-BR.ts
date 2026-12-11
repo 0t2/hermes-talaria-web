@@ -846,6 +846,25 @@ const strings: Strings = {
   pathLarge: "Este arquivo tem {size}. Baixar mesmo assim?",
   pathFolder: "{path} é uma pasta, que a aba Arquivos não consegue abrir daqui.",
   pathOpenFailed: "Não foi possível abrir o caminho.",
+  // Voice: dictation and reading aloud
+  dictate: "Ditar",
+  dictateStop: "Parar e inserir o texto",
+  dictateWorking: "Transcrevendo…",
+  dictateListening: "Ouvindo",
+  dictateCancel: "Descartar",
+  dictateCancelHint: "Descartar a gravação (Esc)",
+  dictateNothing: "Nenhuma palavra foi ouvida na gravação.",
+  dictateFailed: "Não foi possível transcrever a gravação.",
+  micNeedsHttps: "O microfone só funciona quando esta página é aberta por HTTPS ou em um endereço localhost.",
+  micDenied: "O navegador não tem permissão para usar o microfone. Permita nas configurações do site e tente de novo.",
+  micMissing: "Nenhum microfone encontrado.",
+  micBusy: "O microfone está sendo usado por outro app.",
+  micFailed: "Não foi possível iniciar o microfone.",
+  readAloud: "Ler em voz alta",
+  readStop: "Parar a leitura",
+  readFailed: "Não foi possível ler a resposta em voz alta.",
+  readCut: "A leitura parou no meio: a conexão com o Hermes caiu.",
+  voiceTimedOut: "O Hermes demorou demais para responder.",
 };
 
 export default strings;

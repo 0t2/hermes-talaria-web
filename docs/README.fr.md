@@ -57,6 +57,7 @@ Quelques fichiers statiques et aucun serveur propre : elle communique avec la pa
 - Autorisez les appels d’outils (une fois, pour la discussion, toujours, ou refusez-les), répondez aux questions de l’agent et fournissez-lui une clé quand il la demande. Talaria ne vous demande jamais votre mot de passe administrateur : quand l’agent en veut un, il affiche la commande pour que vous la lanciez vous-même dans un terminal, ou que vous passiez la demande.
 - Blocs de code avec coloration syntaxique, formules (KaTeX) et fichiers désignés par l’agent, prévisualisés dans la réponse. Les diagrammes Mermaid sont dessinés une fois la réponse terminée.
 - Images et fichiers dans les deux sens, par glisser-déposer ou par collage. Commandes slash, réactions, nouvelle discussion à partir de n’importe quelle réponse, utilisation et compression du contexte.
+- Dictez un message au micro et faites lire une réponse à voix haute, grâce à la reconnaissance et à la synthèse vocales de Hermes lui-même. Si le fournisseur du bot sait les diffuser en continu, les mots s’affichent pendant que vous parlez.
 - Choisissez le modèle, le niveau de réflexion et la vitesse de chaque discussion.
 - La liste des discussions indique celles qui répondent, qui vous attendent ou qui sont non lues. Les discussions peuvent être recherchées, épinglées, renommées et archivées, et sont regroupées par projet.
 - Commencez une discussion dans un projet ou dans n’importe quel dossier de l’hôte Hermes.
@@ -162,6 +163,8 @@ server {
         proxy_set_header Connection $connection_upgrade;
         proxy_read_timeout 1h;
         proxy_buffering off;
+        # Dictations, pictures and files go to Hermes in one request; nginx refuses over 1 MB by default.
+        client_max_body_size 40m;
     }
 }
 ```
@@ -296,6 +299,7 @@ L’onglet Fichiers rouvre le dernier dossier que vous avez consulté dans ce na
 - Elle conserve quelques réglages dans le stockage local de ce navigateur (thème, taille du texte, police, dernière discussion et dernier onglet, mode Focus, dossier de l’onglet Fichiers, notifications). La connexion reste gérée par Hermes.
 - Elle ne vous demande jamais votre mot de passe administrateur. Quand l’agent en a besoin pour une commande, Talaria affiche la commande et vous laisse passer la demande ; vous lancez vous-même la commande si vous le souhaitez. Pour laisser l’agent utiliser `sudo` de lui-même, donnez plutôt le mot de passe à Hermes : ajoutez `SUDO_PASSWORD` au `.env` de votre répertoire Hermes (`~/.hermes/.env`) et redémarrez la passerelle. Hermes l’utilise alors sans demander, et il ne passe jamais par le navigateur.
 - Les notifications du navigateur restent désactivées tant que vous ne les activez pas.
+- Elle n’ouvre le micro que pendant que vous dictez, après que vous avez appuyé sur le bouton du micro et l’avez autorisé dans le navigateur. L’enregistrement part chez Hermes pour être transcrit et n’est pas conservé dans le navigateur.
 
 ## Compiler depuis les sources
 

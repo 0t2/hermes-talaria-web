@@ -42,6 +42,8 @@ import lightning from "@phosphor-icons/core/assets/regular/lightning.svg";
 import uploadSimple from "@phosphor-icons/core/assets/regular/upload-simple.svg";
 import filePlus from "@phosphor-icons/core/assets/regular/file-plus.svg";
 import robot from "@phosphor-icons/core/assets/regular/robot.svg";
+import microphone from "@phosphor-icons/core/assets/regular/microphone.svg";
+import stop from "@phosphor-icons/core/assets/regular/stop.svg";
 
 const ICONS = {
   "list": list,
@@ -84,6 +86,8 @@ const ICONS = {
   "upload-simple": uploadSimple,
   "file-plus": filePlus,
   "robot": robot,
+  "microphone": microphone,
+  "stop": stop,
 } as const;
 
 export type IconName = keyof typeof ICONS;

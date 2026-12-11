@@ -57,6 +57,7 @@
 - 批准工具呼叫（一次、這個對話、永遠，或拒絕），回答 agent 的問題，並在它需要時提供金鑰。Talaria 從不要你的管理員密碼：agent 需要時，它會列出那條指令，讓你自己到終端機執行，或略過這個請求。
 - 程式碼區塊上色、數學公式（KaTeX），agent 提到的檔案直接在回覆裡預覽。Mermaid 圖表在回覆完成後畫成圖。
 - 圖片與檔案雙向傳送，可以拖放或貼上。斜線指令、表情回應、從任一則回覆分支、用量與上下文壓縮。
+- 用麥克風語音輸入訊息，也能讓回覆朗讀出來，用的是 Hermes 自己的語音辨識和語音合成。bot 的服務商支援串流時，邊說邊出字。
 - 每個對話可以分別選擇模型、思考程度和速度。
 - 對話列表會標出回覆中、等你回應和未讀的對話。對話可以搜尋、釘選、重新命名、封存，並依專案分組。
 - 可以在專案或 Hermes 主機上的任何資料夾開始新對話。
@@ -162,6 +163,8 @@ server {
         proxy_set_header Connection $connection_upgrade;
         proxy_read_timeout 1h;
         proxy_buffering off;
+        # Dictations, pictures and files go to Hermes in one request; nginx refuses over 1 MB by default.
+        client_max_body_size 40m;
     }
 }
 ```
@@ -296,6 +299,7 @@ restart the gateway: a restart interrupts the chats that are running, this one i
 - 它會在這個瀏覽器的 local storage 存幾項設定（主題、文字大小、字型、上次的對話和分頁、專注模式、「檔案」分頁的資料夾、通知）。登入狀態仍由 Hermes 管理。
 - 它從不要你的管理員密碼。agent 執行某條指令需要密碼時，Talaria 會列出那條指令，讓你略過這個請求；要執行的話請自己來。想讓 agent 自己執行 `sudo`，請把密碼交給 Hermes：在 Hermes 主目錄的 `.env`（`~/.hermes/.env`）加上 `SUDO_PASSWORD`，再重新啟動閘道。之後 Hermes 會直接使用它、不再詢問，密碼也不會經過瀏覽器。
 - 瀏覽器通知預設關閉，要你自己開啟。
+- 只有在你語音輸入時才會開啟麥克風：要先按下麥克風按鈕並在瀏覽器裡允許。錄音會交給 Hermes 轉成文字，不會留在瀏覽器裡。
 
 ## 從原始碼建置
 

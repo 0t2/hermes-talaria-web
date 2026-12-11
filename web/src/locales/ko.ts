@@ -846,6 +846,25 @@ const strings: Strings = {
   pathLarge: "이 파일은 {size}입니다. 그래도 다운로드할까요?",
   pathFolder: "{path}은(는) 폴더이며, 여기서는 파일 탭으로 열 수 없습니다.",
   pathOpenFailed: "경로를 열 수 없습니다.",
+  // Voice: dictation and reading aloud
+  dictate: "음성 입력",
+  dictateStop: "멈추고 글자로 넣기",
+  dictateWorking: "글자로 옮기는 중…",
+  dictateListening: "듣는 중",
+  dictateCancel: "버리기",
+  dictateCancelHint: "녹음 버리기(Esc)",
+  dictateNothing: "녹음에서 말소리를 듣지 못했습니다.",
+  dictateFailed: "녹음을 글자로 옮기지 못했습니다.",
+  micNeedsHttps: "마이크는 이 페이지를 HTTPS나 localhost 주소로 열었을 때만 쓸 수 있습니다.",
+  micDenied: "브라우저에 마이크 사용 권한이 없습니다. 사이트 설정에서 허용한 뒤 다시 시도하세요.",
+  micMissing: "마이크를 찾을 수 없습니다.",
+  micBusy: "다른 앱이 마이크를 사용하고 있습니다.",
+  micFailed: "마이크를 시작하지 못했습니다.",
+  readAloud: "소리 내어 읽기",
+  readStop: "읽기 멈추기",
+  readFailed: "답변을 소리 내어 읽지 못했습니다.",
+  readCut: "읽기가 중간에 멈췄습니다. Hermes와의 연결이 끊어졌습니다.",
+  voiceTimedOut: "Hermes의 응답이 너무 오래 걸렸습니다.",
 };
 
 export default strings;
