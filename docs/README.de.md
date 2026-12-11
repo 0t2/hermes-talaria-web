@@ -57,6 +57,7 @@ Ein paar statische Dateien und kein eigener Server: Sie spricht mit dem Gateway,
 - Geben Sie Tool-Aufrufe frei (einmal, für den Chat, immer – oder lehnen Sie sie ab), beantworten Sie Rückfragen des Agenten und geben Sie ihm einen Schlüssel, wenn er danach fragt. Talaria fragt nie nach Ihrem Administratorpasswort: Braucht der Agent eines, zeigt Talaria den Befehl an, damit Sie ihn selbst in einem Terminal ausführen oder überspringen können.
 - Codeblöcke mit Syntaxhervorhebung, Formeln (KaTeX) und Dateien, auf die der Agent verweist, als Vorschau in der Antwort. Mermaid-Diagramme werden gezeichnet, sobald die Antwort vollständig ist.
 - Bilder und Dateien in beide Richtungen, per Ablegen oder Einfügen. Slash-Befehle, Reaktionen, Verzweigen ab jeder Antwort, Nutzung und Kontextkomprimierung.
+- Nachrichten mit dem Mikrofon diktieren und Antworten vorlesen lassen, über die Spracherkennung und Sprachausgabe von Hermes selbst. Kann der Anbieter des Bots streamen, erscheinen die Worte schon beim Sprechen.
 - Wählen Sie Modell, Denktiefe und Geschwindigkeit für jeden Chat.
 - Die Chatliste zeigt, welche Chats gerade antworten, auf Sie warten oder ungelesen sind. Chats lassen sich durchsuchen, anheften, umbenennen und archivieren und sind nach Projekt gruppiert.
 - Beginnen Sie einen Chat in einem Projekt oder in einem beliebigen Ordner auf dem Hermes-Host.
@@ -69,7 +70,7 @@ Ein paar statische Dateien und kein eigener Server: Sie spricht mit dem Gateway,
 
 ### Ihr Hermes-Host
 
-- Dateien auf dem Rechner, auf dem Hermes läuft, durchsuchen, in der Vorschau ansehen, bearbeiten, hochladen und herunterladen.
+- Dateien auf dem Rechner, auf dem Hermes läuft, durchsuchen, in der Vorschau ansehen, bearbeiten, hochladen und herunterladen. Audio und Video werden in der Seite abgespielt und PDFs im Viewer des Browsers geöffnet, im Tab „Dateien“ wie in Chats.
 - Geplante Aufgaben: erstellen, bearbeiten, pausieren und ausführen. Ihre Berichte sammeln sich in einem Posteingang, den Sie wie E-Mails lesen können.
 - Kanban-Boards: Aufgaben, Zuweisungen, Kommentare und die Worker, die daran arbeiten.
 - Der Bildschirm eines Bots, wenn Hermes einen Desktop für ihn betreibt: ansehen, starten oder stoppen und die Steuerung übernehmen.
@@ -163,6 +164,8 @@ server {
         proxy_set_header Connection $connection_upgrade;
         proxy_read_timeout 1h;
         proxy_buffering off;
+        # Dictations, pictures and files go to Hermes in one request; nginx refuses over 1 MB by default.
+        client_max_body_size 40m;
     }
 }
 ```
@@ -297,6 +300,7 @@ Der Tab „Dateien“ öffnet wieder den Ordner, den Sie in diesem Browser zulet
 - Es speichert einige Einstellungen im lokalen Speicher dieses Browsers (Design, Textgröße, Schrift, letzter Chat und Tab, Fokusmodus, Ordner des Tabs „Dateien“, Benachrichtigungen). Die Anmeldung bleibt bei Hermes.
 - Es fragt nie nach Ihrem Administratorpasswort. Braucht der Agent eines für einen Befehl, zeigt Talaria den Befehl an und lässt Sie die Anfrage überspringen; wenn Sie den Befehl ausführen möchten, tun Sie das selbst. Soll der Agent `sudo` eigenständig verwenden, geben Sie das Passwort stattdessen Hermes: Fügen Sie `SUDO_PASSWORD` zur `.env` in Ihrem Hermes-Home-Verzeichnis (`~/.hermes/.env`) hinzu und starten Sie das Gateway neu. Hermes verwendet es dann ohne Rückfrage, und es gelangt nie in den Browser.
 - Browserbenachrichtigungen sind aus, bis Sie sie einschalten.
+- Das Mikrofon wird nur geöffnet, während Sie diktieren: nachdem Sie die Mikrofontaste gedrückt und es im Browser erlaubt haben. Die Aufnahme geht zur Umwandlung in Text an Hermes und wird im Browser nicht aufbewahrt.
 
 ## Aus dem Quellcode bauen
 

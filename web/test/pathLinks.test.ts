@@ -55,7 +55,10 @@ test("a path's name is escaped where it is written into the page", () => {
 
 test("what a click does follows Hermes's answer", () => {
   assert.equal(pathAction({ status: 200, size: 4 }, "out/chart.png"), "image");
-  assert.equal(pathAction({ status: 200 }, "out/report.pdf"), "download");
+  assert.equal(pathAction({ status: 200 }, "out/report.pdf"), "pdf");
+  assert.equal(pathAction({ status: 200 }, "out/clip.MP4"), "media");
+  assert.equal(pathAction({ status: 200 }, "out/voice.ogg"), "media");
+  assert.equal(pathAction({ status: 200 }, "out/data.zip"), "download");
   assert.equal(pathAction({ status: 400 }, "src"), "folder");
   assert.equal(pathAction({ status: 404 }, "nope.md"), "missing");
   assert.equal(pathAction({ status: 403 }, "/etc/shadow"), "refused");

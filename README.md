@@ -57,6 +57,7 @@ A few static files and no server of its own: it talks to the gateway you already
 - Approve tool calls (once, for the chat, always, or deny), answer the agent's questions, and give it a key when it asks. Talaria never asks for your administrator password: when the agent wants one, it shows the command so you can run it in a terminal yourself, or skip it.
 - Code blocks with syntax colours, formulas (KaTeX), and files the agent points to, previewed in the reply. Mermaid diagrams are drawn once the reply is complete.
 - Pictures and files in both directions, dropped or pasted. Slash commands, reactions, branching from any reply, usage and context compression.
+- Dictate a message with the microphone, and have a reply read aloud, through Hermes's own speech-to-text and text-to-speech. Words appear as you speak when the bot's provider can stream them.
 - Pick the model, thinking level and speed for each chat.
 - The chat list shows which chats are replying, waiting for you or unread. Chats are searchable, can be pinned, renamed and archived, and are grouped by project.
 - Start a chat in a project or any folder on the Hermes host.
@@ -69,7 +70,7 @@ A few static files and no server of its own: it talks to the gateway you already
 
 ### Your Hermes host
 
-- Browse, preview, edit, upload and download files on the computer Hermes runs on.
+- Browse, preview, edit, upload and download files on the computer Hermes runs on. Audio and video play in the page and PDFs open in the browser's own viewer, in the Files tab and in chats.
 - Scheduled tasks: create, edit, pause and run. Their reports collect in an inbox you can read like mail.
 - Kanban boards: tasks, assignees, comments and the workers on them.
 - A bot's screen, when Hermes runs a desktop for it: watch it, start or stop it, and take control.
@@ -166,6 +167,8 @@ server {
         proxy_set_header Connection $connection_upgrade;
         proxy_read_timeout 1h;
         proxy_buffering off;
+        # Dictations, pictures and files go to Hermes in one request; nginx refuses over 1 MB by default.
+        client_max_body_size 40m;
     }
 }
 ```
@@ -189,7 +192,7 @@ hermes.example.com {
 }
 ```
 
-Any other proxy works the same way: `/talaria/` is a folder of static files, sub-folders included, and everything else goes to the gateway with WebSocket upgrades allowed. Serve `.js` files with a JavaScript `Content-Type`, such as `text/javascript`, as nginx's standard `mime.types` and Caddy do: browsers do not run a module script of another type. The three headers on `/talaria/` do this: `Cache-Control: no-cache` makes the browser ask whether the files changed, so an update shows on the next reload; `frame-ancestors 'none'` keeps other sites from showing Talaria inside a frame; `nosniff` keeps the browser from guessing a file's type. The page carries one more policy itself, `frame-src 'none'`, so that the preview of a page an agent wrote cannot take its frame to another address. Do not add a `script-src` policy: the previews of pages an agent wrote run inside frames that would inherit it and stop working. Keep the gateway's port closed to other machines; only the proxy should reach it.
+Any other proxy works the same way: `/talaria/` is a folder of static files, sub-folders included, and everything else goes to the gateway with WebSocket upgrades allowed. Serve `.js` files with a JavaScript `Content-Type`, such as `text/javascript`, as nginx's standard `mime.types` and Caddy do: browsers do not run a module script of another type. The three headers on `/talaria/` do this: `Cache-Control: no-cache` makes the browser ask whether the files changed, so an update shows on the next reload; `frame-ancestors 'none'` keeps other sites from showing Talaria inside a frame; `nosniff` keeps the browser from guessing a file's type. The page carries one more policy itself, `frame-src blob:`, so that the preview of a page an agent wrote cannot take its frame to another address; `blob:` is an address made in the browser, which lets a PDF read from Hermes show in the browser's own viewer. Do not add a `script-src` policy: the previews of pages an agent wrote run inside frames that would inherit it and stop working. Keep the gateway's port closed to other machines; only the proxy should reach it.
 
 **Hermes in Docker.** A gateway that listens on `127.0.0.1` inside its container cannot be reached from another container. Run the proxy in the Hermes container's network (`--network container:<name>`, or `network_mode: "container:<name>"` in Compose) and publish the proxy's port on the Hermes container.
 
@@ -305,6 +308,7 @@ The Files tab reopens the folder you last looked at in this browser. When the de
 - It keeps a few settings in this browser's local storage (theme, text size, font, the last chat and tab, focus mode, the Files tab's folder, notifications). Sign-in stays with Hermes.
 - It never asks for your administrator password. When the agent needs one for a command, Talaria shows the command and lets you skip the request; you run the command yourself if you want it. To let the agent use `sudo` on its own, give the password to Hermes instead: add `SUDO_PASSWORD` to the `.env` in your Hermes home (`~/.hermes/.env`) and restart the gateway. Hermes then uses it without asking, and it never passes through the browser.
 - Browser notifications are off until you turn them on.
+- It opens the microphone only while you dictate, after you press the microphone button and allow it in the browser. The recording goes to Hermes to be turned into words and is not kept in the browser.
 
 ## Build from source
 

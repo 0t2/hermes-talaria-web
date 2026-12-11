@@ -57,6 +57,7 @@ Poucos arquivos estáticos e nenhum servidor próprio: ele se comunica com o gat
 - Aprove chamadas de ferramentas (uma vez, neste chat, sempre, ou negue), responda às perguntas do agente e informe uma chave quando ele pedir. O Talaria nunca pede sua senha de administrador: quando o agente quer uma, ele mostra o comando para que você mesmo o execute em um terminal, ou pule o pedido.
 - Blocos de código com realce de sintaxe, fórmulas (KaTeX) e arquivos indicados pelo agente, visualizados na própria resposta. Diagramas Mermaid são desenhados quando a resposta termina.
 - Imagens e arquivos nos dois sentidos, arrastados ou colados. Comandos de barra, reações, ramificações a partir de qualquer resposta, uso e compactação do contexto.
+- Dite uma mensagem pelo microfone e ouça uma resposta lida em voz alta, com o reconhecimento e a síntese de voz do próprio Hermes. Se o provedor do bot transmite em tempo real, as palavras aparecem enquanto você fala.
 - Escolha o modelo, o nível de raciocínio e a velocidade de cada chat.
 - A lista de chats mostra quais estão respondendo, aguardando você ou não lidos. Os chats podem ser pesquisados, fixados, renomeados e arquivados, e são agrupados por projeto.
 - Inicie um chat em um projeto ou em qualquer pasta do host do Hermes.
@@ -69,7 +70,7 @@ Poucos arquivos estáticos e nenhum servidor próprio: ele se comunica com o gat
 
 ### Seu host do Hermes
 
-- Navegue, visualize, edite, envie e baixe arquivos do computador que executa o Hermes.
+- Navegue, visualize, edite, envie e baixe arquivos do computador que executa o Hermes. Áudio e vídeo tocam na própria página e PDFs abrem no visualizador do navegador, na aba Arquivos e nos chats.
 - Tarefas agendadas: crie, edite, pause e execute. Os relatórios delas se acumulam em uma caixa de entrada que você lê como e-mail.
 - Quadros Kanban: tarefas, responsáveis, comentários e os executores que trabalham nelas.
 - A tela de um bot, quando o Hermes roda uma área de trabalho para ele: acompanhe, inicie ou pare e assuma o controle.
@@ -163,6 +164,8 @@ server {
         proxy_set_header Connection $connection_upgrade;
         proxy_read_timeout 1h;
         proxy_buffering off;
+        # Dictations, pictures and files go to Hermes in one request; nginx refuses over 1 MB by default.
+        client_max_body_size 40m;
     }
 }
 ```
@@ -297,6 +300,7 @@ A aba Arquivos reabre a última pasta que você viu neste navegador. Quando a pa
 - Ele guarda algumas configurações no armazenamento local deste navegador (tema, tamanho do texto, fonte, o último chat e a última aba, o modo foco, a pasta da aba Arquivos, as notificações). O login fica com o Hermes.
 - Ele nunca pede sua senha de administrador. Quando o agente precisa de uma para um comando, o Talaria mostra o comando e deixa você pular o pedido; você mesmo executa o comando, se quiser. Para deixar o agente usar `sudo` por conta própria, dê a senha ao Hermes: adicione `SUDO_PASSWORD` ao `.env` na pasta base do Hermes (`~/.hermes/.env`) e reinicie o gateway. O Hermes passa a usá-la sem perguntar, e ela nunca passa pelo navegador.
 - As notificações do navegador ficam desativadas até você ativá-las.
+- Ele só abre o microfone enquanto você dita, depois que você aperta o botão do microfone e permite no navegador. A gravação vai para o Hermes ser transcrita e não fica guardada no navegador.
 
 ## Compilar a partir do código-fonte
 

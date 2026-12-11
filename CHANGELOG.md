@@ -9,6 +9,7 @@ Every change a user would notice is listed here, newest first. The format follow
 ### Changed
 
 - The reverse-proxy examples compress the app download.
+- The nginx example accepts requests up to 40 MB (nginx's own limit is 1 MB), so a long dictation, and pictures and files, reach Hermes.
 - The KaTeX bundle is smaller and uses device fonts for sans-serif and typewriter formulas.
 - The page limits images, fonts, styles and connections to the sources it uses.
 - Code file previews show plain text first and add syntax colours after the first paint, up to 300,000 characters.
@@ -43,6 +44,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Added
 
+- **Audio, video and PDFs in the page.** Audio and video play in the browser's own player, and PDFs open in the browser's own PDF viewer: in the Files tab, in a reply that delivers them, from a path named in a reply, and from the chat's file list. A sound or a video a reply delivers plays in the reply. What the browser cannot play, a file Hermes does not send and a PDF over 50 MB say so and offer the download. A browser set to save PDFs rather than show them gets the download, and a connection that breaks while playing can be retried.
 - **A tab icon.** The browser tab, bookmarks and history show the Talaria icon, with the wing drawn larger than in the app so that it reads at that size. It is inside the page, so there is no further file to serve.
 - **Mermaid diagrams are drawn again.** A `mermaid` code block in a finished reply shows as the diagram, in the light or dark theme the page is in, and the block's Copy button still copies its source. While the reply is still being written, and when a diagram cannot be read, the block shows the source as before. A diagram cannot load pictures or other files, and cannot change how the rest of the page looks. Mermaid is not part of the first download: it is fetched from the `mermaid/` folder the first time a reply has a diagram, and each kind of diagram only when one is shown. Diagrams are drawn in replies, scheduled reports, task cards, skills and Markdown files in the Files tab, but not in group chats.
 - **Text size**, in Settings, General, under Appearance: Small (13px), Default (14px) or Large (15px). It changes text only; buttons, spacing and the layout keep their size. It is kept in this browser, like the theme.
@@ -64,6 +66,7 @@ Every change a user would notice is listed here, newest first. The format follow
 - **Skill updates** in a bot's Skill hub: Check asks the source of every skill installed from the hub whether it has a newer version, which can take a couple of minutes, and lists those that do. Each opens the skill's page with a security scan of the new version, and Update all updates them in one job on the host, which scans each new version again, leaves out what its policy does not allow and keeps skills edited on the server as they are.
 - **Make, edit and archive boards** in the Boards tab. New board asks for a name, a short name (made from the name until you type your own; Hermes names the board's folder with it, so it cannot change later) and a description, and opens the new board. Edit, above the board, changes its name and description. Archive takes the board and all its tasks out of the board list, here and in Hermes, and workers stop taking them; the confirmation names the board and counts its tasks. Hermes keeps an archived board in `boards/_archived/` on its host, but neither Talaria nor Hermes can bring it back. The default board cannot be archived. After archiving, the tab shows Hermes's current board.
 - **Watch a bot's screen.** When Hermes runs a desktop for a bot (its Bot Desktop, on a Linux Hermes host, used by the bot's browser and computer-use tools), the bot's settings show it under Info, Bot screen: whether it runs, Start and Stop, and Watch screen. Watching draws the screen in the page and changes nothing on it. Take control hands you the pointer and keyboard, as in the Android app: click, drag and scroll on the screen, type while it has focus (Shift+Esc takes the keyboard off it), or send text from the field under it; Return control to bot hands them back, and so do closing the viewer, leaving the page and hiding the tab. A connection to the screen that drops is made again and keeps your control, as Hermes keeps it for a dropped link. When someone else takes control, the viewer says so and watches again. The screen comes straight from Hermes over its own connection; nothing is fetched from elsewhere.
+- **Dictate, and hear replies read aloud.** Where Hermes offers speech for the bot, a microphone beside the message box records what you say and adds the words to the message, and Read aloud under a reply reads it out, leaving out code blocks; pressing it again, or reading another, stops it. Hermes's own speech-to-text and text-to-speech do the work, with the providers set up for the bot, and the page holds no key. Words appear while you speak when the provider can stream them; otherwise the recording is sent when you stop. A recording ends after two minutes, and Discard (or Esc in the message box) throws it away. The microphone needs the page opened over HTTPS (or at a localhost address) and the browser's permission, and is open only while you dictate. Dictation is not offered for a bot whose speech-to-text is switched off.
 
 ### Fixed
 
@@ -73,7 +76,7 @@ Every change a user would notice is listed here, newest first. The format follow
 - Coming back to the tab, to the window or to the network checks the connection at once. A connection that died while you were away is replaced within a few seconds, where the page used to look connected and frozen for up to a minute.
 - A chat whose updates Hermes had to stop (the page fell too far behind) is read again and keeps updating.
 - After the tab was hidden for a while, the chat list is read again when you return.
-
+- The usage chart in Settings shows a bar for every day again when there was a chat on the first day of the period. Hermes counts the period back from this hour, so its first day is a partial one; the chart now starts on that day, and a period of 7 days shows 8 bars. It used to fall back to only the days with chats.
 - In the Skill hub, a skill's page has a Back button on wide screens too (it was only shown on narrow ones) and it says Back instead of Chats, and the skill rows have their padding again, so names no longer touch the edge.
 - When a reply fails, "Your request was not processed…" appears once, after the reason, instead of also on a line of its own above it.
 - When an action in the Files tab fails (a name that is taken, a file that cannot be deleted), the reason stays on screen. It used to be cleared at once when the folder was read again.
@@ -130,7 +133,7 @@ Every change a user would notice is listed here, newest first. The format follow
 ### Security
 
 - The README's proxy examples send `Content-Security-Policy: frame-ancestors 'none'` and `X-Content-Type-Options: nosniff` for `/talaria/`. Add them to a proxy set up earlier.
-- The page carries `frame-src 'none'` itself, so the preview of a page an agent wrote cannot take its frame to another address and carry what it shows away. Nothing has to change in the proxy.
+- The page carries `frame-src blob:` itself, so the preview of a page an agent wrote cannot take its frame to another address and carry what it shows away. The one address a frame may load is a `blob:` address the browser makes itself, for the PDF viewer. Nothing has to change in the proxy.
 
 ## [0.2.0] - 2026-12-05
 

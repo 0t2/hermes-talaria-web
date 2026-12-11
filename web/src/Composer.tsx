@@ -4,6 +4,7 @@ import { LONG_PASTE, pasteAsFile, prepare } from "./attachments";
 import { matchCommands } from "./commands";
 import { t } from "./strings";
 import type { Chat } from "./useChat";
+import { DictateButton, DictationStrip, useDictation } from "./VoiceControls";
 
 /** Adds picked, pasted or dropped files to the message being written. */
 export function useAddFiles(chat: Chat) {
@@ -51,7 +52,8 @@ export function Composer({ chat }: { chat: Chat }) {
   }, [chat.selected]);
 
   // Focus the box when something else (a quote, /undo) puts text in it.
-  const focus = () => window.requestAnimationFrame(() => input.current?.focus());
+  const focus = useCallback(() => void window.requestAnimationFrame(() => input.current?.focus()), []);
+  const dictation = useDictation(chat, focus);
 
   const pickCommand = (name: string) => {
     setDraft(`${name} `);
@@ -72,7 +74,7 @@ export function Composer({ chat }: { chat: Chat }) {
     .join(". ");
 
   return (
-    <div className="tl-composer-wrap">
+    <div className="tl-composer-wrap" onKeyDown={dictation.onKeyDown}>
       <div className="tl-sr" role="status">{queueSaid}</div>
       {chat.todos.length > 0 && (
         <div className="tl-todos">
@@ -197,6 +199,7 @@ export function Composer({ chat }: { chat: Chat }) {
           </div>
         )}
 
+        <DictationStrip dictation={dictation} />
         <div className="tl-input-row">
           <button className="tl-icon-button" aria-label={t.attach} title={t.attach} onClick={() => picker.current?.click()}>
             <Icon name="plus" />
@@ -251,6 +254,8 @@ export function Composer({ chat }: { chat: Chat }) {
                   return;
                 }
                 if (e.key === "Escape") {
+                  // Used here: it does not also throw away a dictation.
+                  e.preventDefault();
                   setMenuClosed(true);
                   return;
                 }
@@ -263,6 +268,7 @@ export function Composer({ chat }: { chat: Chat }) {
               }
             }}
           />
+          <DictateButton dictation={dictation} />
           {/* Text alone can steer or redirect the running reply; pictures and files wait their turn. */}
           {running && hasContent && chat.pending.length === 0 && (
             <>

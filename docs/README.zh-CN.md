@@ -57,6 +57,7 @@
 - 审批工具调用（允许一次、这个对话都允许、一律允许或拒绝），回答 agent 的提问，并在它需要时提供密钥。Talaria 从不索要你的管理员密码：agent 需要时，它会列出那条命令，让你自己在终端中运行，或跳过这个请求。
 - 代码块带语法高亮，支持公式（KaTeX），agent 提到的文件直接在回复中预览。Mermaid 图表在回复完成后画成图。
 - 双向收发图片和文件，支持拖放或粘贴。支持斜杠命令、表情回应、从任意一条回复分支，以及用量查看和上下文压缩。
+- 用麦克风语音输入消息，也可以让回复朗读出来，用的是 Hermes 自己的语音识别和语音合成。bot 的服务商支持流式传输时，边说边出字。
 - 每个对话可以单独选择模型、思考程度和速度。
 - 对话列表会标出哪些对话正在回复、需要你处理或未读。对话可以搜索，也能置顶、重命名、归档，并按项目分组。
 - 可以在某个项目或 Hermes 主机上的任意文件夹中开始对话。
@@ -69,7 +70,7 @@
 
 ### 你的 Hermes 主机
 
-- 在运行 Hermes 的电脑上浏览、预览、编辑、上传和下载文件。
+- 在运行 Hermes 的电脑上浏览、预览、编辑、上传和下载文件。音频和视频在页面中播放，PDF 在浏览器自带的查看器中打开，“文件”标签和对话中都可以。
 - 定时任务：创建、编辑、暂停和运行。它们的报告会汇集到收件箱，可以像邮件一样阅读。
 - Kanban 看板：任务、负责人、留言，以及正在处理任务的工作者。
 - 机器人屏幕（Hermes 为机器人运行的桌面）：观看、启动或停止，也可以取得控制权。
@@ -163,6 +164,8 @@ server {
         proxy_set_header Connection $connection_upgrade;
         proxy_read_timeout 1h;
         proxy_buffering off;
+        # Dictations, pictures and files go to Hermes in one request; nginx refuses over 1 MB by default.
+        client_max_body_size 40m;
     }
 }
 ```
@@ -297,6 +300,7 @@ restart the gateway: a restart interrupts the chats that are running, this one i
 - 它会在这个浏览器的 local storage 中保存几项设置（主题、文字大小、字体、上次的对话和标签页、专注模式、“文件”标签页的文件夹、通知）。登录状态仍由 Hermes 管理。
 - 它从不索要你的管理员密码。agent 运行某条命令需要密码时，Talaria 会列出那条命令，让你跳过这个请求；如果需要，请自己运行这条命令。想让 agent 自行使用 `sudo`，请把密码交给 Hermes：在 Hermes 主目录的 `.env`（`~/.hermes/.env`）中添加 `SUDO_PASSWORD`，然后重启 gateway。之后 Hermes 会直接使用它而不再询问，密码也不会经过浏览器。
 - 浏览器通知默认关闭，需要你自己开启。
+- 只有在你语音输入时才会打开麦克风：要先按下麦克风按钮并在浏览器里允许。录音会交给 Hermes 转成文字，不会留在浏览器里。
 
 ## 从源码构建
 

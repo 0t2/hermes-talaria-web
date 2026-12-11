@@ -21,13 +21,14 @@ test("the built page names the app.js beside it", () => {
   assert.ok(read("../site/index.html").includes(`app.js?v=${stamp}"`), "site/index.html: build after changing the source");
 });
 
-test("the built page lets no frame in it load an address", () => {
+test("the built page lets no frame in it load an address on a network", () => {
   // What keeps an agent-written preview from leaving for another site (build.mjs, agentFiles.ts).
+  // `blob:` is made in the browser: a PDF shown in its own viewer (mediaView.ts).
   const page = read("../site/index.html");
   const policy = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(page)?.[1];
   assert.ok(policy);
   assert.deepEqual(policy.split("; "), [
-    "frame-src 'none'",
+    "frame-src blob:",
     "img-src 'self' data: blob:",
     "media-src 'self' data: blob:",
     "connect-src 'self'",
