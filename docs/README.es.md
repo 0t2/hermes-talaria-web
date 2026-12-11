@@ -71,6 +71,7 @@ Unos pocos archivos estáticos y ningún servidor propio: se comunica con la pas
 ### Tu host de Hermes
 
 - Explora, previsualiza, edita, sube y descarga archivos del equipo donde se ejecuta Hermes. El audio y el vídeo se reproducen en la página y los PDF se abren en el visor del propio navegador, en la pestaña Archivos y en los chats.
+- Un terminal en ese equipo, que se abre desde la pestaña Archivos en la carpeta que muestra. Los programas a pantalla completa como `top`, `vim` y `less` funcionan en él. Al cerrarlo, la shell termina.
 - Tareas programadas: créalas, edítalas, páusalas y ejecútalas. Sus informes se reúnen en una bandeja de entrada que puedes leer como el correo.
 - Tableros Kanban: tareas, personas asignadas, comentarios y los ejecutores que trabajan en ellas.
 - La pantalla de un bot, cuando Hermes ejecuta un escritorio para él: obsérvala, iníciala o detenla y toma el control.
@@ -95,7 +96,7 @@ Unos pocos archivos estáticos y ningún servidor propio: se comunica con la pas
 | **[Tailscale](#ejemplo-caddy-detrás-de-tailscale-serve)** | Caddy en loopback y una línea de `tailscale serve` para el HTTPS. Sin certificado que gestionar ni puerto que abrir. | El host de Hermes está en una tailnet y solo lo abres desde tus propios dispositivos. |
 | **Un solo equipo** | Un nombre como `http://talaria.localhost:8080`, sin HTTPS. | Quieres probarlo en el equipo donde se ejecuta Hermes. |
 
-Talaria es la carpeta `site/`: `index.html`, `app.js` y `mermaid/`, de la que el navegador solo descarga algo cuando una respuesta tiene un diagrama. Un proxy inverso sirve la carpeta bajo `/talaria/` y pasa todas las demás peticiones, WebSocket incluido, a la pasarela de Hermes. Así el navegador ve Talaria y Hermes en una misma dirección, y el inicio de sesión de Hermes vale para ambos.
+Talaria es la carpeta `site/`: `index.html`, `app.js`, `mermaid/`, de la que el navegador solo descarga algo cuando una respuesta tiene un diagrama, y `terminal/`, que solo descarga cuando abres un terminal. Un proxy inverso sirve la carpeta bajo `/talaria/` y pasa todas las demás peticiones, WebSocket incluido, a la pasarela de Hermes. Así el navegador ve Talaria y Hermes en una misma dirección, y el inicio de sesión de Hermes vale para ambos.
 
 Necesitas:
 
@@ -297,6 +298,7 @@ La pestaña Archivos vuelve a abrir la última carpeta que viste en este navegad
 - Se ejecuta en tu navegador. No es un complemento de Hermes: no se instala nada en Hermes, el agente no recibe herramientas, hooks ni middleware, y nada se ejecuta en el proceso de Hermes.
 - Solo se comunica con la dirección desde la que se carga, a través de las rutas REST y el socket de la propia pasarela, con tu sesión. No carga nada de otros sitios y no envía telemetría. La única excepción es una fuente que pidas tú: mientras «Cargar una fuente de Google Fonts» esté activado en Ajustes (viene desactivado), el navegador descarga de Google la hoja de estilos y los archivos de esa fuente cada vez que se abre la página.
 - Lee y escribe archivos en el host de Hermes solo cuando usas la pestaña Archivos o adjuntas un archivo, a través de las rutas de archivos de la pasarela, que deciden a qué se puede acceder.
+- Abre una shell en el host de Hermes solo cuando abres un terminal en la pestaña Archivos, a través del propio socket de terminal de la Webapp. La shell se ejecuta como el usuario con el que se ejecuta Hermes, con sus permisos. Al cerrar el terminal, la shell termina; una shell que se queda sin ventana (al recargar o perder la conexión) la termina Hermes a los 15 minutos.
 - Guarda unos pocos ajustes en el almacenamiento local de este navegador (tema, tamaño del texto, fuente, el último chat y la última pestaña, el modo enfoque, la carpeta de la pestaña Archivos, las notificaciones). El inicio de sesión queda en manos de Hermes.
 - Nunca te pide tu contraseña de administrador. Cuando el agente la necesita para un comando, Talaria muestra el comando y te deja omitir la solicitud; si quieres ejecutarlo, lo haces tú mismo. Para que el agente use `sudo` por su cuenta, dale la contraseña a Hermes: añade `SUDO_PASSWORD` al `.env` de tu directorio de Hermes (`~/.hermes/.env`) y reinicia la pasarela. Así Hermes la usa sin preguntar, y nunca pasa por el navegador.
 - Las notificaciones del navegador están desactivadas hasta que las actives.
@@ -314,7 +316,7 @@ npm test           # unit tests: bundles test/*.test.ts with esbuild and runs no
 npm run typecheck
 ```
 
-`site/` está en el repositorio, así que cada cambio incluye una compilación. `app.js` contiene la aplicación: React, todos los idiomas, la hoja de estilos, KaTeX con sus fuentes, highlight.js y las licencias que muestra Ajustes → Acerca de, las de Mermaid incluidas. Mermaid se compila aparte en `mermaid/`, como módulos ES divididos por tipo de diagrama, porque ocupa varios megabytes y la mayoría de las respuestas no tienen diagramas; `app.js` lo carga solo cuando una respuesta tiene uno.
+`site/` está en el repositorio, así que cada cambio incluye una compilación. `app.js` contiene la aplicación: React, todos los idiomas, la hoja de estilos, KaTeX con sus fuentes, highlight.js y las licencias que muestra Ajustes → Acerca de, las de Mermaid incluidas. Mermaid se compila aparte en `mermaid/`, como módulos ES divididos por tipo de diagrama, porque ocupa varios megabytes y la mayoría de las respuestas no tienen diagramas; `app.js` lo carga solo cuando una respuesta tiene uno. xterm.js, que dibuja el terminal en el host de Hermes, se compila igual en `terminal/`, con su hoja de estilos, y solo se carga cuando se abre un terminal.
 
 ## Estado
 

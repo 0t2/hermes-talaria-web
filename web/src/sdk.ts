@@ -136,11 +136,19 @@ async function signIn(text: string): Promise<boolean> {
 
 const TICKET_TIMEOUT_MS = 10_000;
 
-/** The URL of a WebSocket route, with what signs it in: a single-use ticket, or the session token. */
-async function buildWsUrl(path: string, params?: Record<string, string>): Promise<string> {
+/**
+ * The URL of a WebSocket route, with what signs it in: a single-use ticket, or the session token.
+ * A socket that Hermes opens only with a ticket minted for it (`socket`, such as `host-terminal`)
+ * gets one from the Webapp's `/api/webapp/socket-ticket`, and never the session token.
+ */
+async function buildWsUrl(path: string, params?: Record<string, string>, socket?: string): Promise<string> {
   const query = new URLSearchParams(params);
   const token = window.__HERMES_SESSION_TOKEN__;
-  if (token) query.set("token", token);
+  if (socket) {
+    const reply = await fetchJSON<{ ticket?: unknown }>(`/api/webapp/socket-ticket?${new URLSearchParams({ socket })}`, { method: "POST", signal: AbortSignal.timeout(TICKET_TIMEOUT_MS) });
+    if (typeof reply?.ticket !== "string" || !reply.ticket) throw new HttpError(502, "No ticket in Hermes's answer");
+    query.set("ticket", reply.ticket);
+  } else if (token) query.set("token", token);
   // Bounded: a hung ticket request would hold the reconnect that waits for it.
   else query.set("ticket", (await fetchJSON<{ ticket: string }>("/api/auth/ws-ticket", { method: "POST", signal: AbortSignal.timeout(TICKET_TIMEOUT_MS) })).ticket);
   return socketUrl(path, query);

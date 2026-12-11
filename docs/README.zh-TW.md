@@ -71,6 +71,7 @@
 ### 你的 Hermes 主機
 
 - 瀏覽、預覽、編輯、上傳與下載 Hermes 所在電腦上的檔案。音訊和影片在頁面中播放，PDF 在瀏覽器內建的檢視器中開啟，「檔案」分頁和對話中都可以。
+- 那台電腦上的終端機，從「檔案」分頁在目前顯示的資料夾開啟。`top`、`vim`、`less` 這類全螢幕程式都能用。關閉它就會結束 shell。
 - 排程工作：建立、編輯、暫停與執行。排程的回報會收進收件匣，可以像信件一樣閱讀。
 - 看板：任務、負責人、留言，以及正在處理任務的 worker。
 - Bot 螢幕（Hermes 替 bot 執行的桌面）：觀看、啟動或停止，也可以取得控制權。
@@ -95,7 +96,7 @@
 | **[Tailscale](#範例caddy-搭配-tailscale-serve)** | Caddy 監聽 loopback，再用一行 `tailscale serve` 取得 HTTPS。不用管理憑證，也不用開放連接埠。 | Hermes 主機在 tailnet 裡，而且只會從你自己的裝置開啟。 |
 | **單一電腦** | 使用 `http://talaria.localhost:8080` 這類名稱，不用 HTTPS。 | 想在執行 Hermes 的那台電腦上試用。 |
 
-Talaria 就是 `site/` 資料夾：`index.html`、`app.js`，以及只在回覆裡有圖表時瀏覽器才會去拿的 `mermaid/`。反向代理把這個資料夾放在 `/talaria/` 底下提供，其他請求（包含 WebSocket）全部轉給 Hermes 閘道。這樣瀏覽器看到的 Talaria 和 Hermes 在同一個網址，Hermes 的登入就同時涵蓋兩者。
+Talaria 就是 `site/` 資料夾：`index.html`、`app.js`、只在回覆裡有圖表時瀏覽器才會去拿的 `mermaid/`，以及只在開啟終端機時才會去拿的 `terminal/`。反向代理把這個資料夾放在 `/talaria/` 底下提供，其他請求（包含 WebSocket）全部轉給 Hermes 閘道。這樣瀏覽器看到的 Talaria 和 Hermes 在同一個網址，Hermes 的登入就同時涵蓋兩者。
 
 你需要：
 
@@ -297,6 +298,7 @@ restart the gateway: a restart interrupts the chats that are running, this one i
 - 它在你的瀏覽器裡執行。它不是 Hermes 外掛：不會在 Hermes 裡安裝任何東西，agent 不會多出任何工具、hook 或 middleware，Hermes 程序裡也不會執行任何東西。
 - 它只跟載入它的那個網址溝通，透過閘道自己的 REST 路由和連線，以你的身分登入。不會從其他網站載入任何東西，也不傳送任何使用數據。唯一的例外是你自己指定的字型：在設定裡打開「從 Google Fonts 載入字型」之後（預設關閉），每次開啟頁面時，瀏覽器會從 Google 下載這個字型的樣式表和字型檔。
 - 只有在你使用「檔案」分頁或附加檔案時，才會透過閘道的檔案路由讀寫 Hermes 主機上的檔案，能存取到哪裡由這些路由決定。
+- 只有在你從「檔案」分頁開啟終端機時，它才會透過 Webapp 自己的終端機連線在 Hermes 主機上開啟 shell。shell 以執行 Hermes 的使用者身分、用該使用者的權限執行。關閉終端機會結束 shell；沒有視窗的 shell（重新載入、連線中斷）會在 15 分鐘後由 Hermes 結束。
 - 它會在這個瀏覽器的 local storage 存幾項設定（主題、文字大小、字型、上次的對話和分頁、專注模式、「檔案」分頁的資料夾、通知）。登入狀態仍由 Hermes 管理。
 - 它從不要你的管理員密碼。agent 執行某條指令需要密碼時，Talaria 會列出那條指令，讓你略過這個請求；要執行的話請自己來。想讓 agent 自己執行 `sudo`，請把密碼交給 Hermes：在 Hermes 主目錄的 `.env`（`~/.hermes/.env`）加上 `SUDO_PASSWORD`，再重新啟動閘道。之後 Hermes 會直接使用它、不再詢問，密碼也不會經過瀏覽器。
 - 瀏覽器通知預設關閉，要你自己開啟。
@@ -314,7 +316,7 @@ npm test           # 單元測試：用 esbuild 打包 test/*.test.ts，再以 n
 npm run typecheck
 ```
 
-`site/` 會一起 commit，所以每次修改都要重新建置。`app.js` 包含 app 本身：React、所有語言、樣式表、KaTeX 和它的字型、highlight.js，以及「設定 → 關於」裡列出的套件授權（包括 Mermaid 的）。Mermaid 有好幾 MB，而大部分回覆沒有圖表，所以它另外建置到 `mermaid/`，依圖表種類拆成 ES 模組，只有回覆裡有圖表時 `app.js` 才會載入。
+`site/` 會一起 commit，所以每次修改都要重新建置。`app.js` 包含 app 本身：React、所有語言、樣式表、KaTeX 和它的字型、highlight.js，以及「設定 → 關於」裡列出的套件授權（包括 Mermaid 的）。Mermaid 有好幾 MB，而大部分回覆沒有圖表，所以它另外建置到 `mermaid/`，依圖表種類拆成 ES 模組，只有回覆裡有圖表時 `app.js` 才會載入。繪製 Hermes 主機終端機的 xterm.js 也以同樣方式連同樣式表建置到 `terminal/`，只在開啟終端機時載入。
 
 ## 專案狀態
 

@@ -1,5 +1,6 @@
-// Open-source licences: every npm package bundled into app.js or into mermaid/, with its licence
-// text. build.mjs makes the list from the bundles' metafiles; nothing is kept by hand.
+// Open-source licences: every npm package bundled into app.js or into the folders beside it
+// (mermaid/, terminal/), with its licence text. build.mjs makes the list from the bundles'
+// metafiles; nothing is kept by hand.
 import React, { useEffect, useMemo, useState } from "./react";
 import { Icon } from "./Icon";
 import { Skeleton } from "./Skeleton";

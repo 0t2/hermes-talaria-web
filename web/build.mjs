@@ -1,11 +1,12 @@
 // Bundles src/ into ../site/, the static site at the repository root: index.html, app.js and the
-// mermaid/ folder. Run from web/.
+// folders beside it (`folders` below). Run from web/.
 //
 // app.js holds the app: every language, the stylesheet, KaTeX with its fonts, highlight.js and the
-// licence texts. Mermaid is the exception. It is several megabytes, so it is a second build of its
-// own (src/extras/mermaid.ts) into mermaid/: ES modules split per kind of diagram, which app.js
-// imports only when a finished reply holds a diagram (src/lazy.ts). A page that shows no diagram
-// asks for nothing from that folder.
+// licence texts. The folders are the exceptions: large and rarely used, each is a build of its own
+// from one entry under src/extras/, which app.js imports only on first use (src/lazy.ts). Mermaid
+// is several megabytes and drawn only for a finished reply that holds a diagram; xterm.js is drawn
+// only when a terminal on the Hermes host opens. A page that uses neither asks for nothing from
+// either folder.
 import * as esbuild from "esbuild";
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -13,7 +14,14 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 const version = JSON.parse(await readFile("package.json", "utf8")).version;
 const watch = process.argv.includes("--watch");
 const out = "../site/app.js";
-const mermaidDir = "../site/mermaid";
+
+// The folders beside app.js. Each is built from `entry` into ../site/<name>/, whose entry module is
+// <name>.js. `packages` names what must stay out of app.js: the build fails if any of it ends up
+// there. `stamp` is the name app.js knows the folder's hash by (src/lazy.ts).
+const folders = [
+  { name: "mermaid", entry: "src/extras/mermaid.ts", packages: /node_modules\/mermaid\//, stamp: "__MERMAID_STAMP__" },
+  { name: "terminal", entry: "src/extras/terminal.ts", packages: /node_modules\/@xterm\//, stamp: "__TERMINAL_STAMP__" },
+];
 
 const minified = async (css) => (watch ? css : (await esbuild.transform(css, { loader: "css", minify: true })).code);
 
@@ -37,7 +45,7 @@ async function katexCss() {
   return css;
 }
 
-const options = async (licenceList, mermaidStamp) => ({
+const options = async (licenceList, stamps) => ({
   entryPoints: ["src/main.tsx"],
   outfile: out,
   bundle: true,
@@ -60,21 +68,23 @@ const options = async (licenceList, mermaidStamp) => ({
     __TALARIA_CSS__: JSON.stringify(await minified(await readFile("src/style.css", "utf8"))),
     __KATEX_CSS__: JSON.stringify(await katexCss()),
     __TALARIA_LICENCES__: JSON.stringify(licenceList),
-    __MERMAID_STAMP__: JSON.stringify(mermaidStamp),
+    ...Object.fromEntries(folders.map((folder) => [folder.stamp, JSON.stringify(stamps[folder.name])])),
   },
   // markdown-it's entity decoding, done by the browser instead of 50 KB of tables. The unit tests
   // (scripts/test.mjs) keep the real package.
   alias: { entities: "./src/entities-shim.ts" },
 });
 
-// mermaid/: the entry mermaid.js and its chunks, named by their contents, so a build of the same
-// source gives the same files on every machine. The folder is emptied first: chunks of an older
-// build are not left behind.
-async function buildMermaid() {
-  await rm(mermaidDir, { recursive: true, force: true });
+// One folder: its entry and the chunks it imports, named by their contents, so a build of the same
+// source gives the same files on every machine (Mermaid splits per kind of diagram). The folder is
+// emptied first: chunks of an older build are not left behind. A stylesheet a package ships is
+// imported as text and added to the page by the entry when it runs.
+async function buildFolder({ name, entry }) {
+  const dir = `../site/${name}`;
+  await rm(dir, { recursive: true, force: true });
   const result = await esbuild.build({
-    entryPoints: ["src/extras/mermaid.ts"],
-    outdir: mermaidDir,
+    entryPoints: [entry],
+    outdir: dir,
     entryNames: "[name]",
     chunkNames: "chunk-[hash]",
     bundle: true,
@@ -86,13 +96,15 @@ async function buildMermaid() {
     charset: "utf8",
     logLevel: "warning",
     metafile: true,
+    loader: { ".css": "text" },
   });
-  // app.js imports mermaid.js with this stamp, so a browser holding an older copy fetches the new one.
-  const files = (await readdir(mermaidDir)).filter((f) => !f.startsWith(".")).sort();
+  if (!(await readdir(dir)).includes(`${name}.js`)) throw new Error(`${entry} did not build to ${name}/${name}.js`);
+  // app.js imports the entry with this stamp, so a browser holding an older copy fetches the new one.
+  const files = (await readdir(dir)).filter((f) => !f.startsWith(".")).sort();
   const hash = createHash("sha256");
-  for (const f of files) hash.update(f).update("\0").update(await readFile(`${mermaidDir}/${f}`)).update("\0");
+  for (const f of files) hash.update(f).update("\0").update(await readFile(`${dir}/${f}`)).update("\0");
   const stamp = hash.digest("hex").slice(0, 12);
-  console.log(`mermaid: ${files.length} files`);
+  console.log(`${name}: ${files.length} files`);
   return { inputs: Object.keys(result.metafile.inputs), stamp };
 }
 
@@ -146,26 +158,31 @@ const page = (stamp) => `<!doctype html>
 `;
 
 await mkdir("../site", { recursive: true });
-const mermaid = await buildMermaid();
+const built = {};
+for (const folder of folders) built[folder.name] = await buildFolder(folder);
+const stamps = Object.fromEntries(folders.map((folder) => [folder.name, built[folder.name].stamp]));
+const folderInputs = folders.flatMap((folder) => built[folder.name].inputs);
 if (watch) {
-  // Rebuilt in place while watching: reload with the cache off. mermaid/ is built once.
+  // Rebuilt in place while watching: reload with the cache off. The folders are built once.
   await writeFile("../site/index.html", page("watch"));
-  await (await esbuild.context(await options({ texts: [], rows: [] }, mermaid.stamp))).watch();
+  await (await esbuild.context(await options({ texts: [], rows: [] }, stamps))).watch();
 } else {
   // Twice: the first pass only says which packages are in the bundle, the second has their licences
-  // in it, those of mermaid/ included.
-  const dry = await esbuild.build({ ...(await options({ texts: [], rows: [] }, mermaid.stamp)), write: false, logLevel: "silent" });
+  // in it, those of the folders included.
+  const dry = await esbuild.build({ ...(await options({ texts: [], rows: [] }, stamps)), write: false, logLevel: "silent" });
   const inputs = Object.keys(dry.metafile.inputs);
-  if (inputs.some((input) => /node_modules\/mermaid\//.test(input))) throw new Error("Mermaid ended up in app.js");
-  const list = await licences([...inputs, ...mermaid.inputs]);
-  await esbuild.build(await options(list, mermaid.stamp));
+  for (const folder of folders) {
+    if (inputs.some((input) => input === folder.entry || folder.packages.test(input))) throw new Error(`${folder.entry} ended up in app.js: it belongs in ${folder.name}/`);
+  }
+  const list = await licences([...inputs, ...folderInputs]);
+  await esbuild.build(await options(list, stamps));
   console.log(`licences: ${list.rows.length} packages, ${list.texts.length} texts`);
   const stamp = createHash("sha256").update(await readFile(out)).digest("hex").slice(0, 12);
   await writeFile("../site/index.html", page(stamp));
 }
 
 // The open-source licences page (src/Licences.tsx): every npm package that has a file in app.js
-// or in mermaid/, with its licence text. Nothing is kept by hand. Each text is written once and
+// or in one of the folders, with its licence text. Nothing is kept by hand. Each text is written once and
 // rows name it by its place in `texts`: many packages ship the very same file (Mermaid's
 // dependencies carry five copies of the Apache licence, and the d3 modules one ISC text each).
 async function licences(inputs) {

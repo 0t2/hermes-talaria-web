@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "./react";
+import { HostTerminalDialog } from "./HostTerminal";
 import { Icon, type IconName } from "./Icon";
 import { Markdown } from "./MarkdownView";
 import { NewEntries, NewEntry } from "./NewEntry";
@@ -59,6 +60,8 @@ export function FilesView({ head, footer, onDetail }: Props) {
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<RenameSupport | null>(null);
+  /** The terminal open on the Hermes host: the folder and bot it was opened for. */
+  const [terminal, setTerminal] = useState<{ cwd: string; profile?: string } | null>(null);
   const picker = useRef<HTMLInputElement | null>(null);
 
   const home = useRef<string | null>(null);
@@ -321,6 +324,13 @@ export function FilesView({ head, footer, onDetail }: Props) {
             <NewEntry label={t.upload} icon="upload-simple" onClick={() => picker.current?.click()} disabled={!!busy} />
             <NewEntry label={t.newFile} icon="file-plus" onClick={newFile} disabled={!!busy} />
             <NewEntry label={t.newFolder} icon="folder-plus" onClick={newFolder} disabled={!!busy} />
+            <NewEntry
+              label={t.terminalOpen}
+              icon="terminal-window"
+              title={t.terminalOpenHint}
+              onClick={() => folder && setTerminal({ cwd: folder.path, profile: selectedProfile() })}
+              disabled={!folder}
+            />
             <input
               ref={picker}
               type="file"
@@ -432,6 +442,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
           </div>
         )}
       </section>
+      {terminal && <HostTerminalDialog cwd={terminal.cwd} profile={terminal.profile} onClose={() => setTerminal(null)} />}
     </>
   );
 }

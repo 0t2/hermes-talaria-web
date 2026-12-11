@@ -71,6 +71,7 @@ Ein paar statische Dateien und kein eigener Server: Sie spricht mit dem Gateway,
 ### Ihr Hermes-Host
 
 - Dateien auf dem Rechner, auf dem Hermes läuft, durchsuchen, in der Vorschau ansehen, bearbeiten, hochladen und herunterladen. Audio und Video werden in der Seite abgespielt und PDFs im Viewer des Browsers geöffnet, im Tab „Dateien“ wie in Chats.
+- Ein Terminal auf diesem Rechner, geöffnet im Tab „Dateien“ in dem Ordner, den er zeigt. Vollbildprogramme wie `top`, `vim` und `less` laufen darin. Schließen beendet die Shell.
 - Geplante Aufgaben: erstellen, bearbeiten, pausieren und ausführen. Ihre Berichte sammeln sich in einem Posteingang, den Sie wie E-Mails lesen können.
 - Kanban-Boards: Aufgaben, Zuweisungen, Kommentare und die Worker, die daran arbeiten.
 - Der Bildschirm eines Bots, wenn Hermes einen Desktop für ihn betreibt: ansehen, starten oder stoppen und die Steuerung übernehmen.
@@ -95,7 +96,7 @@ Ein paar statische Dateien und kein eigener Server: Sie spricht mit dem Gateway,
 | **[Tailscale](#beispiel-caddy-hinter-tailscale-serve)** | Caddy auf Loopback und eine Zeile `tailscale serve` für HTTPS. Kein Zertifikat zu verwalten, kein Port geöffnet. | der Hermes-Host in einem Tailnet ist und Sie ihn nur von Ihren eigenen Geräten aus öffnen. |
 | **Ein einziger Rechner** | Ein Name wie `http://talaria.localhost:8080`, ohne HTTPS. | Sie es auf dem Rechner ausprobieren möchten, auf dem Hermes läuft. |
 
-Talaria ist der Ordner `site/`: `index.html`, `app.js` und `mermaid/`, aus dem der Browser nur dann etwas lädt, wenn eine Antwort ein Diagramm enthält. Ein Reverse-Proxy liefert den Ordner unter `/talaria/` aus und leitet alle anderen Anfragen, auch WebSocket, an das Hermes-Gateway weiter. Der Browser sieht Talaria und Hermes dadurch unter einer Adresse, sodass die Anmeldung von Hermes für beide gilt.
+Talaria ist der Ordner `site/`: `index.html`, `app.js`, `mermaid/`, aus dem der Browser nur dann etwas lädt, wenn eine Antwort ein Diagramm enthält, und `terminal/`, das er erst lädt, wenn Sie ein Terminal öffnen. Ein Reverse-Proxy liefert den Ordner unter `/talaria/` aus und leitet alle anderen Anfragen, auch WebSocket, an das Hermes-Gateway weiter. Der Browser sieht Talaria und Hermes dadurch unter einer Adresse, sodass die Anmeldung von Hermes für beide gilt.
 
 Sie benötigen:
 
@@ -297,6 +298,7 @@ Der Tab „Dateien“ öffnet wieder den Ordner, den Sie in diesem Browser zulet
 - Es läuft in Ihrem Browser. Es ist kein Hermes-Plugin: In Hermes wird nichts installiert, der Agent erhält keine Werkzeuge, Hooks oder Middleware, und im Hermes-Prozess läuft nichts.
 - Es spricht nur mit der Adresse, von der es geladen wird, über die eigenen REST-Routen und den Socket des Gateways, angemeldet als Sie. Es lädt nichts von anderen Websites und sendet keine Telemetrie. Die einzige Ausnahme ist eine Schrift, die Sie selbst anfordern: Solange in den Einstellungen „Schrift von Google Fonts laden“ eingeschaltet ist (standardmäßig aus), lädt der Browser das Stylesheet und die Dateien dieser Schrift bei jedem Öffnen der Seite von Google.
 - Es liest und schreibt Dateien auf dem Hermes-Host nur, wenn Sie den Tab „Dateien“ verwenden oder eine Datei anhängen, und zwar über die Dateirouten des Gateways, die entscheiden, worauf zugegriffen werden darf.
+- Es öffnet eine Shell auf dem Hermes-Host nur, wenn Sie im Tab „Dateien“ ein Terminal öffnen, über den eigenen Terminal-Socket der Webapp. Die Shell läuft als der Benutzer, unter dem Hermes läuft, mit dessen Rechten. Schließen beendet sie; eine Shell ohne Fenster (nach einem Neuladen oder Verbindungsabbruch) beendet Hermes nach 15 Minuten.
 - Es speichert einige Einstellungen im lokalen Speicher dieses Browsers (Design, Textgröße, Schrift, letzter Chat und Tab, Fokusmodus, Ordner des Tabs „Dateien“, Benachrichtigungen). Die Anmeldung bleibt bei Hermes.
 - Es fragt nie nach Ihrem Administratorpasswort. Braucht der Agent eines für einen Befehl, zeigt Talaria den Befehl an und lässt Sie die Anfrage überspringen; wenn Sie den Befehl ausführen möchten, tun Sie das selbst. Soll der Agent `sudo` eigenständig verwenden, geben Sie das Passwort stattdessen Hermes: Fügen Sie `SUDO_PASSWORD` zur `.env` in Ihrem Hermes-Home-Verzeichnis (`~/.hermes/.env`) hinzu und starten Sie das Gateway neu. Hermes verwendet es dann ohne Rückfrage, und es gelangt nie in den Browser.
 - Browserbenachrichtigungen sind aus, bis Sie sie einschalten.
@@ -314,7 +316,7 @@ npm test           # unit tests: bundles test/*.test.ts with esbuild and runs no
 npm run typecheck
 ```
 
-`site/` ist eingecheckt, daher gehört zu jeder Änderung ein Build. `app.js` enthält die App: React, alle Sprachen, das Stylesheet, KaTeX samt Schriften, highlight.js und die Lizenzen, die unter Einstellungen → Info angezeigt werden, auch die von Mermaid. Mermaid wird getrennt nach `mermaid/` gebaut, als ES-Module, aufgeteilt nach Diagrammart, weil es mehrere Megabyte groß ist und die meisten Antworten kein Diagramm haben; `app.js` lädt es erst, wenn eine Antwort eines enthält.
+`site/` ist eingecheckt, daher gehört zu jeder Änderung ein Build. `app.js` enthält die App: React, alle Sprachen, das Stylesheet, KaTeX samt Schriften, highlight.js und die Lizenzen, die unter Einstellungen → Info angezeigt werden, auch die von Mermaid. Mermaid wird getrennt nach `mermaid/` gebaut, als ES-Module, aufgeteilt nach Diagrammart, weil es mehrere Megabyte groß ist und die meisten Antworten kein Diagramm haben; `app.js` lädt es erst, wenn eine Antwort eines enthält. xterm.js, das das Terminal auf dem Hermes-Host zeichnet, wird ebenso nach `terminal/` gebaut, samt Stylesheet, und erst geladen, wenn ein Terminal geöffnet wird.
 
 ## Status
 
