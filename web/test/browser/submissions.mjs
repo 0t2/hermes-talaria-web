@@ -1,0 +1,164 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { button, deferred, noProxyBody, openSite, png, proxyPage } from "./site.mjs";
+
+// Gate the first matching request so the test can type, change chats or drop the socket
+// at a specific point in a submission. Later requests run normally, including any retry.
+async function openComposer(t, { hold, messages = [] } = {}) {
+  const paused = deferred();
+  const submitted = deferred();
+  const uploads = [], images = [], detached = [], prompts = [];
+  let sessions = 0;
+  const history = [];
+  const site = await openSite(t, {
+    messages: history,
+    rpc(method, params, respond) {
+      let result;
+      switch (method) {
+        case "session.create":
+          sessions++;
+          return { result: { session_id: "run-" + sessions, stored_session_id: "example" } };
+        case "session.resume":
+          // A turn saved between reading the rows and reattaching appears only on the second read.
+          history.splice(0, history.length, ...messages);
+          return { result: { session_id: "run-" + sessions, stored_session_id: "example", running: false } };
+        case "file.attach":
+          uploads.push(params);
+          result = { attached: true, ref_text: "@file:/docs/" + params.name };
+          break;
+        case "image.attach_bytes":
+          images.push(params);
+          result = { attached: true, path: "/pictures/" + images.length + ".jpg" };
+          break;
+        case "image.detach":
+          detached.push(params);
+          return { result: { detached: true, count: 0 } };
+        case "prompt.submit":
+          prompts.push(params);
+          submitted.resolve();
+          result = { status: "streaming", execution_generation: 1 };
+          break;
+        default: return;
+      }
+      if (method !== hold) return { result };
+      hold = undefined;
+      paused.resolve((reply = { result }) => respond(reply));
+      return null;
+    },
+  });
+  const { page } = site;
+  const box = page.locator(".tl-composer textarea");
+  const pick = async (...files) => {
+    await page.locator('.tl-composer input[type="file"]').setInputFiles(files);
+    await page.locator(".tl-pending-item").nth(files.length - 1).waitFor();
+  };
+  const send = async (draft) => {
+    if (draft) await box.fill(draft);
+    await button(page, "Send").click();
+  };
+  return { ...site, box, pick, send, paused: paused.promise, submitted: submitted.promise, uploads, images, detached, prompts };
+}
+
+const documentFile = (name, text) => ({ name, mimeType: "text/plain", buffer: Buffer.from(text) });
+const notes = documentFile("notes.txt", "午餐 🍱");
+
+test("files are read one at a time on Send, then submitted in selection order", { timeout: 20_000 }, async (t) => {
+  const { page, pick, send, paused, submitted, uploads, prompts } = await openComposer(t, { hold: "file.attach" });
+  await page.evaluate(() => {
+    window.reads = [];
+    const read = FileReader.prototype.readAsDataURL;
+    FileReader.prototype.readAsDataURL = function (file) {
+      window.reads.push(file.name);
+      return read.call(this, file);
+    };
+  });
+  const second = documentFile("list.txt", "a\nb");
+  await pick(notes, second);
+  assert.deepEqual(await page.evaluate(() => window.reads), []);
+  await send("compare");
+  const finish = await paused;
+  assert.deepEqual(await page.evaluate(() => window.reads), [notes.name]);
+  assert.equal(prompts.length, 0);
+  finish();
+  await submitted;
+  assert.deepEqual(await page.evaluate(() => window.reads), [notes.name, second.name]);
+  const encoded = [notes, second].map((file) => [file.name, "data:text/plain;base64," + file.buffer.toString("base64")]);
+  assert.deepEqual(uploads.map(({ name, data_url }) => [name, data_url]), encoded);
+  assert.equal(prompts.length, 1);
+  assert.equal(prompts[0].text, "compare\n@file:/docs/notes.txt\n@file:/docs/list.txt");
+  assert.ok(prompts[0].submission_id);
+  assert.deepEqual(await page.locator(".tl-turn-user .tl-file-chip").allTextContents(), [notes.name, second.name]);
+});
+
+test("a failed upload releases the staged picture, restores both files and keeps the next draft", { timeout: 20_000 }, async (t) => {
+  const { page, box, pick, send, paused, submitted, images, detached, prompts } = await openComposer(t, { hold: "file.attach" });
+  await pick({ name: "photo.png", mimeType: "image/png", buffer: Buffer.from(png.split(",")[1], "base64") }, notes);
+  await send("first");
+  const refuse = await paused;
+  await box.fill("next");
+  refuse({ error: { code: 5028, message: proxyPage.body } });
+  await page.getByText("file.attach failed (RPC 5028).", { exact: true }).waitFor();
+  await noProxyBody(page);
+  assert.equal(prompts.length, 0);
+  assert.equal(await page.locator(".tl-turn-user").count(), 0);
+  assert.equal(await box.inputValue(), "next\nfirst");
+  assert.equal(await page.locator(".tl-pending-item img").getAttribute("alt"), "photo.jpg");
+  assert.equal(await page.locator(".tl-pending-item .tl-file-chip").innerText(), notes.name);
+  assert.deepEqual(detached.map(({ session_id, path }) => [session_id, path]), [["run-1", "/pictures/1.jpg"]]);
+  await send();
+  await submitted;
+  assert.equal(images.length, 2);
+  assert.equal(prompts.length, 1);
+  assert.deepEqual(prompts[0].attachments, [{ path: "/pictures/2.jpg", mime: "image/jpeg" }]);
+  assert.equal(prompts[0].text, "next\nfirst\n@file:/docs/notes.txt");
+});
+
+test("switching chats mid-upload cancels the remaining files and the old prompt", { timeout: 20_000 }, async (t) => {
+  const { page, pick, send, paused, submitted, uploads, prompts } = await openComposer(t, { hold: "file.attach" });
+  await pick(notes, documentFile("private.txt", "do not transfer"));
+  await send("previous");
+  const finish = await paused;
+  await button(page, "New chat").click();
+  await page.locator(".tl-turn-user").waitFor({ state: "detached" });
+  finish();
+  await send("new chat");
+  await submitted;
+  assert.deepEqual(uploads.map((file) => file.name), [notes.name]);
+  assert.deepEqual(prompts.map(({ session_id, text }) => [session_id, text]), [["run-2", "new chat"]]);
+  assert.deepEqual(await page.locator(".tl-user").allTextContents(), ["new chat"]);
+});
+
+for (const saved of [true, false]) {
+  const outcome = saved ? "keeps one stored copy" : "offers to restore the unsent files and text";
+  test("losing the submit acknowledgement " + outcome, { timeout: 20_000 }, async (t) => {
+    const messages = saved ? [
+      { id: 1, role: "user", content: "check once", timestamp: 1_720_000_000 },
+      { id: 2, role: "assistant", content: "Stored answer", timestamp: 1_720_000_001 },
+    ] : [];
+    const { page, box, state, banner, pick, send, paused, prompts } = await openComposer(t, { hold: "prompt.submit", messages });
+    if (!saved) await pick(notes);
+    await send("check once");
+    await paused;
+    state.down = true;
+    await state.socket.close();
+    await banner.waitFor();
+    state.down = false;
+    await button(banner, "Retry").click();
+    await banner.waitFor({ state: "hidden" });
+    const restore = button(page, "Put it back");
+    if (saved) {
+      await page.getByText("Stored answer", { exact: true }).waitFor();
+      await button(page, "Send").waitFor();
+      assert.deepEqual(await page.locator(".tl-user").allTextContents(), ["check once"]);
+      assert.equal(await restore.count(), 0);
+      assert.equal(await box.inputValue(), "");
+    } else {
+      await restore.click();
+      assert.equal(await page.locator(".tl-user").count(), 0);
+      assert.equal(await box.inputValue(), "check once");
+      assert.equal(await page.locator(".tl-pending-item .tl-file-chip").innerText(), notes.name);
+      assert.equal(await button(page, "Send").isEnabled(), true);
+    }
+    assert.equal(prompts.length, 1, "recovery must never resubmit automatically");
+  });
+}

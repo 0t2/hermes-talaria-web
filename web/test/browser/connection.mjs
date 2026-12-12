@@ -1,0 +1,191 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { button, deferred, noProxyBody, openSite, origin, proxyPage } from "./site.mjs";
+
+const tab = (page, name) => page.getByRole("tab", { name, exact: true }).click();
+
+test("a static server's HTML 404 gives one recovery action on every tab without forgetting the chat", async (t) => {
+  const { page, banner } = await openSite(t, { down: true, lastChat: true });
+  assert.match(await banner.innerText(), /Not connected to Hermes/);
+  assert.match(await banner.locator("a").getAttribute("href"), /README\.md#hermes-connection$/);
+  for (const [name, action] of [
+    ["Chats", "New chat"], ["Bots", "New bot"], ["Files", "Upload"], ["Jobs", "New job"], ["Boards", "New task"],
+  ]) {
+    await tab(page, name);
+    await button(page, action).waitFor();
+    assert.equal(await button(page, action).isDisabled(), true, name);
+    assert.equal(await page.locator(".tl-new-entry:enabled").count(), 0, name);
+    assert.equal(await page.getByRole("alert").count(), 1, name);
+    assert.equal(await page.locator(".tl-note.tl-error:visible").count(), 0, name);
+    await noProxyBody(page);
+  }
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("talaria:last-chat:"))?.id), "example");
+  await page.setViewportSize({ width: 375, height: 750 });
+  assert.ok(await banner.evaluate((node) => node.scrollWidth <= node.clientWidth && node.offsetHeight < 180));
+  await button(banner, "Retry").waitFor();
+});
+
+test("a proxy fallback returning HTML with status 200 gives the localized setup link", async (t) => {
+  const { page, banner } = await openSite(t, { down: true, proxyStatus: 200, locale: "zh-TW" });
+  assert.match(await banner.innerText(), /無法連線至 Hermes/);
+  const link = banner.getByRole("link", { name: "安裝步驟 3" });
+  assert.match(await link.getAttribute("href"), /docs\/README\.zh-TW\.md#hermes-connection$/);
+  await noProxyBody(page);
+});
+
+test("a socket outage leaves the draft in place and Enter cannot bypass the disabled Send button", async (t) => {
+  let blocked = false;
+  const { page, state, banner } = await openSite(t, {
+    intercept(method, path) {
+      if (blocked && path === "/api/auth/ws-ticket") return proxyPage;
+    },
+  });
+  const box = page.locator(".tl-composer textarea");
+  const draft = "draft while reconnecting";
+  await box.fill(draft);
+  blocked = true;
+  await state.socket.close();
+  await banner.getByText(/WebSocket.*\/api\/ws/).waitFor();
+  assert.equal(await button(page, "Send").isDisabled(), true);
+  await box.press("Enter");
+  assert.equal(await box.inputValue(), draft);
+  blocked = false;
+  await button(banner, "Retry").click();
+  await banner.waitFor({ state: "hidden" });
+  assert.equal(await box.inputValue(), draft);
+  assert.equal(await button(page, "Send").isEnabled(), true);
+});
+
+test("Retry recovers the open tab, and a second outage keeps a job draft without submitting it", async (t) => {
+  let writes = 0;
+  const { page, state, banner } = await openSite(t, {
+    down: true,
+    intercept(method, path) {
+      if (method === "POST" && path === "/api/cron/jobs") {
+        writes++;
+        return proxyPage;
+      }
+    },
+  });
+  await tab(page, "Jobs");
+  await button(page, "New job").waitFor();
+  state.down = false;
+  await button(banner, "Retry").click();
+  await banner.waitFor({ state: "hidden" });
+  await button(page, "New job").click();
+  const form = page.locator(".tl-form");
+  const draft = form.locator("textarea");
+  await form.getByPlaceholder("0 9 * * *").fill("0 9 * * *");
+  await draft.fill("my unsent schedule");
+  state.down = true;
+  await state.socket.close();
+  await banner.waitFor();
+  assert.equal(await button(form, "Create").isDisabled(), true);
+  state.down = false;
+  await button(banner, "Retry").click();
+  await banner.waitFor({ state: "hidden" });
+  assert.equal(await draft.inputValue(), "my unsent schedule");
+  assert.equal(writes, 0);
+  await button(form, "Create").click();
+  await form.locator(".tl-error").filter({ hasText: /POST \/api\/cron\/jobs.*404/ }).waitFor();
+  assert.equal(writes, 1);
+  assert.equal(await draft.inputValue(), "my unsent schedule");
+  await noProxyBody(page);
+});
+
+test("failed template and bot requests show their operation and status without the proxy page", async (t) => {
+  const { page } = await openSite(t, {
+    intercept(method, path) {
+      if (path === "/api/cron/blueprints" || (path === "/api/profiles" && method === "POST")) return proxyPage;
+    },
+  });
+  await tab(page, "Jobs");
+  await button(page, "From a template").click();
+  await page.locator(".tl-error").filter({ hasText: /GET \/api\/cron\/blueprints.*404/ }).waitFor();
+  await noProxyBody(page);
+  await tab(page, "Bots");
+  await button(page, "New bot").click();
+  const form = page.getByRole("dialog", { name: "New bot" });
+  await form.getByPlaceholder("Research Bot").fill("Research Bot");
+  await form.locator("input").nth(1).fill("research");
+  await button(form, "Create").click();
+  await form.locator(".tl-error").filter({ hasText: /POST \/api\/profiles.*404/ }).waitFor();
+  assert.equal(await form.getByPlaceholder("Research Bot").inputValue(), "Research Bot");
+  await noProxyBody(page);
+});
+
+test("an expired sign-in keeps the editor and offers a local sign-in instead of Retry", async (t) => {
+  const { page, state, banner } = await openSite(t);
+  await tab(page, "Jobs");
+  await button(page, "New job").click();
+  const form = page.locator(".tl-form");
+  await form.getByPlaceholder("0 9 * * *").fill("0 9 * * *");
+  await form.locator("textarea").fill("keep this");
+  state.signedOut = true;
+  await button(form, "Create").click();
+  const link = page.getByRole("link", { name: "Sign in", exact: true });
+  await link.waitFor();
+  assert.equal(new URL(await link.getAttribute("href")).origin, origin);
+  assert.equal(await link.getAttribute("target"), "_blank");
+  assert.equal(await banner.count(), 0);
+  assert.equal(await form.locator("textarea").inputValue(), "keep this");
+  assert.equal(await button(form, "Create").isDisabled(), true);
+});
+
+test("Settings can open a versioned bug report even when the gateway is unreachable", async (t) => {
+  const { page } = await openSite(t, { down: true });
+  await button(page, "Settings").click();
+  const report = page.getByRole("link", { name: /Report a bug on GitHub/ });
+  await report.waitFor();
+  const url = new URL(await report.getAttribute("href"));
+  assert.equal(url.origin + url.pathname, "https://github.com/0t2/hermes-talaria-web/issues/new");
+  const { version } = JSON.parse(readFileSync("package.json", "utf8"));
+  assert.deepEqual(Object.fromEntries(url.searchParams), { template: "bug_report.yml", talaria: version });
+});
+
+test("a late RPC error after switching chats leaves both replay attempts available", { timeout: 20_000 }, async (t) => {
+  const sessions = ["first", "second"].map((id) => ({ id, title: id, source: "gui", started_at: 1_720_000_000 }));
+  const opened = deferred();
+  const switched = deferred();
+  const previous = deferred();
+  const recovered = deferred();
+  const busy = { error: { code: 4009, message: "session busy" } };
+  const replays = [];
+  const { page, state } = await openSite(t, {
+    intercept(method, path) {
+      if (path === "/api/sessions") return { json: { sessions, total: sessions.length } };
+      if (/^\/api\/sessions\/(first|second)\/messages$/.test(path)) return { json: { messages: [] } };
+    },
+    rpc(method, params, respond) {
+      if (method === "session.resume") {
+        const id = params.session_id;
+        respond({ result: { session_id: id, stored_session_id: id, replay_epoch: "e", last_sequence: 4 } });
+        if (id === "first") opened.resolve();
+        else if (replays.length === 1) switched.resolve();
+        else recovered.resolve();
+        return null;
+      }
+      if (method !== "session.events.since") return;
+      replays.push([params.session_id, params.last_seen]);
+      if (params.session_id === "first") {
+        previous.resolve(respond);
+        return null;
+      }
+      return replays.length === 2 ? busy : { result: { events: [], epoch: "e", latest_seq: 4 } };
+    },
+  });
+  const gap = (id) => state.socket.send(JSON.stringify({ jsonrpc: "2.0", method: "event", params: {
+    type: "session.replay_gap", session_id: id, payload: {},
+  } }));
+  await page.getByText("first", { exact: true }).click();
+  await opened.promise;
+  gap("first");
+  const refuse = await previous.promise;
+  await page.getByText("second", { exact: true }).click();
+  await switched.promise;
+  refuse(busy);
+  gap("second");
+  await recovered.promise;
+  assert.deepEqual(replays, [["first", 4], ["second", 4], ["second", 4]]);
+});
