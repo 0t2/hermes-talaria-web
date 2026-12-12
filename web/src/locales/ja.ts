@@ -748,6 +748,7 @@ const strings: Strings = {
   openAsChat: "チャットとして開く",
   reportEmpty: "この実行ではレポートが残されていません",
   about: "このアプリについて",
+  reportBug: "GitHub で不具合を報告",
   licences: "オープンソース ライセンス",
   licencesHint: "Talaria に同梱しているサードパーティのコードと、それぞれのライセンス。",
   licencesSearch: "名前またはライセンスで検索",

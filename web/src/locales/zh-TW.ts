@@ -739,6 +739,7 @@ const strings: Strings = {
   openAsChat: "以對話開啟",
   reportEmpty: "這次執行沒有留下回報",
   about: "關於",
+  reportBug: "在 GitHub 回報問題",
   licences: "開源授權",
   licencesHint: "Talaria 內含的第三方程式碼，以及各自採用的授權。",
   licencesSearch: "以名稱或授權搜尋",

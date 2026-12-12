@@ -8,6 +8,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Added
 
+- Settings → General → About links to a bug report with the Talaria version filled in.
 - When a command the agent runs needs `sudo`, Talaria asks for the host's password, as the Android app does. It goes only to your Hermes server.
 
 ### Fixed

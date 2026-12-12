@@ -747,6 +747,7 @@ const en = {
   openAsChat: "Open as chat",
   reportEmpty: "This run left no report",
   about: "About",
+  reportBug: "Report a bug on GitHub",
   licences: "Open-source licences",
   licencesHint: "Third-party code bundled into Talaria, with the licence each one ships under.",
   licencesSearch: "Search by name or licence",

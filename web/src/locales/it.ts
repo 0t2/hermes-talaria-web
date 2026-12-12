@@ -748,6 +748,7 @@ const strings: Strings = {
   openAsChat: "Apri come chat",
   reportEmpty: "Questa esecuzione non ha lasciato alcun resoconto",
   about: "Informazioni",
+  reportBug: "Segnala un problema su GitHub",
   licences: "Licenze open source",
   licencesHint: "Il codice di terze parti incluso in Talaria, con la licenza di ciascun componente.",
   licencesSearch: "Cerca per nome o licenza",
