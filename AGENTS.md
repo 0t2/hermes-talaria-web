@@ -70,6 +70,7 @@ npm install
 npm run typecheck
 npm test           # bundles test/*.test.ts with esbuild and runs node --test
 npm run build      # writes ../site/
+npm run check:size    # checks the size of the initial app.js download
 npm run test:browser  # checks the built page with headless Chrome
 ```
 
@@ -79,7 +80,9 @@ The browser tests use Google Chrome by default. Set `CHROME_BIN` to select a dif
 
 Before opening a PR with any code change, run `npm test`, build `site/`, and verify the change in a browser on both the Hermes 1.0.0 and 0.23.6 development dashboards. Serve the built site beside each gateway as described in the README's Install section, and use each version's expected behavior when checking the change. Restore the development dashboard's test data after each check. Take README pictures on the newest supported Hermes version only.
 
-Every pull request and every push to `main` runs `.github/workflows/check.yml`: the type check, unit tests, a build that must leave `site/` as it was committed, and browser tests of that build.
+Every pull request and every push to `main` runs `.github/workflows/check.yml`: the type check, unit tests, a build that must leave `site/` as it was committed, a size check and browser tests of that build.
+
+The initial `app.js` has two limits, 2 MiB uncompressed and 768 KiB compressed with Node's gzip at level 6. Both include the embedded fonts and translations. Mermaid and the terminal load separately. For an intentional size increase, review the imports first and explain any budget adjustment in the pull request.
 
 ## Releasing
 
