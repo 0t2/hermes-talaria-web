@@ -14,6 +14,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Fixed
 
+- A background check for a different bot can no longer disable the open chat or hide its connection error.
 - If the selected bot is deleted while a chat is loading, the default bot no longer tries to open that chat.
 - A delayed connection error from an earlier chat no longer cuts short the retries that recover a reply after switching chats.
 - Failed requests show the operation and status. Proxy error pages and server response bodies stay out of the interface.

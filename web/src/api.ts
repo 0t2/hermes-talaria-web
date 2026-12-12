@@ -142,7 +142,9 @@ export async function listSessions(view: ListView, offset = 0, profile?: string)
     if (view.source) params.source = view.source;
     else params.exclude_sources = [...HIDDEN_SOURCES, ...OWN_SOURCES].join(",");
   }
-  const reply = await sdk.fetchJSON<{ sessions: SessionRow[]; total: number }>(`/api/sessions?${query(params)}`);
+  const reply = await sdk.fetchJSON<{ sessions: SessionRow[]; total: number }>(
+    `/api/sessions?${query(params)}`, { otherProfile: profile !== undefined },
+  );
   return { sessions: reply.sessions, total: reply.total ?? reply.sessions.length };
 }
 

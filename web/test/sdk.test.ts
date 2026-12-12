@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ApiUnavailable, availability, HttpError, loginTarget, sdk, session, SessionWatch, SignedOutError } from "../src/sdk";
+import { listSessions } from "../src/api";
 import { RpcError } from "../src/gateway";
 import { errorText, httpStatus, message } from "../src/util";
 import { t } from "../src/strings";
@@ -232,4 +233,30 @@ test("a JSON proxy refusal is neither an absent chat nor a busy session store", 
   assert.equal(availability.offline, true);
   await sdk.fetchJSON("/api/sessions");
   assert.equal(availability.offline, false);
+});
+
+test("another bot's list cannot mark the selected profile offline or hide an outage", async () => {
+  const view = { kind: "own" } as const;
+  const ok: [number, string] = [200, '{"sessions":[]}'];
+  const missing: [number, string] = [404, '{"detail":"Unknown profile"}'];
+  answerWith(ok, missing, [502, '{"error":"proxy"}'], ok, ok);
+  await listSessions(view);
+  await assert.rejects(listSessions(view, 0, "gone"));
+  assert.equal(availability.offline, false);
+  await assert.rejects(listSessions(view), ApiUnavailable);
+  assert.equal(availability.offline, true);
+  await listSessions(view, 0, "work");
+  assert.equal(availability.offline, true);
+  await listSessions(view);
+  assert.equal(availability.offline, false);
+});
+
+test("a background profile still reports an expired sign-in, but cannot sign back in", async () => {
+  answerWith([401, GATE_401], [200, '{"sessions":[]}'], [200, '{"user_id":"u"}']);
+  session.answered();
+  await assert.rejects(listSessions({ kind: "own" }, 0, "work"), SignedOutError);
+  await listSessions({ kind: "own" }, 0, "work");
+  assert.ok(session.signedOut);
+  await sdk.checkSession();
+  assert.equal(session.signedOut, null);
 });
