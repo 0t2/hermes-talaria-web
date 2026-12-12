@@ -71,8 +71,11 @@ export function useChatHistory(storedId: { current: string | null }, setError: (
 
   const reloadNewest = useCallback(async (id: string) => {
     const signal = historySignal();
-    const page = await loadMessages(id, 0, signal);
-    if (signal.aborted) return false;
+    const page = await loadMessages(id, 0, signal).catch((error) => {
+      if (signal.aborted) return null;
+      throw error;
+    });
+    if (!page || signal.aborted) return false;
     storedId.current = page.sessionId;
     const more = mergeNewest(rows.current, page.messages);
     if (more !== undefined) setHasOlder(more);

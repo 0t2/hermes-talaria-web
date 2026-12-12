@@ -19,7 +19,7 @@ before(async () => {
 
 after(async () => browser?.close());
 
-export async function openSite(t, { down = false, proxyStatus = 404, locale = "en-US", lastChat = false, messages = [], intercept, rpc } = {}) {
+export async function openSite(t, { down = false, proxyStatus = 404, locale = "en-US", lastChat = false, profile, messages = [], intercept, rpc } = {}) {
   const page = await browser.newPage({ locale, serviceWorkers: "block" });
   page.setDefaultTimeout(8_000);
   const errors = [];
@@ -65,10 +65,12 @@ export async function openSite(t, { down = false, proxyStatus = 404, locale = "e
       default: return route.fulfill({ status: 404, json: { detail: "Not Found" } });
     }
   });
-  if (lastChat) {
-    await page.addInitScript(() => {
-      if (window === window.top) localStorage.setItem("talaria:last-chat:", JSON.stringify({ id: "example" }));
-    });
+  if (lastChat || profile) {
+    await page.addInitScript(({ profile, lastChat }) => {
+      if (window !== window.top) return;
+      if (profile) localStorage.setItem("talaria:profile", JSON.stringify({ name: profile, url: "" }));
+      if (lastChat) localStorage.setItem("talaria:last-chat:" + (profile ?? ""), JSON.stringify({ id: "example" }));
+    }, { profile, lastChat });
   }
   await page.goto(origin + "/talaria/");
   const banner = page.locator(".tl-disconnected");

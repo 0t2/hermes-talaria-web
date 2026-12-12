@@ -14,6 +14,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Fixed
 
+- If the selected bot is deleted while a chat is loading, the default bot no longer tries to open that chat.
 - A delayed connection error from an earlier chat no longer cuts short the retries that recover a reply after switching chats.
 - Failed requests show the operation and status. Proxy error pages and server response bodies stay out of the interface.
 - A command stopped with the reply, or one that failed, no longer shows the green "done" dot: tool calls follow Hermes's own rule (a terminal command that exits with a code other than 0 failed), live and in stored chats.

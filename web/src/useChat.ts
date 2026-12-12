@@ -1,7 +1,7 @@
 // Everything about the open chat: history, the live reply, sending, prompts from the server,
 // model and usage. Protocol: hermes-talaria docs/api/02-chat-streaming.md and
 // docs/features/chat-controls.md.
-import { useCallback, useEffect, useMemo, useRef, useState } from "./react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./react";
 import type { Reaction } from "./api";
 import { branchRows, useChatHistory } from "./useChatHistory";
 import type { Pending } from "./attachments";
@@ -527,17 +527,24 @@ export function useChat(onListChanged: () => void) {
     setDefaultStartState(folder);
   }, []);
 
-  const resetChat = useCallback(() => {
+  // A deleted profile remounts Screens without going through openChat. Invalidate
+  // callbacks before history cleanup aborts a read and its rejection reaches recovery.
+  const endChat = useCallback(() => {
     openToken.current++;
+    storedId.current = null;
+    chatSession.reset();
+    recovery.current!.reset();
+  }, [chatSession]);
+  useLayoutEffect(() => endChat, [endChat]);
+
+  const resetChat = useCallback(() => {
+    endChat();
     startRef.current = null;
     setStartFolder(null);
-    chatSession.reset();
-    storedId.current = null;
     setNotice(null);
     resetHistory();
     uncertain.current = null;
     sentLog.current = [];
-    recovery.current!.reset();
     // Deltas still gathered belong to the chat being left.
     cancelDeltaFlush();
     deltaQueue.current = [];
@@ -557,7 +564,7 @@ export function useChat(onListChanged: () => void) {
     setUsage(null);
     setTitle(null);
     resetQueue();
-  }, [cancelDeltaFlush, chatSession, markRunning, resetHistory, resetQueue]);
+  }, [cancelDeltaFlush, endChat, markRunning, resetHistory, resetQueue]);
 
   const leaveBot = useCallback(() => {
     enterProfile(null);

@@ -235,3 +235,41 @@ test("a hidden Jobs tab folds a burst of changes into one read per list when it 
   const expected = [...shared, ...perProfile.flatMap((kind) => profiles.map((name) => kind + "/" + name))];
   assert.deepEqual(reads.sort(), expected.sort());
 });
+
+test("falling back from a deleted bot does not retry its pending chat under the default profile", { timeout: 15_000 }, async (t) => {
+  const started = deferred();
+  const fallback = deferred();
+  const blocked = deferred();
+  const reads = [], resumes = [];
+  const { page } = await openSite(t, {
+    lastChat: true, profile: "gone",
+    async intercept(method, path, params) {
+      if (path === "/api/sessions" && params.get("profile") === "default") fallback.resolve();
+      if (path !== "/api/sessions/example/messages") return;
+      reads.push(params.get("profile"));
+      if (reads.length === 1) {
+        started.resolve();
+        await blocked.promise;
+      }
+      return { json: { session_id: "example", messages: [] } };
+    },
+    rpc(method, params, respond) {
+      if (method === "profiles.list") {
+        started.promise.then(() => respond({ result: { profiles: [{ name: "default", is_default: true }] } }));
+        return null;
+      }
+      if (method === "session.resume") {
+        resumes.push([params.session_id, params.profile]);
+        return { result: { session_id: params.session_id, stored_session_id: params.session_id } };
+      }
+    },
+  });
+  try {
+    await fallback.promise;
+  } finally {
+    blocked.resolve();
+  }
+  await page.waitForLoadState("networkidle");
+  assert.deepEqual(reads, ["gone"]);
+  assert.deepEqual(resumes, []);
+});
