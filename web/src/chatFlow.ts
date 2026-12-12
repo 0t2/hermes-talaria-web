@@ -316,6 +316,8 @@ export function overlayLive(history: readonly Item[], live: readonly Item[], run
 /** How many times a replay from one position is asked, the socket staying open, before going without it. */
 export const REPLAY_TRIES = 2;
 
+type ReplayPosition = Readonly<{ epoch: string; seq: number }>;
+
 export class ReplayCursor {
   private session: string | null = null;
   private epoch = "";
@@ -324,8 +326,8 @@ export class ReplayCursor {
   private floor = 0;
   /** Frames were missed that no replay from here would bring: no position until the next attach. */
   private stale = false;
-  /** Replays asked from one position that failed in a way that may pass: `${epoch}:${seq}` and how many. */
-  private failed = { at: "", count: 0 };
+  /** Each resume starts a new set of attempts, even at the same epoch and sequence. */
+  private retries: { position: ReplayPosition; failures: number } | null = null;
 
   /** Another chat, or none: nothing is known about its numbering. */
   reset(session: string | null = null) {
@@ -334,7 +336,7 @@ export class ReplayCursor {
     this.seq = 0;
     this.floor = 0;
     this.stale = false;
-    this.failed = { at: "", count: 0 };
+    this.retries = null;
   }
 
   /** The frames that follow are `session`'s: counted from where it stands, or from nothing for another chat. */
@@ -377,7 +379,7 @@ export class ReplayCursor {
   resumed(session: string, epoch: unknown, lastSequence: unknown, viewer = false) {
     this.bind(session);
     this.stale = false;
-    this.failed = { at: "", count: 0 };
+    this.retries = null;
     if (typeof epoch !== "string" || !epoch) return;
     const last = typeof lastSequence === "number" && Number.isSafeInteger(lastSequence) && lastSequence >= 0 ? lastSequence : 0;
     if (epoch !== this.epoch) {
@@ -394,18 +396,23 @@ export class ReplayCursor {
    * (a timeout, a busy Hermes). True once that happened `REPLAY_TRIES` times from the same position:
    * the replay is given up (`lost`), so the chat is attached without one rather than not at all.
    */
-  replayFailed(): boolean {
-    const at = `${this.epoch}:${Math.max(this.seq, this.floor)}`;
-    this.failed = this.failed.at === at ? { at, count: this.failed.count + 1 } : { at, count: 1 };
-    if (this.failed.count < REPLAY_TRIES) return false;
+  replayFailed(at: ReplayPosition): boolean {
+    // A late timeout belongs to the position it was asked from, never to the next one.
+    if (!this.retries || this.position(this.session) !== at) return false;
+    if (++this.retries.failures < REPLAY_TRIES) return false;
     this.lost();
     return true;
   }
 
   /** What to ask `session.events.since` from; null when `session` is not the chat counted or no resume said its epoch. */
-  position(session: string | null): { epoch: string; seq: number } | null {
+  position(session: string | null): ReplayPosition | null {
     if (!session || session !== this.session || !this.epoch || this.stale) return null;
-    return { epoch: this.epoch, seq: Math.max(this.seq, this.floor) };
+    const seq = Math.max(this.seq, this.floor);
+    // Keep a stable identity while retrying. Live events can move the cursor during an RPC.
+    if (this.retries?.position.epoch !== this.epoch || this.retries.position.seq !== seq) {
+      this.retries = { position: { epoch: this.epoch, seq }, failures: 0 };
+    }
+    return this.retries.position;
   }
 }
 
@@ -508,7 +515,7 @@ export async function askReplay(
     if (error instanceof ConnectionLost && !error.message.endsWith(" timed out")) throw error;
     // A timeout or a busy Hermes, the socket still open: tried again, but not for ever. After
     // `REPLAY_TRIES` from the same position the chat is attached without a replay.
-    if (recoveryVerdict(error) === "retry" && !cursor.replayFailed()) throw error;
+    if (recoveryVerdict(error) === "retry" && !cursor.replayFailed(at)) throw error;
     return null;
   }
   // Another chat opened, or a resume of another session, while it was asked.
