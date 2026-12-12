@@ -69,6 +69,7 @@ Run these in `web/` with Node.js 20 or later.
 npm install
 npm run typecheck
 npm test           # bundles test/*.test.ts with esbuild and runs node --test
+npm run test:coverage # Node 26, writes .test-out/coverage.info for the imported source files
 npm run build      # writes ../site/
 npm run check:size    # checks the size of the initial app.js download
 npm run test:browser  # checks the built page with headless Chrome
