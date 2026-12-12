@@ -25,6 +25,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run test:browser
       # site/ is committed: it is served from a clone of the repository as it is.
       # A difference here means web/src changed and the build was not run before the commit.
       - name: The committed build matches the source

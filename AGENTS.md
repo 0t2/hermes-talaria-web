@@ -70,13 +70,16 @@ npm install
 npm run typecheck
 npm test           # bundles test/*.test.ts with esbuild and runs node --test
 npm run build      # writes ../site/
+npm run test:browser  # checks the built page with headless Chrome
 ```
 
 The unit tests cover logic that needs no browser: React hooks are not available in them, so keep what you want to test in plain functions.
 
+The browser tests use Google Chrome by default. Set `CHROME_BIN` to select a different Chrome or Chromium executable. Playwright intercepts HTTP and WebSocket requests, so these tests need no credentials or running server.
+
 Before opening a PR with any code change, run `npm test`, build `site/`, and verify the change in a browser on both the Hermes 1.0.0 and 0.23.6 development dashboards. Serve the built site beside each gateway as described in the README's Install section, and use each version's expected behavior when checking the change. Restore the development dashboard's test data after each check. Take README pictures on the newest supported Hermes version only.
 
-Every pull request and every push to `main` runs `.github/workflows/check.yml`: the type check, the tests, and a build that must leave `site/` as it was committed.
+Every pull request and every push to `main` runs `.github/workflows/check.yml`: the type check, unit tests, a build that must leave `site/` as it was committed, and browser tests of that build.
 
 ## Releasing
 
