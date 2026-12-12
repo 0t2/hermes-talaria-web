@@ -18,6 +18,7 @@ import { inboxNews, type NewsState } from "./inboxNews";
 import { inboxUnread, refreshInbox, useInbox } from "./inboxWatch";
 import { newKeys, orderUnread, recentOf, type NoticeItem } from "./noticeList";
 import { onNotices, readNotices, recordNotice, targetKey, type NoticeEntry } from "./noticeLog";
+import { watchPageRefresh } from "./pageRefresh";
 import { botKey, markSeen, onMarks, readMarks, roomKey, unseen, writeMarks } from "./seenMarks";
 import { selectedProfile } from "./sdk";
 import { gateway } from "./useChat";
@@ -118,6 +119,7 @@ export function useNotices({ list, roster, rooms, openChat, openBot, openOther, 
     try {
       do {
         again.current = false;
+        if (document.hidden) return;
         const asked = names.current;
         const chats = new Map<string, SessionRow[]>();
         const waiting = new Map<string, ActiveSession[]>();
@@ -129,6 +131,7 @@ export function useNotices({ list, roster, rooms, openChat, openBot, openOther, 
               // This bot's chats did not answer: its own chat goes by this browser's mark.
               return;
             }
+            if (document.hidden) return;
             try {
               const reply = await gateway.call("session.active_list", { profile: name }, 15_000);
               const live = ((reply?.sessions ?? []) as ActiveSession[]).filter((s) => s?.status === "waiting" && !!s.session_key);
@@ -138,11 +141,13 @@ export function useNotices({ list, roster, rooms, openChat, openBot, openOther, 
             }
           }),
         );
+        if (document.hidden) return;
         setOtherChats(chats);
         setOtherWaiting(waiting);
         if (noInbox.current) continue;
         const next = new Map<string, InboxPage>();
         for (const name of asked) {
+          if (document.hidden) return;
           try {
             const page = await listInbox(OTHERS_PAGE, name);
             next.set(name, page);
@@ -166,22 +171,18 @@ export function useNotices({ list, roster, rooms, openChat, openBot, openOther, 
 
   // Nothing tells of another bot's chat moving: read when the bots change and when the page is looked at again.
   useEffect(() => {
-    if (pageVisible) void readOthers();
-  }, [otherNames, readOthers, pageVisible]);
-  useEffect(() => {
-    let settle = 0;
+    const other = watchPageRefresh(readOthers, { afterHiddenMs: 0 });
+    other.now();
     const off = gateway.onEvent((event) => {
-      if (event.type !== "cron.changed") return;
-      window.clearTimeout(settle);
-      settle = window.setTimeout(readOthers, SETTLE_MS);
+      if (event.type === "cron.changed") other.after(SETTLE_MS);
     });
-    const offState = gateway.onState((state, reconnected) => state === "open" && reconnected && void readOthers());
+    const offState = gateway.onState((state, reconnected) => state === "open" && reconnected && other.now());
     return () => {
       off();
       offState();
-      window.clearTimeout(settle);
+      other.stop();
     };
-  }, [readOthers]);
+  }, [otherNames, readOthers]);
 
   // ---- Bots' own chats and group chats: this browser's marks ------------------------------------
   const botSight = useMemo(

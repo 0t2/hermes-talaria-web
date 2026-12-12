@@ -189,3 +189,41 @@ test("a late RPC error after switching chats leaves both replay attempts availab
   await recovered.promise;
   assert.deepEqual(replays, [["first", 4], ["second", 4], ["second", 4]]);
 });
+
+test("a hidden Jobs tab folds a burst of changes into one read per list when it returns", async (t) => {
+  const reads = [];
+  const watched = new Set(["commands.catalog", "groups.list", "inbox.list", "/api/cron/jobs", "/api/sessions"]);
+  const { page, state } = await openSite(t, {
+    intercept(method, path) {
+      if (watched.has(path)) reads.push(path);
+    },
+    rpc(method) {
+      if (watched.has(method)) reads.push(method);
+      if (method === "inbox.list") return { result: { items: [] } };
+    },
+  });
+  await tab(page, "Jobs");
+  await button(page, "New job").waitFor();
+  await page.waitForLoadState("networkidle");
+  const socket = state.socket;
+  const visible = (value) => page.evaluate((shown) => {
+    // Headless Chrome keeps every test page visible, including background tabs.
+    Object.defineProperty(document, "hidden", { configurable: true, value: !shown });
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: shown ? "visible" : "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, value);
+  await visible(false);
+  reads.length = 0;
+  for (let i = 0; i < 12; i++) {
+    for (const type of ["skills.changed", "cron.changed", "groups.changed", "sessions.changed"]) {
+      socket.send(JSON.stringify({ jsonrpc: "2.0", method: "event", params: { type, payload: {} } }));
+    }
+  }
+  // Wait past the longest debounce (1.5 s) on both sides of the visibility change.
+  await page.waitForTimeout(1800);
+  assert.deepEqual(reads, []);
+  await visible(true);
+  await page.waitForTimeout(1800);
+  assert.equal(state.socket, socket);
+  assert.deepEqual(reads.sort(), [...watched].sort());
+});

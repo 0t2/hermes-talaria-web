@@ -7,6 +7,7 @@ import { listInbox, readReport, type InboxEntry, type InboxPage } from "./inbox"
 import { inboxNews, isSilence, type NewsState } from "./inboxNews";
 import { notify, willNotify } from "./notify";
 import { recordNotice } from "./noticeLog";
+import { watchPageRefresh } from "./pageRefresh";
 import { reportPreview } from "./reports";
 import { selectedProfile } from "./sdk";
 import { t } from "./strings";
@@ -35,7 +36,7 @@ let limit = INBOX_PAGE;
 let news: NewsState | null = null;
 let reading: Promise<void> | null = null;
 let again = false;
-let recheck = 0;
+let recheck: (() => void) | null = null;
 let opener: ((sessionId: string) => void) | null = null;
 const listeners = new Set<(state: InboxState) => void>();
 
@@ -81,10 +82,7 @@ async function readOnce() {
     let shown = 0;
     const show = () => shown++ < ANNOUNCE_MAX;
     for (const item of fresh) void announce(item, asked, show);
-    if (started) {
-      window.clearTimeout(recheck);
-      recheck = window.setTimeout(refreshInbox, RECHECK_MS);
-    }
+    if (started) recheck?.();
   } catch (e) {
     set({ ...current, error: errorText(e) });
   }
@@ -141,21 +139,27 @@ export function useInboxWatch(onOpen: (sessionId: string) => void): number {
     opener = (id) => open.current(id);
     // The push needs the socket even where the list itself comes over REST.
     gateway.connect().catch(() => {});
-    refreshInbox();
-    let settle = 0;
+    // The selected bot's reports can produce a browser notification, even when hidden.
+    const inbox = watchPageRefresh(refreshInbox, { background: willNotify });
+    let check = 0;
+    recheck = () => {
+      window.clearTimeout(check);
+      check = window.setTimeout(inbox.now, RECHECK_MS);
+    };
+    inbox.now();
     const off = gateway.onEvent((event) => {
-      if (event.type !== "cron.changed") return;
-      window.clearTimeout(settle);
-      settle = window.setTimeout(refreshInbox, SETTLE_MS);
+      if (event.type === "cron.changed") inbox.after(SETTLE_MS);
     });
     // Pushes sent while the socket was down are gone, and a first read may have failed with it.
-    const offState = gateway.onState((s, reconnected) => s === "open" && (reconnected || (!current.page && !reading)) && refreshInbox());
-    const timer = window.setInterval(() => news?.pending.length && refreshInbox(), PENDING_EVERY_MS);
+    const offState = gateway.onState((s, reconnected) => s === "open" && (reconnected || (!current.page && !reading)) && inbox.now());
+    const timer = window.setInterval(() => news?.pending.length && inbox.now(), PENDING_EVERY_MS);
     return () => {
       opener = null;
+      recheck = null;
       off();
       offState();
-      window.clearTimeout(settle);
+      inbox.stop();
+      window.clearTimeout(check);
       window.clearInterval(timer);
     };
   }, []);

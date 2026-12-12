@@ -2,13 +2,17 @@
 // model and usage. Protocol: hermes-talaria docs/api/02-chat-streaming.md and
 // docs/features/chat-controls.md.
 import { useCallback, useEffect, useMemo, useRef, useState } from "./react";
-import { loadMessages, PAGE_SIZE, type MessageRow, type Reaction } from "./api";
-import { base64Of, readAsDataUrl, type Pending } from "./attachments";
-import { isCommand, parseCatalog, routeCommand, type Catalog } from "./commands";
+import type { Reaction } from "./api";
+import { branchRows, useChatHistory } from "./useChatHistory";
+import type { Pending } from "./attachments";
+import { submitPrompt, type Submission } from "./chatSend";
+import { isCommand, routeCommand } from "./commands";
+import { useChatUpdates } from "./useChatUpdates";
+import { useChatQueue } from "./useChatQueue";
 import { ConnectionLost, Gateway, RpcError, type ConnectionState, type GatewayEvent, type ServerRequest } from "./gateway";
 import { BotChatUnsure, resolveBotChat, type Bot } from "./bots";
 import { Flight } from "./flight";
-import { afterRelease, afterReplay, answeredGeneration, askReplay, HeldFrames, interruptParams, mayRelease, mergeRequests, newestRow, overlayLive, toolIndex, withExtras, type Extra, placeKept, queueAction, readOpenRequests, readServerQueue, Recovery, recoveryVerdict, redirectOutcome, rejoinLive, rejoinTarget, ReplayCursor, routeMessage, settleLive, stillAsked, storedSince, unstoredSame, type RecoveryJob, type Sent, type SentMark, type ServerQueue } from "./chatFlow";
+import { afterReplay, interruptParams, mayRelease, mergeRequests, newestRow, overlayLive, toolIndex, withExtras, type Extra, placeKept, Recovery, recoveryVerdict, redirectOutcome, rejoinLive, rejoinTarget, routeMessage, settleLive, stillAsked, storedSince, unstoredSame, type RecoveryJob, type Sent, type SentMark } from "./chatFlow";
 import { ownChatOf, readLastChat, saveLastChat } from "./lastChat";
 import { addLocalUser, applyEvent, applyEvents, BATCHED_EVENTS, emptyLive, type LiveState } from "./live";
 import { chatProfile, selectedProfile, session, setChatProfile } from "./sdk";
@@ -16,27 +20,17 @@ import { recordNotice, type NoticeKind } from "./noticeLog";
 import { editAllowed, readRewindSnapshot, reasonOf, rewindMatches, rewindRefusal, turnsFrom, withRestoredTurn } from "./rewind";
 import { notify } from "./notify";
 import { t } from "./strings";
-import { branchSeeds, buildTranscript, type Attachment, type Item, type UserItem } from "./transcript";
+import { branchSeeds, type Attachment, type UserItem } from "./transcript";
+import { ChatSession } from "./chatSession";
+import { promptRequest, resumeRequests, useChatPrompts } from "./useChatPrompts";
+import { mergeUsage, type Usage } from "./chatUsage";
 import { httpStatus, message, uuid } from "./util";
 
 // One socket for the whole tab, kept for as long as the page is open.
 export const gateway = new Gateway();
 
-export interface Usage {
-  input?: number;
-  output?: number;
-  reasoning?: number;
-  total?: number;
-  calls?: number;
-  context_used?: number;
-  context_max?: number;
-  context_percent?: number;
-  context_estimated?: boolean;
-  compressions?: number;
-  cache_hit_pct?: number;
-  avg_tps?: number;
-  model?: string;
-}
+export type { Usage } from "./chatUsage";
+export { promptRequest } from "./useChatPrompts";
 
 export interface SessionInfo {
   model?: string;
@@ -49,11 +43,7 @@ export interface SessionInfo {
   branch?: string;
 }
 
-export interface Waiting {
-  id: string;
-  text: string;
-  attachments: Pending[];
-}
+export type { Waiting } from "./useChatQueue";
 
 /** A message whose prompt.submit lost its answer, with the files it carried. */
 export interface Unsent {
@@ -112,30 +102,9 @@ async function mutateSession(id: string, operation: string, payload: Record<stri
   );
 }
 
-/**
- * An approval or a question the gateway is waiting on, as the card for it reads one. It is answered
- * by its `prompt_id` for the turn (`generation`) that asked: never for another turn.
- */
-export function promptRequest(payload: Record<string, any>, eventGeneration?: number): ServerRequest | null {
-  const id = payload.prompt_id;
-  const generation = isNumber(payload.execution_generation) ? payload.execution_generation : eventGeneration;
-  if (!isString(id) || !id || !isNumber(generation)) return null;
-  const choices = Array.isArray(payload.choices) ? payload.choices.filter(isString) : [];
-  if (payload.kind === "approval") {
-    return { id, method: "approval", params: { prompt_id: id, generation, command: payload.command, description: payload.description, choices } };
-  }
-  if (payload.kind === "clarify") {
-    const question = { qid: id, question: isString(payload.question) ? payload.question : "", choices: choices.length ? choices : null, multi_select: payload.multi_select === true };
-    return { id, method: "clarify", params: { prompt_id: id, generation, questions: [question] } };
-  }
-  return null;
-}
 
 /** Events about the gateway or another chat, handled whatever is open: never held for a resume. */
 const BROADCASTS = new Set(["sessions.changed", "skills.changed", "approval.cancelled", "session.reclaimed"]);
-
-/** After the tab was hidden longer than this, the chat list is read again when it shows. */
-const LIST_AFTER_HIDDEN_MS = 30_000;
 
 /** Waits before each look for a timed-out prompt in stored history: at once, then at ~5 s and ~15 s. */
 const RECHECK_AFTER_TIMEOUT_MS = [0, 5_000, 10_000];
@@ -151,9 +120,6 @@ export function speedWord(raw: string | null | undefined): string {
 
 export function useChat(onListChanged: () => void) {
   const [selected, setSelected] = useState<string | null>(null);
-  const [history, setHistory] = useState<Item[]>([]);
-  const [hasOlder, setHasOlder] = useState(false);
-  const [loadingOlder, setLoadingOlder] = useState(false);
   const [live, setLive] = useState<LiveState>(emptyLive);
   const [extras, setExtras] = useState<Extra[]>([]);
   const [loading, setLoading] = useState(false);
@@ -162,9 +128,6 @@ export function useChat(onListChanged: () => void) {
   const [compressing, setCompressing] = useState(false);
   /** A message is being taken back (edit): nothing else may change the chat meanwhile. */
   const [rewinding, setRewinding] = useState(false);
-  const [requests, setRequests] = useState<ServerRequest[]>([]);
-  /** The open chat's turn counter: calls that act on the running turn name it, so they never reach another. */
-  const generation = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [unsent, setUnsentItem] = useState<Unsent | null>(null);
@@ -173,15 +136,7 @@ export function useChat(onListChanged: () => void) {
   /** The chat's full settings have arrived (not only a lazy resume's partial ones). */
   const [infoComplete, setInfoComplete] = useState(false);
   const [usage, setUsage] = useState<Usage | null>(null);
-  const [catalog, setCatalog] = useState<Catalog | null>(null);
-  const [draft, setDraft] = useState("");
-  const [pending, setPending] = useState<Pending[]>([]);
-  const [waiting, setWaiting] = useState<Waiting[]>([]);
-  const [waitingHeld, setWaitingHeld] = useState(false);
-  const [serverQueue, setServerQueue] = useState<ServerQueue>({ pending: [] });
-  const queueRef = useRef(serverQueue);
-  const [actingOnQueue, setActingOnQueue] = useState(false);
-  const lostInput = serverQueue.pending.find((input) => input.status === "unknown");
+  const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(gateway, onListChanged);
   const [title, setTitle] = useState<string | null>(null);
   const titleRef = useRef<string | null>(null);
   const pendingModel = useRef<{ reasoning?: string; speed?: string }>({});
@@ -193,9 +148,16 @@ export function useChat(onListChanged: () => void) {
   const botRef = useRef<string | null>(null);
   const ownRef = useRef(false);
 
-  const runtimeId = useRef<string | null>(null);
+  const [chatSession] = useState(() => new ChatSession());
   const storedId = useRef<string | null>(null);
   const openToken = useRef(0);
+  const {
+    draft, setDraft, pending, setPending, giveBack, waiting, waitingHeld, sendNext, queueLocal,
+    removeWaiting, editWaiting, releaseWaiting, queueRef, serverQueue, applyQueue, resetQueue,
+    lostInput, actingOnQueue, actOnQueue,
+  } = useChatQueue(gateway, chatCall, chatSession, openToken, setError);
+  const { requests, setRequests, removeRequest, answerApproval, answerClarify, answerSecret, skipRequest } =
+    useChatPrompts(gateway, chatCall, chatSession, openToken, setError);
   /** Notes, for the notification panel, that the open chat was answered or asks something. Refs only: safe from any effect. */
   const noteOpenChat = (kind: NoticeKind) => {
     const own = ownRef.current ? botRef.current : null;
@@ -206,7 +168,7 @@ export function useChat(onListChanged: () => void) {
   const starting = useRef(new Flight<string>()).current;
   /** The message on its way to the gateway, from its uploads to the gateway taking the prompt. */
   const sending = useRef<Promise<unknown> | null>(null);
-  const rows = useRef(new Map<number, MessageRow>());
+  const { history, historyRef, rows, hasOlder, loadingOlder, loadOlder, reloadNewest, resetHistory, rebuild, historySignal } = useChatHistory(storedId, setError);
   /** A message whose prompt.submit lost its answer to a dropped connection: sent or not is unknown. */
   const uncertain = useRef<(Unsent & SentMark & { submissionId?: string; key?: string }) | null>(null);
   /** The messages this page sent to the open chat, newest last: a reload that began before one must not take its bubble away. */
@@ -219,25 +181,17 @@ export function useChat(onListChanged: () => void) {
   const recoveryJobs = useRef<(job: RecoveryJob) => Promise<void>>(async () => {});
   const recovery = useRef<Recovery | null>(null);
   recovery.current ??= new Recovery((job) => recoveryJobs.current(job), () => gateway.state === "open");
-  /** The open chat's event numbering: each frame is applied once, replayed, caught up or live (chatFlow.ts `ReplayCursor`). */
-  const replayCursor = useRef(new ReplayCursor()).current;
   /**
    * The socket's handler for the open chat's events, which a replay goes through as well. A replayed
    * frame (`replayed`) changes the transcript only: it neither settles, nor says whether a reply runs
    * (the resume after it does), nor notifies; approvals and questions it brings are noted in `asks`.
    */
   const chatEvent = useRef<(event: GatewayEvent, replayed?: { asks: ServerRequest[] }) => void>(() => {});
-  /** Frames that come while a resume is awaited for a chat whose id is not known yet (chatFlow.ts `HeldFrames`). */
-  const heldFrames = useRef(new HeldFrames()).current;
-  /** The chats this socket is a viewer of: a resume of one of them may still have frames queued behind its answer. */
-  const viewing = useRef(new Set<string>()).current;
   /** Every message.complete is followed by one session.info {running:false} that may come late. */
   const staleInfo = useRef(0);
   const runningRef = useRef(false);
   const infoWaiters = useRef<(() => void)[]>([]);
   const infoSeen = useRef(false);
-  const historyRef = useRef<Item[]>([]);
-  historyRef.current = history;
   const liveRef = useRef(live);
   liveRef.current = live;
   runningRef.current = running;
@@ -249,12 +203,6 @@ export function useChat(onListChanged: () => void) {
     setRunning(value);
     if (!value) setStopping(false);
   }, []);
-
-  // The list's refresh can change identity; reading it through a ref keeps every callback that
-  // calls it (and the socket listeners) stable, so transcript rows are not redrawn for it.
-  const onListRef = useRef(onListChanged);
-  onListRef.current = onListChanged;
-  const listChanged = useCallback(() => onListRef.current(), []);
 
   // ---- Batched live text --------------------------------------------------------------------
 
@@ -302,52 +250,6 @@ export function useChat(onListChanged: () => void) {
 
   // ---- History ------------------------------------------------------------------------------
 
-  const rebuild = useCallback(() => {
-    const built = buildTranscript([...rows.current.values()]);
-    // Read before the next render by settle(), which places kept live items after the last row.
-    historyRef.current = built;
-    setHistory(built);
-  }, []);
-
-  /** Reloads the newest page and lays it over what is held, as the Android app does. */
-  const reloadNewest = useCallback(async (id: string) => {
-    const token = openToken.current;
-    const page = await loadMessages(id, 0);
-    if (token !== openToken.current) return false;
-    storedId.current = page.sessionId;
-    const held = rows.current;
-    if (!page.messages.some((row) => held.has(row.id))) held.clear();
-    if (page.messages.length > 0) {
-      // A queued prompt's row is rewritten under a new id: drop held rows the page no longer has.
-      const oldest = Math.min(...page.messages.map((row) => row.id));
-      const ids = new Set(page.messages.map((row) => row.id));
-      for (const id of [...held.keys()]) if (id >= oldest && !ids.has(id)) held.delete(id);
-    }
-    for (const row of page.messages) held.set(row.id, row);
-    if (held.size === page.messages.length) setHasOlder(page.messages.length >= PAGE_SIZE);
-    rebuild();
-    return true;
-  }, [rebuild]);
-
-  const loadOlder = useCallback(async () => {
-    const id = storedId.current;
-    if (!id || loadingOlder) return;
-    const token = openToken.current;
-    setLoadingOlder(true);
-    try {
-      const page = await loadMessages(id, rows.current.size);
-      if (token !== openToken.current) return;
-      const before = rows.current.size;
-      for (const row of page.messages) rows.current.set(row.id, row);
-      setHasOlder(page.messages.length >= PAGE_SIZE && rows.current.size > before);
-      rebuild();
-    } catch (e) {
-      if (token === openToken.current) setError(message(e));
-    } finally {
-      if (token === openToken.current) setLoadingOlder(false);
-    }
-  }, [loadingOlder, rebuild]);
-
   /**
    * The live overlay of replies that ended goes once the stored rows have it; background agents and
    * outputs stay. A read that fails throws, and `settle` leaves it to recovery to try again.
@@ -385,19 +287,13 @@ export function useChat(onListChanged: () => void) {
   }
 
   const settle = useCallback(async () => {
+    const token = openToken.current;
     try {
       await settleOnce();
     } catch {
-      recovery.current!.request("settle");
+      if (token === openToken.current) recovery.current!.request("settle");
     }
   }, [settleOnce]);
-
-  const applyQueue = useCallback((value: Record<string, unknown>, reset = false) => {
-    if (!gateway.sessionAuthority) return;
-    const next = readServerQueue(reset ? { pending: [] } : queueRef.current, value);
-    queueRef.current = next;
-    setServerQueue(next);
-  }, []);
 
   // ---- Attaching ----------------------------------------------------------------------------
 
@@ -416,12 +312,6 @@ export function useChat(onListChanged: () => void) {
     if (isString(value.title) && value.title) setTitle(value.title);
     if (value.usage && typeof value.usage === "object") setUsage((prev) => mergeUsage(prev, value.usage as Usage));
     if (isString(value.stored_session_id)) storedId.current = value.stored_session_id;
-  }, []);
-
-  /** The cards still waiting when a chat is attached: requests on this socket, and the gateway's own prompts. */
-  const takeOpenRequests = useCallback((list: unknown, prompts?: unknown) => {
-    const asked = (Array.isArray(prompts) ? prompts : []).map((row) => promptRequest(row ?? {})).filter((r): r is ServerRequest => !!r);
-    setRequests([...readOpenRequests(list), ...asked]);
   }, []);
 
   /**
@@ -449,41 +339,17 @@ export function useChat(onListChanged: () => void) {
           return prev;
         });
       }
-      // Hermes reads what its answer describes, makes the socket a viewer, then answers: every chat
-      // frame that comes meanwhile, this chat's included, is newer, so it is held and applied after.
-      const hold = heldFrames.open();
-      let result: Record<string, any>;
-      try {
-        result = await call("session.resume", { session_id: id, omit_messages: true }, 60_000);
-      } catch (e) {
-        // Still the chat's frames if the socket was its viewer before: they go on as live ones.
-        const frames = heldFrames.take(hold, token === openToken.current ? runtimeId.current : null);
-        for (const event of frames) chatEvent.current(event);
-        throw e;
-      }
-      if (token !== openToken.current) {
-        heldFrames.take(hold, null);
-        return false;
-      }
-      const same = runtimeId.current === result.session_id;
-      const wasViewer = viewing.has(result.session_id);
-      runtimeId.current = result.session_id;
-      replayCursor.bind(result.session_id);
-      viewing.add(result.session_id);
-      // A turn counter never goes back within a chat: a frame may already have named a newer turn.
-      generation.current = answeredGeneration(generation.current, result.execution_generation, same);
-      if (isString(result.stored_session_id) && result.stored_session_id) storedId.current = result.stored_session_id;
-      else if (isString(result.session_key)) storedId.current = result.session_key;
-      applyInfo(result.info);
-      applyQueue(result, true);
-      if (result.info && result.info.lazy !== true) markInfoSeen();
-      markRunning(result.running === true);
-      updateLive((prev) => rejoinLive(prev, before.keys, result.todo_state ?? null));
-      takeOpenRequests(result.open_requests, result.prompts);
-      // Came after the socket became a viewer, before the answer: newer than what it describes (or a
-      // replay's catch-up), so applied over it, and counted before the answer's watermark is.
-      for (const event of heldFrames.take(hold, result.session_id)) chatEvent.current(event);
-      replayCursor.resumed(result.session_id, result.replay_epoch, result.last_sequence, wasViewer);
+      const result = await chatSession.resume(call, id, () => token === openToken.current, (snapshot) => {
+        if (isString(snapshot.stored_session_id) && snapshot.stored_session_id) storedId.current = snapshot.stored_session_id;
+        else if (isString(snapshot.session_key)) storedId.current = snapshot.session_key;
+        applyInfo(snapshot.info);
+        applyQueue(snapshot, true);
+        if (snapshot.info && snapshot.info.lazy !== true) markInfoSeen();
+        markRunning(snapshot.running === true);
+        updateLive((prev) => rejoinLive(prev, before.keys, snapshot.todo_state ?? null));
+        setRequests(resumeRequests(snapshot));
+      }, (event) => chatEvent.current(event));
+      if (!result || token !== openToken.current) return false;
       // Background agents still working come back as cards.
       call("subagent.list", { session_id: result.session_id }, 30_000)
         .then((reply) => {
@@ -502,7 +368,7 @@ export function useChat(onListChanged: () => void) {
       return result;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [applyInfo, applyQueue, flushDeltas, markRunning, takeOpenRequests, updateLive],
+    [applyInfo, applyQueue, chatSession, flushDeltas, markRunning, setRequests, updateLive],
   );
 
   function markInfoSeen() {
@@ -558,7 +424,8 @@ export function useChat(onListChanged: () => void) {
     const call = chatCallsFor();
     try {
       if (!(await reloadNewest(id))) return;
-      const replay = await askReplay(call, replayCursor, runtimeId.current);
+      if (token !== openToken.current) return;
+      const replay = await chatSession.replay(call);
       if (token !== openToken.current) return;
       const asks: ServerRequest[] = [];
       if (replay) {
@@ -574,9 +441,7 @@ export function useChat(onListChanged: () => void) {
       if (token !== openToken.current) return;
       settleOverlay();
       if (replay) {
-        const prompts = Array.isArray(result.prompts) ? result.prompts : [];
-        const open = [...readOpenRequests(result.open_requests), ...prompts.map((row: any) => promptRequest(row ?? {})).filter((r: ServerRequest | null): r is ServerRequest => !!r)];
-        for (const ask of stillAsked(asks, open)) {
+        for (const ask of stillAsked(asks, resumeRequests(result))) {
           noteOpenChat("ask");
           notify(t.notifyNeedsApproval, titleRef.current || "", `talaria-ask-${ask.id}`);
         }
@@ -594,18 +459,6 @@ export function useChat(onListChanged: () => void) {
 
   /** Reads the open chat again and attaches: at once, or after the socket opens, and again until it works. */
   const resync = useCallback(() => recovery.current!.request("resync"), []);
-
-  /** The slash menu is the open chat's: its commands run in that chat's profile, so they are listed from it. */
-  const loadCatalog = useCallback(() => {
-    const profile = chatProfile();
-    gateway
-      .call("commands.catalog", { profile }, 60_000)
-      .then((reply) => {
-        // Another bot's chat was opened meanwhile, and asked for its own.
-        if (profile === chatProfile()) setCatalog(parseCatalog(reply));
-      })
-      .catch(() => {});
-  }, []);
 
   /** Says whose profile the open chat is in (`null`: the switcher's), and reads that profile's commands. */
   const enterProfile = useCallback(
@@ -626,7 +479,7 @@ export function useChat(onListChanged: () => void) {
         // Waits between tries count only while the socket is open; its reopening tries again.
         if (state !== "open") recovery.current!.pause();
         // Another socket: a viewer of no chat yet.
-        if (state !== "open" || reconnected) viewing.clear();
+        if (state !== "open" || reconnected) chatSession.viewing.clear();
         // A first connection that opens late is no reconnection, but a chat whose attach failed
         // while it was down still has to be attached.
         if (state === "open" && (reconnected || recovery.current!.wanted)) {
@@ -640,16 +493,11 @@ export function useChat(onListChanged: () => void) {
   // of the chat too. On a socket that was not one yet, what Hermes published before it is not
   // coming, and no replay from the count would bring it: the next resync reads the rows instead.
   useEffect(() => {
-    resumeSeen = (snapshot) => {
-      const sid = (snapshot as { session_id?: unknown } | null)?.session_id;
-      if (!isString(sid) || sid !== runtimeId.current || viewing.has(sid)) return;
-      viewing.add(sid);
-      replayCursor.lost();
-    };
+    resumeSeen = (snapshot) => chatSession.sawResume(snapshot);
     return () => {
       resumeSeen = () => {};
     };
-  }, [replayCursor, viewing]);
+  }, [chatSession]);
 
   // Signed in again: what was refused meanwhile (the chat that was being opened, the list) is read again.
   useEffect(
@@ -660,30 +508,6 @@ export function useChat(onListChanged: () => void) {
       }),
     [resync],
   );
-
-  useEffect(() => {
-    // The listener is added only after the first connect fails, which can be after cleanup.
-    let cancelled = false;
-    let off = () => {};
-    gateway
-      .connect()
-      .then(() => {
-        if (!cancelled) loadCatalog();
-      })
-      .catch(() => {
-        if (cancelled) return;
-        // The gateway keeps retrying a failed first connect: load the catalog once it opens.
-        off = gateway.onState((state) => {
-          if (state !== "open" || cancelled) return;
-          off();
-          loadCatalog();
-        });
-      });
-    return () => {
-      cancelled = true;
-      off();
-    };
-  }, [loadCatalog]);
 
   // ---- Opening ------------------------------------------------------------------------------
 
@@ -707,23 +531,19 @@ export function useChat(onListChanged: () => void) {
     openToken.current++;
     startRef.current = null;
     setStartFolder(null);
-    runtimeId.current = null;
+    chatSession.reset();
     storedId.current = null;
-    rows.current = new Map();
+    setNotice(null);
+    resetHistory();
     uncertain.current = null;
     sentLog.current = [];
     recovery.current!.reset();
-    replayCursor.reset();
-    heldFrames.clear();
-    generation.current = 0;
     // Deltas still gathered belong to the chat being left.
     cancelDeltaFlush();
     deltaQueue.current = [];
     staleInfo.current = 0;
     infoSeen.current = false;
     setInfoComplete(false);
-    setHistory([]);
-    setHasOlder(false);
     setLive(emptyLive());
     setExtras([]);
     markRunning(false);
@@ -736,12 +556,8 @@ export function useChat(onListChanged: () => void) {
     pendingModel.current = {};
     setUsage(null);
     setTitle(null);
-    setWaiting([]);
-    setWaitingHeld(false);
-    queueRef.current = { pending: [] };
-    setServerQueue(queueRef.current);
-    setActingOnQueue(false);
-  }, [cancelDeltaFlush, markRunning]);
+    resetQueue();
+  }, [cancelDeltaFlush, chatSession, markRunning, resetHistory, resetQueue]);
 
   const leaveBot = useCallback(() => {
     enterProfile(null);
@@ -770,7 +586,7 @@ export function useChat(onListChanged: () => void) {
       saveLastChat({ id, bot, ...(bot && !own ? { topic: true } : {}) });
       try {
         try {
-          await reloadNewest(id);
+          if (!(await reloadNewest(id))) return;
         } catch (e) {
           // The remembered chat was deleted: start a new one instead of showing an error.
           if (httpStatus(e) === 404) {
@@ -784,7 +600,8 @@ export function useChat(onListChanged: () => void) {
           }
           throw e;
         }
-        if (token === openToken.current) setLoading(false);
+        if (token !== openToken.current) return;
+        setLoading(false);
         // Attach the socket so a reply already running keeps streaming here.
         if (!(await attach(storedId.current ?? id, token))) return;
         // A reply that ended, or a step stored, between that read and the attach reached neither.
@@ -880,7 +697,7 @@ export function useChat(onListChanged: () => void) {
    * must not make a second chat.
    */
   const ensureSession = useCallback((): Promise<string> => {
-    if (runtimeId.current) return Promise.resolve(runtimeId.current);
+    if (chatSession.runtimeId) return Promise.resolve(chatSession.runtimeId);
     return starting.run(openToken.current, startSession);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [applyInfo, applyQueue, attach]);
@@ -891,8 +708,8 @@ export function useChat(onListChanged: () => void) {
         // Rows stored between the last read and this attach reached neither: read them, not waiting.
         settle();
       }
-      if (!runtimeId.current) throw new ConnectionLost("Chat closed");
-      return runtimeId.current;
+      if (!chatSession.runtimeId) throw new ConnectionLost("Chat closed");
+      return chatSession.runtimeId;
     }
     const token = openToken.current;
     const call = chatCallsFor();
@@ -907,10 +724,7 @@ export function useChat(onListChanged: () => void) {
     };
     const result = await call("session.create", params, 60_000);
     if (token !== openToken.current) throw new ConnectionLost("Chat changed");
-    runtimeId.current = result.session_id;
-    replayCursor.resumed(result.session_id, result.replay_epoch, result.last_sequence, viewing.has(result.session_id));
-    viewing.add(result.session_id);
-    generation.current = isNumber(result.execution_generation) ? result.execution_generation : 0;
+    chatSession.created(result);
     storedId.current = result.stored_session_id;
     applyInfo(result.info);
     applyQueue(result);
@@ -946,7 +760,7 @@ export function useChat(onListChanged: () => void) {
         if (e instanceof RpcError && e.code === 4001) {
           // Another chat is open now: a new session would be that chat's, not the one this call was for.
           if (token !== openToken.current) throw new ConnectionLost("Chat changed");
-          runtimeId.current = null;
+          chatSession.runtimeId = null;
           return call(await ensureSession());
         }
         throw e;
@@ -957,60 +771,15 @@ export function useChat(onListChanged: () => void) {
 
   // ---- Sending ------------------------------------------------------------------------------
 
-  /**
-   * Stages attachments, then submits. Pictures ride the prompt; files add `@file:` refs.
-   * `progress.submitted` turns true just before prompt.submit goes out: a failure before that
-   * means the message cannot have been sent.
-   */
   const submit = useCallback(
-    (text: string, attachments: Pending[], queued: boolean, progress: { submitted: boolean; id: string }) => {
-      // Files can take a while to upload, and another bot's chat may be opened meanwhile.
-      const chatCall = chatCallsFor();
+    (text: string, attachments: Pending[], queued: boolean, progress: Submission) => {
+      const call = chatCallsFor();
       const token = openToken.current;
-      return withSession(async (sid) => {
-        // A retry after the server forgot the session starts over.
-        progress.submitted = false;
-        const staged: { path: string; mime: string }[] = [];
-        const refs: string[] = [];
-        try {
-          for (const file of attachments) {
-            if (token !== openToken.current) throw new ConnectionLost("Chat changed");
-            if (file.kind === "image") {
-              const reply = await chatCall(
-                "image.attach_bytes",
-                { session_id: sid, content_base64: base64Of(file.dataUrl), filename: file.name },
-                120_000,
-              );
-              if (isString(reply?.path)) staged.push({ path: reply.path, mime: /^data:([^;,]+)/.exec(file.dataUrl)?.[1] ?? "image/png" });
-            } else {
-              const dataUrl = await readAsDataUrl(file.file);
-              if (token !== openToken.current) throw new ConnectionLost("Chat changed");
-              const reply = await chatCall(
-                "file.attach",
-                { session_id: sid, name: file.name, data_url: dataUrl },
-                120_000,
-              );
-              if (isString(reply?.ref_text)) refs.push(reply.ref_text);
-            }
-          }
-          if (token !== openToken.current) throw new ConnectionLost("Chat changed");
-          const prompt = [text, ...refs].filter(Boolean).join("\n");
-          progress.submitted = true;
-          // The gateway takes a submission once: a repeat of this call cannot send the message twice.
-          const reply = await chatCall("prompt.submit", {
-            session_id: sid,
-            text: prompt,
-            queued: queued || undefined,
-            submission_id: progress.id,
-            // Pictures ride the prompt that names them, not whichever prompt comes next.
-            attachments: staged.length ? staged : undefined,
-          });
-          if (token === openToken.current && isNumber(reply?.execution_generation)) generation.current = Math.max(generation.current, reply.execution_generation);
-          return reply;
-        } catch (e) {
-          for (const { path } of staged) chatCall("image.detach", { session_id: sid, path }).catch(() => {});
-          throw e;
-        }
+      const current = () => token === openToken.current;
+      return withSession(async (session) => {
+        const reply = await submitPrompt(call, { session, text, attachments, queued, progress, current });
+        if (current() && isNumber(reply?.execution_generation)) chatSession.generation = Math.max(chatSession.generation, reply.execution_generation);
+        return reply;
       });
     },
     [withSession],
@@ -1027,16 +796,6 @@ export function useChat(onListChanged: () => void) {
     updateLive((prev) => addLocalUser(prev, { kind: "user", key, text, attachments: shown, tag, time: Date.now() / 1000 }));
     return sent;
   }, [updateLive]);
-
-  /**
-   * Puts a message that did not go back in the composer, text and files together: into an empty
-   * composer as it was, else its text below the draft and its files after the pending ones. Never
-   * one half alone, which would pair old files with an unrelated draft or drop them.
-   */
-  const giveBack = useCallback((text: string, attachments: Pending[]) => {
-    if (text) setDraft((current) => (current.trim() ? `${current}\n${text}` : text));
-    if (attachments.length) setPending((current) => [...current, ...attachments]);
-  }, []);
 
   const dropLocal = useCallback((key: string) => {
     updateLive((prev) => ({ ...prev, items: prev.items.filter((item) => item.key !== key) }));
@@ -1138,10 +897,6 @@ export function useChat(onListChanged: () => void) {
     [decideAfterTimeout, dropLocal, giveBack, listChanged, markRunning, showUser, submit],
   );
 
-  const queueLocal = useCallback((text: string, attachments: Pending[]) => {
-    setWaiting((list) => [...list, { id: localKey("w"), text, attachments }]);
-  }, []);
-
   const addOutput = useCallback((command: string, text: string, warning?: string) => {
     const after = historyRef.current[historyRef.current.length - 1]?.key ?? null;
     setExtras((list) => [...list, { item: { kind: "output", key: localKey("o"), command, text, warning }, after }]);
@@ -1150,22 +905,22 @@ export function useChat(onListChanged: () => void) {
   const stop = useCallback(() => {
     const token = openToken.current;
     // A new chat's first message has no session yet, and no turn until the gateway has taken it.
-    const start = runtimeId.current ? null : starting.pending(token);
-    if (!runtimeId.current && !start) return;
+    const start = chatSession.runtimeId ? null : starting.pending(token);
+    if (!chatSession.runtimeId && !start) return;
     setStopping(true);
     const call = chatCallsFor();
     const interrupt = async () => {
       await gateway.connect();
-      const id = runtimeId.current;
+      const id = chatSession.runtimeId;
       if (!id || token !== openToken.current || !runningRef.current) return;
-      return call("session.interrupt", interruptParams(id, generation.current));
+      return call("session.interrupt", interruptParams(id, chatSession.generation));
     };
     const settled = (work: Promise<unknown> | null) => (work ? work.then(() => {}, () => {}) : Promise.resolve());
     (start
       ? settled(start)
           .then(() => settled(sending.current))
           // Nothing to stop when the chat was left, never came to be, or the message was refused.
-          .then(() => (token === openToken.current && runtimeId.current && runningRef.current ? interrupt() : undefined))
+          .then(() => (token === openToken.current && chatSession.runtimeId && runningRef.current ? interrupt() : undefined))
       : interrupt()
     )?.catch((e) => {
       if (token !== openToken.current) return;
@@ -1183,7 +938,7 @@ export function useChat(onListChanged: () => void) {
       const call = chatCallsFor();
       const key = showUser(text, [], "steered").key;
       try {
-        const reply = await withSession((sid) => call("session.steer", { session_id: sid, text, execution_generation: generation.current }));
+        const reply = await withSession((sid) => call("session.steer", { session_id: sid, text, execution_generation: chatSession.generation }));
         if (token !== openToken.current) return;
         if (reply?.status !== "queued") {
           // Refused (idle, or the agent cannot steer): hold it for the next turn instead.
@@ -1217,7 +972,7 @@ export function useChat(onListChanged: () => void) {
       let reply: unknown;
       let failure: unknown = null;
       try {
-        reply = await withSession((sid) => call("session.redirect", { session_id: sid, text, execution_generation: generation.current }));
+        reply = await withSession((sid) => call("session.redirect", { session_id: sid, text, execution_generation: chatSession.generation }));
       } catch (e) {
         failure = e;
       }
@@ -1364,7 +1119,7 @@ export function useChat(onListChanged: () => void) {
     const route = routeMessage({
       running: runningRef.current,
       compressing,
-      hasRuntime: !!runtimeId.current,
+      hasRuntime: !!chatSession.runtimeId,
       sessionAuthority: gateway.sessionAuthority,
       queue: queueRef.current,
     });
@@ -1395,162 +1150,16 @@ export function useChat(onListChanged: () => void) {
   // Waiting messages go one at a time once nothing is running.
   useEffect(() => {
     if (!mayRelease({ running, compressing, held: waitingHeld || serverQueue.held === true || !!lostInput || serverQueue.pending.length > 0, open: connection === "open", count: waiting.length })) return;
-    const [head, ...rest] = waiting;
-    setWaiting(rest);
-    sendNow(head.text, head.attachments).then((outcome) => {
-      const { requeue, hold } = afterRelease(outcome);
-      if (requeue) setWaiting((list) => [head, ...list]);
-      if (hold) setWaitingHeld(true);
-    });
-  }, [running, compressing, waitingHeld, connection, waiting, sendNow, serverQueue, lostInput]);
-
-  const removeWaiting = useCallback((id: string) => setWaiting((list) => list.filter((w) => w.id !== id)), []);
-  const editWaiting = useCallback(
-    (id: string) => {
-      const item = waiting.find((w) => w.id === id);
-      if (!item) return;
-      setWaiting((list) => list.filter((w) => w.id !== id));
-      setDraft((current) => (current ? `${current}\n${item.text}` : item.text));
-      setPending((current) => [...current, ...item.attachments]);
-    },
-    [waiting],
-  );
-  const releaseWaiting = useCallback(() => setWaitingHeld(false), []);
-  const actOnQueue = useCallback(async (input?: typeof lostInput) => {
-    const id = runtimeId.current;
-    if (!id || gateway.state !== "open") return;
-    const token = openToken.current;
-    const { method, params } = queueAction(id, input);
-    setActingOnQueue(true);
-    setError(null);
-    try {
-      await chatCall(method, params);
-    } catch (e) {
-      if (token === openToken.current) setError(message(e));
-    } finally {
-      if (token === openToken.current) setActingOnQueue(false);
-    }
-  }, []);
-
-  // ---- Prompts from the server --------------------------------------------------------------
-
-  const removeRequest = useCallback((id: string) => setRequests((list) => list.filter((r) => r.id !== id)), []);
-
-  /** An answer that never left: the card comes back, so the request is not left waiting with no way to answer it. */
-  const keepRequest = useCallback((request: ServerRequest, token = openToken.current) => {
-    // Another chat is open now: the card is not its.
-    if (token !== openToken.current) return;
-    setRequests((list) => (list.some((r) => r.id === request.id) ? list : [...list, request]));
-    setError(t.answerNotSent);
-  }, []);
-
-  /** After a call that answers a prompt failed: only a lost connection means the answer may not have arrived. */
-  const answerFailed = useCallback(
-    (request: ServerRequest, e: unknown, token: number) => {
-      if (e instanceof ConnectionLost) keepRequest(request, token);
-      else if (token === openToken.current) setError(message(e));
-    },
-    [keepRequest],
-  );
-
-  const answerApproval = useCallback(
-    (request: ServerRequest, choice: string) => {
-      const token = openToken.current;
-      removeRequest(request.id);
-      if (isString(request.params.prompt_id)) {
-        chatCall("approval.respond", {
-          session_id: runtimeId.current,
-          prompt_id: request.params.prompt_id,
-          execution_generation: request.params.generation,
-          choice,
-        }).catch((e) => answerFailed(request, e, token));
-        return;
-      }
-      const respond = () => {
-        if (!gateway.respond(request.id, { choice })) keepRequest(request, token);
-      };
-      const queueId = request.params.request_id;
-      if (isString(queueId) && queueId && runtimeId.current) {
-        gateway.call("approval.respond", { session_id: runtimeId.current, request_id: queueId, choice }).catch(respond);
-      } else {
-        respond();
-      }
-    },
-    [answerFailed, keepRequest, removeRequest],
-  );
-
-  const answerClarify = useCallback(
-    (request: ServerRequest, answers: Record<string, string | null> | null) => {
-      const token = openToken.current;
-      removeRequest(request.id);
-      if (isString(request.params.prompt_id)) {
-        // One question per prompt; no answer (or a cancel) is the empty answer, which lets the agent go on.
-        chatCall("clarify.respond", {
-          session_id: runtimeId.current,
-          prompt_id: request.params.prompt_id,
-          execution_generation: request.params.generation,
-          answer: answers?.[request.params.prompt_id] ?? "",
-        }).catch((e) => answerFailed(request, e, token));
-        return;
-      }
-      if (!gateway.respond(request.id, answers ? { answers, outcome: "submitted" } : { outcome: "cancelled" })) keepRequest(request);
-    },
-    [answerFailed, keepRequest, removeRequest],
-  );
-
-  /** A key the agent asked for. An empty value declines. The value is sent once and never kept. */
-  const answerSecret = useCallback(
-    (request: ServerRequest, value: string) => {
-      removeRequest(request.id);
-      if (!gateway.respond(request.id, { value })) keepRequest(request);
-    },
-    [keepRequest, removeRequest],
-  );
-
-  /** Declines a request Talaria does not answer, so the agent stops waiting for it. */
-  const skipRequest = useCallback(
-    (request: ServerRequest) => {
-      removeRequest(request.id);
-      if (!gateway.respondError(request.id, -32000, "skipped in Talaria")) keepRequest(request);
-    },
-    [keepRequest, removeRequest],
-  );
+    sendNext(sendNow);
+  }, [running, compressing, waitingHeld, connection, waiting, sendNext, sendNow, serverQueue, lostInput]);
 
   // ---- Live events --------------------------------------------------------------------------
 
-  // sessions.changed comes several times per reply: refetch the list at most once a second, and
-  // not at all while the tab is hidden (once when it shows again).
-  const listTimer = useRef<number | null>(null);
-  const listDirty = useRef(false);
-  const listChangedSoon = useCallback(() => {
-    if (document.hidden) {
-      listDirty.current = true;
-      return;
-    }
-    if (listTimer.current !== null) return;
-    listTimer.current = window.setTimeout(() => {
-      listTimer.current = null;
-      if (document.hidden) listDirty.current = true;
-      else listChanged();
-    }, 1000);
-  }, [listChanged]);
-
   useEffect(() => {
-    let hiddenAt = document.hidden ? Date.now() : null;
     const onVisibility = () => {
       // Gathered deltas switch between frames and the hidden-tab timer.
       flushDeltas();
-      if (document.hidden) {
-        hiddenAt ??= Date.now();
-        return;
-      }
-      // Away a while: list events may have been missed (a frozen tab reads nothing), so read it anyway.
-      const away = hiddenAt !== null && Date.now() - hiddenAt > LIST_AFTER_HIDDEN_MS;
-      hiddenAt = null;
-      if (listDirty.current || away) {
-        listDirty.current = false;
-        listChanged();
-      }
+      if (document.hidden) return;
       recovery.current!.nudge();
     };
     // Back in the window or on the network: a read that is waiting to be tried again goes now.
@@ -1562,17 +1171,15 @@ export function useChat(onListChanged: () => void) {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", onReturn);
       window.removeEventListener("online", onReturn);
-      if (listTimer.current !== null) window.clearTimeout(listTimer.current);
-      listTimer.current = null;
       cancelDeltaFlush();
     };
-  }, [cancelDeltaFlush, flushDeltas, listChanged]);
+  }, [cancelDeltaFlush, flushDeltas]);
 
   useEffect(() => {
     // A frame from the socket. While a resume is awaited, frames of chats are held and applied after
     // its answer (`attach`), which describes the chat as it was before them.
     const onEvent = (event: GatewayEvent) => {
-      if (event.session_id && !BROADCASTS.has(event.type) && heldFrames.hold(event)) return;
+      if (event.session_id && !BROADCASTS.has(event.type) && chatSession.frames.hold(event)) return;
       applyChatEvent(event);
     };
     const applyChatEvent = (event: GatewayEvent, replayed?: { asks: ServerRequest[] }) => {
@@ -1592,25 +1199,25 @@ export function useChat(onListChanged: () => void) {
         return;
       }
       if (event.type === "session.reclaimed") {
-        if (isString(p.session_id)) viewing.delete(p.session_id);
-        if (p.session_id === runtimeId.current) {
-          runtimeId.current = null;
+        if (isString(p.session_id)) chatSession.viewing.delete(p.session_id);
+        if (p.session_id === chatSession.runtimeId) {
+          chatSession.runtimeId = null;
           markRunning(false);
           resync();
         }
         return;
       }
-      if (!event.session_id || event.session_id !== runtimeId.current) return;
+      if (!event.session_id || event.session_id !== chatSession.runtimeId) return;
       // The server fell too far behind on this socket and ended its subscription to the chat; the
       // socket itself is fine, so no reconnect will come. Read the chat again and attach.
       if (event.type === "session.replay_gap") {
-        viewing.delete(event.session_id);
+        chatSession.viewing.delete(event.session_id);
         resync();
         return;
       }
       // Already applied: a replay and the frames after it can carry the same event.
-      if (!replayCursor.admit(event)) return;
-      if (isNumber(event.execution_generation)) generation.current = Math.max(generation.current, event.execution_generation);
+      if (!chatSession.cursor.admit(event)) return;
+      if (isNumber(event.execution_generation)) chatSession.generation = Math.max(chatSession.generation, event.execution_generation);
 
       switch (event.type) {
         case "approval.request":
@@ -1676,7 +1283,7 @@ export function useChat(onListChanged: () => void) {
           return;
         case "session.title":
           if (isString(p.title)) setTitle(p.title);
-          listChanged();
+          listChangedSoon();
           return;
         case "request.cancel":
           if (isString(p.id)) removeRequest(p.id);
@@ -1698,7 +1305,7 @@ export function useChat(onListChanged: () => void) {
     const offEvent = gateway.onEvent(onEvent);
     const offRequest = gateway.onRequest((request) => {
       // Requests for chats open elsewhere are left for the client that owns them.
-      if (request.params.session_id !== runtimeId.current) return;
+      if (request.params.session_id !== chatSession.runtimeId) return;
       noteOpenChat("ask");
       notify(t.notifyNeedsApproval, titleRef.current || "", `talaria-ask-${request.id}`);
       setRequests((list) => (list.some((r) => r.id === request.id) ? list : [...list, request]));
@@ -1754,7 +1361,7 @@ export function useChat(onListChanged: () => void) {
     async (level: string) => {
       setError(null);
       // A chat with no messages yet takes it when it is made; no empty chat is created for it.
-      if (!runtimeId.current && !storedId.current) {
+      if (!chatSession.runtimeId && !storedId.current) {
         pendingModel.current.reasoning = level;
         setInfo((prev) => ({ ...prev, reasoning_effort: level }));
         return;
@@ -1767,8 +1374,8 @@ export function useChat(onListChanged: () => void) {
         } catch (e) {
           // Some gateways refuse the setting verb for this key and take it as a change to the chat.
           const reason = e instanceof RpcError ? ((e.data as { reason?: string } | undefined)?.reason ?? e.message) : "";
-          if (reason !== "invalid_params" || !runtimeId.current) throw e;
-          await mutateSession(runtimeId.current, "reasoning", { effort: level });
+          if (reason !== "invalid_params" || !chatSession.runtimeId) throw e;
+          await mutateSession(chatSession.runtimeId, "reasoning", { effort: level });
         }
         if (token !== openToken.current) return;
         setInfo((prev) => ({ ...prev, reasoning_effort: isString(reply?.value) ? reply.value : level }));
@@ -1783,7 +1390,7 @@ export function useChat(onListChanged: () => void) {
   const setSpeed = useCallback(
     async (speed: string) => {
       setError(null);
-      if (!runtimeId.current && !storedId.current) {
+      if (!chatSession.runtimeId && !storedId.current) {
         pendingModel.current.speed = speed;
         setInfo((prev) => ({ ...prev, service_tier: speed }));
         return;
@@ -1805,7 +1412,7 @@ export function useChat(onListChanged: () => void) {
   const react = useCallback(
     async (rowId: number, emoji: string | null) => {
       const row = rows.current.get(rowId);
-      if (!row || !runtimeId.current) return;
+      if (!row || !chatSession.runtimeId) return;
       const before = row.display_metadata?.reactions ?? [];
       const mine = before.find((r) => r.author === "user");
       const optimistic: Reaction[] = before.filter((r) => r.author !== "user");
@@ -1849,17 +1456,12 @@ export function useChat(onListChanged: () => void) {
       setError(null);
       setNotice(t.branching);
       const extra = new Gateway();
+      const signal = historySignal();
+      const profile = chatProfile();
       try {
-        // Every page, so the branch has the whole history up to this message.
-        const all = new Map(rows.current);
-        for (let offset = all.size; ; ) {
-          const page = await loadMessages(parent, offset);
-          const before = all.size;
-          for (const row of page.messages) all.set(row.id, row);
-          if (page.messages.length < PAGE_SIZE || all.size === before) break;
-          offset = all.size;
-        }
-        const seeds = branchSeeds([...all.values()], rowId);
+        const all = await branchRows(parent, rows.current, signal, profile ?? "");
+        if (signal.aborted) return;
+        const seeds = branchSeeds(all, rowId);
         // session.create attaches its socket to the child, so it gets a socket of its own.
         const params = {
           parent_session_id: parent,
@@ -1867,27 +1469,29 @@ export function useChat(onListChanged: () => void) {
           cols: 80,
           idempotency_key: uuid(),
           source: "desktop",
-          profile: chatProfile(),
+          profile,
         };
         let reply;
         try {
           reply = await extra.call("session.create", params, 60_000);
         } catch (e) {
-          if (!(e instanceof RpcError && e.code === 4000)) throw e;
+          if (signal.aborted || !(e instanceof RpcError && e.code === 4000)) throw e;
           const { source: _drop, ...rest } = params;
           reply = await extra.call("session.create", rest, 60_000);
         }
+        if (signal.aborted) return;
         setNotice(null);
         listChanged();
         if (isString(reply?.stored_session_id)) await openChat(reply.stored_session_id, botRef.current ?? undefined);
       } catch (e) {
+        if (signal.aborted) return;
         setNotice(null);
         setError(message(e));
       } finally {
         extra.close();
       }
     },
-    [listChanged, openChat],
+    [historySignal, listChanged, openChat],
   );
 
   /**
@@ -2049,9 +1653,3 @@ export function useChat(onListChanged: () => void) {
 }
 
 export type Chat = ReturnType<typeof useChat>;
-
-/** Usage updates can lack the context numbers: absent means unknown, so keep the last ones. */
-function mergeUsage(prev: Usage | null, next: Usage): Usage {
-  return { ...(prev ?? {}), ...Object.fromEntries(Object.entries(next).filter(([, v]) => v !== undefined && v !== null)) };
-}
-
