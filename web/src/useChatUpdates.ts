@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "./react";
 import { parseCatalog, type Catalog } from "./commands";
 import type { Gateway } from "./gateway";
+import { useListRecovery } from "./connection";
 import { watchPageRefresh } from "./pageRefresh";
 import { chatProfile } from "./sdk";
 
@@ -9,7 +10,7 @@ export function useChatUpdates(gateway: Gateway, onListChanged: () => void) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const refresh = useRef(onListChanged);
   refresh.current = onListChanged;
-  const list = useRef<ReturnType<typeof watchPageRefresh> | null>(null);
+  const list = useListRecovery();
   const menu = useRef<ReturnType<typeof watchPageRefresh> | null>(null);
 
   useEffect(() => {
@@ -40,7 +41,7 @@ export function useChatUpdates(gateway: Gateway, onListChanged: () => void) {
       commands.stop();
       list.current = menu.current = null;
     };
-  }, [gateway]);
+  }, [gateway, list]);
 
   // The socket listeners do not need to re-subscribe when the list or the catalog changes.
   const listChanged = useCallback(() => list.current?.now(), []);

@@ -1,5 +1,5 @@
 import { watchPageRefresh } from "./pageRefresh";
-import { useConnected, useOnRecovery } from "./connection";
+import { useConnected, useListRecovery } from "./connection";
 import React, { useCallback, useEffect, useState } from "./react";
 import { sourceName } from "./ChatList";
 import { Icon } from "./Icon";
@@ -125,20 +125,22 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
     }
   }, []);
 
-  useOnRecovery(refresh);
+  const recovery = useListRecovery();
   useEffect(() => {
     const jobs = watchPageRefresh(refresh, { afterHiddenMs: 60_000 });
+    recovery.current = jobs;
     jobs.now();
     // `cron.changed` is pushed on the chat socket when the job store changes; the slow timer only
     // covers a missed push (a socket that was down) and next-run times moving on.
     const off = gateway.onEvent((event) => event.type === "cron.changed" && jobs.soon(1000));
     const timer = window.setInterval(jobs.now, 60_000);
     return () => {
+      recovery.current = null;
       jobs.stop();
       off();
       window.clearInterval(timer);
     };
-  }, [refresh]);
+  }, [refresh, recovery]);
 
   const hasRunningJob = jobs?.some(jobIsRunning);
   useEffect(() => {

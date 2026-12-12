@@ -1,3 +1,4 @@
+import type { watchPageRefresh } from "./pageRefresh";
 import type { ConnectionState } from "./gateway";
 import type { Language } from "./languages";
 import React, { useEffect, useRef } from "./react";
@@ -32,4 +33,12 @@ export function useOnRecovery(refresh: () => void) {
       interrupted.current = true;
     }
   }, [link, refresh]);
+}
+
+/** Schedule recovery through the list's existing watcher so it shares one read with
+ * pending changes, including when the socket reconnects in a background tab. */
+export function useListRecovery() {
+  const watcher = useRef<ReturnType<typeof watchPageRefresh> | null>(null);
+  useOnRecovery(() => watcher.current?.now());
+  return watcher;
 }

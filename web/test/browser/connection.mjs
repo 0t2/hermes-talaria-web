@@ -5,6 +5,13 @@ import { button, deferred, noProxyBody, openSite, origin, proxyPage } from "./si
 
 const tab = (page, name) => page.getByRole("tab", { name, exact: true }).click();
 
+const setVisible = (page, value) => page.evaluate((shown) => {
+  // Headless Chrome keeps every test page visible, including background tabs.
+  Object.defineProperty(document, "hidden", { configurable: true, value: !shown });
+  Object.defineProperty(document, "visibilityState", { configurable: true, value: shown ? "visible" : "hidden" });
+  document.dispatchEvent(new Event("visibilitychange"));
+}, value);
+
 test("a static server's HTML 404 gives one recovery action on every tab without forgetting the chat", async (t) => {
   const { page, banner } = await openSite(t, { down: true, lastChat: true });
   assert.match(await banner.innerText(), /Not connected to Hermes/);
@@ -213,13 +220,7 @@ test("a hidden Jobs tab folds a burst of changes into one read per list when it 
   await button(page, "New job").waitFor();
   await page.waitForLoadState("networkidle");
   const socket = state.socket;
-  const visible = (value) => page.evaluate((shown) => {
-    // Headless Chrome keeps every test page visible, including background tabs.
-    Object.defineProperty(document, "hidden", { configurable: true, value: !shown });
-    Object.defineProperty(document, "visibilityState", { configurable: true, value: shown ? "visible" : "hidden" });
-    document.dispatchEvent(new Event("visibilitychange"));
-  }, value);
-  await visible(false);
+  await setVisible(page, false);
   reads.length = 0;
   for (let i = 0; i < 12; i++) {
     for (const type of ["skills.changed", "cron.changed", "groups.changed", "sessions.changed"]) {
@@ -229,7 +230,7 @@ test("a hidden Jobs tab folds a burst of changes into one read per list when it 
   // Wait past the longest debounce (1.5 s) on both sides of the visibility change.
   await page.waitForTimeout(1800);
   assert.deepEqual(reads, []);
-  await visible(true);
+  await setVisible(page, true);
   await page.waitForTimeout(1800);
   assert.equal(state.socket, socket);
   const expected = [...shared, ...perProfile.flatMap((kind) => profiles.map((name) => kind + "/" + name))];
@@ -273,3 +274,41 @@ test("falling back from a deleted bot does not retry its pending chat under the 
   assert.deepEqual(reads, ["gone"]);
   assert.deepEqual(resumes, []);
 });
+
+for (const hidden of [true, false]) {
+  const mode = hidden ? "after returning to the tab" : "in the foreground";
+  test("a reconnect refreshes each list once " + mode, { timeout: 15_000 }, async (t) => {
+    const reads = [];
+    const { page, state, banner } = await openSite(t, {
+      intercept(method, path) {
+        if (path === "/api/sessions" || path === "/api/cron/jobs") reads.push(path);
+      },
+      rpc(method) {
+        if (method === "groups.list") reads.push(method);
+      },
+    });
+    await tab(page, "Jobs");
+    await button(page, "New job").waitFor();
+    await page.waitForLoadState("networkidle");
+    const socket = state.socket;
+    if (hidden) await setVisible(page, false);
+    reads.length = 0;
+    if (hidden) {
+      for (const type of ["groups.changed", "sessions.changed", "cron.changed"]) {
+        socket.send(JSON.stringify({ jsonrpc: "2.0", method: "event", params: { type, payload: {} } }));
+      }
+    }
+    await socket.close();
+    await banner.waitFor();
+    await banner.waitFor({ state: "hidden" });
+    assert.notEqual(state.socket, socket);
+    if (hidden) {
+      await page.waitForTimeout(400);
+      assert.deepEqual(reads, []);
+      await setVisible(page, true);
+    }
+    // Include the extra round a competing recovery handler would queue behind the first.
+    await page.waitForTimeout(500);
+    assert.deepEqual(reads.sort(), ["/api/cron/jobs", "/api/sessions", "groups.list"]);
+  });
+}

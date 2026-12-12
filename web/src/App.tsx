@@ -213,9 +213,8 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   // Read on every screen: the notification bell counts the group chats that moved.
   const rooms = useRooms(true);
   useOnRecovery(() => {
-    void list.refresh();
-    if (focus || mode === "bots" || chat.ofBot || roomId || settings) void roster.refresh();
-    void rooms.refresh();
+    // useRoster already refreshes a visible roster when this tab returns.
+    if (!document.hidden && (focus || mode === "bots" || chat.ofBot || roomId || settings)) void roster.refresh();
   });
   // Who can be seated in a group follows the bots: a new one can join, a deleted one cannot.
   const knownBots = useRef(roster.names);
