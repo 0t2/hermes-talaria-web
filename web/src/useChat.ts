@@ -8,7 +8,7 @@ import { isCommand, parseCatalog, routeCommand, type Catalog } from "./commands"
 import { ConnectionLost, Gateway, RpcError, type ConnectionState, type GatewayEvent, type ServerRequest } from "./gateway";
 import { BotChatUnsure, resolveBotChat, type Bot } from "./bots";
 import { Flight } from "./flight";
-import { afterRelease, afterReplay, answeredGeneration, askReplay, HeldFrames, interruptParams, mayRelease, mergeRequests, newestRow, overlayLive, placeKept, queueAction, readOpenRequests, readServerQueue, Recovery, recoveryVerdict, redirectOutcome, rejoinLive, rejoinTarget, ReplayCursor, routeMessage, settleLive, stillAsked, storedSince, unstoredSame, type RecoveryJob, type Sent, type SentMark, type ServerQueue } from "./chatFlow";
+import { afterRelease, afterReplay, answeredGeneration, askReplay, HeldFrames, interruptParams, mayRelease, mergeRequests, newestRow, overlayLive, toolIndex, withExtras, type Extra, placeKept, queueAction, readOpenRequests, readServerQueue, Recovery, recoveryVerdict, redirectOutcome, rejoinLive, rejoinTarget, ReplayCursor, routeMessage, settleLive, stillAsked, storedSince, unstoredSame, type RecoveryJob, type Sent, type SentMark, type ServerQueue } from "./chatFlow";
 import { ownChatOf, readLastChat, saveLastChat } from "./lastChat";
 import { addLocalUser, applyEvent, applyEvents, BATCHED_EVENTS, emptyLive, type LiveState } from "./live";
 import { chatProfile, selectedProfile, session, setChatProfile } from "./sdk";
@@ -59,14 +59,6 @@ export interface Waiting {
 export interface Unsent {
   text: string;
   attachments: Pending[];
-}
-
-/** An item kept beside the stored transcript (command output, background agents), placed after `after`. */
-interface Extra {
-  item: Item;
-  after: string | null;
-  /** A stored row this item already shows: the row is left out and the item stands in its place. */
-  covers?: string;
 }
 
 let localCounter = 0;
@@ -1963,25 +1955,13 @@ export function useChat(onListChanged: () => void) {
     !rewinding &&
     editAllowed({ open: connection === "open", running, compressing, requests: requests.length, waiting: waiting.length, queued: serverQueue.pending.length });
 
-  // A visible transcript: the stored items with the live part laid over them (`overlayLive`), and
-  // the extras. Kept as the same array until one of its parts changes, so the view can skip work.
-  const liveItems = live.items;
-  const items = useMemo(() => {
-    const { history: visibleHistory, tail } = overlayLive(history, liveItems, running);
-    const list: Item[] = [];
-    const placed = new Set<Extra>();
-    const extrasAt = (key: string | null) =>
-      extras.filter((extra) => extra.after === key && !placed.has(extra) && placed.add(extra));
-    const covered = new Set(extras.map((extra) => extra.covers));
-    for (const extra of extrasAt(null)) list.push(extra.item);
-    for (const item of visibleHistory) {
-      if (!covered.has(item.key)) list.push(item);
-      for (const extra of extrasAt(item.key)) list.push(extra.item);
-    }
-    for (const extra of extras) if (!placed.has(extra)) list.push(extra.item);
-    list.push(...tail);
-    return list;
-  }, [history, extras, liveItems, running]);
+  // Most live deltas leave the stored rows alone. Keep their indexes and rendered rows then.
+  const tools = useMemo(() => toolIndex(history), [history]);
+  const { history: visibleHistory, tail } = useMemo(
+    () => overlayLive(history, live.items, running, tools),
+    [history, live.items, running, tools],
+  );
+  const storedItems = useMemo(() => withExtras(visibleHistory, extras), [visibleHistory, extras]);
 
   /** The banner's Resend: the text and files come back to the composer together. */
   const unsentRef = useRef(unsent);
@@ -1997,7 +1977,9 @@ export function useChat(onListChanged: () => void) {
   return {
     selected,
     title,
-    items,
+    storedItems,
+    tail,
+    itemCount: storedItems.length + tail.length,
     hasOlder,
     loadingOlder,
     loadOlder,

@@ -690,7 +690,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
         )}
         {lead && !rosterReady ? (
           <Skeleton kind="chat" />
-        ) : lead && target.kind === "bot" && targetBot && !botHasChat && !chat.bot && !chat.selected && chat.items.length === 0 ? (
+        ) : lead && target.kind === "bot" && targetBot && !botHasChat && !chat.bot && !chat.selected && chat.itemCount === 0 ? (
           <div className="tl-focus-start">
             <BotAvatar bot={targetBot} avatars={roster.avatars} size={56} />
             <div className="tl-focus-start-name">{botName(targetBot)}</div>
@@ -704,7 +704,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
             <Conversation chat={chat} onOpenFolder={showFolder} />
           </ScreenBoundary>
         )}
-        {!lead && !chat.selected && !chat.bot && chat.items.length === 0 && (
+        {!lead && !chat.selected && !chat.bot && chat.itemCount === 0 && (
           <div className="tl-start-folder">
             {t.startsIn}{" "}
             <StartFolderMenu
@@ -715,7 +715,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
             />
           </div>
         )}
-        {!(lead && target.kind === "bot" && targetBot && !botHasChat && !chat.bot && !chat.selected && chat.items.length === 0) && <Composer chat={chat} />}
+        {!(lead && target.kind === "bot" && targetBot && !botHasChat && !chat.bot && !chat.selected && chat.itemCount === 0) && <Composer chat={chat} />}
         {dragging && <div className="tl-drop">{t.dropHere}</div>}
       </section>
       )}
@@ -784,7 +784,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
       ref={root}
       onMouseOver={onPeekOver}
       style={textStyle}
-      className={`tl-root ${folded} ${theme.dark ? "tl-dark" : ""} ${fontClass} ${roomId || chat.selected || chat.bot || chat.items.length || composing ? "tl-has-chat" : ""}`}
+      className={`tl-root ${folded} ${theme.dark ? "tl-dark" : ""} ${fontClass} ${roomId || chat.selected || chat.bot || chat.itemCount || composing ? "tl-has-chat" : ""}`}
     >
       {sideExpand}
       {shown === "chats" ? (

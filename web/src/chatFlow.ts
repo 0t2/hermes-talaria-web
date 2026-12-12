@@ -210,6 +210,49 @@ export function rejoinLive(prev: LiveState, before: ReadonlySet<string>, todoSta
   return setTodos({ ...prev, items, status: undefined }, todoState);
 }
 
+/** An item kept beside the stored transcript (command output, background agents), placed after `after`. */
+export interface Extra {
+  item: Item;
+  after: string | null;
+  /** A stored row this item already shows: the row is left out and the item stands in its place. */
+  covers?: string;
+}
+
+/** Keep the original order, including extras whose anchors have left the loaded pages. */
+export function withExtras(history: Item[], extras: readonly Extra[]): Item[] {
+  if (!extras.length) return history;
+  const groups = new Map<string | null, Item[]>();
+  const covered = new Set<string>();
+  for (const extra of extras) {
+    if (extra.covers !== undefined) covered.add(extra.covers);
+    const group = groups.get(extra.after);
+    if (group) group.push(extra.item);
+    else groups.set(extra.after, [extra.item]);
+  }
+  const list: Item[] = [];
+  const append = (key: string | null) => {
+    const group = groups.get(key);
+    if (!group) return;
+    for (const item of group) list.push(item);
+    groups.delete(key);
+  };
+  append(null);
+  for (const item of history) {
+    if (!covered.has(item.key)) list.push(item);
+    append(item.key);
+  }
+  for (const extra of extras) if (groups.has(extra.after)) list.push(extra.item);
+  return list;
+}
+
+export function toolIndex(history: readonly Item[]) {
+  const stored = new Map<string, number>();
+  history.forEach((item, index) => {
+    if (item.kind === "tool") stored.set(item.key, index);
+  });
+  return stored;
+}
+
 /** One card for a call both stored and seen live: the row names it, the events say how it is going. */
 function mergeTool(stored: ToolItem, live: ToolItem): ToolItem {
   const finished = stored.result !== undefined || live.result !== undefined || live.running === false;
@@ -237,11 +280,7 @@ function mergeTool(stored: ToolItem, live: ToolItem): ToolItem {
  * - Live text before such a card is that step's text, which the rows hold too: it is not drawn twice.
  * - While a reply runs, the stored calls at the end of the rows with no result yet are still running.
  */
-export function overlayLive(history: readonly Item[], live: readonly Item[], running: boolean): { history: Item[]; tail: Item[] } {
-  const stored = new Map<string, number>();
-  history.forEach((item, index) => {
-    if (item.kind === "tool") stored.set(item.key, index);
-  });
+export function overlayLive(history: readonly Item[], live: readonly Item[], running: boolean, stored = toolIndex(history)): { history: Item[]; tail: Item[] } {
   const changed = new Map<number, Item>();
   let lastStored = -1;
   live.forEach((item, index) => {

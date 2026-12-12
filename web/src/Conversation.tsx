@@ -24,12 +24,12 @@ export function Conversation({ chat, onOpenFolder }: { chat: Chat; onOpenFolder?
   const stickToBottom = useRef(true);
   const olderAnchor = useRef<{ height: number; top: number } | null>(null);
   const thread = useRef<HTMLDivElement | null>(null);
-  const { items } = chat;
+  const { storedItems, tail } = chat;
   const connected = useConnected();
 
   // Keep the newest text in view unless the user scrolled up to read; keep the reading place
   // when older messages are put above it. Runs only when something at the bottom changed:
-  // items keeps its identity across renders that did not touch the transcript.
+  // The stored rows and the live tail keep their identities until their contents change.
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
@@ -39,7 +39,7 @@ export function Conversation({ chat, onOpenFolder }: { chat: Chat; onOpenFolder?
       return;
     }
     if (stickToBottom.current) el.scrollTop = el.scrollHeight;
-  }, [items, chat.requests, chat.status, chat.running, chat.compressing, chat.unsent, chat.error]);
+  }, [storedItems, tail, chat.requests, chat.status, chat.running, chat.compressing, chat.unsent, chat.error]);
 
   // Rows drawn late (off-screen rows skipped by content-visibility, pictures loading) change the
   // height after the effect above ran: stay at the bottom if the reader was there.
@@ -74,28 +74,11 @@ export function Conversation({ chat, onOpenFolder }: { chat: Chat; onOpenFolder?
   );
   const read = useReadAloud(setNotice);
 
-  const liveText = items.some((item) => item.kind === "assistant" && item.streaming && item.text);
-  const runningTool = items.some((item) => item.kind === "tool" && item.running);
-
-  // Day headings, worked out again only when the transcript changes.
-  const rows = useMemo(() => {
-    let lastDay = "";
-    return items.map((item, index) => {
-      const time = "time" in item ? item.time : undefined;
-      let day: { key: string; label: string } | null = null;
-      if (time) {
-        const key = dayKey(time);
-        if (key !== lastDay) {
-          day = { key, label: dayLabel(time) };
-          lastDay = key;
-        }
-      }
-      // The newest row and anything still changing are always drawn; older ones may be skipped
-      // by the browser while off-screen.
-      const changing = (item.kind === "assistant" && item.streaming) || (item.kind === "tool" && item.running);
-      return { item, day, skippable: index < items.length - 1 && !changing };
-    });
-  }, [items]);
+  const { running, branch, quote, react, canEdit, editMessage: edit } = chat;
+  const actions = { running, branch, quote, react, canEdit, edit, sessionId, onPath, read };
+  const today = dayKey(Date.now() / 1000);
+  const stored = useMemo(() => groupRows(storedItems, ""), [storedItems, today]);
+  const live = useMemo(() => groupRows(tail, stored.lastDay), [tail, stored.lastDay, today]);
 
   return (
     <div
@@ -116,30 +99,10 @@ export function Conversation({ chat, onOpenFolder }: { chat: Chat; onOpenFolder?
           </button>
         )}
         {chat.loading && <Skeleton kind="chat" />}
-        {!chat.loading && !chat.selected && items.length === 0 && <div className="tl-hint">{t.startHint}</div>}
-        {rows.map(({ item, day, skippable }) => (
-          <React.Fragment key={item.key}>
-            {day && (
-              <div className="tl-day" key={`d${day.key}`}>
-                <span>{day.label}</span>
-              </div>
-            )}
-            <ItemView
-              item={item}
-              running={chat.running}
-              skippable={skippable}
-              branch={chat.branch}
-              quote={chat.quote}
-              react={chat.react}
-              sessionId={sessionId}
-              canEdit={chat.canEdit}
-              edit={chat.editMessage}
-              onPath={onPath}
-              read={read}
-            />
-          </React.Fragment>
-        ))}
-        {chat.running && (chat.status || (!liveText && !runningTool)) && (
+        {!chat.loading && !chat.selected && chat.itemCount === 0 && <div className="tl-hint">{t.startHint}</div>}
+        <MessageRows rows={stored.rows} followed={!!tail.length} {...actions} />
+        <MessageRows rows={live.rows} followed={false} {...actions} />
+        {chat.running && (chat.status || (!stored.active && !live.active)) && (
           <div className="tl-status tl-pulse">{chat.status || t.thinking}</div>
         )}
         {chat.compressing && <div className="tl-status tl-pulse">{t.compressing}</div>}
@@ -166,6 +129,37 @@ export function Conversation({ chat, onOpenFolder }: { chat: Chat; onOpenFolder?
     </div>
   );
 }
+
+function groupRows(items: Item[], lastDay: string) {
+  let active = false;
+  const rows = items.map((item) => {
+    const time = "time" in item ? item.time : undefined;
+    let day: { key: string; label: string } | null = null;
+    if (time) {
+      const key = dayKey(time);
+      if (key !== lastDay) {
+        day = { key, label: dayLabel(time) };
+        lastDay = key;
+      }
+    }
+    const changing = !!((item.kind === "assistant" && item.streaming) || (item.kind === "tool" && item.running));
+    if (changing && (item.kind !== "assistant" || item.text)) active = true;
+    return { item, day, changing };
+  });
+  return { rows, lastDay, active };
+}
+
+// Keep the newest row and active steps visible, even when the browser skips older rows.
+const MessageRows = React.memo(function MessageRows({
+  rows, followed, ...actions
+}: { rows: ReturnType<typeof groupRows>["rows"]; followed: boolean } & RowActions) {
+  return rows.map(({ item, day, changing }, index) => (
+    <React.Fragment key={item.key}>
+      {day && <div className="tl-day" key={`d${day.key}`}><span>{day.label}</span></div>}
+      <ItemView item={item} skippable={!changing && (followed || index < rows.length - 1)} {...actions} />
+    </React.Fragment>
+  ));
+});
 
 /** What a row needs from the chat: stable callbacks, so a row is redrawn only when its item changes. */
 interface RowActions {
