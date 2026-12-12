@@ -75,3 +75,33 @@ test("a fresh read skips the cached reply and a call already on its way", async 
   assert.deepEqual(await readActiveList(gateway, { now }), [{ session_key: "a", status: "idle" }]);
   assert.equal(gateway.calls, 3);
 });
+
+test("an older failed poll leaves the refresh in flight and its cache lifetime starts on arrival", async () => {
+  let clock = 1000;
+  const now = () => clock;
+  let failOld!: (error: Error) => void;
+  let finishFresh!: (reply: unknown) => void;
+  const gateway = fakeGateway([
+    () => new Promise((_resolve, reject) => (failOld = reject)),
+    () => new Promise((resolve) => (finishFresh = resolve)),
+    () => Promise.resolve({ sessions: [] }),
+  ]);
+  const old = readActiveList(gateway, { now });
+  const fresh = readActiveList(gateway, { now, fresh: true });
+  failOld(new Error("old poll timed out"));
+  await assert.rejects(old, /old poll timed out/);
+
+  clock += ACTIVE_TTL_MS + 1;
+  const shared = readActiveList(gateway, { now });
+  assert.equal(gateway.calls, 2);
+  const sessions = [{ session_key: "a", status: "streaming" }];
+  finishFresh({ sessions });
+  assert.deepEqual(await shared, sessions);
+  assert.equal(await shared, await fresh);
+  clock += ACTIVE_TTL_MS - 1;
+  assert.deepEqual(await readActiveList(gateway, { now }), sessions);
+  assert.equal(gateway.calls, 2);
+  clock++;
+  assert.deepEqual(await readActiveList(gateway, { now }), []);
+  assert.equal(gateway.calls, 3);
+});

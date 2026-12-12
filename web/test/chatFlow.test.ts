@@ -215,6 +215,34 @@ test("the gateway reports held inputs and the original generation of an unknown 
   assert.deepEqual(readServerQueue(queue, { queue_held: false, pending: [] }), { held: false, pending: [] });
 });
 
+test("partial queue updates keep unresolved inputs until Hermes clears them", () => {
+  const idle = { running: false, compressing: false, hasRuntime: true, sessionAuthority: true };
+  const held = readServerQueue({ pending: [] }, {
+    queue_held: true,
+    pending: [
+      { status: "unknown", admission_id: "old", execution_generation: 2 },
+      { status: "queued", admission_id: "next", input_id: "submit-next" },
+    ],
+  });
+
+  // Another client released the hold. The unresolved turn still owns its original generation.
+  const released = readServerQueue(held, { queue_held: false, execution_generation: 9 });
+  assert.equal(released.held, false);
+  assert.deepEqual(released.pending.map((input) => input.id), ["old", "next"]);
+  const unresolved = released.pending[0];
+  assert.ok(unresolved.status === "unknown");
+  assert.deepEqual(queueAction("s", unresolved), {
+    method: "prompt.resolve_unknown", params: { session_id: "s", admission_id: "old", execution_generation: 2 },
+  });
+  assert.equal(routeMessage({ ...idle, queue: released }), "gateway");
+
+  // A pending-only update empties the queue without withdrawing support for gateway queuing.
+  const empty = readServerQueue(released, { pending: [] });
+  assert.deepEqual(empty, { held: false, pending: [] });
+  assert.equal(routeMessage({ ...idle, queue: empty }), "now");
+  assert.equal(routeMessage({ ...idle, queue: empty, running: true }), "gateway");
+});
+
 test("a redirect is sent again as an ordinary message only when no agent saw it", () => {
   assert.equal(redirectOutcome({ status: "redirected" }), "taken");
   assert.equal(redirectOutcome({ voice_stopped: true }), "taken");
