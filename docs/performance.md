@@ -12,7 +12,7 @@ The full `npm run test:browser` command includes the media checks and runs the s
 
 ## Background tabs
 
-The browser test opens Jobs, marks the page hidden and delivers 12 bursts of four change events on its socket. There should be no automatic reads of the job list, inbox, commands, groups or sidebar sessions while hidden. Returning to the page should read each once. The test sets the visibility properties because headless Chrome otherwise keeps every tab visible.
+The browser test opens Jobs, marks the page hidden and delivers 12 bursts of four change events on its socket. There should be no automatic reads of the job list, inbox, commands, groups or sidebar sessions while hidden. Returning should read commands, groups and jobs once each. Sessions and inboxes belong to individual profiles, so each of the four test profiles should trigger one read of each. The test sets the visibility properties because headless Chrome otherwise keeps every tab visible.
 
 Each tab keeps its own socket. Chat recovery, saving and loading the active conversation, requests already in flight, explicit actions and notifications the user enabled may still use the network.
 

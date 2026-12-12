@@ -192,13 +192,20 @@ test("a late RPC error after switching chats leaves both replay attempts availab
 
 test("a hidden Jobs tab folds a burst of changes into one read per list when it returns", async (t) => {
   const reads = [];
-  const watched = new Set(["commands.catalog", "groups.list", "inbox.list", "/api/cron/jobs", "/api/sessions"]);
+  const profiles = ["default", "work", "alice", "bob"];
+  const shared = ["commands.catalog", "groups.list", "/api/cron/jobs"];
+  const perProfile = ["/api/sessions", "inbox.list"];
+  const record = (kind, profile) => {
+    if (shared.includes(kind)) reads.push(kind);
+    if (perProfile.includes(kind)) reads.push(kind + "/" + (profile || "default"));
+  };
   const { page, state } = await openSite(t, {
-    intercept(method, path) {
-      if (watched.has(path)) reads.push(path);
+    intercept(method, path, params) {
+      record(path, params.get("profile"));
     },
-    rpc(method) {
-      if (watched.has(method)) reads.push(method);
+    rpc(method, params) {
+      record(method, params?.profile);
+      if (method === "profiles.list") return { result: { profiles: profiles.map((name) => ({ name })) } };
       if (method === "inbox.list") return { result: { items: [] } };
     },
   });
@@ -225,5 +232,6 @@ test("a hidden Jobs tab folds a burst of changes into one read per list when it 
   await visible(true);
   await page.waitForTimeout(1800);
   assert.equal(state.socket, socket);
-  assert.deepEqual(reads.sort(), [...watched].sort());
+  const expected = [...shared, ...perProfile.flatMap((kind) => profiles.map((name) => kind + "/" + name))];
+  assert.deepEqual(reads.sort(), expected.sort());
 });
