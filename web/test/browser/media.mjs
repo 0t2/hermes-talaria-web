@@ -130,10 +130,10 @@ test("leaving a focused preview in place still releases its neighbours and frees
   await visit(page, last);
   const sheet = card(page, last);
   const note = sheet.frameLocator("iframe").getByRole("textbox");
-  await note.fill("keep this field");
+  await note.focus();
   await visit(page, stops[0]);
   await photo(page, last).waitFor({ state: "detached" });
-  assert.equal(await note.inputValue(), "keep this field");
+  assert.equal(await note.inputValue(), "");
   // The frame reports its content height asynchronously. Read after it has settled.
   const height = await sheet.locator(".tl-preview").evaluate((node) => node.offsetHeight);
   await page.locator(".tl-composer textarea").focus();
@@ -214,4 +214,33 @@ test("a burst starts two image decodes and scrolling away cancels both before th
   await page.locator(".tl-scroll").evaluate((node) => { node.scrollTop = node.scrollHeight; });
   await page.locator("img.tl-file-image").nth(4).waitFor();
   assert.equal(await page.locator(".tl-file-missing").count(), 0);
+});
+
+test("an edited preview survives blur and scrolling, but leaving the chat releases it", async (t) => {
+  const last = stops.at(-1);
+  let reads = 0;
+  const { page } = await openSite(t, {
+    lastChat: true,
+    messages: gallery(),
+    intercept(method, path, params) {
+      if (path !== "/api/fs/read-data-url") return;
+      const name = params.get("path");
+      if (name === "/page-" + last + ".html") reads++;
+      return { json: { dataUrl: name.endsWith(".html") ? preview('<input aria-label="Note">') : png } };
+    },
+  });
+  await visit(page, last);
+  const sheet = card(page, last);
+  const note = sheet.frameLocator("iframe").getByRole("textbox");
+  await note.fill("keep this local");
+  await page.locator(".tl-composer textarea").focus();
+  await visit(page, stops[0]);
+  await photo(page, last).waitFor({ state: "detached" });
+  await visit(page, last);
+  assert.equal(await note.inputValue(), "keep this local");
+  assert.equal(reads, 1);
+  assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes("keep this local")), false);
+  await button(page, "New chat").click();
+  await sheet.waitFor({ state: "detached" });
+  assert.equal(await page.locator("iframe.tl-preview-frame").count(), 0);
 });

@@ -328,13 +328,15 @@ function watchChatFile(node: HTMLElement, path: string, sessionId: string | unde
   const release = () => {
     keep();
     if (!shown || !node.isConnected) return;
+    const frame = preview ? shown.querySelector("iframe") : null;
+    // A sandbox cannot safely export its state. Keep the edited frame itself for this card.
+    if (frame && interacted.has(frame)) return;
     // Only the one active preview needs another check. Clicking blank space outside its
     // sandbox can move focus back to the document without a focusin event.
     if (preview && shown.contains(document.activeElement)) {
       later();
       return;
     }
-    const frame = preview && shown.querySelector("iframe");
     if (frame) {
       frameHeight = frame.style.height;
       const saved = pages.get(frame);
@@ -536,20 +538,26 @@ const POLICY =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; " +
   "img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'";
 
-// Reports the page's height to the card. The only message the page can send that we read.
+// Report height and a one-way interaction flag. The frame keeps all field values and script state.
+// A trusted click covers controls drawn by a script, including a canvas.
 const MEASURE =
   "<script>(function(){function s(){parent.postMessage({talariaPreviewHeight:" +
   "Math.ceil(document.documentElement.scrollHeight)},'*')}" +
+  "function changed(e){if(e.isTrusted)parent.postMessage({talariaPreviewInteracted:true},'*')}" +
+  "for(const type of ['input','change','click'])addEventListener(type,changed,true);" +
   "addEventListener('load',s);if(window.ResizeObserver)new ResizeObserver(s).observe(document.documentElement);s()})()</script>";
 
 // Preview frames that report their height, and what to do with it. One window listener serves
 // them all; a frame leaves the map once it is out of the page (see forgetDetached).
 const measured = new Map<HTMLIFrameElement, (height: number) => void>();
+const interacted = new WeakSet<HTMLIFrameElement>();
 
 function onFrameMessage(event: MessageEvent) {
   for (const [frame, onHeight] of measured) {
     if (event.source !== frame.contentWindow || !frame.contentWindow) continue;
-    const height = Number(event.data?.talariaPreviewHeight);
+    // Ignore unsolicited retention requests from background cards.
+    if (event.data?.talariaPreviewInteracted === true && document.activeElement === frame) interacted.add(frame);
+    const height = event.data?.talariaPreviewHeight;
     if (Number.isFinite(height)) onHeight(height);
     return;
   }
@@ -586,7 +594,7 @@ function sandboxedFrame(page: string, onHeight?: (height: number) => void): HTML
 export function rethemePreviews(root: HTMLElement) {
   for (const frame of Array.from(root.querySelectorAll<HTMLIFrameElement>("iframe.tl-preview-frame"))) {
     const saved = pages.get(frame);
-    if (saved) frame.srcdoc = frameDocument(saved.page, saved.measure);
+    if (saved && !interacted.has(frame)) frame.srcdoc = frameDocument(saved.page, saved.measure);
   }
 }
 

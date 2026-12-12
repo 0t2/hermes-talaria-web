@@ -20,7 +20,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Changed
 
-- Long chats release distant pictures and HTML previews after one second. A focused preview stays open. Returning to an unloaded preview starts its scripts again and can reset unsaved input.
+- Long chats release distant pictures and HTML previews after one second. HTML previews you interact with stay open while you scroll, so you can return to an unfinished form. Leaving the chat closes them.
 - Files in this chat scans one page at a time. File checks, pictures and HTML previews wait until their rows approach the screen. Closing the view cancels pending reads.
 - Streaming text reuses the displayed history. Files other than pictures are read one at a time when the message is sent.
 - Stop ends the reply and queued messages are sent next, instead of waiting until you resume them.

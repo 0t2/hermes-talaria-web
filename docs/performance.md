@@ -23,7 +23,7 @@ The baseline used the same fixture with the previous load-once behavior. The tes
 
 The page reads up to three files and starts up to two thumbnail or inline image decodes at a time. A separate test holds decoding open during a five-image burst and checks that scrolling away clears the image sources before decoding finishes.
 
-Offscreen reads are cancelled. A loaded file keeps its place for one second to avoid restarting previews during a quick scroll. A focused preview stays mounted until it loses focus. Once a frame is unloaded, returning to it creates a fresh sandbox. Its scripts start again and unsaved input can reset. The full-screen viewer has a separate lifetime.
+Offscreen reads are cancelled. A loaded file keeps its place for one second to avoid restarting previews during a quick scroll. Focus alone keeps a preview mounted until it loses focus. Clicking or editing inside a preview keeps its sandbox alive for as long as its card remains in the chat, even across theme changes. Each such preview costs one extra frame. The card receives a flag, never the form values. Leaving the chat discards the frame and its unsaved changes. Untouched previews restart their scripts when remounted. The full-screen viewer has a separate lifetime.
 
 The image cache holds at most 50 files and 30 million characters. The cache for unloaded previews holds up to 12 documents and 8 million characters, keyed by the individual card. A new reply or another chat can show a different version of a file with the same path. The switching test alternates between two chats four times and expects two image reads and four fresh preview reads.
 
