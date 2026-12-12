@@ -3,6 +3,7 @@
 // Shapes: tui_gateway/methods_config.py (`projects.tree`: per project its previewSessions,
 // sessionIds and lastActive; `projects.project_sessions`: every chat of one) and docs/api/02
 // (`GET /api/chat/workspaces`).
+import { useConnected } from "./connection";
 import React, { useCallback, useEffect, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import type { SessionRow } from "./api";
@@ -150,6 +151,7 @@ export function ProjectGroups({
 }) {
   const [folded, setFolded] = useState<Set<string>>(readFolded);
   /** The whole list of the projects "Show all" was pressed for, as last read (projectChats.ts). */
+  const connected = useConnected();
   const [all, setAll] = useState<Record<string, SessionRow[] | "loading">>({});
   const [editing, setEditing] = useState<Project | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -261,7 +263,7 @@ export function ProjectGroups({
                 {isFolded && total > 0 && <span className="tl-project-group-count">{total}</span>}
               </button>
               {folder && (
-                <button className="tl-project-group-action" title={t.newChatHere} aria-label={t.newChatHere} onClick={() => onNewIn(folder, p.label)}>
+                <button className="tl-project-group-action" disabled={!connected} title={t.newChatHere} aria-label={t.newChatHere} onClick={() => onNewIn(folder, p.label)}>
                   <Icon name="plus" />
                 </button>
               )}
@@ -418,7 +420,7 @@ export function ProjectDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const changed = !project || name.trim() !== project.label || path !== oldPath || asDefault !== isDefault;
-  const ready = !!name.trim() && path.startsWith("/") && !busy;
+  const ready = useConnected() && !!name.trim() && path.startsWith("/") && !busy;
 
   const save = async () => {
     if (!ready) return;
@@ -674,9 +676,10 @@ function FolderBrowser({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const connected = useConnected();
   const createFolder = async () => {
     const name = newFolder?.trim();
-    if (!name || !folder || makingFolder) return;
+    if (!connected || !name || !folder || makingFolder) return;
     if (name.includes("/")) return setError(t.badName);
     setMakingFolder(true);
     try {
@@ -707,7 +710,7 @@ function FolderBrowser({
         </div>
         {folder &&
           (newFolder === null ? (
-            <button className="tl-button tl-new-folder" onClick={() => setNewFolder("")}>
+            <button className="tl-button tl-new-folder" disabled={!connected} onClick={() => setNewFolder("")}>
               <Icon name="folder-plus" /> {t.newFolder}
             </button>
           ) : (
@@ -731,7 +734,7 @@ function FolderBrowser({
               <button className="tl-button" onClick={() => setNewFolder(null)} disabled={makingFolder}>
                 {t.cancel}
               </button>
-              <button className="tl-button tl-primary" onClick={createFolder} disabled={makingFolder || !newFolder.trim()}>
+              <button className="tl-button tl-primary" onClick={createFolder} disabled={!connected || makingFolder || !newFolder.trim()}>
                 {t.create}
               </button>
             </div>

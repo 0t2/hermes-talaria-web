@@ -1,5 +1,6 @@
 // Group chats in the sidebar: the list section and the dialog that starts one. Kept apart from
 // RoomView (the open room), which loads only when a room is opened (App.tsx).
+import { useConnected } from "./connection";
 import React, { useMemo, useRef, useState } from "./react";
 import { useDialog } from "./dialog";
 import { BotAvatar } from "./BotList";
@@ -164,7 +165,7 @@ export function NewRoomDialog({
     setPicked(next);
     if (!nameTouched) setName(next.map(title).join(", ").slice(0, 200));
   };
-  const valid = picked.length >= 2 && picked.length <= 6 && name.trim().length > 0 && picked.every((p) => !why(p));
+  const valid = useConnected() && picked.length >= 2 && picked.length <= 6 && name.trim().length > 0 && picked.every((p) => !why(p));
 
   const submit = async () => {
     if (!valid || busy) return;

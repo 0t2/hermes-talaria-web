@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./react";
 import { Icon } from "./Icon";
+import { useConnected } from "./connection";
 import { reportPreview } from "./reports";
 import { openPathLink, readImageDataUrl } from "./agentFiles";
 import { editable } from "./rewind";
@@ -22,6 +23,7 @@ export function Conversation({ chat, onOpenFolder }: { chat: Chat; onOpenFolder?
   const olderAnchor = useRef<{ height: number; top: number } | null>(null);
   const thread = useRef<HTMLDivElement | null>(null);
   const { items } = chat;
+  const connected = useConnected();
 
   // Keep the newest text in view unless the user scrolled up to read; keep the reading place
   // when older messages are put above it. Runs only when something at the bottom changed:
@@ -100,14 +102,14 @@ export function Conversation({ chat, onOpenFolder }: { chat: Chat; onOpenFolder?
       onScroll={(e) => {
         const el = e.currentTarget;
         stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-        if (el.scrollTop < 120 && chat.hasOlder && !chat.loadingOlder) loadOlder();
+        if (connected && el.scrollTop < 120 && chat.hasOlder && !chat.loadingOlder) loadOlder();
       }}
     >
       {/* Said once when a reply starts and when it ends; the line below changes too often to be read out. */}
       <div className="tl-sr" role="status">{chat.compressing ? t.compressing : chat.running ? t.replying : ""}</div>
       <div className="tl-thread" ref={thread}>
         {chat.hasOlder && (
-          <button className="tl-more" onClick={loadOlder} disabled={chat.loadingOlder}>
+          <button className="tl-more" onClick={loadOlder} disabled={!connected || chat.loadingOlder}>
             {chat.loadingOlder ? t.loading : t.loadOlder}
           </button>
         )}
@@ -153,7 +155,7 @@ export function Conversation({ chat, onOpenFolder }: { chat: Chat; onOpenFolder?
             </button>
           </div>
         )}
-        {chat.error && (
+        {connected && chat.error && (
           <div className="tl-note tl-error" onClick={() => chat.setError(null)}>
             {chat.error}
           </div>

@@ -79,7 +79,10 @@ const strings: Strings = {
   react: "Réagir",
   branch: "Bifurquer",
   branching: "Création de la bifurcation…",
-  reconnecting: "Connexion perdue. Reconnexion…",
+  notConnected: "Connexion à Hermes impossible",
+  checkProxy: "Vérifiez le proxy inverse et webapp.enabled.",
+  checkSocket: "Vérifiez le transfert WebSocket pour /api/ws.",
+  installStep: "Installation · étape 3",
   signedOut: "Vous êtes déconnecté. La connexion s’ouvre dans un nouvel onglet : rien n’est perdu ici.",
   signedOutError: "Vous êtes déconnecté.",
   answerNotSent: "Votre réponse n’a pas été envoyée, car la connexion est interrompue. Réessayez dès qu’elle sera rétablie.",
@@ -281,7 +284,6 @@ const strings: Strings = {
   roomStorage: "Hermes n’a pas pu lire son stockage à l’instant.",
   roomTooOld: "Ce Hermes est trop ancien pour cela.",
   roomNoAnswer: "La passerelle Hermes n’a pas répondu. Nouvelle tentative.",
-  roomRefused: "Hermes a refusé : {reason}",
 
   // Tools
   viewFiles: "Fichiers",
@@ -941,6 +943,8 @@ const strings: Strings = {
   mediaElsewhere: "Hermes diffuse l’audio et la vidéo depuis sa machine SSH, pas depuis ce disque : l’onglet Fichiers ne peut pas lire ce fichier. Téléchargez-le plutôt.",
   pdfNotPdf: "Ce fichier n’est pas un PDF qui puisse être affiché ici. Téléchargez-le pour l’ouvrir.",
   pdfNoViewer: "Ce navigateur enregistre les PDF au lieu de les afficher. Téléchargez-le pour l’ouvrir.",
+  apiRequestFailed: "Échec de la requête {request} ({status}).",
+  apiUnavailable: "Impossible de joindre Hermes pour {request}.",
 };
 
 export default strings;

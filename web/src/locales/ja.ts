@@ -79,7 +79,10 @@ const strings: Strings = {
   react: "リアクション",
   branch: "分岐",
   branching: "分岐を作成中…",
-  reconnecting: "接続が切れました。再接続しています…",
+  notConnected: "Hermes に接続できません",
+  checkProxy: "リバースプロキシと webapp.enabled を確認してください。",
+  checkSocket: "/api/ws の WebSocket 転送設定を確認してください。",
+  installStep: "インストール手順 3",
   signedOut: "ログアウトされました。ログインは新しいタブで開くので、ここの内容は失われません。",
   signedOutError: "ログアウトされています。",
   answerNotSent: "接続が切れているため、回答を送信できませんでした。再接続後にもう一度お試しください。",
@@ -281,7 +284,6 @@ const strings: Strings = {
   roomStorage: "Hermes がストレージを読み取れませんでした。",
   roomTooOld: "この Hermes のバージョンでは対応していません。",
   roomNoAnswer: "Hermes ゲートウェイが応答しませんでした。再試行しています。",
-  roomRefused: "Hermes が拒否しました：{reason}",
 
   // Tools
   viewFiles: "ファイル",
@@ -941,6 +943,8 @@ const strings: Strings = {
   mediaElsewhere: "Hermes は音声と動画をこのディスクではなく SSH マシンからストリーミングするため、ファイルタブではこのファイルを再生できません。ダウンロードしてください。",
   pdfNotPdf: "このファイルはここで表示できる PDF ではありません。開くにはダウンロードしてください。",
   pdfNoViewer: "このブラウザは PDF を表示せずに保存します。開くにはダウンロードしてください。",
+  apiRequestFailed: "{request} に失敗しました（{status}）。",
+  apiUnavailable: "{request} で Hermes に接続できませんでした。",
 };
 
 export default strings;

@@ -78,7 +78,10 @@ const en = {
   react: "React",
   branch: "Branch",
   branching: "Making a branch…",
-  reconnecting: "Connection lost. Reconnecting…",
+  notConnected: "Not connected to Hermes",
+  checkProxy: "Check the reverse proxy and webapp.enabled.",
+  checkSocket: "Check WebSocket forwarding for /api/ws.",
+  installStep: "Install · step 3",
   signedOut: "You are signed out. Signing in opens in a new tab, so nothing here is lost.",
   signedOutError: "You are signed out.",
   answerNotSent: "Your answer was not sent because the connection is down. Try again once it is back.",
@@ -280,7 +283,6 @@ const en = {
   roomStorage: "Hermes could not read its storage just now.",
   roomTooOld: "This Hermes is too old for that.",
   roomNoAnswer: "The Hermes gateway did not answer. Trying again.",
-  roomRefused: "Hermes refused: {reason}",
 
   // Tools
   viewFiles: "Files",
@@ -941,6 +943,8 @@ const en = {
   mediaElsewhere: "Hermes streams audio and video from its SSH machine, not from this disk, so the Files tab cannot play this file. Download it instead.",
   pdfNotPdf: "This file is not a PDF that can be shown here. Download it to open it.",
   pdfNoViewer: "This browser saves PDFs instead of showing them. Download it to open it.",
+  apiRequestFailed: "{request} failed ({status}).",
+  apiUnavailable: "Could not reach Hermes for {request}.",
 };
 
 export type Strings = typeof en;

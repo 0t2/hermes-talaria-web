@@ -1,9 +1,24 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { joinPages, listSessionPages, listSessions } from "../src/api";
+import { joinPages, listSessionPages, listSessions, updateSession } from "../src/api";
 
 const realFetch = globalThis.fetch;
 afterEach(() => void (globalThis.fetch = realFetch));
+
+test("fenced writes still retry once on a moved fence, and never on another refusal", async () => {
+  const change = { pinned: true };
+  for (const reason of ["revision_conflict", "stale_generation", "mutation_identity_required", "session_busy"]) {
+    let snapshots = 0;
+    const written: number[] = [];
+    globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+      if (init?.method !== "PATCH") return Response.json({ runtime_revision: ++snapshots, runtime_generation: null });
+      written.push(JSON.parse(String(init.body)).expected_revision);
+      return Response.json({ detail: reason }, { status: 409 });
+    }) as typeof fetch;
+    await assert.rejects(updateSession("private", change), { message: "HTTP 409 PATCH /api/sessions/…" });
+    assert.deepEqual(written, reason === "session_busy" ? [1] : [1, 2]);
+  }
+});
 
 /** A store of `count` chats, newest first, with one pinned chat appended to every page. */
 function store(count: number) {

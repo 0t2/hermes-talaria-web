@@ -1,6 +1,7 @@
 // Focus mode's chrome: the title switcher (bots and group chats, never single chats), the side
 // panel and the conversation menu. App.tsx decides what conversation is on screen.
 // Android: docs/fork-ui.md "Minimal mode".
+import { useConnected } from "./connection";
 import React, { useEffect, useRef, useState } from "./react";
 import { Icon, type IconName } from "./Icon";
 import { Brand } from "./BrandMark";
@@ -175,6 +176,7 @@ export function FocusSwitcher({
 
 /** The conversation menu: a fresh chat with the same bot. */
 export function FocusMore({ onNewTopic }: { onNewTopic: () => void }) {
+  const connected = useConnected();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement | null>(null);
   useDismiss(wrap, open, () => setOpen(false));
@@ -187,6 +189,7 @@ export function FocusMore({ onNewTopic }: { onNewTopic: () => void }) {
         <div className="tl-menu" role="menu">
           <button
             className="tl-menu-item"
+            disabled={!connected}
             onClick={() => {
               setOpen(false);
               onNewTopic();

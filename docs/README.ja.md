@@ -128,6 +128,8 @@ hermes gateway restart
 
 このアドレスに `localhost` や `127.0.0.1` は使えません。これらを指定すると Hermes はブラウザからのログインを無効のままにするため、Talaria からログインできません。1 台のコンピューターですべてを試すときは、`http://talaria.localhost:8080` のような名前を使ってください。ブラウザはこの名前を同じコンピューターに解決します。
 
+<a name="hermes-connection"></a>
+
 ### 3. リバースプロキシを設定する
 
 **nginx**
@@ -196,6 +198,17 @@ hermes.example.com {
 `https://hermes.example.com/talaria/` を開きます。初回は Hermes のログインページに移動し、ログイン後に戻ってきます。Hermes の Webapp は引き続き `https://hermes.example.com/` にあり、Talaria の左下にあるボットの切り替えメニューからリンクで移動できます。
 
 更新するには、クローンで `git pull` を実行し、ページを再読み込みしてください。
+
+### うまく動かないとき
+
+| 症状 | 確認すること |
+|---|---|
+| `/talaria/` が真っ白になるか 404 を返す | 手順 1 と 3。静的ファイルのある `site/` 全体を `/talaria/` で配信し、`app.js` のコンテンツタイプを JavaScript にしてください。 |
+| ログイン画面が出ない、または何度も戻ってくる | 手順 2。ログインプロバイダを確認し、ブラウザで開くアドレスから `/talaria/` を除いたものを、ポート番号も含めて `webapp.public_url` に設定します。変更後はゲートウェイを再起動してください。 |
+| 「Hermes に接続できません」と表示される、または旧版でチャット一覧に 404 が出る | [手順 3](#hermes-connection)。`webapp.enabled` が true で、プロキシが `/api/` をゲートウェイに転送していることを確認します。同じアドレスで `/api/health` を確認してから「**再試行**」を押してください。 |
+| チャット一覧は表示されるが、返信がリアルタイムで届かない | [手順 3](#hermes-connection)。プロキシが `/api/ws` で WebSocket へのアップグレードを許可しているか確認します。 |
+
+解決しない場合は「**設定 → 一般 → このアプリについて**」から[不具合報告フォーム](https://github.com/0t2/hermes-talaria-web/issues/new?template=bug_report.yml)を開くと、Talaria のバージョンが自動で入力されます。
 
 ### 例：tailscale serve の後ろに置いた Caddy
 

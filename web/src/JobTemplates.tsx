@@ -1,5 +1,6 @@
 // A new scheduled job from one of Hermes's templates (blueprints.ts): pick one, fill in its few
 // fields, and Hermes writes the job. The Jobs tab opens it once it exists.
+import { useConnected, useOnRecovery } from "./connection";
 import React, { useEffect, useState } from "./react";
 import { blueprintInitial, blueprintReady, fieldControl, instantiateBlueprint, listBlueprints, optionLabel, type Blueprint, type BlueprintField } from "./blueprints";
 import { sourceName } from "./ChatList";
@@ -12,6 +13,7 @@ export function JobTemplates({ onCancel, onCreated }: { onCancel: () => void; on
   const [templates, setTemplates] = useState<Blueprint[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  useOnRecovery(() => { if (!templates) setAttempt((n) => n + 1); });
   const [picked, setPicked] = useState<Blueprint | null>(null);
 
   useEffect(() => {
@@ -62,7 +64,9 @@ function TemplateForm({ template, onBack, onCreated }: { template: Blueprint; on
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const connected = useConnected();
   const create = async () => {
+    if (!connected || saving) return;
     setSaving(true);
     setError(null);
     try {
@@ -85,7 +89,7 @@ function TemplateForm({ template, onBack, onCreated }: { template: Blueprint; on
         <button className="tl-button" onClick={onBack} disabled={saving}>
           {t.goBack}
         </button>
-        <button className="tl-button tl-primary" onClick={create} disabled={saving || !blueprintReady(template, values)}>
+        <button className="tl-button tl-primary" onClick={create} disabled={!connected || saving || !blueprintReady(template, values)}>
           {saving ? t.saving : t.create}
         </button>
       </div>

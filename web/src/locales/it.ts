@@ -79,7 +79,10 @@ const strings: Strings = {
   react: "Reagisci",
   branch: "Crea una chat da qui",
   branching: "Creazione della nuova chat…",
-  reconnecting: "Connessione persa. Riconnessione…",
+  notConnected: "Nessuna connessione a Hermes",
+  checkProxy: "Controlla il proxy inverso e webapp.enabled.",
+  checkSocket: "Controlla l’inoltro WebSocket per /api/ws.",
+  installStep: "Installazione · passo 3",
   signedOut: "La sessione è terminata. L’accesso si apre in una nuova scheda, così qui non si perde nulla.",
   signedOutError: "La sessione è terminata.",
   answerNotSent: "La risposta non è stata inviata perché la connessione è interrotta. Riprova quando sarà tornata.",
@@ -281,7 +284,6 @@ const strings: Strings = {
   roomStorage: "Hermes non è riuscito a leggere i dati salvati.",
   roomTooOld: "Questa versione di Hermes è troppo vecchia per questa operazione.",
   roomNoAnswer: "Il gateway Hermes non ha risposto. Nuovo tentativo in corso.",
-  roomRefused: "Hermes ha rifiutato la richiesta: {reason}",
 
   // Tools
   viewFiles: "File",
@@ -941,6 +943,8 @@ const strings: Strings = {
   mediaElsewhere: "Hermes trasmette audio e video dalla sua macchina SSH, non da questo disco, quindi la scheda File non può riprodurre questo file. Scaricalo.",
   pdfNotPdf: "Questo file non è un PDF che si possa mostrare qui. Scaricalo per aprirlo.",
   pdfNoViewer: "Questo browser salva i PDF invece di mostrarli. Scaricalo per aprirlo.",
+  apiRequestFailed: "Richiesta {request} non riuscita ({status}).",
+  apiUnavailable: "Impossibile raggiungere Hermes per {request}.",
 };
 
 export default strings;

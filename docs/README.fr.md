@@ -128,6 +128,8 @@ La passerelle continue d’écouter sur `127.0.0.1:9120` (`webapp.host` et `weba
 
 L’adresse ne peut pas être `localhost` ni `127.0.0.1` : avec l’une d’elles, Hermes laisse la connexion par navigateur désactivée, et Talaria ne peut pas se connecter. Pour tout essayer sur un seul ordinateur, utilisez un nom tel que `http://talaria.localhost:8080`, que les navigateurs résolvent vers ce même ordinateur.
 
+<a name="hermes-connection"></a>
+
 ### 3. Configurer le proxy inverse
 
 **nginx**
@@ -196,6 +198,17 @@ Tout autre proxy fonctionne de la même façon : `/talaria/` est un dossier de f
 Rendez-vous sur `https://hermes.example.com/talaria/`. La première visite vous envoie vers la page de connexion de Hermes, puis vous ramène. La Webapp de Hermes reste à `https://hermes.example.com/` ; le sélecteur de bots, en bas à gauche de Talaria, y renvoie.
 
 Pour mettre à jour, lancez `git pull` dans le clone et rechargez la page.
+
+### En cas de problème
+
+| Symptôme | Points à vérifier |
+|---|---|
+| `/talaria/` affiche une page vide ou renvoie une erreur 404 | Étapes 1 et 3. Servez tout le dossier `site/` sous `/talaria/`, avec un type de contenu JavaScript pour `app.js`. |
+| La page de connexion ne s’affiche jamais ou revient en boucle | Étape 2. Vérifiez le fournisseur d’authentification et réglez `webapp.public_url` sur l’adresse ouverte dans le navigateur, port compris, sans `/talaria/`. Redémarrez la passerelle après toute modification. |
+| « Connexion à Hermes impossible » ou erreur 404 dans la liste des discussions sur les anciennes versions | [Étape 3](#hermes-connection). Vérifiez que `webapp.enabled` vaut true et que le proxy transmet `/api/` à la passerelle. Vérifiez `/api/health` à la même adresse, puis cliquez sur **Réessayer**. |
+| La liste des discussions s’affiche, mais les réponses n’apparaissent pas en temps réel | [Étape 3](#hermes-connection). Vérifiez que le proxy autorise la mise à niveau vers WebSocket sur `/api/ws`. |
+
+Le problème persiste ? Ouvrez le [formulaire de signalement](https://github.com/0t2/hermes-talaria-web/issues/new?template=bug_report.yml) depuis **Paramètres → Général → À propos** pour que la version de Talaria soit préremplie.
 
 ### Exemple : Caddy derrière tailscale serve
 

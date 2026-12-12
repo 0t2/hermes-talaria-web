@@ -77,7 +77,10 @@ const strings: Strings = {
   react: "回應",
   branch: "分支",
   branching: "正在建立分支…",
-  reconnecting: "連線中斷，正在重新連線…",
+  notConnected: "無法連線至 Hermes",
+  checkProxy: "請檢查反向代理和 webapp.enabled 設定。",
+  checkSocket: "請檢查 /api/ws 的 WebSocket 轉送設定。",
+  installStep: "安裝步驟 3",
   signedOut: "你已登出。登入會在新分頁開啟，這裡的內容不會消失。",
   signedOutError: "你已登出。",
   answerNotSent: "連線中斷，回答沒有送出。請在重新連線後再試一次。",
@@ -273,7 +276,6 @@ const strings: Strings = {
   roomStorage: "Hermes 暫時無法讀取儲存空間。",
   roomTooOld: "這台 Hermes 版本太舊，不支援這個功能。",
   roomNoAnswer: "Hermes gateway 沒有回應，正在重試。",
-  roomRefused: "Hermes 拒絕了：{reason}",
 
   viewFiles: "檔案",
   viewJobs: "排程",
@@ -932,6 +934,8 @@ const strings: Strings = {
   mediaElsewhere: "Hermes 從它的 SSH 機器串流音訊和影片，不是從這個磁碟，所以「檔案」分頁無法播放這個檔案，請改為下載。",
   pdfNotPdf: "這個檔案不是能在這裡顯示的 PDF，請下載後開啟。",
   pdfNoViewer: "這個瀏覽器會把 PDF 存檔而不顯示，請下載後開啟。",
+  apiRequestFailed: "{request} 失敗（{status}）。",
+  apiUnavailable: "無法連上 Hermes（{request}）。",
 };
 
 export default strings;

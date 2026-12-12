@@ -1,3 +1,4 @@
+import { useConnected } from "./connection";
 import React, { useEffect, useState } from "./react";
 import { Icon } from "./Icon";
 import { avatarInk, botColor, initialSize, botMeta, botName, botSections, type Bot, type Roster } from "./bots";
@@ -34,6 +35,7 @@ interface Props {
 }
 
 export function BotList({ roster, selectedBot, onOpenBot, onManage, head, footer, rooms, onNew, onNewRoom }: Props) {
+  const connected = useConnected();
   const [query, setQuery] = useState("");
   const [menu, setMenu] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -70,7 +72,7 @@ export function BotList({ roster, selectedBot, onOpenBot, onManage, head, footer
     const preview = bot.canonical_session?.preview?.trim();
     return (
       <div key={bot.name} className={`tl-row-wrap ${bot.name === selectedBot ? "tl-row-selected" : ""}`}>
-        <button className="tl-row tl-bot-row" aria-current={bot.name === selectedBot ? "true" : undefined} onClick={() => onOpenBot(bot)}>
+        <button className="tl-row tl-bot-row" disabled={!connected && !bot.canonical_session} aria-current={bot.name === selectedBot ? "true" : undefined} onClick={() => onOpenBot(bot)}>
           <BotAvatar bot={bot} avatars={roster.avatars} />
           <span className="tl-bot-text">
             <span className="tl-row-title">
@@ -153,7 +155,7 @@ export function BotList({ roster, selectedBot, onOpenBot, onManage, head, footer
         )}
         {rooms?.(words)}
         {roster.bots === null && !roster.error && <Skeleton />}
-        {roster.error && !roster.bots && <div className="tl-note tl-error">{roster.error}</div>}
+        {connected && roster.error && !roster.bots && <div className="tl-note tl-error">{roster.error}</div>}
         {roster.bots && all.length === 0 && <div className="tl-note">{words ? t.noResults : t.botsEmpty}</div>}
         {section(t.pinned, pinned)}
         {section(t.recent, recent)}

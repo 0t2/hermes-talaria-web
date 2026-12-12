@@ -1,3 +1,4 @@
+import { useConnected, useOnRecovery } from "./connection";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "./react";
 import { HostTerminalDialog } from "./HostTerminal";
 import { Icon, type IconName } from "./Icon";
@@ -64,6 +65,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
   const [terminal, setTerminal] = useState<{ cwd: string; profile?: string } | null>(null);
   const picker = useRef<HTMLInputElement | null>(null);
 
+  const connected = useConnected();
   const home = useRef<string | null>(null);
   /** The newest request for a folder: a slower answer to an earlier one is not shown over it. */
   const request = useRef(0);
@@ -89,6 +91,11 @@ export function FilesView({ head, footer, onDetail }: Props) {
       if (path && httpStatus(e) === 404) open();
     }
   }, []);
+
+  useOnRecovery(() => {
+    if (!folder || error) void open(shown.current ?? home.current ?? undefined);
+    if (!renaming) void renameSupport(selectedProfile()).then(setRenaming);
+  });
 
   // Reopen the last folder, unless the default folder moved since (a changed terminal.cwd): then start there.
   useEffect(() => {
@@ -149,8 +156,9 @@ export function FilesView({ head, footer, onDetail }: Props) {
     return true;
   };
 
-  const upload = (files: File[]) =>
-    run(t.uploading, async () => {
+  const upload = (files: File[]) => {
+    if (!connected || busy || !folder) return;
+    return run(t.uploading, async () => {
       const refused: string[] = [];
       for (const file of files) {
         if (file.size > MAX_UPLOAD) {
@@ -158,10 +166,10 @@ export function FilesView({ head, footer, onDetail }: Props) {
           continue;
         }
         try {
-          await uploadFile(folder!.path, file);
+          await uploadFile(folder.path, file);
         } catch (e) {
           if (httpStatus(e) === 409 && window.confirm(t.overwriteConfirm.replace("{name}", file.name))) {
-            await uploadFile(folder!.path, file, true);
+            await uploadFile(folder.path, file, true);
           } else if (httpStatus(e) !== 409) {
             throw e;
           }
@@ -169,6 +177,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
       }
       if (refused.length) setError(t.uploadTooLarge.replace("{names}", refused.join(", ")));
     });
+  };
 
   const newFolder = () => {
     const name = window.prompt(t.newFolderName)?.trim();
@@ -230,7 +239,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
         if (selected && [entry.path, source].some((p) => selected.path === p || selected.path.startsWith(`${p}/`))) select(null);
         return;
       }
-      if (answer?.kind === "refused") throw new Error(answer.taken ? t.targetExists : answer.detail);
+      if (answer?.kind === "taken") throw new Error(t.targetExists);
       // Not on this Hermes, filesystem or terminal after all: ask again what to offer.
       void renameSupport(profile).then(setRenaming);
       if (entry.is_directory || link) throw new Error(t.renameNotHere);
@@ -321,9 +330,9 @@ export function FilesView({ head, footer, onDetail }: Props) {
           }}
         >
           <NewEntries>
-            <NewEntry label={t.upload} icon="upload-simple" onClick={() => picker.current?.click()} disabled={!!busy} />
-            <NewEntry label={t.newFile} icon="file-plus" onClick={newFile} disabled={!!busy} />
-            <NewEntry label={t.newFolder} icon="folder-plus" onClick={newFolder} disabled={!!busy} />
+            <NewEntry label={t.upload} icon="upload-simple" onClick={() => picker.current?.click()} disabled={!!busy || !folder} />
+            <NewEntry label={t.newFile} icon="file-plus" onClick={newFile} disabled={!!busy || !folder} />
+            <NewEntry label={t.newFolder} icon="folder-plus" onClick={newFolder} disabled={!!busy || !folder} />
             <NewEntry
               label={t.terminalOpen}
               icon="terminal-window"
@@ -343,7 +352,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
             />
           </NewEntries>
           {busy && <div className="tl-note">{busy}</div>}
-          {error && (
+          {connected && error && (
             <div className="tl-note tl-error" onClick={() => setError(null)}>
               {error}
             </div>

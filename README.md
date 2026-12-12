@@ -128,6 +128,8 @@ The gateway keeps listening on `127.0.0.1:9120` (`webapp.host` and `webapp.port`
 
 The address cannot be `localhost` or `127.0.0.1`: with one of those Hermes leaves browser sign-in off, and Talaria cannot sign in. To try everything on one computer, use a name such as `http://talaria.localhost:8080`, which browsers resolve to the same computer.
 
+<a name="hermes-connection"></a>
+
 ### 3. Set up the reverse proxy
 
 **nginx**
@@ -202,6 +204,17 @@ Any other proxy works the same way: `/talaria/` is a folder of static files, sub
 Go to `https://hermes.example.com/talaria/`. The first visit sends you to Hermes's sign-in page and brings you back. The Hermes Webapp stays at `https://hermes.example.com/`; the bot switcher at the bottom left of Talaria links to it.
 
 To update, run `git pull` in the clone and reload the page.
+
+### If it doesn't work
+
+| What you see | What to check |
+|---|---|
+| `/talaria/` is blank or returns 404 | Steps 1 and 3. Serve the whole `site/` folder at `/talaria/`, with a JavaScript content type for `app.js`. |
+| Sign-in never appears or keeps starting over | Step 2. Check the sign-in provider and set `webapp.public_url` to the browser's address including the port, without `/talaria/`. Restart the gateway after a change. |
+| “Not connected to Hermes” or a 404 in the chat list on older builds | [Step 3](#hermes-connection). Check that `webapp.enabled` is true and the proxy forwards `/api/` to the gateway. Check `/api/health` at the same address, then choose **Retry**. |
+| The chat list loads but replies never stream | [Step 3](#hermes-connection). Make sure the proxy allows WebSocket upgrades on `/api/ws`. |
+
+Still stuck? **Settings → General → About** opens a [bug report](https://github.com/0t2/hermes-talaria-web/issues/new?template=bug_report.yml) with the Talaria version filled in.
 
 ### Example: Caddy behind tailscale serve
 

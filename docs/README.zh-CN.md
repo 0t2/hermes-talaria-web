@@ -128,6 +128,8 @@ gateway 仍然监听 `127.0.0.1:9120`（`webapp.host` 和 `webapp.port`）。`we
 
 这个地址不能是 `localhost` 或 `127.0.0.1`：用了这两个，Hermes 就不会开启浏览器登录，Talaria 也就无法登录。如果想在同一台电脑上试用全部功能，请改用 `http://talaria.localhost:8080` 这类名称，浏览器会把它解析到本机。
 
+<a name="hermes-connection"></a>
+
 ### 3. 配置反向代理
 
 **nginx**
@@ -196,6 +198,17 @@ hermes.example.com {
 访问 `https://hermes.example.com/talaria/`。第一次访问会把你带到 Hermes 的登录页面，登录后再带你回来。Hermes Webapp 仍在 `https://hermes.example.com/`；Talaria 左下角的机器人切换器里有通往它的链接。
 
 更新时，在克隆中运行 `git pull`，然后刷新页面。
+
+### 无法使用时
+
+| 看到的情况 | 要检查的地方 |
+|---|---|
+| `/talaria/` 显示空白页或返回 404 | 步骤 1、3。确保 `/talaria/` 提供完整的 `site/` 文件夹，且 `app.js` 的内容类型为 JavaScript。 |
+| 没有出现登录页，或一直回到登录页 | 步骤 2。检查登录提供方，将 `webapp.public_url` 设为浏览器使用的网址，包含端口，去掉 `/talaria/`。修改后请重启网关。 |
+| 显示「无法连接到 Hermes」，或旧版的对话列表出现 404 | [步骤 3](#hermes-connection)。确认 `webapp.enabled` 为 true，且代理把 `/api/` 转发给网关。在同一地址检查 `/api/health`，然后点击「**重试**」。 |
+| 可以看到对话列表，但回复没有实时显示 | [步骤 3](#hermes-connection)。确认代理允许 `/api/ws` 升级为 WebSocket 连接。 |
+
+如果仍有问题，可以从「**设置 → 通用 → 关于**」打开[问题报告表单](https://github.com/0t2/hermes-talaria-web/issues/new?template=bug_report.yml)，表单会自动填入 Talaria 版本。
 
 ### 示例：Caddy 配合 tailscale serve
 

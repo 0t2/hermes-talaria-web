@@ -653,15 +653,21 @@
   outline-offset: 2px;
 }
 
-/* Connection banner */
-.tl-banner {
-  flex: none;
-  padding: 7px 16px;
-  font-size: var(--tl-text-13);
-  text-align: center;
-  color: var(--tl-muted);
-  background: var(--tl-surface);
-  border-bottom: 1px solid var(--tl-border);
+.tl-disconnected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 8px;
+  padding-block: 4px;
+}
+.tl-disconnected .tl-inline-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+@media (pointer: coarse) {
+  .tl-disconnected .tl-inline-action { min-height: 44px; }
 }
 .tl-inline-action {
   margin-left: 8px;

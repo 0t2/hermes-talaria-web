@@ -3,7 +3,7 @@
 import { base64OfBytes, decodeText, languageOf, TEXT_PREVIEW_MAX, totalSize } from "./fileText";
 import { streamQuery } from "./media";
 import { terminalBackend } from "./mgmt";
-import { sdk, selectedProfile } from "./sdk";
+import { HttpError, sdk, selectedProfile } from "./sdk";
 import { saveBlob } from "./util";
 
 function query(params: Record<string, string | number | boolean | undefined | null>) {
@@ -84,7 +84,6 @@ export async function readText(path: string, size?: number | null): Promise<Text
     `/api/files/download${query({ path })}`,
     part ? { ...UNCACHED, headers: { Range: `bytes=0-${TEXT_PREVIEW_MAX - 1}` } } : UNCACHED,
   );
-  if (!response.ok) throw await httpError(response);
   const all = new Uint8Array(await response.arrayBuffer());
   // A server that ignored the range sent everything: keep the part that is shown.
   const bytes = all.length > TEXT_PREVIEW_MAX ? all.slice(0, TEXT_PREVIEW_MAX) : all;
@@ -118,9 +117,7 @@ export async function uploadFile(folder: string, file: File, overwrite = false) 
   form.append("file", file);
   form.append("path", `${folder.replace(/\/$/, "")}/${file.name}`);
   form.append("overwrite", overwrite ? "true" : "false");
-  const response = await sdk.authedFetch("/api/files/upload-stream", { method: "POST", body: form });
-  if (!response.ok) throw await httpError(response);
-  return response.json();
+  return sdk.fetchJSON("/api/files/upload-stream", { method: "POST", body: form });
 }
 
 export const createEmptyFile = (path: string) =>
@@ -135,7 +132,6 @@ export const deletePath = (path: string, recursive: boolean) =>
 /** Saves a file of the Hermes host's disk, as the Files tab lists it. */
 export async function downloadHostFile(path: string) {
   const response = await sdk.authedFetch(`/api/files/download${query({ path })}`, UNCACHED);
-  if (!response.ok) throw await httpError(response);
   saveBlob(await response.blob(), path);
 }
 
@@ -145,7 +141,6 @@ export async function downloadFile(path: string, opts: { sessionId?: string; pro
     `/api/fs/download${query({ path, profile: opts.profile ?? selectedProfile(), session_id: opts.sessionId })}`,
     UNCACHED,
   );
-  if (!response.ok) throw await httpError(response);
   saveBlob(await response.blob(), path);
 }
 
@@ -191,7 +186,6 @@ export async function readFileBytes(
       ? `/api/files/download${query({ path })}`
       : `/api/fs/download${query({ path, profile: from.profile ?? selectedProfile(), session_id: from.sessionId })}`;
   const response = await sdk.authedFetch(url, { ...UNCACHED, signal });
-  if (!response.ok) throw await httpError(response);
   const length = Number(response.headers.get("Content-Length"));
   if (response.headers.has("Content-Length") && length > max) {
     await response.body?.cancel().catch(() => {});
@@ -218,17 +212,6 @@ export async function readFileBytes(
     at += part.length;
   }
   return bytes;
-}
-
-async function httpError(response: Response): Promise<Error> {
-  let detail = response.statusText;
-  try {
-    const body = await response.json();
-    if (typeof body?.detail === "string") detail = body.detail;
-  } catch {
-    // keep the status text
-  }
-  return Object.assign(new Error(detail || `HTTP ${response.status}`), { status: response.status });
 }
 
 // ---- Scheduled jobs ------------------------------------------------------------------------------
@@ -475,7 +458,6 @@ const split = (path: string) => {
 export async function copyFileTo(from: FileEntry, to: string) {
   if ((from.size ?? 0) > MAX_UPLOAD) throw new Error("too large");
   const response = await sdk.authedFetch(`/api/files/download${query({ path: from.path })}`, UNCACHED);
-  if (!response.ok) throw await httpError(response);
   const blob = await response.blob();
   const target = split(to);
   await uploadFile(target.folder, new File([blob], target.name, { type: blob.type }), false);
@@ -547,7 +529,8 @@ export type RenameAnswer =
   | { kind: "missing" }
   /** 501: not for this backend, or no atomic rename on this filesystem. */
   | { kind: "unsupported" }
-  | { kind: "refused"; status: number; detail: string; taken: boolean };
+  | { kind: "taken" }
+  | { kind: "refused" };
 
 /**
  * What an answer to `POST /api/fs/rename` means. Hermes 0.23.6 has no such route: its page serves
@@ -564,19 +547,14 @@ export function renameAnswer(status: number, body: unknown): RenameAnswer {
   if (status === 501 && (fields.code === "rename_backend_unsupported" || fields.code === "atomic_rename_unsupported")) {
     return { kind: "unsupported" };
   }
-  return { kind: "refused", status, detail: detail || `HTTP ${status}`, taken: status === 409 && detail === "Path already exists" };
+  return status === 409 && detail === "Path already exists" ? { kind: "taken" } : { kind: "refused" };
 }
 
 /** Renames `path` to `name` in its own folder through Hermes's route. */
-export async function renameInPlace(path: string, name: string, profile?: string | null): Promise<RenameAnswer> {
-  const response = await sdk.authedFetch(`/api/fs/rename${query({ profile })}`, json("POST", { path, name }));
-  let body: unknown = null;
-  try {
-    body = await response.json();
-  } catch {
-    // not JSON: the status says enough
-  }
+export async function renameInPlace(path: string, name: string, profile?: string | null) {
+  const { response, body, request } = await sdk.jsonReply(`/api/fs/rename${query({ profile })}`, json("POST", { path, name }));
   const answer = renameAnswer(response.status, body);
   if (answer.kind === "missing") routeMissing = true;
+  if (answer.kind === "refused") throw new HttpError(response.status, body, request);
   return answer;
 }

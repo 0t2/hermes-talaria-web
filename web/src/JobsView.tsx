@@ -1,3 +1,4 @@
+import { useConnected, useOnRecovery } from "./connection";
 import React, { useCallback, useEffect, useState } from "./react";
 import { sourceName } from "./ChatList";
 import { Icon } from "./Icon";
@@ -113,6 +114,7 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
     }
   };
 
+  const connected = useConnected();
   const refresh = useCallback(async () => {
     try {
       setJobs(await listJobs());
@@ -122,16 +124,15 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
     }
   }, []);
 
+  useOnRecovery(refresh);
   useEffect(() => {
     refresh();
     // `cron.changed` is pushed on the chat socket when the job store changes; the slow timer only
     // covers a missed push (a socket that was down) and next-run times moving on.
     const off = gateway.onEvent((event) => event.type === "cron.changed" && refresh());
-    const offState = gateway.onState((state, reconnected) => state === "open" && reconnected && refresh());
     const timer = window.setInterval(() => document.visibilityState === "visible" && refresh(), 60_000);
     return () => {
       off();
-      offState();
       window.clearInterval(timer);
     };
   }, [refresh]);
@@ -175,7 +176,7 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
         </div>
         {pane === "inbox" ? (
           <div className="tl-list-body">
-            {inboxError && <div className="tl-note tl-error">{inboxError}</div>}
+            {connected && inboxError && <div className="tl-note tl-error">{inboxError}</div>}
             {inbox === null && !inboxError && <Skeleton />}
             {inbox?.items.length === 0 && <div className="tl-note">{t.inboxEmpty}</div>}
             {inbox?.items.map((entry) => (
@@ -219,7 +220,7 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
               onClick={() => select(selection?.kind === "template" ? null : { kind: "template" })}
             />
           </NewEntries>
-          {error && <div className="tl-note tl-error">{error}</div>}
+          {connected && error && <div className="tl-note tl-error">{error}</div>}
           {jobs === null && !error && <Skeleton />}
           {jobs?.length === 0 && <div className="tl-note">{t.noJobs}</div>}
           {sorted.map((j) => (
@@ -618,7 +619,9 @@ function JobEditor({
 
   const set = (key: keyof JobFields) => (e: { target: { value: string } }) => setFields({ ...fields, [key]: e.target.value });
 
+  const connected = useConnected();
   const save = async () => {
+    if (!connected || saving) return;
     setSaving(true);
     setError(null);
     try {
@@ -722,7 +725,7 @@ function JobEditor({
         <button className="tl-button" onClick={onCancel} disabled={saving}>
           {t.cancel}
         </button>
-        <button className="tl-button tl-primary" onClick={save} disabled={saving || !valid}>
+        <button className="tl-button tl-primary" onClick={save} disabled={!connected || saving || !valid}>
           {saving ? t.saving : job ? t.save : t.create}
         </button>
       </div>

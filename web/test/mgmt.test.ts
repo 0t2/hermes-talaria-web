@@ -79,12 +79,13 @@ test("a key the server refuses as malformed never comes back in the error", asyn
   assert.match(seen[0].body, /sk-very-secret/);
 });
 
-test("any other failure of a call that carries a key is passed on as it is", async () => {
+test("another failure of a call that carries a key keeps just the status and request", async () => {
   answer(500);
   const error = await setKey("kai", "OPENAI_API_KEY", "sk-very-secret").catch((e: unknown) => e);
   assert.ok(error instanceof HttpError);
   assert.ok(!(error instanceof SecretRefused));
   assert.equal((error as HttpError).status, 500);
+  assert.doesNotMatch(String(error) + JSON.stringify(error), /sk-very-secret/);
 });
 
 test("a sign-in code is never echoed, whatever the failure", async () => {
@@ -235,7 +236,7 @@ test("skill updates are asked for and run under the bot's profile, all at once",
   ]);
 });
 
-test("an update check the host cannot finish says why", async () => {
+test("a failed update check reports just its route and status", async () => {
   globalThis.fetch = (async () => Response.json({ detail: "Update check failed: timed out" }, { status: 502 })) as typeof fetch;
-  await assert.rejects(hubUpdates("kai"), /Update check failed/);
+  await assert.rejects(hubUpdates("kai"), { message: "HTTP 502 GET /api/skills/hub/updates" });
 });
