@@ -57,3 +57,161 @@ test("the file panel probes nearby rows once, including after changing filters",
   assert.equal(new Set(probes).size, probes.length);
   assert.ok(probes.length < 50, "offscreen rows should not all receive HEAD requests");
 });
+
+const preview = (text) => "data:text/html;base64," + Buffer.from(text).toString("base64");
+const stops = [1, 24, 48, 72, 96, 118];
+
+// Separate groups with text so only one group can fit in the viewport and look-ahead area.
+function gallery() {
+  const messages = rows(120, (i) => "Some text in message " + i);
+  for (const index of stops) {
+    messages[index - 1].role = "user";
+    messages[index - 1].content = "Upload " + index + "\n@image: /upload-" + index + ".png";
+    messages[index].content = '::preview{file="/page-' + index + '.html"}';
+    messages[index + 1].content = "MEDIA: /image-" + index + ".png";
+  }
+  return messages;
+}
+
+const card = (page, index) => page.locator('[data-path="/page-' + index + '.html"]');
+const photo = (page, index) => page.locator('[data-path="/image-' + index + '.png"] img');
+const upload = (page, index) => page.locator(".tl-turn-user").filter({ has: page.getByText("Upload " + index, { exact: true }) }).locator("img");
+
+async function visit(page, index) {
+  const entry = card(page, index);
+  await entry.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  await entry.locator("iframe").waitFor();
+  await photo(page, index).waitFor();
+  await upload(page, index).waitFor();
+}
+
+test("scrolling a long chat keeps only nearby media mounted and reuses earlier reads", { timeout: 35_000 }, async (t) => {
+  const reads = [];
+  const { page } = await openSite(t, {
+    lastChat: true,
+    messages: gallery(),
+    intercept(method, path, params) {
+      if (path !== "/api/fs/read-data-url") return;
+      const file = params.get("path");
+      reads.push(file);
+      return { json: { dataUrl: file.endsWith(".html") ? preview("<p>Preview</p>") : png } };
+    },
+  });
+  const mounted = page.locator(".tl-thread img, .tl-thread iframe");
+  const counts = [];
+  const last = stops.at(-1);
+  await visit(page, last);
+  let previous = last;
+  for (const index of stops) {
+    await visit(page, index);
+    await card(page, previous).locator("iframe").waitFor({ state: "detached" });
+    await photo(page, previous).waitFor({ state: "detached" });
+    await upload(page, previous).waitFor({ state: "detached" });
+    counts.push(await mounted.count());
+    previous = index;
+  }
+  t.diagnostic("Mounted images and frames after each stop: " + counts.join(", ") + ". File reads: " + reads.length);
+  assert.deepEqual(counts, stops.map(() => 3));
+  assert.equal(new Set(reads).size, stops.length * 3);
+  assert.equal(reads.length, stops.length * 3, "scrolling back should reuse the three files");
+});
+
+test("leaving a focused preview in place still releases its neighbours and frees the frame on blur", async (t) => {
+  const { page } = await openSite(t, {
+    lastChat: true,
+    messages: gallery(),
+    intercept(method, path, params) {
+      if (path !== "/api/fs/read-data-url") return;
+      const html = preview('<input aria-label="Note">');
+      return { json: { dataUrl: params.get("path").endsWith(".html") ? html : png } };
+    },
+  });
+  const last = stops.at(-1);
+  await visit(page, last);
+  const sheet = card(page, last);
+  const note = sheet.frameLocator("iframe").getByRole("textbox");
+  await note.fill("keep this field");
+  await visit(page, stops[0]);
+  await photo(page, last).waitFor({ state: "detached" });
+  assert.equal(await note.inputValue(), "keep this field");
+  // The frame reports its content height asynchronously. Read after it has settled.
+  const height = await sheet.locator(".tl-preview").evaluate((node) => node.offsetHeight);
+  await page.locator(".tl-composer textarea").focus();
+  await sheet.locator("iframe").waitFor({ state: "detached" });
+  const reserved = await sheet.locator(".tl-file-space").evaluate((node) => parseFloat(node.style.height));
+  assert.ok(Math.abs(reserved - height) <= 1, "the unloaded card should keep its height");
+});
+
+test("switching between chats isolates images by session and reads a rewritten preview afresh", async (t) => {
+  const sessions = ["first", "second"].map((id) => ({ id, title: id, source: "gui", started_at: 1_720_000_000 }));
+  const reads = [];
+  let revision = 0;
+  const { page } = await openSite(t, {
+    intercept(method, path, params) {
+      if (path === "/api/sessions") return { json: { sessions, total: sessions.length } };
+      if (/^\/api\/sessions\/(first|second)\/messages$/.test(path)) {
+        return { json: { messages: rows(2, (i) => i ? '::preview{file="/same.html"}' : "MEDIA: /same.png") } };
+      }
+      if (path !== "/api/fs/read-data-url") return;
+      const session = params.get("session_id");
+      if (params.get("path") === "/same.png") {
+        reads.push(session);
+        return { json: { dataUrl: png } };
+      }
+      return { json: { dataUrl: preview("<p>" + session + " revision " + ++revision + "</p>") } };
+    },
+    rpc(method, params) {
+      if (method === "session.resume") return { result: { session_id: params.session_id } };
+    },
+  });
+  const thread = page.locator(".tl-thread");
+  for (const id of ["first", "second", "first", "second"]) {
+    const next = revision + 1;
+    await page.locator(".tl-list").getByText(id, { exact: true }).click();
+    await thread.frameLocator("iframe").getByText(id + " revision " + next).waitFor();
+    await thread.locator("img").waitFor();
+    assert.equal(await thread.locator("iframe").count(), 1);
+  }
+  assert.deepEqual(reads, ["first", "second"]);
+  assert.equal(revision, 4);
+});
+
+test("a burst starts two image decodes and scrolling away cancels both before they finish", async (t) => {
+  const messages = rows(80, (i) => i < 75 ? "Earlier message " + i : "MEDIA: /burst-" + i + ".png");
+  const { page } = await openSite(t, {
+    messages,
+    intercept(method, path) {
+      if (path === "/api/sessions") {
+        return { json: { sessions: [{ id: "example", title: "Image burst", source: "gui", started_at: 1_720_000_000 }], total: 1 } };
+      }
+      if (path === "/api/fs/read-data-url") return { json: { dataUrl: png } };
+    },
+    rpc(method) {
+      if (method === "session.resume") return { result: { session_id: "example" } };
+    },
+  });
+  // Hold the browser at decode() even for a tiny or already cached picture.
+  await page.evaluate(() => {
+    const decode = HTMLImageElement.prototype.decode;
+    window.started = [];
+    const gate = new Promise((resolve) => {
+      window.finish = () => {
+        HTMLImageElement.prototype.decode = decode;
+        resolve();
+      };
+    });
+    HTMLImageElement.prototype.decode = function () {
+      window.started.push(this);
+      return gate;
+    };
+  });
+  await page.getByText("Image burst", { exact: true }).click();
+  await page.waitForFunction(() => window.started.length >= 2);
+  await page.locator(".tl-scroll").evaluate((node) => { node.scrollTop = 0; });
+  await page.waitForFunction(() => window.started.every((image) => !image.hasAttribute("src")));
+  assert.equal(await page.evaluate(() => window.started.length), 2);
+  await page.evaluate(() => window.finish());
+  await page.locator(".tl-scroll").evaluate((node) => { node.scrollTop = node.scrollHeight; });
+  await page.locator("img.tl-file-image").nth(4).waitFor();
+  assert.equal(await page.locator(".tl-file-missing").count(), 0);
+});
