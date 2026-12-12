@@ -8,18 +8,15 @@ export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_IMAGE_SIDE = 1568;
 export const LONG_PASTE = 3000;
 
-export interface Pending {
-  id: string;
-  kind: "image" | "file";
-  name: string;
-  /** A data URL: JPEG for pictures, the file's own type for files. */
-  dataUrl: string;
-  size: number;
-}
+/** Only a picture needs an immediate preview. Other files are read one at a time at submission. */
+export type Pending = { id: string; name: string; size: number } & (
+  | { kind: "image"; dataUrl: string }
+  | { kind: "file"; file: File }
+);
 
 let next = 0;
 
-function readAsDataUrl(blob: Blob): Promise<string> {
+export function readAsDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
@@ -71,8 +68,7 @@ export async function prepare(files: File[], held: Pending[]): Promise<AddResult
         images++;
       } else {
         if (others >= MAX_FILES || file.size > MAX_FILE_BYTES) throw new Error("too large");
-        const dataUrl = await readAsDataUrl(file);
-        added.push({ id: `a${next++}`, kind: "file", name: file.name || "file", dataUrl, size: file.size });
+        added.push({ id: `a${next++}`, kind: "file", name: file.name || "file", file, size: file.size });
         others++;
       }
     } catch {

@@ -3,6 +3,8 @@ import { Icon } from "./Icon";
 import { useConnected } from "./connection";
 import { reportPreview } from "./reports";
 import { openPathLink, readImageDataUrl } from "./agentFiles";
+import { nearViewport } from "./nearViewport";
+import { chatProfile } from "./sdk";
 import { editable } from "./rewind";
 import type { ServerRequest } from "./gateway";
 import { copyText, Markdown } from "./MarkdownView";
@@ -296,27 +298,36 @@ function UserView({ item, cls, running, branch, sessionId, canEdit, edit }: { it
 
 function AttachmentView({ attachment, sessionId }: { attachment: Attachment; sessionId?: string }) {
   const { kind, ref } = attachment;
-  const inline = ref.startsWith("data:image/") ? ref : null;
-  const [src, setSrc] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  if (kind === "image" && ref.startsWith("data:image/")) return <img className="tl-thumb" src={ref} loading="lazy" decoding="async" alt="" />;
+  const name = kind === "marker" ? t.imageMarker : ref.replace(/^attachments\//, "").split("/").pop() || ref;
+  if (kind !== "image") return <span className="tl-file-chip">{name}</span>;
+  const profile = chatProfile() ?? "";
+  return (
+    <AttachmentImage key={`${profile}\0${sessionId ?? ""}\0${ref}`} path={ref} name={name} sessionId={sessionId} profile={profile} />
+  );
+}
+
+/** Keep the chip until the image is close enough to read. A new origin gets a new chip. */
+function AttachmentImage({ path, name, sessionId, profile }: { path: string; name: string; sessionId?: string; profile: string }) {
+  const chip = useRef<HTMLSpanElement>(null);
+  const [src, setSrc] = useState<string | null>();
   useEffect(() => {
-    setSrc(null);
-    setFailed(false);
-    if (kind !== "image" || inline) return;
-    let cancelled = false;
-    readImageDataUrl(ref, sessionId)
-      .then((url) => !cancelled && setSrc(url))
-      .catch(() => !cancelled && setFailed(true));
+    const node = chip.current;
+    if (!node) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const stop = nearViewport(node, () => {
+      readImageDataUrl(path, sessionId, signal, profile)
+        .then((url) => !signal.aborted && setSrc(url))
+        .catch(() => !signal.aborted && setSrc(null));
+    });
     return () => {
-      cancelled = true;
+      stop();
+      controller.abort();
     };
-  }, [kind, ref, inline, sessionId]);
-  if (kind === "image" && (inline || src)) return <img className="tl-thumb" src={inline ?? src ?? undefined} alt="" />;
-  const name =
-    attachment.kind === "marker"
-      ? t.imageMarker
-      : attachment.ref.replace(/^attachments\//, "").split("/").pop() || attachment.ref;
-  return <span className={`tl-file-chip ${failed ? "tl-file-missing" : ""}`}>{name}</span>;
+  }, [path, sessionId, profile]);
+  if (src) return <img className="tl-thumb" src={src} decoding="async" alt="" />;
+  return <span ref={chip} className={`tl-file-chip ${src === null ? "tl-file-missing" : ""}`}>{name}</span>;
 }
 
 function AssistantView({ item, cls, running, branch, quote, react, sessionId, onPath, read }: { item: AssistantItem; cls: string } & RowActions) {

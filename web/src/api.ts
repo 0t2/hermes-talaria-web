@@ -168,6 +168,8 @@ export const PAGE_SIZE = 120;
 export async function loadMessages(
   sessionId: string,
   offset = 0,
+  signal?: AbortSignal,
+  profile = chatProfile(),
 ): Promise<{ sessionId: string; messages: MessageRow[] }> {
   const reply = await sdk.fetchJSON<{ session_id: string; messages: MessageRow[] }>(
     `${sessionPath(sessionId)}/messages?${query({
@@ -176,8 +178,9 @@ export async function loadMessages(
       order: "latest",
       include_compacted: true,
       inline_images: false,
-      profile: chatProfile(),
+      profile,
     })}`,
+    { signal },
   );
   return { sessionId: reply.session_id || sessionId, messages: reply.messages };
 }

@@ -3,7 +3,7 @@
 // docs/features/chat-controls.md.
 import { useCallback, useEffect, useMemo, useRef, useState } from "./react";
 import { loadMessages, PAGE_SIZE, type MessageRow, type Reaction } from "./api";
-import { base64Of, type Pending } from "./attachments";
+import { base64Of, readAsDataUrl, type Pending } from "./attachments";
 import { isCommand, parseCatalog, routeCommand, type Catalog } from "./commands";
 import { ConnectionLost, Gateway, RpcError, type ConnectionState, type GatewayEvent, type ServerRequest } from "./gateway";
 import { BotChatUnsure, resolveBotChat, type Bot } from "./bots";
@@ -982,6 +982,7 @@ export function useChat(onListChanged: () => void) {
         const refs: string[] = [];
         try {
           for (const file of attachments) {
+            if (token !== openToken.current) throw new ConnectionLost("Chat changed");
             if (file.kind === "image") {
               const reply = await chatCall(
                 "image.attach_bytes",
@@ -990,9 +991,11 @@ export function useChat(onListChanged: () => void) {
               );
               if (isString(reply?.path)) staged.push({ path: reply.path, mime: /^data:([^;,]+)/.exec(file.dataUrl)?.[1] ?? "image/png" });
             } else {
+              const dataUrl = await readAsDataUrl(file.file);
+              if (token !== openToken.current) throw new ConnectionLost("Chat changed");
               const reply = await chatCall(
                 "file.attach",
-                { session_id: sid, name: file.name, data_url: file.dataUrl },
+                { session_id: sid, name: file.name, data_url: dataUrl },
                 120_000,
               );
               if (isString(reply?.ref_text)) refs.push(reply.ref_text);

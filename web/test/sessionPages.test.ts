@@ -1,9 +1,25 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { joinPages, listSessionPages, listSessions, updateSession } from "../src/api";
+import { joinPages, listSessionPages, listSessions, loadMessages, updateSession } from "../src/api";
+import { probeFile } from "../src/ops";
 
 const realFetch = globalThis.fetch;
 afterEach(() => void (globalThis.fetch = realFetch));
+
+test("history and file probes keep the original chat profile and cancellation signal", async () => {
+  const { signal } = new AbortController();
+  const asked: URL[] = [];
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    assert.equal(init?.signal, signal);
+    asked.push(new URL(url, "http://x"));
+    return init?.method === "HEAD" ? new Response(null) : Response.json({ messages: [] });
+  }) as typeof fetch;
+  await loadMessages("chat", 120, signal, "fixed");
+  await probeFile("out.txt", { sessionId: "chat", profile: "fixed", signal });
+  assert.deepEqual(asked.map((url) => url.searchParams.get("profile")), ["fixed", "fixed"]);
+  assert.equal(asked[0].searchParams.get("offset"), "120");
+  assert.equal(asked[1].searchParams.get("session_id"), "chat");
+});
 
 test("fenced writes still retry once on a moved fence, and never on another refusal", async () => {
   const change = { pinned: true };

@@ -564,6 +564,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
       )}
       {showingFiles && chat.selected && (
         <ArtifactsPanel
+          key={chat.selected}
           sessionId={chat.selected}
           onClose={() => setShowingFiles(false)}
           onShowInFolder={(folder) => {

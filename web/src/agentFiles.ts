@@ -17,11 +17,12 @@
 import { Lru } from "./markdown";
 import { mediaKind, type MediaKind } from "./media";
 import { drawMedia, saveFile, type FileOrigin } from "./mediaView";
+import { limitReads, nearViewport } from "./nearViewport";
 import { downloadFile, MAX_UPLOAD, pathInfo, terminalIsLocal, type PathInfo } from "./ops";
 import { folderTarget, pathAction } from "./pathLinks";
 import { chatProfile, sdk } from "./sdk";
 import { t } from "./strings";
-import { formatSize } from "./util";
+import { errorText, formatSize, httpStatus } from "./util";
 
 const IMAGE = /\.(png|jpe?g|gif|webp|bmp|ico|avif)$/i;
 const PREVIEW_MAX_BYTES = 4 * 1024 * 1024;
@@ -31,83 +32,133 @@ const CARD_MAX_HEIGHT = 900;
  * Data URLs already read, by profile and path. Whole images as base64 add up, so the most recently
  * used are kept, up to 50 files and 30 MB of text.
  */
-const cache = new Lru<Promise<string>>(50, 30_000_000);
+const cache = new Lru<string>(50, 30_000_000);
 // Missing chat pictures stay missing until the reader reloads Talaria, even after an LRU eviction.
 const missingImages = new Set<string>();
+// One read may hold 16 MiB in base64, the decoded reply and a bitmap. A burst must leave room
+// for the chat itself. Shared requests occupy just one slot, even when still in the queue.
+const schedule = limitReads(3);
+interface SharedRead {
+  controller: AbortController;
+  promise: Promise<string>;
+  readers: number;
+}
+const pending = new Map<string, SharedRead>();
 
 // A relative path names a different file under each bot's profile and in each chat's folder.
-const fileKey = (path: string, sessionId?: string) => `${chatProfile() ?? ""}\0${sessionId ?? ""}\0${path}`;
+const fileKey = (path: string, sessionId: string | undefined, profile: string) => `${profile}\0${sessionId ?? ""}\0${path}`;
 
-function query(path: string, sessionId?: string) {
-  const params = new URLSearchParams({ path });
-  const profile = chatProfile();
-  if (profile) params.set("profile", profile);
-  if (sessionId) params.set("session_id", sessionId);
-  return params.toString();
+/** A reader can leave independently. Only the last one cancels the underlying fetch. */
+function watch(key: string, read: SharedRead, signal?: AbortSignal): Promise<string> {
+  read.readers++;
+  if (!signal) return read.promise;
+  return new Promise((resolve, reject) => {
+    const leave = () => {
+      if (--read.readers === 0) {
+        if (pending.get(key) === read) pending.delete(key);
+        read.controller.abort();
+      }
+      reject(signal.reason);
+    };
+    signal.addEventListener("abort", leave, { once: true });
+    read.promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", leave));
+  });
 }
 
 /**
  * `sessionId` is the chat that names the file: `/workspace/…` and relative paths are looked up in
- * that chat's own folder, as the chat's file panel and the Android app look them up.
+ * that chat's own folder. Capture the profile before waiting for a slot or the viewport.
  */
-export function readDataUrl(path: string, fresh = false, sessionId?: string): Promise<string> {
-  const key = fileKey(path, sessionId);
-  const cached = fresh ? undefined : cache.get(key);
-  if (cached) return cached;
-  const promise = sdk.fetchJSON<{ dataUrl: string }>(`/api/fs/read-data-url?${query(path, sessionId)}`, { cache: "no-store" }).then((r) => r.dataUrl);
+export async function readDataUrl(path: string, fresh = false, sessionId?: string, signal?: AbortSignal, profile = chatProfile() ?? ""): Promise<string> {
+  signal?.throwIfAborted();
+  const key = fileKey(path, sessionId, profile);
   if (fresh) {
-    // A fresh read is of a file being rewritten: keep it out of the cache, and drop the old copy.
+    // An HTML preview can be rewritten between replies. No old copy may be reused or repopulated.
     cache.delete(key);
-    return promise;
+    pending.delete(key);
+  } else {
+    const cached = cache.get(key);
+    if (cached !== undefined) return cached;
+    const read = pending.get(key);
+    if (read) return watch(key, read, signal);
   }
-  cache.set(key, promise);
+  const params = new URLSearchParams({ path });
+  if (profile) params.set("profile", profile);
+  if (sessionId) params.set("session_id", sessionId);
+  const controller = new AbortController();
+  const request = fresh && signal ? signal : controller.signal;
+  const promise = schedule(request, async () => {
+    const reply = await sdk.fetchJSON<{ dataUrl: string }>(`/api/fs/read-data-url?${params}`, { cache: "no-store", signal: request });
+    return reply.dataUrl;
+  });
+  if (fresh) return promise;
+
+  const read = { controller, promise, readers: 0 };
+  pending.set(key, read);
   promise.then(
-    // Weighed once its size is known, if it has not been replaced meanwhile.
     (dataUrl) => {
-      if (cache.peek(key) === promise) cache.set(key, promise, dataUrl.length);
+      if (pending.get(key) !== read) return;
+      pending.delete(key);
+      if (typeof dataUrl === "string") cache.set(key, dataUrl, dataUrl.length);
     },
     () => {
-      if (cache.peek(key) === promise) cache.delete(key);
+      if (pending.get(key) === read) pending.delete(key);
     },
   );
-  return promise;
+  return watch(key, read, signal);
 }
 
-/** Read a picture in a chat. Reloading the page lets a repaired picture be requested again. */
-export async function readImageDataUrl(path: string, sessionId?: string): Promise<string> {
-  const key = fileKey(path, sessionId);
+/** Cache a missing picture, but allow a cancelled read or a temporary outage to be retried. */
+export async function readImageDataUrl(path: string, sessionId?: string, signal?: AbortSignal, profile = chatProfile() ?? ""): Promise<string> {
+  const key = fileKey(path, sessionId, profile);
   if (missingImages.has(key)) throw new Error("Image unavailable");
-  try {
-    const url = await readDataUrl(path, false, sessionId);
-    if (url.startsWith("data:image/")) return url;
-    throw new Error("Not an image");
-  } catch (error) {
-    missingImages.add(key);
+  const url = await readDataUrl(path, false, sessionId, signal, profile).catch((error) => {
+    if (!signal?.aborted && httpStatus(error) === 404) missingImages.add(key);
     throw error;
-  }
+  });
+  signal?.throwIfAborted();
+  if (url?.startsWith("data:image/")) return url;
+  missingImages.add(key);
+  throw new Error("Not an image");
 }
 
 function decodeText(dataUrl: string): string {
   const comma = dataUrl.indexOf(",");
+  if (dataUrl.length - comma - 1 > Math.ceil(PREVIEW_MAX_BYTES / 3) * 4) throw new Error("too large");
   const binary = atob(dataUrl.slice(comma + 1));
   if (binary.length > PREVIEW_MAX_BYTES) throw new Error("too large");
-  const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 }
 
 /** Draws every file placeholder under `root` that has not been drawn yet. `sessionId` is the chat the reply is in. */
-export function drawAgentFiles(root: HTMLElement, sessionId?: string) {
-  forgetDetached();
+export function drawAgentFiles(root: HTMLElement, sessionId?: string, profile = chatProfile() ?? "") {
+  const stop: (() => void)[] = [];
   for (const node of Array.from(root.querySelectorAll<HTMLElement>(".tl-file:not([data-drawn])"))) {
     node.dataset.drawn = "1";
     const path = node.dataset.path ?? "";
     const kind = mediaKind(path);
     if (kind === "pdf") drawPdfChip(node, path, sessionId);
     else if (kind) drawPlayer(node, path, kind, sessionId);
-    else if (node.dataset.preview === "1") drawPreview(node, path, sessionId);
-    else if (IMAGE.test(path)) drawImage(node, path, sessionId);
-    else drawDownload(node, path, sessionId);
+    else if (node.dataset.preview === "1" || IMAGE.test(path)) {
+      const controller = new AbortController();
+      const near = nearViewport(node, () => {
+        if (!node.isConnected || controller.signal.aborted) return;
+        const draw = node.dataset.preview === "1" ? drawPreview : drawImage;
+        draw(node, path, sessionId, controller.signal, profile);
+      });
+      stop.push(() => {
+        near();
+        controller.abort();
+        delete node.dataset.drawn;
+      });
+    } else drawDownload(node, path, sessionId);
   }
+  return () => {
+    for (const cancel of stop) cancel();
+    forgetDetached();
+  };
 }
 
 function chip(node: HTMLElement): HTMLElement {
@@ -121,8 +172,8 @@ function markUnavailable(node: HTMLElement) {
 }
 
 /** A picture of the chat, full screen. */
-async function showImage(from: HTMLElement, path: string, sessionId?: string) {
-  const dataUrl = await readImageDataUrl(path, sessionId);
+async function showImage(from: HTMLElement, path: string, sessionId: string | undefined, profile: string) {
+  const dataUrl = await readImageDataUrl(path, sessionId, undefined, profile);
   if (!from.isConnected) return;
   const name = path.split("/").pop() ?? path;
   openFullScreen(from, name, (frame) => {
@@ -185,7 +236,7 @@ export async function openPathLink(link: HTMLElement, path: string, ctx: PathCon
     } else if (action === "refused") {
       ctx.notice(t.pathRefused.replace("{status}", String(info.status)));
     } else if (action === "image") {
-      await showImage(link, path, ctx.sessionId);
+      await showImage(link, path, ctx.sessionId, profile ?? "");
     } else if (action === "media" || action === "pdf") {
       const kind = mediaKind(path);
       if (kind) openFileViewer(link, path, kind, { profile, sessionId: ctx.sessionId }, info.size);
@@ -201,16 +252,18 @@ export async function openPathLink(link: HTMLElement, path: string, ctx: PathCon
       else ctx.notice(t.pathFolder.replace("{path}", path));
     }
   } catch (e) {
-    ctx.notice(`${t.pathOpenFailed} ${e instanceof Error ? e.message : ""}`.trim());
+    ctx.notice(`${t.pathOpenFailed} ${errorText(e)}`.trim());
   } finally {
     link.removeAttribute("aria-busy");
   }
 }
 
-function drawImage(node: HTMLElement, path: string, sessionId?: string) {
-  readImageDataUrl(path, sessionId)
+function drawImage(node: HTMLElement, path: string, sessionId: string | undefined, signal: AbortSignal, profile: string) {
+  readImageDataUrl(path, sessionId, signal, profile)
     .then((dataUrl) => {
+      if (signal.aborted || !node.isConnected) return;
       const image = document.createElement("img");
+      image.decoding = "async";
       image.className = "tl-file-image";
       image.alt = path.split("/").pop() ?? "";
       image.src = dataUrl;
@@ -223,7 +276,9 @@ function drawImage(node: HTMLElement, path: string, sessionId?: string) {
       }));
       node.replaceChildren(image);
     })
-    .catch(() => markUnavailable(node));
+    .catch(() => {
+      if (!signal.aborted && node.isConnected) markUnavailable(node);
+    });
 }
 
 function drawDownload(node: HTMLElement, path: string, sessionId?: string) {
@@ -300,10 +355,11 @@ export function openFileViewer(from: HTMLElement, path: string, kind: MediaKind,
   openFullScreen(from, name, (content) => drawMedia(content, path, kind, origin, { size, autoplay: kind !== "pdf" }), [save]);
 }
 
-function drawPreview(node: HTMLElement, path: string, sessionId?: string) {
+function drawPreview(node: HTMLElement, path: string, sessionId: string | undefined, signal: AbortSignal, profile: string) {
   // The agent rewrites the same file in later replies: always read it afresh when drawing.
-  readDataUrl(path, true, sessionId)
+  readDataUrl(path, true, sessionId, signal, profile)
     .then((dataUrl) => {
+      if (signal.aborted || !node.isConnected) return;
       const page = decodeText(dataUrl);
       const name = path.split("/").pop() ?? path;
       const card = document.createElement("div");
@@ -337,7 +393,9 @@ function drawPreview(node: HTMLElement, path: string, sessionId?: string) {
       );
       node.replaceChildren(card);
     })
-    .catch(() => markUnavailable(node));
+    .catch(() => {
+      if (!signal.aborted && node.isConnected) markUnavailable(node);
+    });
 }
 
 function themeStyle(): string {
@@ -419,6 +477,7 @@ const viewers = new Map<HTMLElement, () => void>();
  * the same task, so a new frame is never swept before it is shown.
  */
 export function forgetDetached() {
+  if (!measured.size && !viewers.size) return;
   for (const frame of Array.from(measured.keys())) {
     if (!frame.isConnected) measured.delete(frame);
   }

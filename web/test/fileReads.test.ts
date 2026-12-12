@@ -45,6 +45,82 @@ test("a file saved to the device is read anew as well", async () => {
   assert.deepEqual(asked.map((one) => [one.url, one.cache]), [["/api/fs/download", "no-store"]]);
 });
 
+const imageData = "data:image/png;base64,YQ==";
+
+/** Hold each request until the test replies or its last reader goes away. */
+function slowFiles() {
+  const reads: { params: URLSearchParams; signal: AbortSignal; finish: () => void }[] = [];
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    const signal = init!.signal!;
+    return new Promise<Response>((resolve, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      const finish = () => resolve(Response.json({ dataUrl: imageData }));
+      reads.push({ params: new URL(url, "http://x").searchParams, signal, finish });
+    });
+  }) as typeof fetch;
+  return reads;
+}
+
+test("two readers share a fetch until the last reader leaves, then reopening retries", async () => {
+  const reads = slowFiles();
+  const a = new AbortController();
+  const b = new AbortController();
+  const path = "attachments/cancel.png";
+  const first = readImageDataUrl(path, "one", a.signal);
+  const second = readImageDataUrl(path, "one", b.signal);
+  assert.equal(reads.length, 1);
+  a.abort();
+  await assert.rejects(first, { name: "AbortError" });
+  assert.equal(reads[0].signal.aborted, false);
+  b.abort();
+  assert.equal(reads[0].signal.aborted, true);
+  const reopened = readImageDataUrl(path, "one");
+  await assert.rejects(second, { name: "AbortError" });
+  assert.equal(reads.length, 2);
+  reads[1].finish();
+  assert.equal(await reopened, imageData);
+  assert.equal(await readImageDataUrl(path, "one"), imageData);
+  assert.equal(reads.length, 2);
+});
+
+test("large chat file reads are bounded, cancel in the queue and retain their profile", async () => {
+  const reads = slowFiles();
+  const active = [1, 2, 3].map((n) => readImageDataUrl(`busy-${n}.png`, "queue"));
+  const cancel = new AbortController();
+  const waiting = readImageDataUrl("skipped.png", "queue", cancel.signal);
+  setChatProfile("first");
+  try {
+    const next = readImageDataUrl("next.png", "queue");
+    setChatProfile("second");
+    assert.equal(reads.length, 3);
+    cancel.abort();
+    await assert.rejects(waiting, { name: "AbortError" });
+    reads[0].finish();
+    await active[0];
+    assert.equal(reads.length, 4);
+    assert.equal(reads[3].params.get("profile"), "first");
+    assert.equal(reads[3].params.get("path"), "next.png");
+    for (const read of reads.slice(1)) read.finish();
+    await Promise.all([...active, next]);
+    const other = readImageDataUrl("next.png", "queue");
+    assert.equal(reads[4].params.get("profile"), "second");
+    reads[4].finish();
+    await other;
+    setChatProfile(null);
+    const again = readImageDataUrl("skipped.png", "queue");
+    reads[5].finish();
+    await again;
+  } finally {
+    setChatProfile(null);
+  }
+});
+
+test("a temporary network failure cannot turn a photo into a permanent missing image", async () => {
+  globalThis.fetch = async () => { throw new TypeError("offline"); };
+  await assert.rejects(readImageDataUrl("retry.png", "one"));
+  globalThis.fetch = async () => Response.json({ dataUrl: imageData });
+  assert.equal(await readImageDataUrl("retry.png", "one"), imageData);
+});
 
 test("a missing chat image is requested once and failures do not cross chats or profiles", async () => {
   const asked: string[] = [];

@@ -19,6 +19,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Changed
 
+- Files in this chat scans one page at a time. File checks, pictures and HTML previews wait until their rows approach the screen. Closing the view cancels pending reads.
 - Stop ends the reply and queued messages are sent next, instead of waiting until you resume them.
 - The reverse-proxy examples compress the app download.
 - The nginx example accepts requests up to 40 MB (nginx's own limit is 1 MB), so a long dictation, and pictures and files, reach Hermes.

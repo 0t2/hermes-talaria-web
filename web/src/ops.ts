@@ -419,10 +419,10 @@ export const taskLog = (board: string, id: string) =>
   );
 
 /** Whether a path exists for a chat, and its size: `HEAD /api/fs/download`. 404 is "gone". */
-export async function probeFile(path: string, opts: { sessionId?: string; profile?: string } = {}) {
+export async function probeFile(path: string, opts: { sessionId?: string; profile?: string; signal?: AbortSignal } = {}) {
   const response = await sdk.authedFetch(
     `/api/fs/download${query({ path, profile: opts.profile ?? selectedProfile(), session_id: opts.sessionId })}`,
-    { ...UNCACHED, method: "HEAD" },
+    { ...UNCACHED, method: "HEAD", signal: opts.signal },
   );
   if (response.status === 404) return { exists: false as const };
   if (!response.ok) return { exists: null };
