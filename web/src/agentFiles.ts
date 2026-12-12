@@ -17,7 +17,7 @@
 import { Lru } from "./markdown";
 import { mediaKind, type MediaKind } from "./media";
 import { drawMedia, saveFile, type FileOrigin } from "./mediaView";
-import { limitReads, nearViewport } from "./nearViewport";
+import { limitReads, watchViewport } from "./nearViewport";
 import { downloadFile, MAX_UPLOAD, pathInfo, terminalIsLocal, type PathInfo } from "./ops";
 import { folderTarget, pathAction } from "./pathLinks";
 import { chatProfile, sdk } from "./sdk";
@@ -38,6 +38,9 @@ const missingImages = new Set<string>();
 // One read may hold 16 MiB in base64, the decoded reply and a bitmap. A burst must leave room
 // for the chat itself. Shared requests occupy just one slot, even when still in the queue.
 const schedule = limitReads(3);
+// Cached and inline pictures need no file read, but their bitmaps can still arrive in a burst.
+const scheduleDecode = limitReads(2);
+
 interface SharedRead {
   controller: AbortController;
   promise: Promise<string>;
@@ -142,15 +145,9 @@ export function drawAgentFiles(root: HTMLElement, sessionId?: string, profile = 
     if (kind === "pdf") drawPdfChip(node, path, sessionId);
     else if (kind) drawPlayer(node, path, kind, sessionId);
     else if (node.dataset.preview === "1" || IMAGE.test(path)) {
-      const controller = new AbortController();
-      const near = nearViewport(node, () => {
-        if (!node.isConnected || controller.signal.aborted) return;
-        const draw = node.dataset.preview === "1" ? drawPreview : drawImage;
-        draw(node, path, sessionId, controller.signal, profile);
-      });
+      const stopFile = watchChatFile(node, path, sessionId, profile);
       stop.push(() => {
-        near();
-        controller.abort();
+        stopFile();
         delete node.dataset.drawn;
       });
     } else drawDownload(node, path, sessionId);
@@ -258,27 +255,161 @@ export async function openPathLink(link: HTMLElement, path: string, ctx: PathCon
   }
 }
 
-function drawImage(node: HTMLElement, path: string, sessionId: string | undefined, signal: AbortSignal, profile: string) {
-  readImageDataUrl(path, sessionId, signal, profile)
-    .then((dataUrl) => {
+// HTML files can be rewritten between replies. Cache only the text of recently unloaded cards,
+// by this occurrence in the transcript. A new card always reads the file again.
+const previews = new Lru<string>(12, 8_000_000);
+let nextPreview = 0;
+
+// Record the last drawn size while the row is laid out. Reading it on eviction would force the
+// browser to lay out rows already skipped by content-visibility.
+const sizes = new WeakMap<Element, { width: number; height: number }>();
+const measure = typeof ResizeObserver === "undefined" ? null : new ResizeObserver((entries) => {
+  for (const entry of entries) {
+    const box = entry.borderBoxSize?.[0];
+    if (box?.inlineSize && box.blockSize) sizes.set(entry.target, { width: box.inlineSize, height: box.blockSize });
+  }
+});
+
+/** A user attachment starts with a file chip, like a picture in an assistant reply. */
+export function watchAttachment(node: HTMLElement, path: string, name: string, sessionId: string | undefined, profile: string) {
+  return watchChatFile(node, path, sessionId, profile, name);
+}
+
+/** Keep the same observed slot for its whole life. A quick scroll back keeps the actual frame,
+ * including any running script. Once far away, retain only the space it took and bounded caches. */
+function watchChatFile(node: HTMLElement, path: string, sessionId: string | undefined, profile: string, thumbName?: string) {
+  const preview = node.dataset.preview === "1" ? String(++nextPreview) : "";
+  const thumb = thumbName !== undefined;
+  let controller: AbortController | null = null;
+  let shown: HTMLElement | null = null;
+  let frameHeight = "160px";
+  let timer: number | undefined;
+
+  // An effect can run again on the same slot, even for another chat. Never save its old
+  // contents as the fallback: that could retain or restore a previous picture or frame.
+  function resetLabel() {
+    const label = document.createElement("span");
+    label.className = "tl-file-chip";
+    label.textContent = thumbName ?? (path.split("/").pop() || path);
+    node.replaceChildren(label);
+    if (!thumb) node.classList.remove("tl-file-block");
+  }
+  if (thumb || (node.firstElementChild && node.firstElementChild.className !== "tl-file-chip")) resetLabel();
+
+  const show = async (signal: AbortSignal) => {
+    let content: HTMLElement;
+    if (preview) {
+      let page = previews.get(preview);
+      if (page === undefined) {
+        const data = await readDataUrl(path, true, sessionId, signal, profile);
+        if (signal.aborted || !node.isConnected) return;
+        page = decodeText(data);
+      } else previews.delete(preview);
+      content = previewCard(node, path, page, frameHeight);
+    } else {
+      const inline = thumb && path.startsWith("data:image/");
+      const data = inline ? path : await readImageDataUrl(path, sessionId, signal, profile);
       if (signal.aborted || !node.isConnected) return;
-      const image = document.createElement("img");
-      image.decoding = "async";
-      image.className = "tl-file-image";
-      image.alt = path.split("/").pop() ?? "";
-      image.src = dataUrl;
-      image.addEventListener("click", () => openFullScreen(node, image.alt, (frame) => {
-        const big = document.createElement("img");
-        big.src = dataUrl;
-        big.alt = image.alt;
-        big.className = "tl-viewer-image";
-        frame.appendChild(big);
-      }));
-      node.replaceChildren(image);
-    })
-    .catch(() => {
-      if (!signal.aborted && node.isConnected) markUnavailable(node);
+      // Leave the previous space in place until the new bitmap has its dimensions.
+      const image = await scheduleDecode(signal, () => chatImage(node, thumb ? "" : path, data, signal));
+      if (!image || signal.aborted || !node.isConnected) return;
+      content = image;
+    }
+    if (!thumb) node.classList.add("tl-file-block");
+    node.replaceChildren(content);
+    shown = content;
+    measure?.observe(content);
+  };
+
+  const keep = () => {
+    if (timer !== undefined) window.clearTimeout(timer);
+    timer = undefined;
+  };
+  const release = () => {
+    keep();
+    if (!shown || !node.isConnected) return;
+    // Only the one active preview needs another check. Clicking blank space outside its
+    // sandbox can move focus back to the document without a focusin event.
+    if (preview && shown.contains(document.activeElement)) {
+      later();
+      return;
+    }
+    const frame = preview && shown.querySelector("iframe");
+    if (frame) {
+      frameHeight = frame.style.height;
+      const saved = pages.get(frame);
+      if (saved) previews.set(preview, saved.page, saved.page.length);
+    }
+    const { width, height } = sizes.get(shown) ?? shown.getBoundingClientRect();
+    const space = document.createElement("span");
+    space.className = `${shown.className} tl-file-space`;
+    if (!preview) space.style.width = `${width}px`;
+    space.style.height = `${height}px`;
+    measure?.unobserve(shown);
+    node.replaceChildren(space);
+    shown = null;
+    controller = null;
+    if (frame) forgetDetached();
+  };
+  function later() {
+    if (timer === undefined) timer = window.setTimeout(release, 1000);
+  }
+
+  const stop = watchViewport(node, (near) => {
+    if (!near) {
+      if (shown) later();
+      else {
+        controller?.abort();
+        controller = null;
+      }
+      return;
+    }
+    keep();
+    if (controller) return;
+    controller = new AbortController();
+    const { signal } = controller;
+    show(signal).catch(() => {
+      if (signal.aborted || !node.isConnected) return;
+      resetLabel();
+      markUnavailable(node);
     });
+  });
+  return () => {
+    stop();
+    keep();
+    controller?.abort();
+    if (shown) {
+      measure?.unobserve(shown);
+      shown = null;
+      if (node.isConnected) resetLabel();
+    }
+    if (preview) previews.delete(preview);
+  };
+}
+
+async function chatImage(node: HTMLElement, path: string, dataUrl: string, signal: AbortSignal) {
+  if (!node.isConnected) return;
+  const image = document.createElement("img");
+  image.decoding = "async";
+  image.className = path ? "tl-file-image" : "tl-thumb";
+  image.alt = path.split("/").pop() ?? "";
+  // Assigning src can start decoding. Clear it if the slot leaves before decode settles.
+  const cancel = () => image.removeAttribute("src");
+  signal.addEventListener("abort", cancel, { once: true });
+  try {
+    image.src = dataUrl;
+    if (image.decode) await image.decode();
+  } finally {
+    signal.removeEventListener("abort", cancel);
+  }
+  if (path) image.addEventListener("click", () => openFullScreen(node, image.alt, (frame) => {
+    const big = document.createElement("img");
+    big.src = dataUrl;
+    big.alt = image.alt;
+    big.className = "tl-viewer-image";
+    frame.appendChild(big);
+  }));
+  return image;
 }
 
 function drawDownload(node: HTMLElement, path: string, sessionId?: string) {
@@ -355,47 +486,38 @@ export function openFileViewer(from: HTMLElement, path: string, kind: MediaKind,
   openFullScreen(from, name, (content) => drawMedia(content, path, kind, origin, { size, autoplay: kind !== "pdf" }), [save]);
 }
 
-function drawPreview(node: HTMLElement, path: string, sessionId: string | undefined, signal: AbortSignal, profile: string) {
-  // The agent rewrites the same file in later replies: always read it afresh when drawing.
-  readDataUrl(path, true, sessionId, signal, profile)
-    .then((dataUrl) => {
-      if (signal.aborted || !node.isConnected) return;
-      const page = decodeText(dataUrl);
-      const name = path.split("/").pop() ?? path;
-      const card = document.createElement("div");
-      card.className = "tl-preview";
-      const head = document.createElement("div");
-      head.className = "tl-preview-head";
-      const title = document.createElement("span");
-      title.textContent = name;
-      title.title = path;
-      const open = document.createElement("button");
-      open.type = "button";
-      open.className = "tl-copy";
-      open.textContent = t.openFull;
-      head.append(title, open);
-      const body = document.createElement("div");
-      body.className = "tl-preview-body";
-      const frame = sandboxedFrame(page, (height) => {
-        const clamped = Math.min(Math.max(height, 60), CARD_MAX_HEIGHT);
-        frame.style.height = `${clamped}px`;
-        body.classList.toggle("tl-preview-cut", height > CARD_MAX_HEIGHT);
-      });
-      frame.style.height = "160px";
-      body.appendChild(frame);
-      card.append(head, body);
-      open.addEventListener("click", () =>
-        openFullScreen(node, name, (container) => {
-          const full = sandboxedFrame(page);
-          full.className = "tl-viewer-frame";
-          container.appendChild(full);
-        }),
-      );
-      node.replaceChildren(card);
-    })
-    .catch(() => {
-      if (!signal.aborted && node.isConnected) markUnavailable(node);
-    });
+function previewCard(node: HTMLElement, path: string, page: string, height: string) {
+  const name = path.split("/").pop() ?? path;
+  const card = document.createElement("div");
+  card.className = "tl-preview";
+  const head = document.createElement("div");
+  head.className = "tl-preview-head";
+  const title = document.createElement("span");
+  title.textContent = name;
+  title.title = path;
+  const open = document.createElement("button");
+  open.type = "button";
+  open.className = "tl-copy";
+  open.textContent = t.openFull;
+  head.append(title, open);
+  const body = document.createElement("div");
+  body.className = "tl-preview-body";
+  const frame = sandboxedFrame(page, (height) => {
+    const clamped = Math.min(Math.max(height, 60), CARD_MAX_HEIGHT);
+    frame.style.height = `${clamped}px`;
+    body.classList.toggle("tl-preview-cut", height > CARD_MAX_HEIGHT);
+  });
+  frame.style.height = height;
+  body.appendChild(frame);
+  card.append(head, body);
+  open.addEventListener("click", () =>
+    openFullScreen(node, name, (container) => {
+      const full = sandboxedFrame(page);
+      full.className = "tl-viewer-frame";
+      container.appendChild(full);
+    }),
+  );
+  return card;
 }
 
 function themeStyle(): string {

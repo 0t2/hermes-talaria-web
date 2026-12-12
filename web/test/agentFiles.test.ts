@@ -67,7 +67,7 @@ test("a file a chat names is asked for with that chat, and kept apart from the s
   }
 });
 
-test("previews wait for visibility once and late replies cannot create a detached frame", async () => {
+test("previews wait for visibility, remain observed and ignore late replies after removal", async () => {
   const originalFetch = globalThis.fetch;
   const observed = new Set<Element>();
   let enter!: (target: Element, isIntersecting: boolean) => void;
@@ -101,7 +101,7 @@ test("previews wait for visibility once and late replies cannot create a detache
     enter(preview, true);
     enter(preview, true);
     assert.equal(reads.length, 1);
-    assert.equal(observed.size, 2);
+    assert.equal(observed.size, 3);
     assert.match(reads[0].url, /profile=original&session_id=chat/);
     // A detached node can receive its reply just before React runs the cleanup.
     files[0].isConnected = false;

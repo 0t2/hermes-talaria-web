@@ -1014,6 +1014,19 @@
   color: var(--tl-muted);
   text-decoration-line: line-through;
 }
+/* Keep the observed slot when a distant picture or preview gives way to its measured space. */
+.tl-file-block,
+.tl-file-space {
+  display: block;
+}
+.tl-file-space {
+  visibility: hidden;
+}
+.tl-thumb-slot {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+}
 .tl-file-image {
   display: block;
   max-width: min(100%, 420px);
