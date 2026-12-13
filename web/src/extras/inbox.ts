@@ -42,8 +42,10 @@ export async function decrypt(device: Device, row: Row, compact: string): Promis
   const value = JSON.parse(decoder.decode(plain));
   if (value.exp !== row.exp || value.id !== row.id || !Number.isInteger(value.iat) || value.exp <= value.iat ||
       value.exp - value.iat > 604800 || typeof value.once !== "boolean" || typeof value.title !== "string" ||
-      encoder.encode(value.title).length > 160 || (typeof value.text === "string") === (typeof value.file === "string")) throw Error();
-  if (value.file !== undefined ? bytes(value.file).length > 1048576 : encoder.encode(value.text).length > 1048576) throw Error();
+      encoder.encode(value.title).length > 160) throw Error();
+  const size = typeof value.text === "string" && value.file === undefined ? encoder.encode(value.text).length :
+    typeof value.file === "string" && value.text === undefined ? bytes(value.file).length : 0;
+  if (size < 1 || size > 1048576) throw Error();
   return value;
 }
 
@@ -107,8 +109,8 @@ export async function connect(api: Transport) {
       if (!device) return [];
       const root = await api.fetchJSON<Folder>("/api/files", { cache: "no-store" });
       const name = "Talaria-Inbox-v1";
-      if (!root.entries.some((e) => e.name === name && e.is_directory)) return [];
       const folder = root.path.replace(/\/$/, "") + "/" + name;
+      if (!root.entries.some((e) => e.name === name && e.is_directory && e.path === folder && !e.broken_link)) return [];
       const page = await api.fetchJSON<Folder>("/api/files?path=" + encodeURIComponent(folder), { cache: "no-store" });
       if (page.path !== folder) throw Error();
       const rows: Row[] = [];
@@ -128,6 +130,7 @@ export async function connect(api: Transport) {
     open: async (row: Row) => {
       const message = await read(row);
       if (message.once || message.exp <= now()) await remove(row);
+      else await check();
       if (message.exp <= now()) throw Error();
       return message;
     },

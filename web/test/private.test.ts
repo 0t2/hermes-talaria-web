@@ -23,3 +23,23 @@ test("Swift compact JWE opens only on its device, with its authenticated id and 
   assert.equal(rowFor("/here", device.id, "../" + name), null);
   assert.equal(rowFor("/here", "other", name), null);
 });
+
+test("binary payloads stay binary and invalid payload shapes are rejected", async () => {
+  const device = await parseKey(code);
+  const row = rowFor("/here", device.id, name)!;
+  const header = sample.split(".")[0];
+  const key = await crypto.subtle.importKey("raw", Uint8Array.from({ length: 32 }, (_, i) => i), "AES-GCM", false, ["encrypt"]);
+  async function seal(fields: object) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const message = JSON.stringify({ id: row.id, exp: row.exp, iat: row.exp - 600, once: false, title: "test", ...fields });
+    const body = Buffer.from(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: Buffer.from(header) }, key, Buffer.from(message)));
+    return [header, "", Buffer.from(iv), body.subarray(0, -16), body.subarray(-16)]
+      .map(x => typeof x === "string" ? x : x.toString("base64url")).join(".");
+  }
+  const binary = await decrypt(device, row, await seal({ file: "AP8=" }));
+  assert.equal(binary.file, "AP8=");
+  assert.equal(binary.text, undefined);
+  for (const fields of [{}, { text: "" }, { file: "" }, { text: 42, file: "AP8=" }, { text: "a", file: "AP8=" }]) {
+    await assert.rejects(decrypt(device, row, await seal(fields)));
+  }
+});
