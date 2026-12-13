@@ -7,7 +7,7 @@ import { Brand, setBrandHome, setSideCollapse } from "./BrandMark";
 import { BotAvatar, BotList } from "./BotList";
 import { FILES_OPEN } from "./ops";
 import { botName, useRoster, type Bot } from "./bots";
-import { ChatList, useChatList } from "./ChatList";
+import { ChatList, liveStateOf, useChatList } from "./ChatList";
 import { useRooms } from "./groups";
 import { readLastChat, saveLastChat } from "./lastChat";
 import { canCreateRoom, NewRoomDialog, RoomsSection } from "./RoomsList";
@@ -343,13 +343,13 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     return () => window.clearTimeout(timer);
   }, [chat.notice, chat.setNotice]);
 
-  const row = list.rows?.find((r) => r.id === chat.selected);
+  const row = chat.ofBot && chat.ofBot !== pickedProfile() ? undefined : list.rows?.find((r) => r.id === chat.selected);
 
   // A chat on screen is read, including a reply that lands while it is open. Not while the tab is hidden.
   const pageVisible = usePageVisible();
-  const chatOnScreen = !!row && !roomId && !showTool;
+  const chatOnScreen = chat.historyReady && !roomId && !showTool;
   // A chat no client has marked read has no watermark, so later replies could never show as unread: set one.
-  const needsRead = !!row && (row.unread || row.last_read_at == null);
+  const needsRead = !!row && liveStateOf(list.live, row) !== "waiting" && (row.unread || row.last_read_at == null);
   useEffect(() => {
     if (row && needsRead && pageVisible && chatOnScreen) list.markRead(row.id);
   }, [row?.id, needsRead, pageVisible, chatOnScreen, list.markRead]);
@@ -363,10 +363,10 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     list,
     roster,
     rooms,
-    openChat: onScreen && !roomId && !chat.ofBot ? chat.selected : null,
+    otherProfile: chat.ofBot,
     // Only a bot's own chat counts as that bot being on screen: another chat of its is `openOther`.
-    openBot: onScreen && !roomId ? chat.bot : null,
-    openOther: onScreen && !roomId && chat.ofBot ? chat.selected : null,
+    openBot: chatOnScreen ? chat.bot : null,
+    openOther: chatOnScreen && chat.ofBot ? chat.selected : null,
     openRoom: onScreen ? roomId : null,
     pageVisible,
   });
@@ -428,8 +428,6 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     changeMode("chats");
     setRoomId(null);
     chat.openChat(target.id, mine ? undefined : target.profile);
-    // Another bot's chat is not in the list that marks what is opened as read.
-    if (!mine) void notices.markRead({ kind: "reply", where: "chat", title: target.title, profile: target.profile, id: target.id }).catch(() => {});
   };
 
   // Everything unread in the browser tab's title, like "(2) Hermes": the bell's count.

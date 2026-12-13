@@ -16,10 +16,10 @@ export interface NoticeItem {
   id: string;
 }
 
-/** What waits for an answer comes first, then reports, replies and group chats. */
-const RANK: Record<NoticeKind, number> = { ask: 0, report: 1, reply: 2, room: 3 };
+/** What waits for an answer comes first, then all unread items newest first. */
+const RANK: Record<NoticeKind, number> = { ask: 0, report: 1, reply: 1, room: 1 };
 
-/** The unread list in the order shown: by kind, the newest first within one; one row per kind and target. */
+/** The unread list in the order shown: by urgency and time; one row per kind and target. */
 export function orderUnread(items: readonly NoticeItem[]): NoticeItem[] {
   const seen = new Set<string>();
   return items

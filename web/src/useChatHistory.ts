@@ -56,8 +56,10 @@ export function useChatHistory(storedId: { current: string | null }, setError: (
   }, []);
   useEffect(() => discard, [discard]);
 
+  const [historyReady, setHistoryReady] = useState(false);
   const resetHistory = useCallback(() => {
     discard();
+    setHistoryReady(false);
     setHistory(historyRef.current);
     setHasOlder(false);
     setLoadingOlder(false);
@@ -80,6 +82,7 @@ export function useChatHistory(storedId: { current: string | null }, setError: (
     const more = mergeNewest(rows.current, page.messages);
     if (more !== undefined) setHasOlder(more);
     rebuild();
+    setHistoryReady(true);
     return true;
   }, [historySignal, rebuild, storedId]);
 
@@ -104,5 +107,5 @@ export function useChatHistory(storedId: { current: string | null }, setError: (
     }
   }, [historySignal, rebuild, setError, storedId]);
 
-  return { history, historyRef, rows, hasOlder, loadingOlder, loadOlder, reloadNewest, resetHistory, rebuild, historySignal };
+  return { historyReady, history, historyRef, rows, hasOlder, loadingOlder, loadOlder, reloadNewest, resetHistory, rebuild, historySignal };
 }

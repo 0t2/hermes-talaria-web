@@ -317,7 +317,11 @@ function ReportDetail({ entry, busy, onMark, onOpen }: { entry: InboxEntry; busy
     let live = true;
     setError(null);
     readReport(entry.sessionId)
-      .then((text) => live && setBody(text))
+      .then((text) => {
+        if (!live) return;
+        setBody(text);
+        if (entry.unread && !entry.running && (text || entry.preview) && !document.hidden) onMark(true);
+      })
       .catch((e) => live && setError(errorText(e)));
     return () => {
       live = false;

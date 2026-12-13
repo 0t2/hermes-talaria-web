@@ -101,6 +101,8 @@ export function useChatList() {
   // while a reply is written, and a short recheck clears the mark once nothing runs.
   const [live, setLive] = useState<Map<string, LiveState>>(new Map());
   const [unreadCount, setUnreadCount] = useState(0);
+  const currentRows = useRef(rows);
+  currentRows.current = rows;
   const readFailedAt = useRef(new Map<string, number>());
 
   // `fresh` after something changed (a reply ended, say): a reply cached or asked for before the
@@ -203,10 +205,13 @@ export function useChatList() {
   const markRead = useCallback((id: string) => {
     const failed = readFailedAt.current.get(id);
     if (failed && Date.now() - failed < READ_RETRY_MS) return;
+    const previous = currentRows.current?.find((row) => row.id === id);
     const now = Date.now() / 1000;
     setRows((prev) => prev?.map((row) => (row.id === id ? { ...row, unread: false, last_read_at: now } : row)) ?? prev);
     updateSession(id, { unread: false }).catch(() => {
-      // A busy or gone chat: leave it; the next refresh shows the server's state.
+      // Restore just our optimistic change. A newer read or a refresh takes precedence.
+      if (previous) setRows((prev) => prev?.map((row) => row.id === id && row.last_read_at === now
+        ? { ...row, unread: previous.unread, last_read_at: previous.last_read_at } : row) ?? prev);
       readFailedAt.current.set(id, Date.now());
     });
   }, []);

@@ -72,7 +72,7 @@ interface Input {
   roster: Roster;
   rooms: RoomsState;
   /** What is on screen now, and so not news: a chat, a bot's own chat, a group chat. */
-  openChat: string | null;
+  otherProfile: string | null;
   openBot: string | null;
   /** The chat on screen when it lives in another bot's profile: its own chat (`openBot` then names the bot) or any other chat of its. */
   openOther: string | null;
@@ -82,7 +82,7 @@ interface Input {
 
 const firstLine = (text: string | null | undefined) => text?.split("\n").find((line) => line.trim())?.trim().slice(0, 160) || undefined;
 
-export function useNotices({ list, roster, rooms, openChat, openBot, openOther, openRoom, pageVisible }: Input): Notices {
+export function useNotices({ list, roster, rooms, otherProfile, openBot, openOther, openRoom, pageVisible }: Input): Notices {
   const picked = pickedProfile();
   const inbox = useInbox();
   const [others, setOthers] = useState<Map<string, InboxPage>>(new Map());
@@ -228,7 +228,6 @@ export function useNotices({ list, roster, rooms, openChat, openBot, openOther, 
     const asks: NoticeItem[] = [];
     const replies: NoticeItem[] = [];
     for (const row of rows ?? []) {
-      if (row.id === openChat) continue;
       const title = row.title || row.preview || "";
       if (liveStateOf(list.live, row) === "waiting") asks.push({ kind: "ask", where: "chat", title, at: row.last_active, profile: picked, id: row.id });
       else if (row.unread) replies.push({ kind: "reply", where: "chat", title, detail: row.title ? firstLine(row.preview) : undefined, at: row.last_active, profile: picked, id: row.id });
@@ -246,7 +245,7 @@ export function useNotices({ list, roster, rooms, openChat, openBot, openOther, 
     const botAsks: NoticeItem[] = [];
     for (const name of roster.approvals) {
       const bot = byName.get(name);
-      if (bot && name !== openBot) botAsks.push(botItem("ask", bot));
+      if (bot) botAsks.push(botItem("ask", bot));
     }
     const botReplies: NoticeItem[] = [];
     const otherReplies: NoticeItem[] = [];
@@ -262,8 +261,8 @@ export function useNotices({ list, roster, rooms, openChat, openBot, openOther, 
         const id = live.session_key!;
         asking.add(id);
         if (own && (id === own.id || id === own.resolved_id)) {
-          if (name !== openBot) botAsks.push(botItem("ask", bot));
-        } else if (id !== openOther) {
+          botAsks.push(botItem("ask", bot));
+        } else {
           const row = chats.find((chat) => chat.id === id);
           otherAsks.push({ kind: "ask", where: "chat", title: row?.title || live.title || row?.preview || "", detail: botName(bot), at: live.last_active, profile: name, id });
         }
@@ -273,8 +272,8 @@ export function useNotices({ list, roster, rooms, openChat, openBot, openOther, 
         if (isOwn) marked.add(name);
         if (asking.has(row.id) || !row.unread) continue;
         if (isOwn) {
-          if (name !== openBot && !roster.running.has(name) && !roster.approvals.has(name)) botReplies.push(botItem("reply", bot));
-        } else if (row.id !== openOther) {
+          if (!roster.running.has(name) && !roster.approvals.has(name)) botReplies.push(botItem("reply", bot));
+        } else {
           otherReplies.push({
             kind: "reply",
             where: "chat",
@@ -291,7 +290,7 @@ export function useNotices({ list, roster, rooms, openChat, openBot, openOther, 
       const bot = byName.get(key.slice("bot:".length));
       if (bot && marked.has(bot.name)) continue;
       // A reply still being written is not one to read yet, and a chat that asks is listed as that.
-      if (bot && bot.name !== openBot && !roster.running.has(bot.name) && !roster.approvals.has(bot.name)) botReplies.push(botItem("reply", bot));
+      if (bot && !roster.running.has(bot.name) && !roster.approvals.has(bot.name)) botReplies.push(botItem("reply", bot));
     }
     const reports: NoticeItem[] = [];
     const addReports = (profile: string, page: InboxPage | null | undefined) => {
@@ -327,7 +326,7 @@ export function useNotices({ list, roster, rooms, openChat, openBot, openOther, 
         rooms: rooms.rooms ? moved : null,
       },
     };
-  }, [rows, list.live, roster.bots, roster.approvals, roster.running, botNews, roomNews, rooms.rooms, inbox.page, others, otherChats, otherWaiting, openChat, openBot, openOther, openRoom, picked]);
+  }, [rows, list.live, roster.bots, roster.approvals, roster.running, botNews, roomNews, rooms.rooms, inbox.page, others, otherChats, otherWaiting, openRoom, picked]);
 
   // What turns up in a source after its first read happened while the tab was open: noted in the
   // log. (Reports are noted where their inbox is read; the open chat notes its own.)
@@ -364,10 +363,25 @@ export function useNotices({ list, roster, rooms, openChat, openBot, openOther, 
     setOtherChats((now) => {
       if (!now?.has(name)) return now;
       const next = new Map(now);
-      next.set(name, now.get(name)!.map((row) => (unreadRows.some((read) => read.id === row.id) ? { ...row, unread: false } : row)));
+      next.set(name, now.get(name)!.map((row) => (unreadRows.some((read) => read.id === row.id && read.last_active === row.last_active) ? { ...row, unread: false } : row)));
       return next;
     });
   };
+  // Wait for the visible transcript and a matching, readable item. A request can never
+  // enter this path, even when its chat has an unread flag too.
+  const visible = pageVisible && openOther && otherProfile && otherProfile !== picked
+    ? unread.find((item) => item.kind === "reply" && item.profile === otherProfile &&
+        (item.where === "chat" ? item.id === openOther : item.where === "bot" && item.id === openBot))
+    : undefined;
+  useEffect(() => {
+    if (!visible || !openOther) return;
+    const own = openBot && roster.bots?.find((bot) => bot.name === openBot)?.canonical_session;
+    const ids = own ? [own.id, own.resolved_id ?? own.id] : [openOther];
+    void readOther(visible.profile, ids).catch(() => {});
+    // Retry when reopened or when a new reply arrives, never in a refresh loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openOther, openBot, visible?.profile, visible?.id, visible?.at]);
+
   const markOne = async (item: NoticeItem) => {
     if (item.where === "report") await markInbox({ sessionId: item.id }, true, item.profile === picked ? undefined : item.profile);
     else if (item.where === "chat") {

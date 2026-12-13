@@ -14,6 +14,8 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Fixed
 
+- Opening a notification marks a reply or report read once its content loads, including chats owned by another bot. Requests stay until answered.
+
 - A background check for a different bot can no longer disable the open chat or hide its connection error.
 - If the selected bot is deleted while a chat is loading, the default bot no longer tries to open that chat.
 - A delayed connection error from an earlier chat no longer cuts short the retries that recover a reply after switching chats.

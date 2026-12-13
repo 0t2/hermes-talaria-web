@@ -171,7 +171,7 @@ export function useChat(onListChanged: () => void) {
   const starting = useRef(new Flight<string>()).current;
   /** The message on its way to the gateway, from its uploads to the gateway taking the prompt. */
   const sending = useRef<Promise<unknown> | null>(null);
-  const { history, historyRef, rows, hasOlder, loadingOlder, loadOlder, reloadNewest, resetHistory, rebuild, historySignal } = useChatHistory(storedId, setError);
+  const { historyReady, history, historyRef, rows, hasOlder, loadingOlder, loadOlder, reloadNewest, resetHistory, rebuild, historySignal } = useChatHistory(storedId, setError);
   /** A message whose prompt.submit lost its answer to a dropped connection: sent or not is unknown. */
   const uncertain = useRef<(Unsent & SentMark & { submissionId?: string; key?: string }) | null>(null);
   /** The messages this page sent to the open chat, newest last: a reload that began before one must not take its bubble away. */
@@ -1598,6 +1598,7 @@ export function useChat(onListChanged: () => void) {
     tail,
     itemCount: storedItems.length + tail.length,
     hasOlder,
+    historyReady,
     loadingOlder,
     loadOlder,
     loading,

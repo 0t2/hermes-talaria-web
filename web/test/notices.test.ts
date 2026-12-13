@@ -59,7 +59,7 @@ test("what storage holds is believed only when it is a notice", () => {
 
 const item = (over: Partial<NoticeItem>): NoticeItem => ({ kind: "reply", where: "chat", title: "t", profile: "default", id: "x", ...over });
 
-test("what waits for an answer comes first, then reports, replies and group chats", () => {
+test("what waits for an answer comes first, then all unread items newest first", () => {
   const ordered = orderUnread([
     item({ kind: "room", where: "room", id: "r", at: 900 }),
     item({ kind: "reply", id: "old", at: 100 }),
@@ -67,7 +67,7 @@ test("what waits for an answer comes first, then reports, replies and group chat
     item({ kind: "reply", id: "new", at: 200 }),
     item({ kind: "ask", id: "ask", at: 1 }),
   ]);
-  assert.deepEqual(ordered.map((i) => i.id), ["ask", "rep", "new", "old", "r"]);
+  assert.deepEqual(ordered.map((i) => i.id), ["ask", "r", "new", "old", "rep"]);
 });
 
 test("one row per kind and target", () => {

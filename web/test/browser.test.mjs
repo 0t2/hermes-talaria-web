@@ -1,4 +1,5 @@
 // One Chrome process serves all suites. Each test gets a fresh browser context.
 import "./browser/connection.mjs";
+import "./browser/notices.mjs";
 import "./browser/media.mjs";
 import "./browser/submissions.mjs";
