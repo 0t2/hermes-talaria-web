@@ -764,7 +764,9 @@ const strings: Strings = {
   reportLess: "Recolher o relatório",
   // Notification panel
   noticesTitle:"Notificações",
-  noticesUnread: "Não lidas",
+  noticesUnread: "Notificações não lidas",
+  noticesWaiting: "Aguardando você",
+  noticesReview: "Revisar",
   noticesRecent: "Recentes",
   noticesRecentHint: "Vistas neste navegador enquanto a aba estava aberta",
   noticesEmpty: "Nada espera por você",

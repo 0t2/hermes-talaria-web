@@ -372,7 +372,8 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   });
   const [noticesOpen, setNoticesOpen] = useState(false);
   setBellToggle(() => setNoticesOpen((open) => !open));
-  useEffect(() => setBell(notices.total, noticesOpen), [notices.total, noticesOpen]);
+  const hasRequests = notices.unread.some((item) => item.kind === "ask");
+  useEffect(() => setBell(notices.total, noticesOpen, hasRequests), [notices.total, noticesOpen, hasRequests]);
   const showReport = (sessionId: string) => {
     setOpenReport(sessionId);
     // A terminal window stays open: leaving Files would close it and leave its shell running out
@@ -429,6 +430,15 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     setRoomId(null);
     chat.openChat(target.id, mine ? undefined : target.profile);
   };
+
+  // Keep the memoized chat list independent of streaming deltas. Actions use the latest render.
+  const actions = useRef({ openNotice, notices });
+  actions.current = { openNotice, notices };
+  const shelf = useMemo(() => (
+    <NoticePanel shelf notices={{ ...notices, markRead: (item) => actions.current.notices.markRead(item) }}
+      roster={roster} onOpen={(target) => actions.current.openNotice(target)} onClose={() => setNoticesOpen(true)} />
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [notices.unread, roster.bots]);
 
   // Everything unread in the browser tab's title, like "(2) Hermes": the bell's count.
   const unreadTotal = notices.total;
@@ -786,6 +796,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
       {sideExpand}
       {shown === "chats" ? (
         <ChatList
+          shelf={shelf}
           list={list}
           selected={chat.bot ? null : chat.selected}
           onOpen={openFromList}

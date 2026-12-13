@@ -764,7 +764,9 @@ const strings: Strings = {
   reportLess: "收起报告",
   // Notification panel
   noticesTitle:"通知",
-  noticesUnread: "未读",
+  noticesUnread: "未读通知",
+  noticesWaiting: "待处理",
+  noticesReview: "处理",
   noticesRecent: "最近",
   noticesRecentHint: "标签页开着时这个浏览器看到的",
   noticesEmpty: "没有等你处理的事",

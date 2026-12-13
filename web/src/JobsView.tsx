@@ -317,11 +317,7 @@ function ReportDetail({ entry, busy, onMark, onOpen }: { entry: InboxEntry; busy
     let live = true;
     setError(null);
     readReport(entry.sessionId)
-      .then((text) => {
-        if (!live) return;
-        setBody(text);
-        if (entry.unread && !entry.running && (text || entry.preview) && !document.hidden) onMark(true);
-      })
+      .then((text) => live && setBody(text))
       .catch((e) => live && setError(errorText(e)));
     return () => {
       live = false;
@@ -329,6 +325,20 @@ function ReportDetail({ entry, busy, onMark, onOpen }: { entry: InboxEntry; busy
   }, [entry.sessionId, entry.deliveredAt, entry.running, attempt]);
 
   const shown = body ?? (body === null ? entry.preview : null);
+  // Only the first successful display consumes the notification. The reader can mark it unread again.
+  const displayed = React.useRef(false);
+  useEffect(() => {
+    if (displayed.current || !shown || entry.running || busy) return;
+    const read = () => {
+      if (document.hidden || displayed.current) return;
+      displayed.current = true;
+      if (entry.unread) onMark(true);
+    };
+    read();
+    if (displayed.current) return;
+    document.addEventListener("visibilitychange", read);
+    return () => document.removeEventListener("visibilitychange", read);
+  }, [shown, entry.running, entry.unread, busy, onMark]);
   return (
     <div className="tl-detail tl-report">
       <div className="tl-detail-actions">

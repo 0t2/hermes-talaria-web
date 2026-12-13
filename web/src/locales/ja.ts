@@ -764,7 +764,9 @@ const strings: Strings = {
   reportLess: "レポートを折りたたむ",
   // Notification panel
   noticesTitle:"通知",
-  noticesUnread: "未読",
+  noticesUnread: "未読の通知",
+  noticesWaiting: "対応が必要",
+  noticesReview: "確認",
   noticesRecent: "最近",
   noticesRecentHint: "タブを開いている間にこのブラウザーで確認したもの",
   noticesEmpty: "確認待ちはありません",

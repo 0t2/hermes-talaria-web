@@ -389,8 +389,8 @@ export function useNotices({ list, roster, rooms, otherProfile, openBot, openOth
       else await readOther(item.profile, [item.id]);
     } else if (item.where === "bot") {
       const own = roster.bots?.find((bot) => bot.name === item.id)?.canonical_session;
-      if (typeof own?.last_active === "number") markSeen(botKey(item.id), own.last_active);
       if (own) await readOther(item.id, [own.id, own.resolved_id ?? own.id]);
+      if (typeof own?.last_active === "number") markSeen(botKey(item.id), own.last_active);
     } else {
       const room = rooms.rooms?.find((r) => r.room_id === item.id);
       if (room) markSeen(roomKey(room.room_id, room.authority_epoch), room.latest_seq ?? 0);

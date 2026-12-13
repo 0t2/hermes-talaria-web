@@ -764,7 +764,9 @@ const strings: Strings = {
   reportLess: "보고서 접기",
   // Notification panel
   noticesTitle:"알림",
-  noticesUnread: "읽지 않음",
+  noticesUnread: "읽지 않은 알림",
+  noticesWaiting: "처리 필요",
+  noticesReview: "확인",
   noticesRecent: "최근",
   noticesRecentHint: "탭이 열려 있는 동안 이 브라우저에서 확인한 항목",
   noticesEmpty: "기다리는 항목이 없습니다",

@@ -763,7 +763,9 @@ const en = {
   reportLess: "Collapse the report",
   // Notification panel
   noticesTitle:"Notifications",
-  noticesUnread: "Unread",
+  noticesUnread: "Unread notifications",
+  noticesWaiting: "Waiting for you",
+  noticesReview: "Review",
   noticesRecent: "Recent",
   noticesRecentHint: "Seen in this browser while the tab was open",
   noticesEmpty: "Nothing waits for you",

@@ -764,7 +764,9 @@ const strings: Strings = {
   reportLess: "Bericht einklappen",
   // Notification panel
   noticesTitle:"Benachrichtigungen",
-  noticesUnread: "Ungelesen",
+  noticesUnread: "Ungelesene Benachrichtigungen",
+  noticesWaiting: "Aktion erforderlich",
+  noticesReview: "Prüfen",
   noticesRecent: "Zuletzt",
   noticesRecentHint: "In diesem Browser gesehen, während der Tab geöffnet war",
   noticesEmpty: "Nichts wartet auf dich",

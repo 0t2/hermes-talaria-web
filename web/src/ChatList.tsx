@@ -225,6 +225,7 @@ export function useChatList() {
 export type ChatListState = ReturnType<typeof useChatList>;
 
 interface Props {
+  shelf: React.ReactNode;
   list: ChatListState;
   selected: string | null;
   onOpen: (id: string) => void;
@@ -235,7 +236,7 @@ interface Props {
   footer: React.ReactNode;
 }
 
-export const ChatList = React.memo(function ChatList({ list, selected, onOpen, onNew, onNewIn, onDeleted, switcher, footer }: Props) {
+export const ChatList = React.memo(function ChatList({ shelf, list, selected, onOpen, onNew, onNewIn, onDeleted, switcher, footer }: Props) {
   const connected = useConnected();
   const [addingProject, setAddingProject] = useState(false);
   // Other apps and Archive: other ranges of chats, behind the ⋯ by the search field.
@@ -544,6 +545,7 @@ export const ChatList = React.memo(function ChatList({ list, selected, onOpen, o
                 }}
               />
             )}
+            {view.kind === "own" && shelf}
             {connected && list.error && rows.length === 0 && <div className="tl-note tl-error">{list.error}</div>}
             {list.rows === null && !list.error && <Skeleton />}
             {list.rows?.length === 0 && (
