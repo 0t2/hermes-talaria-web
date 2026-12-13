@@ -4,7 +4,18 @@ import { sdk } from "./sdk";
 import { t } from "./strings";
 import type { Letter, Mailbox, Row } from "./extras/inbox";
 
-export function PrivateInbox({ close, insert }: { close: () => void; insert?: (text: string) => void }) {
+/** Explicitly fills one masked field. No clipboard, draft, automatic submit or persisted selection. */
+export function PrivateFill({ fill }: { fill: (text: string) => void }) {
+  const [show, setShow] = useState(false);
+  return <>
+    <button type="button" className="tl-button" aria-expanded={show} onClick={() => setShow(!show)}>
+      {show ? t.cancel : "🔒 " + t.privateInbox}
+    </button>
+    {show && <PrivateInbox close={() => setShow(false)} pick={text => { setShow(false); fill(text); }} />}
+  </>;
+}
+
+export function PrivateInbox({ close, insert, pick }: { close: () => void; insert?: (text: string) => void; pick?: (text: string) => void }) {
   const [box, setBox] = useState<Mailbox>();
   const [rows, setRows] = useState<Row[]>([]);
   const [opened, setOpened] = useState<{ row: Row; letter: Letter }>();
@@ -65,7 +76,7 @@ export function PrivateInbox({ close, insert }: { close: () => void; insert?: (t
       {!box ? error && button(t.retry, () => run(refresh)) : !box.fingerprint ? (
         <>
           <span>{t.privateHint}</span>
-          <input ref={code} type="password" autoComplete="off" aria-label={t.privateCode} placeholder={t.privateCode} />
+          <input ref={code} onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }} type="password" autoComplete="off" aria-label={t.privateCode} placeholder={t.privateCode} />
           {button(t.add, () => run(async () => {
             const value = code.current!.value;
             code.current!.value = "";
@@ -79,6 +90,7 @@ export function PrivateInbox({ close, insert }: { close: () => void; insert?: (t
           <time>{new Date(letter.exp * 1000).toLocaleString()}</time>
           {letter.text !== undefined && (
             <>
+              {pick ? button(t.credentialsUse, () => pick(letter.text!)) : <>
               <pre>{letter.text}</pre>
               {button(copied ? t.copied : t.copy, () => run(async () => {
                 await navigator.clipboard.writeText(letter.text!);
@@ -87,9 +99,10 @@ export function PrivateInbox({ close, insert }: { close: () => void; insert?: (t
               {insert && button(t.privateDraft, () => {
                 if (confirm(t.privateWarn)) { insert(letter.text!); close(); }
               })}
+              </>}
             </>
           )}
-          {button(t.download, () => box.save(letter))}
+          {(!pick || letter.file) && button(t.download, () => box.save(letter))}
           {!letter.once && button(t.delete, () => {
             if (confirm(t.privateDelete)) void run(async () => { await box.remove(opened.row); await refresh(); });
           })}

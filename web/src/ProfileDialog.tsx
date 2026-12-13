@@ -31,8 +31,8 @@ const MORE_KEYS = new Set<Tab>(["hub", "tools", "mcp"]);
 const MORE_KEY = "talaria:more-tabs";
 
 /** One bot's settings, shown in the Settings window's Bots tab. */
-export function ProfilePanel({ bot, roster, onDeleted }: { bot: Bot; roster: Roster; onDeleted: (name: string) => void }) {
-  const [tab, setTab] = useState<Tab>("info");
+export function ProfilePanel({ bot, roster, onDeleted, credentials }: { credentials?: boolean; bot: Bot; roster: Roster; onDeleted: (name: string) => void }) {
+  const [tab, setTab] = useState<Tab>(credentials ? "providers" : "info");
   const [more, setMore] = useState(() => {
     try {
       return localStorage.getItem(MORE_KEY) === "1";

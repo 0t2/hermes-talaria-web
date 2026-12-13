@@ -6,6 +6,7 @@
 // the same goes for a bot's own chat when its list of chats does not hold it).
 // "Recent" is this browser's log of what happened while the tab was open (noticeLog.ts).
 // Android: ui/notifications/.
+import { withCredential } from "./noticeList";
 import { useCallback, useEffect, useMemo, useRef, useState } from "./react";
 import { listSessions, updateSession, type SessionRow } from "./api";
 import { botName, type Bot, type Roster } from "./bots";
@@ -68,6 +69,7 @@ export interface Notices {
 }
 
 interface Input {
+  credential?: Parameters<typeof withCredential>[1];
   list: ChatListState;
   roster: Roster;
   rooms: RoomsState;
@@ -82,7 +84,7 @@ interface Input {
 
 const firstLine = (text: string | null | undefined) => text?.split("\n").find((line) => line.trim())?.trim().slice(0, 160) || undefined;
 
-export function useNotices({ list, roster, rooms, otherProfile, openBot, openOther, openRoom, pageVisible }: Input): Notices {
+export function useNotices({ credential, list, roster, rooms, otherProfile, openBot, openOther, openRoom, pageVisible }: Input): Notices {
   const picked = pickedProfile();
   const inbox = useInbox();
   const [others, setOthers] = useState<Map<string, InboxPage>>(new Map());
@@ -224,7 +226,7 @@ export function useNotices({ list, roster, rooms, otherProfile, openBot, openOth
   if (list.view.kind === "own" && list.rows) ownRows.current = list.rows;
   const rows = ownRows.current;
 
-  const { unread, sources } = useMemo(() => {
+  const { unread: serverUnread, sources } = useMemo(() => {
     const asks: NoticeItem[] = [];
     const replies: NoticeItem[] = [];
     for (const row of rows ?? []) {
@@ -349,6 +351,7 @@ export function useNotices({ list, roster, rooms, otherProfile, openBot, openOth
   }, [sources, rows, otherChats, otherWaiting, picked]);
 
   // Reports beyond the ones an inbox page listed are counted, not shown.
+  const unread = useMemo(() => withCredential(serverUnread, credential), [serverUnread, credential]);
   const listedReports = unread.filter((item) => item.kind === "report").length;
   let countedReports = inboxUnread(inbox.page);
   for (const [name, page] of others) if (name !== picked && roster.bots?.some((bot) => bot.name === name)) countedReports += inboxUnread(page);

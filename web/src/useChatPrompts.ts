@@ -4,6 +4,7 @@ import { useCallback, useState } from "./react";
 import { ConnectionLost, type Gateway, type ServerRequest } from "./gateway";
 import { readOpenRequests } from "./chatFlow";
 import type { ChatSession } from "./chatSession";
+import { canAnswer } from "./credentials";
 import { t } from "./strings";
 import { message } from "./util";
 
@@ -107,10 +108,11 @@ export function useChatPrompts(
   /** A key the agent asked for. An empty value declines. The value is sent once and never kept. */
   const answerSecret = useCallback(
     (request: ServerRequest, value: string) => {
+      if (!canAnswer(request, chatSession.runtimeId, requests)) return;
       removeRequest(request.id);
       if (!gateway.respond(request.id, { value })) keepRequest(request);
     },
-    [gateway, keepRequest, removeRequest],
+    [gateway, keepRequest, removeRequest, chatSession, requests],
   );
 
   /** Declines a request Talaria does not answer, so the agent stops waiting for it. */

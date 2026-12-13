@@ -144,7 +144,7 @@ export function NoticePanel({
     return title || t.untitled;
   };
 
-  const items = shelf ? notices.unread.filter((item) => item.where === "report" ||
+  const items = shelf ? notices.unread.filter((item) => item.credential || item.where === "report" ||
     item.where === "room" || item.profile !== pickedProfile()) : notices.unread;
   const limit = shelf ? 3 : SHOWN;
   const groups = [true, false].map((ask) => items.filter((item) => (item.kind === "ask") === ask)).filter((group) => group.length);
@@ -159,7 +159,7 @@ export function NoticePanel({
   const unreadRow = (item: NoticeItem) => {
     const title = nameOf(item.where, item.profile, item.title);
     // What asks says so even when the row has a line of its own to show.
-    const detail = item.kind === "ask" ? [item.where === "chat" ? item.detail : undefined, t.noticeAsk].filter(Boolean).join(" · ") : item.detail;
+    const detail = item.credential ? t.credentialsPending : item.kind === "ask" ? [item.where === "chat" ? item.detail : undefined, t.noticeAsk].filter(Boolean).join(" · ") : item.detail;
     return row(`${item.kind}:${targetKey(item)}`, item.kind, { where: item.where, profile: item.profile, id: item.id, title }, detail, item.at, item);
   };
   const recentRow = (entry: NoticeEntry) => {

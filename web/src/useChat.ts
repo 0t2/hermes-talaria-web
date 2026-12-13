@@ -16,6 +16,7 @@ import { afterReplay, interruptParams, mayRelease, mergeRequests, newestRow, ove
 import { ownChatOf, readLastChat, saveLastChat } from "./lastChat";
 import { addLocalUser, applyEvent, applyEvents, BATCHED_EVENTS, emptyLive, type LiveState } from "./live";
 import { chatProfile, selectedProfile, session, setChatProfile } from "./sdk";
+import { credentialRequest } from "./credentials";
 import { recordNotice, type NoticeKind } from "./noticeLog";
 import { editAllowed, readRewindSnapshot, reasonOf, rewindMatches, rewindRefusal, turnsFrom, withRestoredTurn } from "./rewind";
 import { notify } from "./notify";
@@ -1318,8 +1319,12 @@ export function useChat(onListChanged: () => void) {
     const offRequest = gateway.onRequest((request) => {
       // Requests for chats open elsewhere are left for the client that owns them.
       if (request.params.session_id !== chatSession.runtimeId) return;
-      noteOpenChat("ask");
-      notify(t.notifyNeedsApproval, titleRef.current || "", `talaria-ask-${request.id}`);
+      if (credentialRequest(request.method)) {
+        notify(t.credentialsPending, "", "talaria-credential");
+      } else {
+        noteOpenChat("ask");
+        notify(t.notifyNeedsApproval, titleRef.current || "", `talaria-ask-${request.id}`);
+      }
       setRequests((list) => (list.some((r) => r.id === request.id) ? list : [...list, request]));
     });
     return () => {

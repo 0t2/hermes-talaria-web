@@ -20,6 +20,7 @@ import { Connection, connectionState, installLink, useConnected, useOnRecovery }
 import { currentLanguage } from "./languages";
 import { availability, sdk, selectedProfile, session, setChatProfile, setSelectedProfile } from "./sdk";
 import { t } from "./strings";
+import { credentialRequest } from "./credentials";
 import { gateway, useChat } from "./useChat";
 import { useInboxWatch } from "./inboxWatch";
 import { NoticePanel, setBell, setBellToggle, type NoticeTarget } from "./Notices";
@@ -136,7 +137,7 @@ function ConnectionBanner() {
   );
 }
 
-type Settings = { tab: SettingsTab; bot?: string | null };
+type Settings = { tab: SettingsTab; bot?: string | null; credentials?: boolean };
 
 /** How often the sign-in is checked over HTTP while the tab is shown. */
 const SESSION_CHECK_MS = 60_000;
@@ -359,7 +360,12 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
 
   // The notification bell: what waits for the user, on any bot, and what this browser saw happen.
   const onScreen = !showTool;
+  const needsCredentials = chat.requests.some(request => credentialRequest(request.method));
+  const credential = useMemo(() => needsCredentials && chat.selected
+    ? { profile: chat.ofBot || pickedProfile(), bot: chat.bot, id: chat.selected } : undefined,
+    [needsCredentials, chat.selected, chat.ofBot, chat.bot]);
   const notices = useNotices({
+    credential,
     list,
     roster,
     rooms,
@@ -391,6 +397,11 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   const openNotice = (target: NoticeTarget) => {
     setNoticesOpen(false);
     setSideOpen(false);
+    if (credential && chatOnScreen && target.profile === credential.profile &&
+        (target.where === "bot" ? credential.bot === target.id : target.where === "chat" && credential.id === target.id)) {
+      document.querySelector(".tl-credential")?.scrollIntoView({ block: "center" });
+      return;
+    }
     const mine = target.profile === pickedProfile();
     if (target.where === "report") {
       if (mine) return showReport(target.id);
@@ -561,6 +572,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
           roster={roster}
           initialTab={settings.tab}
           initialBot={settings.bot}
+          credentials={settings.credentials}
           onClose={() => setSettings(null)}
           onDeleted={(name) => {
             // Any chat of its, its Bot Chat or another: nothing of it can stay open.
@@ -691,7 +703,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
               </button>
             )}
             <UsageMenu chat={chat} />
-            <ModelMenu chat={chat} />
+            <ModelMenu chat={chat} credentials={bot => setSettings({ tab: "bot", bot, credentials: true })} />
           </div>
         </div>
         {chat.notice && (

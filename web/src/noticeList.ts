@@ -5,6 +5,7 @@ import { targetKey, type NoticeEntry, type NoticeKind, type NoticeWhere } from "
 /** Something that waits for the user now, as Hermes (or this browser's marks) says at this moment. */
 export interface NoticeItem {
   kind: NoticeKind;
+  credential?: boolean;
   where: NoticeWhere;
   title: string;
   /** A line of what it says. Shown, never stored. */
@@ -17,6 +18,14 @@ export interface NoticeItem {
 }
 
 /** What waits for an answer comes first, then all unread items newest first. */
+export function withCredential(items: NoticeItem[], target?: { profile: string; id: string; bot: string | null }) {
+  if (!target) return items;
+  const { profile, id, bot } = target;
+  const request: NoticeItem = { kind: "ask", credential: true, where: bot ? "bot" : "chat", title: profile, profile, id: bot || id };
+  return [request, ...items.filter(row => row.profile !== profile ||
+    !(row.where === "chat" && row.id === id || row.where === "bot" && row.id === bot))];
+}
+
 const RANK: Record<NoticeKind, number> = { ask: 0, report: 1, reply: 1, room: 1 };
 
 /** The unread list in the order shown: by urgency and time; one row per kind and target. */

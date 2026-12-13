@@ -3,6 +3,8 @@ import { Icon } from "./Icon";
 import { useConnected } from "./connection";
 import { reportPreview } from "./reports";
 import { openPathLink, watchAttachment } from "./agentFiles";
+import { PrivateFill } from "./PrivateInbox";
+import { credentialRequest, loginSecret, siteOrigin } from "./credentials";
 import { chatProfile } from "./sdk";
 import { editable } from "./rewind";
 import type { ServerRequest } from "./gateway";
@@ -513,7 +515,7 @@ function SubagentView({ item, cls }: { item: SubagentItem; cls: string }) {
 function RequestCard({ request, chat }: { request: ServerRequest; chat: Chat }) {
   if (request.method === "approval") return <ApprovalCard request={request} chat={chat} />;
   if (request.method === "clarify") return <ClarifyCard request={request} chat={chat} />;
-  if (request.method === "secret" || request.method === "sudo") return <SecretCard request={request} chat={chat} />;
+  if (credentialRequest(request.method) || request.method === "sudo") return <SecretCard request={request} chat={chat} />;
   return <ElsewhereCard request={request} chat={chat} />;
 }
 
@@ -657,49 +659,53 @@ function ClarifyCard({ request, chat }: { request: ServerRequest; chat: Chat }) 
  */
 function SecretCard({ request, chat }: { request: ServerRequest; chat: Chat }) {
   const field = useRef<HTMLInputElement | null>(null);
+  const account = useRef<HTMLInputElement | null>(null);
   const p = request.params;
   const sudo = request.method === "sudo";
-  const command = sudo && typeof p.command === "string" ? p.command : "";
-  const submit = (value: string) => {
+  const login = request.method === "vault.save_login";
+  const unlock = request.method === "vault.unlock_prompt";
+  const otp = request.method === "vault.code";
+  const origin = login ? siteOrigin(p.origin) : null;
+  const title = login ? t.credentialsSave : unlock ? t.credentialsUnlock : otp ? t.credentialsOtp : sudo ? t.sudoTitle : t.secretTitle;
+  const wipe = () => {
     if (field.current) field.current.value = "";
-    chat.answerSecret(request, value);
+    if (account.current) account.current.value = "";
+  };
+  useEffect(() => {
+    const hide = () => { if (document.hidden) wipe(); };
+    document.addEventListener("visibilitychange", hide);
+    return () => document.removeEventListener("visibilitychange", hide);
+  }, [request]);
+  const submit = (decline = false) => {
+    const password = field.current?.value ?? "";
+    const user = account.current?.value.trim() ?? "";
+    if (!decline && (!password || (login && (!origin || !user)))) return;
+    wipe();
+    chat.answerSecret(request, decline ? "" : login ? JSON.stringify(loginSecret(user, password)) : password);
   };
   return (
-    <form
-      className="tl-approval"
-      autoComplete="off"
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit(field.current?.value ?? "");
-      }}
-    >
-      <div className="tl-approval-title">{sudo ? t.sudoTitle : t.secretTitle}</div>
-      {sudo ? (
-        <>
-          {command && <pre className="tl-approval-command">{command}</pre>}
-          <div className="tl-approval-desc">{t.sudoNote}</div>
-        </>
-      ) : (
-        <div className="tl-approval-desc">
-          {p.prompt ? String(p.prompt) : ""} {p.env_var && <code>{String(p.env_var)}</code>}
-        </div>
-      )}
-      <input
-        ref={field}
-        className="tl-field"
-        type="password"
-        autoComplete="new-password"
-        autoFocus
-        spellCheck={false}
-        placeholder={sudo ? t.sudoPlaceholder : t.secretPlaceholder}
-      />
+    <form className="tl-approval tl-credential" autoComplete="off" onSubmit={e => { e.preventDefault(); submit(); }}>
+      <div className="tl-approval-title">{title} · <bdi>{chatProfile() || "default"}</bdi></div>
+      {sudo ? <>
+        {typeof p.command === "string" && <pre className="tl-approval-command">{p.command}</pre>}
+        <div className="tl-approval-desc">{t.sudoNote}</div>
+      </> : login ? <>
+        {origin ? <><strong dir="ltr">{origin}</strong><div>{t.credentialsHint}</div></> : <div role="alert">{t.credentialsFailed}</div>}
+      </> : <div className="tl-approval-desc">
+        {String(unlock ? p.display_name || p.backend || "" : otp ? p.site || "" : p.prompt || "")}
+        {otp && typeof p.hint === "string" && <div>{p.hint}</div>}
+        {request.method === "secret" && <code>{String(p.env_var || "")}</code>}
+      </div>}
+      {(!login || origin) && <>
+        {login && <input className="tl-field" autoComplete="off" spellCheck={false} ref={account}
+          placeholder={t.credentialsUser} aria-label={t.credentialsUser} required />}
+        <input ref={field} className="tl-field" type="password" autoComplete="new-password" spellCheck={false}
+          aria-label={title} required placeholder={sudo ? t.sudoPlaceholder : login || unlock ? t.credentialsPassword : t.secretPlaceholder} />
+        {!sudo && !unlock && <PrivateFill fill={text => { if (field.current) field.current.value = text.replace(/\r?\n$/, ""); }} />}
+      </>}
       <div className="tl-approval-actions">
-        <button type="submit" className="tl-button tl-primary">
-          {t.submit}
-        </button>
-        <button type="button" className="tl-button" onClick={() => submit("")}>
-          {t.decline}
-        </button>
+        <button type="submit" disabled={login && !origin} className="tl-button tl-primary">{login ? t.credentialsSave : t.submit}</button>
+        <button type="button" className="tl-button" onClick={() => submit(true)}>{t.decline}</button>
       </div>
     </form>
   );

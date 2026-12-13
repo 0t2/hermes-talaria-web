@@ -28,12 +28,13 @@ export async function openSite(t, { down = false, proxyStatus = 404, locale = "e
     await page.close();
     assert.deepEqual(errors, [], "uncaught browser errors");
   });
-  const state = { down, socket: null, signedOut: false };
+  const state = { down, answers: [], socket: null, signedOut: false };
   await page.routeWebSocket("**/*", (socket) => {
     state.socket = socket;
     socket.onMessage((data) => {
       const frame = JSON.parse(data);
       if (frame.id === undefined) return;
+      if (!frame.method) { state.answers.push(frame); return; }
       const respond = (reply) => socket.send(JSON.stringify({ jsonrpc: "2.0", id: frame.id, ...reply }));
       // Returning null leaves a request in flight for a test to answer or disconnect.
       const reply = rpc?.(frame.method, frame.params, respond);

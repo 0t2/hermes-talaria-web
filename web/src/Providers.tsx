@@ -2,6 +2,8 @@
 // Rules: hermes-talaria docs/features/capabilities-and-providers.md. A typed key lives only in one
 // uncontrolled password field, is cleared after saving or closing, and is never read back.
 import React, { useCallback, useEffect, useRef, useState } from "./react";
+import { PrivateFill } from "./PrivateInbox";
+import { WebsiteLogins } from "./WebsiteLogins";
 import { Icon } from "./Icon";
 import * as m from "./mgmt";
 import { Skeleton } from "./Skeleton";
@@ -14,15 +16,17 @@ const SPEEDS = ["normal", "fast"];
 
 const failure = (e: unknown) => (e instanceof m.SecretRefused ? t.keyRefused : errorText(e));
 
+// Even HTTP 200 validation replies may echo a rejected key. Only use the status flags.
 const checkedText = (c: m.Checked) =>
-  c.ok && c.reachable ? t.keyWorks : c.ok ? t.keyUnchecked : c.reachable ? `${t.keyWarning}${c.message ? `: ${c.message}` : ""}` : `${t.unreachable}${c.message ? `: ${c.message}` : ""}`;
+  c.ok && c.reachable ? t.keyWorks : c.ok ? t.keyUnchecked : c.reachable ? t.keyWarning : t.unreachable;
 
 export function ProvidersTab({ profile, onModelSaved }: { profile: string; onModelSaved: () => void }) {
   const [advanced, setAdvanced] = useState(false);
   return (
     <div className="tl-mgmt-stack">
-      <DefaultModel profile={profile} onSaved={onModelSaved} />
+      <WebsiteLogins key={profile} profile={profile} />
       <KeysSection profile={profile} />
+      <DefaultModel profile={profile} onSaved={onModelSaved} />
       <AccountsSection profile={profile} />
       <button className="tl-disclosure tl-disclosure-bare" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>
         <span className="tl-panel-title">{t.advanced}</span>
@@ -265,7 +269,11 @@ function KeyEntry({ profile, row, onClose, onSaved }: { profile: string; row: m.
   const field = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
-  useEffect(() => () => void (field.current && (field.current.value = "")), []);
+  useEffect(() => {
+    const hide = () => { if (document.hidden && field.current) field.current.value = ""; };
+    document.addEventListener("visibilitychange", hide);
+    return () => document.removeEventListener("visibilitychange", hide);
+  }, []);
 
   const value = () => field.current?.value.trim() ?? "";
   const wipe = () => field.current && (field.current.value = "");
@@ -300,6 +308,8 @@ function KeyEntry({ profile, row, onClose, onSaved }: { profile: string; row: m.
 
   return (
     <div className="tl-key-entry">
+      <strong>{profile} · {row.variable}</strong>
+      <PrivateFill fill={text => { if (field.current) field.current.value = text.trim(); }} />
       <input
         ref={field}
         className="tl-field"
