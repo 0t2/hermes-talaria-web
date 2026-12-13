@@ -38,6 +38,7 @@ const strings: Strings = {
   // Conversation
   startHint: "在下方输入消息，开始新对话。",
   loading: "加载中…",
+  jumpLatest: "跳到最新消息",
   loadOlder: "加载更早的消息",
   thinking: "处理中…",
   running: "正在运行",

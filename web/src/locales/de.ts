@@ -38,6 +38,7 @@ const strings: Strings = {
   // Conversation
   startHint: "Schreiben Sie unten eine Nachricht, um einen neuen Chat zu beginnen.",
   loading: "Wird geladen…",
+  jumpLatest: "Zur neuesten Nachricht springen",
   loadOlder: "Frühere Nachrichten laden",
   thinking: "In Arbeit…",
   running: "Läuft",

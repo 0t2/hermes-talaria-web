@@ -122,6 +122,9 @@ export function useChat(onListChanged: () => void) {
   const [selected, setSelected] = useState<string | null>(null);
   const [live, setLive] = useState<LiveState>(emptyLive);
   const [extras, setExtras] = useState<Extra[]>([]);
+  // A replay or a stored receipt can replace the last row. Only an explicit
+  // submission or a local command should take a reader back to the bottom.
+  const [scrollRequest, requestLatest] = useState(0);
   const [loading, setLoading] = useState(false);
   const [running, setRunning] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -794,6 +797,7 @@ export function useChat(onListChanged: () => void) {
 
   /** Shows a message as sent, and notes what the stored rows held then, to tell it later from the same words said before. */
   const showUser = useCallback((text: string, attachments: Pending[], tag?: UserItem["tag"]) => {
+    requestLatest(n => n + 1);
     const key = localKey("u");
     const shown: Attachment[] = attachments.map((a) =>
       a.kind === "image" ? { kind: "image", ref: a.dataUrl } : { kind: "file", ref: a.name },
@@ -905,6 +909,7 @@ export function useChat(onListChanged: () => void) {
   );
 
   const addOutput = useCallback((command: string, text: string, warning?: string) => {
+    requestLatest(n => n + 1);
     const after = historyRef.current[historyRef.current.length - 1]?.key ?? null;
     setExtras((list) => [...list, { item: { kind: "output", key: localKey("o"), command, text, warning }, after }]);
   }, []);
@@ -1588,6 +1593,7 @@ export function useChat(onListChanged: () => void) {
   return {
     selected,
     title,
+    scrollRequest,
     storedItems,
     tail,
     itemCount: storedItems.length + tail.length,

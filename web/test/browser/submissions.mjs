@@ -56,7 +56,7 @@ async function openComposer(t, { hold, messages = [] } = {}) {
     if (draft) await box.fill(draft);
     await button(page, "Send").click();
   };
-  return { ...site, box, pick, send, paused: paused.promise, submitted: submitted.promise, uploads, images, detached, prompts };
+  return { ...site, box, pick, send, history, paused: paused.promise, submitted: submitted.promise, uploads, images, detached, prompts };
 }
 
 const documentFile = (name, text) => ({ name, mimeType: "text/plain", buffer: Buffer.from(text) });
@@ -162,3 +162,81 @@ for (const saved of [true, false]) {
     assert.equal(prompts.length, 1, "recovery must never resubmit automatically");
   });
 }
+
+test("streaming text keeps the reader's place even one line above the bottom", async (t) => {
+  const { page, send, submitted, state, history } = await openComposer(t);
+  await send("Write a long reply");
+  await submitted;
+  const box = page.locator(".tl-scroll");
+  let received = "";
+  const append = async (text, marker) => {
+    received += text + marker;
+    state.socket.send(JSON.stringify({ jsonrpc: "2.0", method: "event", params: {
+      type: "message.delta", session_id: "run-1", payload: { text: text + marker },
+    } }));
+    await page.locator(".tl-streaming").filter({ hasText: marker }).waitFor();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  };
+  await append("第一行\n\n".repeat(40), "part one");
+  const atBottom = () => page.waitForFunction(() => {
+    const el = document.querySelector(".tl-scroll");
+    return el.scrollHeight - el.clientHeight - el.scrollTop < 0.5;
+  });
+  await atBottom();
+  const jump = button(page, "Jump to latest message");
+  const reading = await box.evaluate(el => {
+    el.scrollTop -= 36;
+    return el.scrollTop;
+  });
+  assert.ok(reading > 0);
+  await jump.waitFor();
+  await append("\n\nmore text\n\n", "part two");
+  assert.ok(Math.abs(await box.evaluate(el => el.scrollTop) - reading) <= 1);
+
+  await jump.click();
+  await atBottom();
+  await box.evaluate(el => {
+    window.positions = [el.scrollTop];
+    el.addEventListener("scroll", () => window.positions.push(el.scrollTop));
+  });
+  await append("\n\nNext paragraph.\n\n".repeat(8), "part three");
+  await atBottom();
+  const positions = await page.evaluate(() => window.positions);
+  assert.ok(new Set(positions).size > 2, "growth should scroll through intermediate positions");
+  assert.ok(positions.every((y, i) => !i || y >= positions[i - 1]));
+
+  // Interrupt an in-flight scroll. No queued frame may pull the reader back.
+  await append("\n\nMore.\n\n".repeat(30), "part four");
+  const stopped = await box.evaluate(el => {
+    el.scrollTop -= 24;
+    return el.scrollTop;
+  });
+  await jump.waitFor();
+  await append("\n\n", "part five");
+  assert.equal(await box.evaluate(el => el.scrollTop), stopped);
+  await box.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await jump.waitFor({ state: "hidden" });
+  await append("\n\n", "part six");
+  await atBottom();
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await box.evaluate(el => { window.positions = [el.scrollTop]; });
+  await append("\n\nReduced motion.\n\n".repeat(6), "part seven");
+  await atBottom();
+  const reduced = await page.evaluate(() => window.positions);
+  assert.ok(new Set(reduced).size <= 2, JSON.stringify(reduced));
+
+  await box.evaluate(el => { el.scrollTop -= 120; });
+  await jump.waitFor();
+  const beforeReceipt = await box.evaluate(el => el.scrollTop);
+  history.push(
+    { id: 1, role: "user", content: "Write a long reply", timestamp: Date.now() / 1000 },
+    { id: 2, role: "assistant", content: received + "\n\nDone.", timestamp: Date.now() / 1000 },
+  );
+  state.socket.send(JSON.stringify({ jsonrpc: "2.0", method: "event", params: {
+    type: "message.complete", session_id: "run-1", payload: { text: history[1].content },
+  } }));
+  await page.locator(".tl-streaming").waitFor({ state: "detached" });
+  await page.locator(".tl-assistant").filter({ hasText: "Done." }).waitFor();
+  assert.equal(await box.evaluate(el => el.scrollTop), beforeReceipt);
+});

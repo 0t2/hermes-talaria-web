@@ -20,46 +20,87 @@ const REACTIONS = ["👍", "👎", "❤️", "😂", "🎉", "🤔"];
 /** `onOpenFolder` opens a folder of the Hermes host in the Files tab (a folder path a reply named). */
 export function Conversation({ chat, onOpenFolder }: { chat: Chat; onOpenFolder?: (folder: string) => void }) {
   const scroller = useRef<HTMLDivElement | null>(null);
-  const stickToBottom = useRef(true);
-  const olderAnchor = useRef<{ height: number; top: number } | null>(null);
   const thread = useRef<HTMLDivElement | null>(null);
+  const olderAnchor = useRef<{ row: Element; top: number } | null>(null);
+  const following = useRef(true);
+  const lastTop = useRef(0);
+  const [below, setBelow] = useState(false);
   const { storedItems, tail } = chat;
   const connected = useConnected();
 
-  // Keep the newest text in view unless the user scrolled up to read; keep the reading place
-  // when older messages are put above it. Runs only when something at the bottom changed:
-  // The stored rows and the live tail keep their identities until their contents change.
-  useLayoutEffect(() => {
+  const jump = useCallback(() => {
     const el = scroller.current;
     if (!el) return;
-    if (olderAnchor.current) {
-      el.scrollTop = el.scrollHeight - olderAnchor.current.height + olderAnchor.current.top;
-      olderAnchor.current = null;
-      return;
-    }
-    if (stickToBottom.current) el.scrollTop = el.scrollHeight;
-  }, [storedItems, tail, chat.requests, chat.status, chat.running, chat.compressing, chat.unsent, chat.error]);
-
-  // Rows drawn late (off-screen rows skipped by content-visibility, pictures loading) change the
-  // height after the effect above ran: stay at the bottom if the reader was there.
-  useEffect(() => {
-    const el = scroller.current;
-    const inner = thread.current;
-    if (!el || !inner || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      if (stickToBottom.current && !olderAnchor.current) el.scrollTop = el.scrollHeight;
-    });
-    observer.observe(inner);
-    return () => observer.disconnect();
+    following.current = true;
+    el.scrollTop = el.scrollHeight;
+    lastTop.current = el.scrollTop;
+    setBelow(false);
   }, []);
 
-  useEffect(() => {
-    stickToBottom.current = true;
-  }, [chat.selected]);
+  useLayoutEffect(() => {
+    olderAnchor.current = null;
+    if (!chat.loading) jump();
+  }, [chat.selected, chat.loading, chat.scrollRequest, jump]);
+
+  useLayoutEffect(() => {
+    const anchor = olderAnchor.current;
+    const el = scroller.current;
+    if (!anchor || !el || chat.loadingOlder) return;
+    olderAnchor.current = null;
+    // Only compensate for rows added above us. The live tail can grow during the read.
+    if (anchor.row.isConnected) el.scrollTop += anchor.row.getBoundingClientRect().top - anchor.top;
+  }, [chat.loadingOlder, storedItems]);
+
+  // One moving target per frame. New tokens extend the current scroll instead of
+  // restarting an animation. A reader moving upward takes control immediately.
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const inner = thread.current;
+    if (!el || !inner) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let frame = 0;
+    let previous = 0;
+    const advance = (now: number) => {
+      frame = 0;
+      if (!following.current || el.scrollTop < lastTop.current - 1) return;
+      const remaining = el.scrollHeight - el.clientHeight - el.scrollTop;
+      if (remaining <= 1 || reduced.matches) {
+        jump();
+        return;
+      }
+      const elapsed = Math.min(50, now - previous);
+      previous = now;
+      el.scrollTop += Math.max(1, remaining * (1 - Math.exp(-elapsed / 60)));
+      lastTop.current = el.scrollTop;
+      frame = requestAnimationFrame(advance);
+    };
+    const measure = () => {
+      const remaining = el.scrollHeight - el.clientHeight - el.scrollTop;
+      if (remaining <= 1) {
+        lastTop.current = el.scrollTop;
+        following.current = true;
+        setBelow(false);
+      } else if (!following.current) {
+        setBelow(true);
+      } else if (!frame) {
+        previous = performance.now();
+        frame = requestAnimationFrame(advance);
+      }
+    };
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(inner);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [jump]);
 
   const loadOlder = () => {
-    const el = scroller.current;
-    if (el) olderAnchor.current = { height: el.scrollHeight, top: el.scrollTop };
+    following.current = false;
+    const row = thread.current?.querySelector(".tl-turn");
+    if (row) olderAnchor.current = { row, top: row.getBoundingClientRect().top };
     chat.loadOlder();
   };
 
@@ -80,51 +121,62 @@ export function Conversation({ chat, onOpenFolder }: { chat: Chat; onOpenFolder?
   const live = useMemo(() => groupRows(tail, stored.lastDay), [tail, stored.lastDay, today]);
 
   return (
-    <div
-      className="tl-scroll"
-      ref={scroller}
-      onScroll={(e) => {
-        const el = e.currentTarget;
-        stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-        if (connected && el.scrollTop < 120 && chat.hasOlder && !chat.loadingOlder) loadOlder();
-      }}
-    >
-      {/* Said once when a reply starts and when it ends; the line below changes too often to be read out. */}
-      <div className="tl-sr" role="status">{chat.compressing ? t.compressing : chat.running ? t.replying : ""}</div>
-      <div className="tl-thread" ref={thread}>
-        {chat.hasOlder && (
-          <button className="tl-more" onClick={loadOlder} disabled={!connected || chat.loadingOlder}>
-            {chat.loadingOlder ? t.loading : t.loadOlder}
-          </button>
-        )}
-        {chat.loading && <Skeleton kind="chat" />}
-        {!chat.loading && !chat.selected && chat.itemCount === 0 && <div className="tl-hint">{t.startHint}</div>}
-        <MessageRows rows={stored.rows} followed={!!tail.length} {...actions} />
-        <MessageRows rows={live.rows} followed={false} {...actions} />
-        {chat.running && (chat.status || (!stored.active && !live.active)) && (
-          <div className="tl-status tl-pulse">{chat.status || t.thinking}</div>
-        )}
-        {chat.compressing && <div className="tl-status tl-pulse">{t.compressing}</div>}
-        {chat.requests.map((request) => (
-          <RequestCard key={request.id} request={request} chat={chat} />
-        ))}
-        {chat.unsent && (
-          <div className="tl-note">
-            {t.unsent}
-            <button
-              className="tl-inline-action"
-              onClick={chat.resendUnsent}
-            >
-              {t.resend}
+    <div className="tl-reading">
+      <div
+        className="tl-scroll"
+        ref={scroller}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          const more = el.scrollHeight - el.scrollTop - el.clientHeight > 1;
+          if (!more) following.current = true;
+          else if (el.scrollTop < lastTop.current) following.current = false;
+          lastTop.current = el.scrollTop;
+          setBelow(more && !following.current);
+          if (connected && !following.current && el.scrollTop < 120 && chat.hasOlder && !chat.loadingOlder) loadOlder();
+        }}
+      >
+        {/* Said once when a reply starts and when it ends; the line below changes too often to be read out. */}
+        <div className="tl-sr" role="status">{chat.compressing ? t.compressing : chat.running ? t.replying : ""}</div>
+        <div className="tl-thread" ref={thread}>
+          {chat.hasOlder && (
+            <button className="tl-more" onClick={loadOlder} disabled={!connected || chat.loadingOlder}>
+              {chat.loadingOlder ? t.loading : t.loadOlder}
             </button>
-          </div>
-        )}
-        {connected && chat.error && (
-          <div className="tl-note tl-error" onClick={() => chat.setError(null)}>
-            {chat.error}
-          </div>
-        )}
+          )}
+          {chat.loading && <Skeleton kind="chat" />}
+          {!chat.loading && !chat.selected && chat.itemCount === 0 && <div className="tl-hint">{t.startHint}</div>}
+          <MessageRows rows={stored.rows} followed={!!tail.length} {...actions} />
+          <MessageRows rows={live.rows} followed={false} {...actions} />
+          {chat.running && (chat.status || (!stored.active && !live.active)) && (
+            <div className="tl-status tl-pulse">{chat.status || t.thinking}</div>
+          )}
+          {chat.compressing && <div className="tl-status tl-pulse">{t.compressing}</div>}
+          {chat.requests.map((request) => (
+            <RequestCard key={request.id} request={request} chat={chat} />
+          ))}
+          {chat.unsent && (
+            <div className="tl-note">
+              {t.unsent}
+              <button
+                className="tl-inline-action"
+                onClick={chat.resendUnsent}
+              >
+                {t.resend}
+              </button>
+            </div>
+          )}
+          {connected && chat.error && (
+            <div className="tl-note tl-error" onClick={() => chat.setError(null)}>
+              {chat.error}
+            </div>
+          )}
+        </div>
       </div>
+      {below && (
+        <button className="tl-jump-latest" onClick={jump} title={t.jumpLatest} aria-label={t.jumpLatest}>
+          <Icon name="caret-down" />
+        </button>
+      )}
     </div>
   );
 }

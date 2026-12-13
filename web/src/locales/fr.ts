@@ -38,6 +38,7 @@ const strings: Strings = {
   // Conversation
   startHint: "Écrivez un message ci-dessous pour commencer une nouvelle discussion.",
   loading: "Chargement…",
+  jumpLatest: "Aller au dernier message",
   loadOlder: "Charger les messages précédents",
   thinking: "En cours…",
   running: "En cours",

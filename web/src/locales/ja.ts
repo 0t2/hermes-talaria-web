@@ -38,6 +38,7 @@ const strings: Strings = {
   // Conversation
   startHint: "下の入力欄にメッセージを書くと、新しいチャットが始まります。",
   loading: "読み込み中…",
+  jumpLatest: "最新のメッセージに移動",
   loadOlder: "以前のメッセージを読み込む",
   thinking: "処理中…",
   running: "実行中",

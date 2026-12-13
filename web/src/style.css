@@ -282,6 +282,29 @@
   padding: 4px 6px 4px 0;
   color: var(--tl-muted) !important;
 }
+.tl-reading {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.tl-jump-latest {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--tl-border);
+  border-radius: 50%;
+  background: var(--tl-bg);
+  color: var(--tl-fg);
+  box-shadow: var(--tl-shadow);
+  z-index: 1;
+}
 .tl-scroll {
   flex: 1;
   overflow-y: auto;

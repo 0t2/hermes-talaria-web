@@ -22,6 +22,8 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Changed
 
+- Follow streaming replies smoothly at the bottom of chats and bot conversations. Scroll up to pause and return to the bottom to resume.
+
 - Background tabs wait until you return to refresh lists and commands after bursts of changes or reconnects. The chat stream and scheduled report notifications stay active.
 - Long chats release distant pictures and HTML previews after one second. HTML previews you interact with stay open while you scroll, so you can return to an unfinished form. Leaving the chat closes them.
 - Files in this chat scans one page at a time. File checks, pictures and HTML previews wait until their rows approach the screen. Closing the view cancels pending reads.

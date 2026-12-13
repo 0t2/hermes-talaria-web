@@ -38,6 +38,7 @@ const strings: Strings = {
   // Conversation
   startHint: "아래에 메시지를 입력해 새 채팅을 시작하세요.",
   loading: "불러오는 중…",
+  jumpLatest: "최신 메시지로 이동",
   loadOlder: "이전 메시지 불러오기",
   thinking: "작업 중…",
   running: "실행 중",

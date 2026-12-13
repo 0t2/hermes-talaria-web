@@ -36,6 +36,7 @@ const strings: Strings = {
 
   startHint: "在下方輸入訊息，開始新對話。",
   loading: "載入中…",
+  jumpLatest: "跳到最新訊息",
   loadOlder: "載入更早的訊息",
   thinking: "處理中…",
   running: "正在執行",

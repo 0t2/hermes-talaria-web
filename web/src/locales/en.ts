@@ -37,6 +37,7 @@ const en = {
   // Conversation
   startHint: "Type a message below to start a new chat.",
   loading: "Loading…",
+  jumpLatest: "Jump to latest message",
   loadOlder: "Load earlier messages",
   thinking: "Working…",
   running: "Running",
