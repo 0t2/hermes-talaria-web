@@ -8,6 +8,8 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Added
 
+- Receive encrypted terminal output and files from a paired Mac in the private inbox under Notifications.
+
 - Separate requests from unread replies and reports on the Chats tab and in the bell. Swipe left or hold to mark a notification read on touch screens.
 
 - Settings → General → About links to a bug report with the Talaria version filled in.

@@ -49,6 +49,7 @@ export async function openSite(t, { down = false, proxyStatus = 404, locale = "e
     if (url.origin !== origin) return route.abort();
     const path = url.pathname;
     if (path === "/talaria/") return route.fulfill({ path: "../site/index.html" });
+    if (path === "/talaria/inbox/inbox.js") return route.fulfill({ path: "../site/inbox/inbox.js" });
     if (path === "/talaria/app.js") return route.fulfill({ path: "../site/app.js" });
     if (state.down) return route.fulfill({ ...proxyPage, status: proxyStatus });
     if (state.signedOut) {

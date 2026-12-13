@@ -532,7 +532,11 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
 
   const dialogs = (
     <>
-      {noticesOpen && <NoticePanel notices={notices} roster={roster} onOpen={openNotice} onClose={() => setNoticesOpen(false)} />}
+      {noticesOpen && <NoticePanel notices={notices} roster={roster} onOpen={openNotice} onClose={() => setNoticesOpen(false)}
+        insert={onScreen && !roomId ? (text) => {
+          chat.setDraft((old) => old ? old + "\n" + text : text);
+          setSideOpen(false);
+        } : undefined} />}
       <ConnectionBanner />
       {creatingBot && (
         <ScreenBoundary>

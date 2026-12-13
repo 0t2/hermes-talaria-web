@@ -4,6 +4,7 @@
 import React, { useEffect, useRef, useState } from "./react";
 import { Icon, type IconName } from "./Icon";
 import { botName, type Roster } from "./bots";
+import { PrivateInbox } from "./PrivateInbox";
 import type { NoticeItem } from "./noticeList";
 import { clearNotices, targetKey, type NoticeEntry, type NoticeKind, type NoticeWhere } from "./noticeLog";
 import { pickedProfile, type Notices } from "./noticeFeed";
@@ -75,12 +76,14 @@ const kindLabel = (kind: NoticeKind) =>
   kind === "ask" ? t.noticeAsk : kind === "report" ? t.noticeReport : kind === "reply" ? t.noticeReply : t.noticeRoom;
 
 export function NoticePanel({
+  insert,
   shelf = false,
   notices,
   roster,
   onOpen,
   onClose,
 }: {
+  insert?: (text: string) => void;
   shelf?: boolean;
   notices: Notices;
   roster: Roster;
@@ -88,6 +91,7 @@ export function NoticePanel({
   onClose: () => void;
 }) {
   const panel = useRef<HTMLDivElement | null>(null);
+  const [privateOpen, setPrivateOpen] = useState(false);
   const [allUnread, setAllUnread] = useState(false);
   const [allRecent, setAllRecent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -195,13 +199,17 @@ export function NoticePanel({
           <Icon name="caret-left" />
         </button>
         <span className="tl-notices-title">{t.noticesTitle}</span>
-        {marks && (
+        {!privateOpen && marks && (
           <button type="button" className="tl-link" disabled={busy} onClick={() => run(notices.markAll)}>
             {t.noticesMarkAll}
           </button>
         )}
       </div>
       <div className="tl-notices-body">
+        <button type="button" className="tl-link tl-private-toggle" aria-expanded={privateOpen} onClick={() => setPrivateOpen(!privateOpen)}>
+          {privateOpen ? "‹ " + t.noticesTitle : "🔒 " + t.privateInbox + " ›"}
+        </button>
+        {privateOpen ? <PrivateInbox close={onClose} insert={insert} /> : <>
         {sections}
         {!items.length && <div className="tl-notices-empty">{t.noticesEmpty}</div>}
         {more(hidden, allUnread, setAllUnread)}
@@ -218,6 +226,7 @@ export function NoticePanel({
             {more(notices.recent.length - SHOWN, allRecent, setAllRecent)}
           </>
         )}
+        </>}
       </div>
     </div>
   );
