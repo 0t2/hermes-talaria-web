@@ -7,6 +7,7 @@
 // is several megabytes and drawn only for a finished reply that holds a diagram; xterm.js is drawn
 // only when a terminal on the Hermes host opens. A page that uses neither asks for nothing from
 // either folder.
+import { localeBuild } from "./scripts/locale-build.mjs";
 import * as esbuild from "esbuild";
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -49,6 +50,7 @@ async function katexCss() {
 const options = async (licenceList, stamps) => ({
   entryPoints: ["src/main.tsx"],
   outfile: out,
+  plugins: [localeBuild],
   bundle: true,
   format: "esm",
   target: "es2020",

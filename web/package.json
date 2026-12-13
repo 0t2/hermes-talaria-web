@@ -10,7 +10,7 @@
     "watch": "node build.mjs --watch",
     "check:size": "node scripts/check-size.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
-    "test": "node scripts/test.mjs",
+    "test": "node --test scripts/locale-build.test.mjs && node scripts/test.mjs",
     "test:coverage": "node scripts/test.mjs --coverage",
     "test:browser": "node --test test/browser.test.mjs"
   },
