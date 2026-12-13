@@ -96,7 +96,7 @@ Poucos arquivos estáticos e nenhum servidor próprio: ele se comunica com o gat
 | **[Tailscale](#exemplo-caddy-atrás-do-tailscale-serve)** | Caddy em loopback e uma linha de `tailscale serve` para o HTTPS. Nenhum certificado para gerenciar, nenhuma porta aberta. | O host do Hermes está em uma tailnet e você só o abre a partir dos seus próprios dispositivos. |
 | **Um só computador** | Um nome como `http://talaria.localhost:8080`, sem HTTPS. | Você quer testar no computador em que o Hermes roda. |
 
-O Talaria é a pasta `site/`: `index.html`, `app.js`, `mermaid/`, de onde o navegador só baixa algo quando uma resposta tem um diagrama, e `terminal/`, baixada só quando você abre um terminal. Um proxy reverso serve a pasta em `/talaria/` e repassa todas as outras requisições, WebSocket inclusive, ao gateway do Hermes. Assim o navegador vê o Talaria e o Hermes em um só endereço, e o login do Hermes vale para os dois.
+O Talaria é a pasta `site/`: `index.html`, `app.js`, `inbox/` (baixada ao abrir a caixa privada pelo sino), `mermaid/`, de onde o navegador só baixa algo quando uma resposta tem um diagrama, e `terminal/`, baixada só quando você abre um terminal. Um proxy reverso serve a pasta em `/talaria/` e repassa todas as outras requisições, WebSocket inclusive, ao gateway do Hermes. Assim o navegador vê o Talaria e o Hermes em um só endereço, e o login do Hermes vale para os dois.
 
 Você precisa de:
 

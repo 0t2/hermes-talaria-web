@@ -96,7 +96,7 @@
 | **[Tailscale](#示例caddy-配合-tailscale-serve)** | Caddy 监听 loopback，再用一行 `tailscale serve` 提供 HTTPS。无需管理证书，也无需开放端口。 | Hermes 主机在 tailnet 中，而且只从你自己的设备打开。 |
 | **一台电脑** | 使用 `http://talaria.localhost:8080` 这类名称，不用 HTTPS。 | 想在运行 Hermes 的那台电脑上试用。 |
 
-Talaria 就是 `site/` 文件夹：`index.html`、`app.js`、只在回复里有图表时浏览器才会去取的 `mermaid/`，以及只在打开终端时才会去取的 `terminal/`。反向代理在 `/talaria/` 下提供这个文件夹，其余请求（包括 WebSocket）全部转发给 Hermes gateway。这样浏览器看到的 Talaria 和 Hermes 在同一个地址，Hermes 的登录就同时覆盖两者。
+Talaria 就是 `site/` 文件夹：`index.html`、`app.js`、从铃铛打开私人收件箱时才加载的 `inbox/`、只在回复里有图表时浏览器才会去取的 `mermaid/`，以及只在打开终端时才会去取的 `terminal/`。反向代理在 `/talaria/` 下提供这个文件夹，其余请求（包括 WebSocket）全部转发给 Hermes gateway。这样浏览器看到的 Talaria 和 Hermes 在同一个地址，Hermes 的登录就同时覆盖两者。
 
 你需要：
 

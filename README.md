@@ -96,7 +96,7 @@ A few static files and no server of its own: it talks to the gateway you already
 | **[Tailscale](#example-caddy-behind-tailscale-serve)** | Caddy on loopback, and one `tailscale serve` line for HTTPS. No certificate to manage, no port opened. | The Hermes host is on a tailnet and you open it from your own devices only. |
 | **One computer** | A name such as `http://talaria.localhost:8080`, no HTTPS. | You want to try it on the computer Hermes runs on. |
 
-Talaria is the folder `site/`: `index.html`, `app.js`, `mermaid/`, which the browser fetches from only when a reply has a diagram, and `terminal/`, fetched only when you open a terminal. A reverse proxy serves the folder under `/talaria/` and passes every other request, WebSocket included, to the Hermes gateway. The browser then sees Talaria and Hermes at one address, so Hermes's sign-in covers both.
+Talaria is the folder `site/`: `index.html`, `app.js`, `inbox/` (loaded when you open Private inbox from the bell), `mermaid/`, which the browser fetches from only when a reply has a diagram, and `terminal/`, fetched only when you open a terminal. A reverse proxy serves the folder under `/talaria/` and passes every other request, WebSocket included, to the Hermes gateway. The browser then sees Talaria and Hermes at one address, so Hermes's sign-in covers both.
 
 You need:
 

@@ -96,7 +96,7 @@ Ein paar statische Dateien und kein eigener Server: Sie spricht mit dem Gateway,
 | **[Tailscale](#beispiel-caddy-hinter-tailscale-serve)** | Caddy auf Loopback und eine Zeile `tailscale serve` für HTTPS. Kein Zertifikat zu verwalten, kein Port geöffnet. | der Hermes-Host in einem Tailnet ist und Sie ihn nur von Ihren eigenen Geräten aus öffnen. |
 | **Ein einziger Rechner** | Ein Name wie `http://talaria.localhost:8080`, ohne HTTPS. | Sie es auf dem Rechner ausprobieren möchten, auf dem Hermes läuft. |
 
-Talaria ist der Ordner `site/`: `index.html`, `app.js`, `mermaid/`, aus dem der Browser nur dann etwas lädt, wenn eine Antwort ein Diagramm enthält, und `terminal/`, das er erst lädt, wenn Sie ein Terminal öffnen. Ein Reverse-Proxy liefert den Ordner unter `/talaria/` aus und leitet alle anderen Anfragen, auch WebSocket, an das Hermes-Gateway weiter. Der Browser sieht Talaria und Hermes dadurch unter einer Adresse, sodass die Anmeldung von Hermes für beide gilt.
+Talaria ist der Ordner `site/`: `index.html`, `app.js`, `inbox/` (wird beim Öffnen des privaten Posteingangs über die Glocke geladen), `mermaid/`, aus dem der Browser nur dann etwas lädt, wenn eine Antwort ein Diagramm enthält, und `terminal/`, das er erst lädt, wenn Sie ein Terminal öffnen. Ein Reverse-Proxy liefert den Ordner unter `/talaria/` aus und leitet alle anderen Anfragen, auch WebSocket, an das Hermes-Gateway weiter. Der Browser sieht Talaria und Hermes dadurch unter einer Adresse, sodass die Anmeldung von Hermes für beide gilt.
 
 Sie benötigen:
 

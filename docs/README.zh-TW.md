@@ -96,7 +96,7 @@
 | **[Tailscale](#範例caddy-搭配-tailscale-serve)** | Caddy 監聽 loopback，再用一行 `tailscale serve` 取得 HTTPS。不用管理憑證，也不用開放連接埠。 | Hermes 主機在 tailnet 裡，而且只會從你自己的裝置開啟。 |
 | **單一電腦** | 使用 `http://talaria.localhost:8080` 這類名稱，不用 HTTPS。 | 想在執行 Hermes 的那台電腦上試用。 |
 
-Talaria 就是 `site/` 資料夾：`index.html`、`app.js`、只在回覆裡有圖表時瀏覽器才會去拿的 `mermaid/`，以及只在開啟終端機時才會去拿的 `terminal/`。反向代理把這個資料夾放在 `/talaria/` 底下提供，其他請求（包含 WebSocket）全部轉給 Hermes 閘道。這樣瀏覽器看到的 Talaria 和 Hermes 在同一個網址，Hermes 的登入就同時涵蓋兩者。
+Talaria 就是 `site/` 資料夾：`index.html`、`app.js`、從鈴鐺開啟私人收件匣時才載入的 `inbox/`、只在回覆裡有圖表時瀏覽器才會去拿的 `mermaid/`，以及只在開啟終端機時才會去拿的 `terminal/`。反向代理把這個資料夾放在 `/talaria/` 底下提供，其他請求（包含 WebSocket）全部轉給 Hermes 閘道。這樣瀏覽器看到的 Talaria 和 Hermes 在同一個網址，Hermes 的登入就同時涵蓋兩者。
 
 你需要：
 
