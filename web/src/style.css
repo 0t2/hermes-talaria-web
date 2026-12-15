@@ -3323,6 +3323,16 @@ button.tl-link:hover {
   justify-content: flex-end;
   gap: 10px;
 }
+.tl-env-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.tl-env-key {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: var(--tl-text-13) var(--tl-font-mono);
+}
 .tl-panel-actions .tl-mgmt-hint {
   margin-right: auto;
 }

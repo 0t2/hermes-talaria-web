@@ -11,15 +11,17 @@ import { Markdown, RoomMarkdown } from "./MarkdownView";
 import * as m from "./mgmt";
 import { severityLabel, type ConfigIssue } from "./problemText";
 import { ProvidersTab } from "./Providers";
+import { EnvironmentTab } from "./EnvironmentTab";
 import { Skeleton } from "./Skeleton";
 import { t } from "./strings";
 import { errorText, formatTokens, httpStatus } from "./util";
 
-type Tab = "info" | "providers" | "skills" | "hub" | "tools" | "mcp";
+type Tab = "info" | "providers" | "environment" | "skills" | "hub" | "tools" | "mcp";
 /** What most people change. The rest waits behind "More". Built when drawn: the labels are in the language picked by then. */
 const tabs = (): [Tab, string][] => [
   ["info", t.tabInfo],
   ["providers", t.tabModel],
+  ["environment", t.envTab],
   ["skills", t.tabSkills],
 ];
 const moreTabs = (): [Tab, string][] => [
@@ -69,6 +71,7 @@ export function ProfilePanel({ bot, roster, onDeleted }: { bot: Bot; roster: Ros
         <ConfigIssues profile={profile} />
         {tab === "info" && <InfoTab bot={live} roster={roster} onDeleted={onDeleted} />}
         {tab === "providers" && <ProvidersTab profile={profile} onModelSaved={roster.refresh} />}
+        {tab === "environment" && <EnvironmentTab key={profile} profile={profile} />}
         {tab === "skills" && <SkillsTab profile={profile} />}
         {tab === "hub" && <HubTab profile={profile} />}
         {tab === "tools" && <ToolsTab profile={profile} />}

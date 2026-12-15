@@ -8,6 +8,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Added
 
+- Search, add, edit and delete environment variables for a bot. New names use uppercase letters and underscores for spaces. Values stay masked. Replacing or deleting a variable requires confirmation.
 - When a command the agent runs needs `sudo`, Talaria asks for the host's password, as the Android app does. It goes only to your Hermes server.
 
 ### Fixed

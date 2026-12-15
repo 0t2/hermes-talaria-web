@@ -475,6 +475,68 @@ async function secret<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
+// Only transform ASCII letters. Leave other invalid characters visible for correction.
+export const normalizeEnvName = (name: string) =>
+  name.replace(/[a-z]/g, c => c.toUpperCase()).replace(/\r\n|\s/g, "_");
+export const validEnvName = (key: string) => /^[A-Z_][A-Z0-9_]*$/.test(key);
+export const validEnvValue = (value: string) =>
+  value.length > 0 && !/[\r\n\0]/.test(value) && !value.startsWith("«redacted") && value !== "***";
+
+// Keep the exact spelling of existing names, including mixed-case keys created elsewhere.
+const existingEnvName = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/** Only return configured names. Discard the masked value previews at the API boundary. */
+export async function envNames(profile: string, signal: AbortSignal): Promise<string[]> {
+  if (!profile.trim()) throw new SecretRefused();
+  try {
+    const rows = await sdk.fetchJSON<Record<string, { is_set: boolean; custom?: boolean }>>(
+      `/api/env${query({ profile })}`, { signal, cache: "no-store" },
+    );
+    if (!rows || typeof rows !== "object" || Array.isArray(rows)) throw new SecretRefused();
+    return Object.keys(rows).filter(key => existingEnvName.test(key) &&
+      (rows[key]?.is_set !== false || rows[key].custom)).sort();
+  } catch {
+    throw new SecretRefused();
+  }
+}
+
+/** PUT is an upsert. Check again at submit time, since the list can be stale.
+ * Hermes has no atomic create-only option. Never re-create a disappeared row from Edit. */
+export async function saveEnvVariable(
+  profile: string, key: string, value: string, signal: AbortSignal,
+  mode: "add" | "edit", confirmOverwrite: () => boolean,
+) {
+  if (!(mode === "edit" ? existingEnvName.test(key) : validEnvName(key)) || !validEnvValue(value)) {
+    throw new SecretRefused();
+  }
+  const exists = (await envNames(profile, signal)).includes(key);
+  if (signal.aborted || (mode === "edit" && !exists)) throw new SecretRefused();
+  if (exists && !confirmOverwrite()) return "cancelled";
+  if (signal.aborted) throw new SecretRefused();
+  await changeEnvVariable(profile, key, value);
+  return "saved";
+}
+
+export async function deleteEnvVariable(profile: string, key: string) {
+  if (!profile.trim() || !existingEnvName.test(key)) throw new SecretRefused();
+  await changeEnvVariable(profile, key);
+}
+
+async function changeEnvVariable(profile: string, key: string, value?: string) {
+  const deleting = value === undefined;
+  try {
+    const result = await sdk.fetchJSON<{ ok: boolean; key?: string; removed?: boolean; found?: boolean }>(
+      `/api/env${query({ profile })}`,
+      deleting ? json("DELETE", { key, profile }) : json("PUT", { key, value, profile }),
+    );
+    if (result?.ok !== true || (result.key !== undefined && result.key !== key) ||
+        (deleting && (result.removed === false || result.found === false))) throw new SecretRefused();
+  } catch {
+    // Even a non-validation failure can echo the submitted value.
+    throw new SecretRefused();
+  }
+}
+
 /** A provider that takes an API key. Only whether it is set: the preview the server sends is dropped here. */
 export interface KeyProvider {
   slug: string;
