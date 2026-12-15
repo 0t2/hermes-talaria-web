@@ -19,3 +19,8 @@ export function placeMenu(menu: HTMLElement | null) {
   const row = menu.parentElement?.getBoundingClientRect();
   if (box.bottom > bottom && row && row.top - box.height >= top) menu.classList.add("tl-menu-up");
 }
+
+/** Keep a pointer menu inside the viewport, including near the bottom of the list. */
+export function menuPosition(x: number, y: number, width: number, height: number, vw: number, vh: number) {
+  return { left: Math.max(8, Math.min(x, vw - width - 8)), top: Math.max(8, Math.min(y, vh - height - 8)) };
+}

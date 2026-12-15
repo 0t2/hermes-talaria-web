@@ -18,7 +18,7 @@ import { Lru } from "./markdown";
 import { mediaKind, type MediaKind } from "./media";
 import { drawMedia, saveFile, type FileOrigin } from "./mediaView";
 import { downloadFile, MAX_UPLOAD, pathInfo, terminalIsLocal, type PathInfo } from "./ops";
-import { folderTarget, pathAction } from "./pathLinks";
+import { folderTarget, isTextPath, pathAction } from "./pathLinks";
 import { chatProfile, sdk } from "./sdk";
 import { t } from "./strings";
 import { formatSize } from "./util";
@@ -36,11 +36,10 @@ const cache = new Lru<Promise<string>>(50, 30_000_000);
 const missingImages = new Set<string>();
 
 // A relative path names a different file under each bot's profile and in each chat's folder.
-const fileKey = (path: string, sessionId?: string) => `${chatProfile() ?? ""}\0${sessionId ?? ""}\0${path}`;
+const fileKey = (path: string, sessionId?: string, profile?: string) => `${profile ?? ""}\0${sessionId ?? ""}\0${path}`;
 
-function query(path: string, sessionId?: string) {
+function query(path: string, sessionId?: string, profile?: string) {
   const params = new URLSearchParams({ path });
-  const profile = chatProfile();
   if (profile) params.set("profile", profile);
   if (sessionId) params.set("session_id", sessionId);
   return params.toString();
@@ -50,11 +49,11 @@ function query(path: string, sessionId?: string) {
  * `sessionId` is the chat that names the file: `/workspace/…` and relative paths are looked up in
  * that chat's own folder, as the chat's file panel and the Android app look them up.
  */
-export function readDataUrl(path: string, fresh = false, sessionId?: string): Promise<string> {
-  const key = fileKey(path, sessionId);
+export function readDataUrl(path: string, fresh = false, sessionId?: string, profile = chatProfile()): Promise<string> {
+  const key = fileKey(path, sessionId, profile);
   const cached = fresh ? undefined : cache.get(key);
   if (cached) return cached;
-  const promise = sdk.fetchJSON<{ dataUrl: string }>(`/api/fs/read-data-url?${query(path, sessionId)}`, { cache: "no-store" }).then((r) => r.dataUrl);
+  const promise = sdk.fetchJSON<{ dataUrl: string }>(`/api/fs/read-data-url?${query(path, sessionId, profile)}`, { cache: "no-store" }).then((r) => r.dataUrl);
   if (fresh) {
     // A fresh read is of a file being rewritten: keep it out of the cache, and drop the old copy.
     cache.delete(key);
@@ -74,11 +73,11 @@ export function readDataUrl(path: string, fresh = false, sessionId?: string): Pr
 }
 
 /** Read a picture in a chat. Reloading the page lets a repaired picture be requested again. */
-export async function readImageDataUrl(path: string, sessionId?: string): Promise<string> {
-  const key = fileKey(path, sessionId);
+export async function readImageDataUrl(path: string, sessionId?: string, profile = chatProfile()): Promise<string> {
+  const key = fileKey(path, sessionId, profile);
   if (missingImages.has(key)) throw new Error("Image unavailable");
   try {
-    const url = await readDataUrl(path, false, sessionId);
+    const url = await readDataUrl(path, false, sessionId, profile);
     if (url.startsWith("data:image/")) return url;
     throw new Error("Not an image");
   } catch (error) {
@@ -102,10 +101,11 @@ export function drawAgentFiles(root: HTMLElement, sessionId?: string) {
     node.dataset.drawn = "1";
     const path = node.dataset.path ?? "";
     const kind = mediaKind(path);
-    if (kind === "pdf") drawPdfChip(node, path, sessionId);
+    if (kind === "pdf") drawViewerChip(node, path, sessionId, "pdf");
     else if (kind) drawPlayer(node, path, kind, sessionId);
     else if (node.dataset.preview === "1") drawPreview(node, path, sessionId);
     else if (IMAGE.test(path)) drawImage(node, path, sessionId);
+    else if (isTextPath(path)) drawViewerChip(node, path, sessionId, "document");
     else drawDownload(node, path, sessionId);
   }
 }
@@ -118,20 +118,6 @@ function markUnavailable(node: HTMLElement) {
   const label = chip(node);
   label.classList.add("tl-file-missing");
   label.title = t.fileUnavailable;
-}
-
-/** A picture of the chat, full screen. */
-async function showImage(from: HTMLElement, path: string, sessionId?: string) {
-  const dataUrl = await readImageDataUrl(path, sessionId);
-  if (!from.isConnected) return;
-  const name = path.split("/").pop() ?? path;
-  openFullScreen(from, name, (frame) => {
-    const big = document.createElement("img");
-    big.src = dataUrl;
-    big.alt = name;
-    big.className = "tl-viewer-image";
-    frame.appendChild(big);
-  });
 }
 
 // ---- Paths named in a reply (pathLinks.ts) --------------------------------------------------------
@@ -185,10 +171,12 @@ export async function openPathLink(link: HTMLElement, path: string, ctx: PathCon
     } else if (action === "refused") {
       ctx.notice(t.pathRefused.replace("{status}", String(info.status)));
     } else if (action === "image") {
-      await showImage(link, path, ctx.sessionId);
+      openVisual(link, { kind: "image", path, origin: { profile, sessionId: ctx.sessionId } });
     } else if (action === "media" || action === "pdf") {
       const kind = mediaKind(path);
       if (kind) openFileViewer(link, path, kind, { profile, sessionId: ctx.sessionId }, info.size);
+    } else if (action === "document") {
+      openDocument(link, path, ctx.sessionId, profile);
     } else if (action === "download") {
       if (info.size !== undefined && info.size > MAX_UPLOAD && !window.confirm(t.pathLarge.replace("{size}", formatSize(info.size)))) return;
       await downloadFile(path, { profile, sessionId: ctx.sessionId });
@@ -214,14 +202,15 @@ function drawImage(node: HTMLElement, path: string, sessionId?: string) {
       image.className = "tl-file-image";
       image.alt = path.split("/").pop() ?? "";
       image.src = dataUrl;
-      image.addEventListener("click", () => openFullScreen(node, image.alt, (frame) => {
-        const big = document.createElement("img");
-        big.src = dataUrl;
-        big.alt = image.alt;
-        big.className = "tl-viewer-image";
-        frame.appendChild(big);
-      }));
-      node.replaceChildren(image);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "tl-image-button";
+      button.title = `${t.preview} ${image.alt}`;
+      button.addEventListener("click", () =>
+        openVisual(button, { kind: "image", path, src: dataUrl, origin: { profile: chatProfile(), sessionId } }),
+      );
+      button.append(image);
+      node.replaceChildren(button);
     })
     .catch(() => markUnavailable(node));
 }
@@ -276,19 +265,46 @@ function drawPlayer(node: HTMLElement, path: string, kind: "video" | "audio", se
   drawMedia(box, path, kind, origin, { preload: kind === "audio" ? "none" : "metadata" });
 }
 
-/** A PDF the reply names: a chip that opens it in the viewer. */
-function drawPdfChip(node: HTMLElement, path: string, sessionId?: string) {
+export const OPEN_DOCUMENT = "talaria:open-document";
+export interface DocumentTarget { path: string; sessionId?: string; profile?: string }
+export interface VisualTarget {
+  kind: "image" | "pdf";
+  path: string;
+  origin: FileOrigin;
+  size?: number;
+  /** Already displayed thumbnail, including images stored inline in a user message. */
+  src?: string;
+}
+
+export function openVisual(from: HTMLElement, target: VisualTarget) {
+  from.dispatchEvent(new CustomEvent<VisualTarget>(OPEN_DOCUMENT, { bubbles: true, detail: target }));
+}
+
+export function openDocument(from: HTMLElement, path: string, sessionId?: string, profile = chatProfile()) {
+  from.dispatchEvent(new CustomEvent<DocumentTarget>(OPEN_DOCUMENT, { bubbles: true, detail: { path, sessionId, profile } }));
+}
+
+/** Keep the reply small. Nothing is fetched until the reader opens the chip. */
+function drawViewerChip(node: HTMLElement, path: string, sessionId: string | undefined, kind: "pdf" | "document") {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "tl-file-chip tl-file-download";
-  button.textContent = path.split("/").pop() || path;
-  button.title = `${t.openFull} ${path}`;
-  button.addEventListener("click", () => openFileViewer(button, path, "pdf", { profile: chatProfile(), sessionId }));
+  button.className = "tl-file-chip tl-file-download tl-file-preview";
+  const name = document.createElement("span");
+  name.textContent = path.split("/").pop() || path;
+  const hint = document.createElement("span");
+  hint.textContent = t.preview;
+  button.append(name, hint);
+  button.title = `${t.preview} ${path}`;
+  button.addEventListener("click", () => {
+    if (kind === "pdf") openFileViewer(button, path, kind, { profile: chatProfile(), sessionId });
+    else openDocument(button, path, sessionId);
+  });
   node.replaceChildren(button);
 }
 
-/** Plays a sound or a video, or shows a PDF, full screen; the bar offers the download. */
+/** PDFs share the resizable preview with pictures. Video and audio keep their players. */
 export function openFileViewer(from: HTMLElement, path: string, kind: MediaKind, origin: FileOrigin, size?: number) {
+  if (kind === "pdf") return openVisual(from, { kind, path, origin, size });
   const name = path.split("/").pop() || path;
   const save = document.createElement("button");
   save.type = "button";
@@ -297,7 +313,7 @@ export function openFileViewer(from: HTMLElement, path: string, kind: MediaKind,
   save.addEventListener("click", () => {
     saveFile(path, origin).catch(() => (save.textContent = t.fileUnavailable));
   });
-  openFullScreen(from, name, (content) => drawMedia(content, path, kind, origin, { size, autoplay: kind !== "pdf" }), [save]);
+  openFullScreen(from, name, (content) => drawMedia(content, path, kind, origin, { size, autoplay: true }), [save]);
 }
 
 function drawPreview(node: HTMLElement, path: string, sessionId?: string) {

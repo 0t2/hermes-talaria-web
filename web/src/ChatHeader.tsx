@@ -128,6 +128,7 @@ export function ModelMenu({ chat }: { chat: Chat }) {
   return (
     <div className="tl-popover-wrap" ref={ref}>
       <button className="tl-chip" onClick={() => setOpen(!open)} aria-expanded={open} title={chipSummary(chip)} aria-label={chipSummary(chip)}>
+        {chat.applying && <span className="tl-spinner" role="status" aria-label={t.saving} />}
         <span className="tl-chip-label">{chip.label}</span>
         {/* The brain marks the word after it as the thinking level; the tooltip says so in full. */}
         {chip.effort && <span className="tl-chip-sub tl-chip-effort"><Icon name="brain" />{chip.effort}</span>}
@@ -136,15 +137,16 @@ export function ModelMenu({ chat }: { chat: Chat }) {
       </button>
       {open && (
         <div className="tl-popover tl-model-menu">
+          {chat.settingError && <div className="tl-note tl-error" role="alert">{chat.settingError}</div>}
           {showThinking && (
             <div className="tl-popover-section">
-              <div className="tl-popover-label">{t.thinkingLevel}</div>
+              <div className="tl-popover-label">{t.thinkingLevel}{chat.applying === "reasoning" && <span role="status">{t.saving}</span>}</div>
               <div className="tl-segments">
                 {efforts.map(({ level, available }) => (
                   <button
                     key={level}
                     className={effort === level ? "tl-segment-on" : ""}
-                    disabled={!available}
+                    disabled={!available || !!chat.applying}
                     onClick={() => chat.setReasoning(level)}
                   >
                     {effortLabel(level)}
@@ -155,10 +157,10 @@ export function ModelMenu({ chat }: { chat: Chat }) {
           )}
           {showSpeed && (
             <div className="tl-popover-section">
-              <div className="tl-popover-label">{t.replySpeed}</div>
+              <div className="tl-popover-label">{t.replySpeed}{chat.applying === "speed" && <span role="status">{t.saving}</span>}</div>
               <div className="tl-segments">
                 {speeds.map((choice) => (
-                  <button key={choice} className={speed === choice ? "tl-segment-on" : ""} onClick={() => chat.setSpeed(choice)}>
+                  <button key={choice} disabled={!!chat.applying} className={speed === choice ? "tl-segment-on" : ""} onClick={() => chat.setSpeed(choice)}>
                     {speedLabel(choice)}
                   </button>
                 ))}
@@ -190,6 +192,7 @@ export function ModelMenu({ chat }: { chat: Chat }) {
                     return (
                       <button
                         key={name}
+                        disabled={!!chat.applying}
                         className={`tl-model ${on ? "tl-model-on" : ""}`}
                         onClick={() => {
                           setOpen(false);

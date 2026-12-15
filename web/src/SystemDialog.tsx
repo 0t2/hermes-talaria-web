@@ -2,9 +2,10 @@
 // Shapes: hermes-talaria docs/api/05-tasks-ops.md (status, gateway restart, analytics).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "./react";
 import { Icon } from "./Icon";
+import { setTrusted, trustedDomains } from "./trustedLinks";
 import * as m from "./mgmt";
 import { notifyPermission, requestNotify, notifyEnabled, setNotifyEnabled } from "./notify";
-import { ProfilePanel, Switch } from "./ProfileDialog";
+import { ProfilePanel, Switch, type BotTab } from "./ProfileDialog";
 import { BotAvatar } from "./BotList";
 import { botName, type Bot, type Roster } from "./bots";
 import { dashboardProfile, selectedProfile } from "./sdk";
@@ -53,12 +54,14 @@ export function SystemDialog({
   roster,
   initialTab = "general",
   initialBot,
+  initialSection,
   onDeleted,
 }: {
   onClose: () => void;
   roster: Roster;
   initialTab?: SettingsTab;
   initialBot?: string | null;
+  initialSection?: BotTab;
   onDeleted: (name: string) => void;
 }) {
   const [tab, setTab] = useState<SettingsTab>(initialTab);
@@ -150,6 +153,7 @@ export function SystemDialog({
         {tab === "bot" ? (
           <>
             <div className="tl-bot-picker">
+              <span className="tl-scope">{t.work_scope}</span>
               <BotAvatar bot={managed} avatars={roster.avatars} size={28} />
               <select className="tl-field" value={botId} onChange={(e) => setBotId(e.target.value)} aria-label={t.viewBots}>
                 {!(roster.bots ?? []).some((b) => b.name === botId) && <option value={botId}>{botId}</option>}
@@ -162,6 +166,7 @@ export function SystemDialog({
             </div>
             <ProfilePanel
               key={botId}
+              initialTab={initialSection}
               bot={managed}
               roster={roster}
               onDeleted={(name) => {
@@ -178,12 +183,15 @@ export function SystemDialog({
                   <LicencesView onBack={() => setLicences(false)} />
                 ) : (
                   <>
+                    <div className="tl-scope">{t.work_browser}</div>
                     <AppearancePanel />
                     <InterfacePanel />
+                    <NotificationsPanel />
+                    <TrustedDomainsPanel />
+                    <div className="tl-scope">{t.work_scope} · {selectedProfile() ?? "default"}</div>
                     <section className="tl-panel">
                       <DefaultProjectRow />
                     </section>
-                    <NotificationsPanel />
                     <AboutPanel onLicences={() => setLicences(true)} />
                   </>
                 ))}
@@ -262,6 +270,7 @@ export function SystemDialog({
               )}
               {tab === "advanced" && (
                 <>
+            <div className="tl-scope">{t.work_host}</div>
             {error && <div className="tl-note tl-error">{error}</div>}
             {!status && !error && <Skeleton />}
             {status && (
@@ -320,6 +329,7 @@ export function SystemDialog({
             )}
 
                   <PluginsPanel roster={roster} />
+                  <div className="tl-scope">{t.work_browser}</div>
                   <ShortcutsPanel />
                 </>
               )}
@@ -459,6 +469,34 @@ function AboutPanel({ onLicences }: { onLicences: () => void }) {
   );
 }
 
+function TrustedDomainsPanel() {
+  const [hosts, setHosts] = useState(trustedDomains);
+  useEffect(() => {
+    const refresh = () => setHosts(trustedDomains());
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
+  }, []);
+  return (
+    <section className="tl-panel">
+      <div className="tl-mgmt-row">
+        <div className="tl-mgmt-main">
+          <span className="tl-mgmt-name">{t.trustedDomains}</span>
+          <span className="tl-mgmt-sub">{t.trustedDomainsHint}</span>
+        </div>
+      </div>
+      {hosts.map((host) => (
+        <div className="tl-mgmt-row" key={host}>
+          <bdi className="tl-mgmt-main tl-link-host">{host}</bdi>
+          <button className="tl-button" onClick={() => {
+            setTrusted(host, false);
+            setHosts(trustedDomains());
+          }}>{t.remove}</button>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 function NotificationsPanel() {
   const [permission, setPermission] = useState(notifyPermission());
   const [on, setOn] = useState(notifyEnabled());
@@ -495,7 +533,7 @@ function ShortcutsPanel() {
   const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
   const rows: [string, string][] = [
     [`${mod}${mod === "⌘" ? "⇧" : "Shift+"}O`, t.shortcutNewChat],
-    [`${mod}K`, t.shortcutSearch],
+    [`${mod}K`, t.work_search],
     ["Alt+1 … 5", t.shortcutTabs],
     ["Enter / Shift+Enter", t.shortcutSend],
     ["Esc", t.shortcutClose],

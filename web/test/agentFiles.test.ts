@@ -67,3 +67,38 @@ test("a file a chat names is asked for with that chat, and kept apart from the s
     globalThis.fetch = realFetch;
   }
 });
+
+test("a PDF opens the resizable preview with its chat or host origin before reading any bytes", async () => {
+  const { OPEN_DOCUMENT, openFileViewer } = await import("../src/agentFiles");
+  const trigger = new EventTarget();
+  const requests: unknown[] = [];
+  trigger.addEventListener(OPEN_DOCUMENT, (event) => requests.push((event as CustomEvent).detail));
+  const path = "/workspace/plan.pdf";
+  const chat = { profile: "writer", sessionId: "chat-a" };
+  openFileViewer(trigger as HTMLElement, path, "pdf", chat, 300);
+  openFileViewer(trigger as HTMLElement, path, "pdf", { host: true }, 700);
+  assert.deepEqual(requests, [
+    { path, kind: "pdf", origin: chat, size: 300 },
+    { path, kind: "pdf", origin: { host: true }, size: 700 },
+  ]);
+});
+
+test("an image opened later still names the profile and chat where it was clicked", async () => {
+  const { readImageDataUrl } = await import("../src/agentFiles");
+  const realFetch = globalThis.fetch;
+  const asked: string[] = [];
+  globalThis.fetch = (async (url: string) => {
+    asked.push(url);
+    return Response.json({ dataUrl: "data:image/png;base64,AA==" });
+  }) as typeof fetch;
+  try {
+    for (const profile of ["first", "second", "first"]) {
+      await readImageDataUrl("diagram.png", "topic", profile);
+    }
+    const params = asked.map((url) => new URL(url, "http://x").searchParams);
+    assert.deepEqual(params.map((q) => q.get("profile")), ["first", "second"]);
+    assert.ok(params.every((q) => q.get("session_id") === "topic"));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

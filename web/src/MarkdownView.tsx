@@ -1,9 +1,11 @@
 import { useDark } from "./theme";
-import React, { useEffect, useLayoutEffect, useMemo, useRef } from "./react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "./react";
 import { highlightCached, Lru, renderMarkdown, renderRoomMarkdown, setHighlighter } from "./markdown";
 import { highlighter, mathRenderer, mermaidRenderer } from "./lazy";
 import { drawAgentFiles, forgetDetached, rethemePreviews } from "./agentFiles";
 import { t } from "./strings";
+import { useDialog } from "./dialog";
+import { chatLink, linkAction, setTrusted, trustableHost } from "./trustedLinks";
 
 /** Colours code blocks written before highlight.js had loaded. */
 function colourCode(element: HTMLElement, cancelled: () => boolean) {
@@ -282,6 +284,7 @@ export function Markdown({
 /** Untrusted text from a group chat: inert Markdown, links opened only after the user agrees. */
 export function RoomMarkdown({ text, className }: { text: string; className?: string }) {
   const html = useMemo(() => renderRoomMarkdown(text), [text]);
+  const [asked, ask] = useState<URL | null>(null);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let cancelled = false;
@@ -291,54 +294,69 @@ export function RoomMarkdown({ text, className }: { text: string; className?: st
     };
   }, [html]);
   return (
-    <div
-      ref={root}
-      className={`tl-md ${className ?? ""}`}
-      onClick={(e) => {
-        const target = e.target as HTMLElement;
-        const link = target.closest("a[data-guard]") as HTMLAnchorElement | null;
-        if (link) {
-          e.preventDefault();
-          openGuarded(link.dataset.href ?? "");
-          return;
-        }
-        copyCode(target);
-      }}
-      // Safe: renderRoomMarkdown escapes raw HTML, loads no images and marks every link.
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
+    <>
+      <div
+        ref={root}
+        className={`tl-md ${className ?? ""}`}
+        onClick={(e) => {
+          const target = e.target as HTMLElement;
+          const link = target.closest("a[data-guard]") as HTMLAnchorElement | null;
+          if (link) {
+            e.preventDefault();
+            const url = chatLink(link.dataset.href ?? "");
+            if (!url) return;
+            switch (linkAction(url)) {
+              case "block": window.alert(t.linkPrivate + "\n\n" + url.href); break;
+              case "open": openChatLink(url); break;
+              case "ask": ask(url); break;
+            }
+            return;
+          }
+          copyCode(target);
+        }}
+        // Safe: renderRoomMarkdown escapes raw HTML, loads no images and marks every link.
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+      {asked && <ChatLinkDialog url={asked} close={() => ask(null)} />}
+    </>
   );
 }
 
-/** http and https only, never a private address; the whole URL and its host are shown first. */
-function openGuarded(href: string) {
-  let url: URL;
-  try {
-    url = new URL(href);
-  } catch {
-    return;
-  }
-  if (url.protocol !== "http:" && url.protocol !== "https:") return;
-  if (privateHost(url.hostname)) {
-    window.alert(`${t.linkPrivate}\n\n${url.href}`);
-    return;
-  }
-  if (window.confirm(`${t.linkConfirm.replace("{host}", url.hostname)}\n\n${url.href}`)) {
-    window.open(url.href, "_blank", "noopener,noreferrer");
-  }
+function openChatLink(url: URL) {
+  window.open(url.href, "_blank", "noopener,noreferrer");
 }
 
-function privateHost(host: string): boolean {
-  // A trailing dot names the same host ("localhost." is localhost).
-  const name = host.replace(/^\[|\]$/g, "").toLowerCase().replace(/\.+$/, "");
-  if (name === "localhost" || name.endsWith(".localhost") || name.endsWith(".local") || !name.includes(".") && !name.includes(":")) return true;
-  const v4 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(name);
-  if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
-    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
-  }
-  if (name.includes(":")) return name === "::1" || name === "::" || name.startsWith("fe80") || name.startsWith("fc") || name.startsWith("fd") || name.startsWith("::ffff:");
-  return false;
+function ChatLinkDialog({ url, close }: { url: URL; close: () => void }) {
+  const dialog = useDialog<HTMLDialogElement>(close);
+  const host = trustableHost(url);
+  const [trust, setTrust] = useState(false);
+  const question = t.linkConfirm.replace("{host}", url.host);
+  useLayoutEffect(() => {
+    const node = dialog.current!;
+    node.showModal();
+    return () => node.close();
+  }, [dialog]);
+  return (
+    <dialog className="tl-modal tl-link-dialog" ref={dialog} aria-label={question} onCancel={close}
+      onClick={(event) => event.stopPropagation()}>
+      <div className="tl-modal-title">{question}</div>
+      <div className="tl-link-address" dir="ltr">{url.href}</div>
+      {host && (
+        <label className="tl-link-trust">
+          <input type="checkbox" checked={trust} onChange={(event) => setTrust(event.target.checked)} />
+          {t.linkTrust.replace("{host}", host)}
+        </label>
+      )}
+      <div className="tl-modal-actions">
+        <button className="tl-button" onClick={close}>{t.cancel}</button>
+        <button className="tl-button tl-primary" onClick={() => {
+          if (host && trust) setTrusted(host, true);
+          openChatLink(url);
+          close();
+        }}>{t.openLink}</button>
+      </div>
+    </dialog>
+  );
 }
 
 /** A click on a code block's copy button (markdown.ts `data-copy`): copies the block and says how it went. */

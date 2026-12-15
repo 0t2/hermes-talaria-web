@@ -79,13 +79,16 @@ const LANGUAGES: Record<string, string> = {
   c: "c", conf: "ini", cpp: "cpp", css: "css", csv: "csv", go: "go", graphql: "graphql", h: "c", hpp: "cpp", html: "html",
   java: "java", js: "javascript", json: "json", jsx: "jsx", kt: "kotlin", lua: "lua", md: "markdown", mjs: "javascript",
   py: "python", rb: "ruby", rs: "rust", sh: "shell", sql: "sql", svg: "xml", toml: "toml", ts: "typescript", tsx: "tsx",
-  txt: "text", xml: "xml", yaml: "yaml", yml: "yaml", zsh: "shell",
+  bash: "shell", cfg: "ini", cjs: "javascript", diff: "diff", htm: "html", ini: "ini", jsonl: "json",
+  kts: "kotlin", log: "text", markdown: "markdown", mdx: "markdown", mdown: "markdown", mkd: "markdown",
+  mkdn: "markdown", patch: "diff", tsv: "text", txt: "text", xml: "xml", yaml: "yaml", yml: "yaml", zsh: "shell",
 };
 
 export function languageOf(path: string): string {
   const name = path.slice(path.lastIndexOf("/") + 1);
   const dot = name.lastIndexOf(".");
-  return (dot > 0 && LANGUAGES[name.slice(dot + 1).toLowerCase()]) || "text";
+  const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
+  return Object.prototype.hasOwnProperty.call(LANGUAGES, ext) ? LANGUAGES[ext] : "text";
 }
 
 /**
@@ -96,4 +99,49 @@ export function languageOf(path: string): string {
 export function linkTarget(folder: string, entry: { name: string; path: string; broken_link?: boolean }): string | null {
   const here = `${folder.replace(/\/$/, "")}/${entry.name}`;
   return entry.broken_link || entry.path !== here ? entry.path : null;
+}
+
+export const MARKDOWN = /\.(md|markdown|mdx|mdown|mkd|mkdn)$/i;
+
+/** A small table only. Malformed rows, cut-off files and expensive grids stay readable as text. */
+export function tableRows(path: string, text: string, truncated: boolean): string[][] | null {
+  if (truncated || !/\.[ct]sv$/i.test(path) || !text) return null;
+  const delimiter = /\.tsv$/i.test(path) ? "\t" : ",";
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cells = 0;
+  let at = text.charCodeAt(0) === 0xfeff ? 1 : 0;
+  while (at <= text.length) {
+    if (row.length >= 32 || rows.length >= 500 || ++cells > 4000) return null;
+    let value = "";
+    if (text[at] === '"') {
+      at++;
+      for (;;) {
+        const end = text.indexOf('"', at);
+        if (end < 0) return null;
+        value += text.slice(at, end);
+        at = end + 1;
+        if (text[at] !== '"') break;
+        value += '"';
+        at++;
+      }
+    } else {
+      const start = at;
+      while (at < text.length && text[at] !== delimiter && text[at] !== "\r" && text[at] !== "\n") {
+        if (text[at++] === '"') return null;
+      }
+      value = text.slice(start, at);
+    }
+    if (value.length > 4096) return null;
+    row.push(value);
+    const separator = text[at++];
+    if (separator === delimiter) continue;
+    if (separator !== undefined && separator !== "\r" && separator !== "\n") return null;
+    if (rows.length && rows[0].length !== row.length) return null;
+    rows.push(row);
+    row = [];
+    if (separator === "\r" && text[at] === "\n") at++;
+    if (at >= text.length) break;
+  }
+  return rows[0]?.length > 1 ? rows : null;
 }

@@ -65,13 +65,14 @@ const open: object[] = [];
  * Wires a dialog to the keyboard; put the returned ref on its element, with `tabIndex={-1}`.
  * `modal: false` is for a panel beside the page (a drawer): Escape and focus, but Tab may leave it.
  */
-export function useDialog<T extends HTMLElement = HTMLDivElement>(onClose: () => void, options: { modal?: boolean; guardFields?: boolean } = {}) {
+export function useDialog<T extends HTMLElement = HTMLDivElement>(onClose: () => void, options: { modal?: boolean; guardFields?: boolean; enabled?: boolean } = {}) {
   const ref = useRef<T | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
-  const { modal = true, guardFields = false } = options;
+  const { modal = true, guardFields = false, enabled = true } = options;
 
   useEffect(() => {
+    if (!enabled) return;
     const node = ref.current;
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const id = {};
@@ -112,7 +113,7 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>(onClose: () =>
       if (at >= 0) open.splice(at, 1);
       if (before && before !== document.body && document.contains(before)) before.focus();
     };
-  }, [modal, guardFields]);
+  }, [modal, guardFields, enabled]);
 
   return ref;
 }

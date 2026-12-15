@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "./react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "./react";
 import { HostTerminalDialog } from "./HostTerminal";
 import { Icon, type IconName } from "./Icon";
 import { Markdown } from "./MarkdownView";
+import { FullscreenButton, usePreviewWindow } from "./PreviewControls";
 import { NewEntries, NewEntry } from "./NewEntry";
-import { highlighter } from "./lazy";
+import { CodeView, TableView } from "./DocumentContent";
 import {
   MAX_UPLOAD,
   copyFileTo,
@@ -15,7 +16,6 @@ import {
   downloadHostFile,
   listFolder,
   makeFolder,
-  readDataUrl,
   readText,
   renameByRoute,
   renameInPlace,
@@ -34,14 +34,13 @@ import { selectedProfile } from "./sdk";
 import { Skeleton } from "./Skeleton";
 import { t } from "./strings";
 import { errorText, formatSize, httpStatus, relativeTime, language } from "./util";
-import { canHighlightFile, fromEditor, linkTarget, sameBytes, toEditor } from "./fileText";
+import { MARKDOWN, tableRows, fromEditor, linkTarget, sameBytes, toEditor } from "./fileText";
 import { placeMenu } from "./menuPlace";
 import { mediaKind, type MediaKind } from "./media";
+import { openVisual } from "./agentFiles";
 import { drawMedia } from "./mediaView";
 
 const IMAGE = /\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i;
-const MARKDOWN = /\.(md|markdown|mdx)$/i;
-const PREVIEW_IMAGE_MAX = 16 * 1024 * 1024;
 
 interface Props {
   head: React.ReactNode;
@@ -55,6 +54,7 @@ const FILES_PLACE = "talaria:files-place";
 export function FilesView({ head, footer, onDetail }: Props) {
   const [folder, setFolder] = useState<Folder | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const preview = usePreviewWindow();
   const [selected, setSelected] = useState<FileEntry | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
@@ -119,7 +119,15 @@ export function FilesView({ head, footer, onDetail }: Props) {
     return () => document.removeEventListener("mousedown", close);
   }, [menu]);
 
+  const list = useRef<HTMLElement>(null);
   const select = (entry: FileEntry | null) => {
+    if (entry && list.current) {
+      const kind = IMAGE.test(entry.name) ? "image" : mediaKind(entry.name);
+      if (kind === "image" || kind === "pdf") {
+        openVisual(list.current, { kind, path: entry.path, origin: { host: true }, size: entry.size ?? undefined });
+        return;
+      }
+    }
     setSelected(entry);
     onDetail(!!entry);
   };
@@ -286,7 +294,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
 
   return (
     <>
-      <aside className="tl-list">
+      <aside ref={list} className="tl-list">
         {head}
         <div className="tl-files-bar">
           <div className="tl-crumbs">
@@ -420,14 +428,17 @@ export function FilesView({ head, footer, onDetail }: Props) {
         </div>
         <div className="tl-list-foot">{footer}</div>
       </aside>
-      <section className="tl-chat">
+      <section className={`tl-chat${preview.expanded ? " tl-files-expanded" : ""}`} ref={preview.dialog}
+        role={preview.expanded ? "dialog" : undefined} aria-modal={preview.expanded || undefined}
+        aria-label={preview.expanded ? selected?.name : undefined} tabIndex={preview.expanded ? -1 : undefined}>
         <div className="tl-chat-head">
-          <button className="tl-back" onClick={() => select(null)}>
+          <button className="tl-back" onClick={() => preview.expanded ? preview.toggle() : select(null)}>
             <Icon name="caret-left" /> {t.files}
           </button>
           <span className="tl-chat-title">{selected?.name ?? t.files}</span>
           {selected && (
             <div className="tl-head-controls">
+              {!mediaKind(selected.name) && <FullscreenButton expanded={preview.expanded} toggle={preview.toggle} />}
               <button className="tl-chip" onClick={() => run(t.download, () => downloadHostFile(selected.path))}>
                 <span className="tl-chip-label">{t.download}</span>
               </button>
@@ -466,7 +477,6 @@ function fileGlyph(name: string): IconName {
 }
 
 function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void }) {
-  const [image, setImage] = useState<string | null>(null);
   const [text, setText] = useState<TextFile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -476,31 +486,20 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
   const savingNow = useRef(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [raw, setRaw] = useState(false);
-  const isImage = IMAGE.test(entry.name);
   const isMarkdown = MARKDOWN.test(entry.name);
-  // Audio, video and PDFs are shown by the browser (FileMedia below), not read as text.
-  const media = isImage ? null : mediaKind(entry.name);
+  const rows = useMemo(() => text && !text.binary ? tableRows(entry.name, text.text, text.truncated) : null, [entry.name, text]);
+  const media = mediaKind(entry.name);
 
   useEffect(() => {
     let cancelled = false;
     if (media) return;
-    if (isImage) {
-      if ((entry.size ?? 0) > PREVIEW_IMAGE_MAX) {
-        setError(t.tooLargeToPreview);
-        return;
-      }
-      readDataUrl(entry.path)
-        .then((url) => !cancelled && setImage(url))
-        .catch((e) => !cancelled && setError(errorText(e)));
-    } else {
-      readText(entry.path, entry.size)
-        .then((file) => !cancelled && setText(file))
-        .catch((e) => !cancelled && setError(errorText(e)));
-    }
+    readText(entry.path, entry.size)
+      .then((file) => !cancelled && setText(file))
+      .catch((e) => !cancelled && setError(errorText(e)));
     return () => {
       cancelled = true;
     };
-  }, [entry.path, isImage, media, entry.size]);
+  }, [entry.path, media, entry.size]);
 
   const save = async () => {
     if (!text || !text.editable || savingNow.current) return;
@@ -542,13 +541,12 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
             {notice}
           </div>
         )}
-        {isImage && image && <img className="tl-file-image" src={image} alt={entry.name} />}
         {media && <FileMedia entry={entry} kind={media} />}
         {text && text.binary && <div className="tl-note">{t.binaryFile}</div>}
         {text && !text.binary && (
           <>
             <div className="tl-file-tools">
-              {isMarkdown && !editing && (
+              {(isMarkdown || rows) && !editing && (
                 <button className="tl-inline-action" onClick={() => setRaw(!raw)}>
                   {raw ? t.rendered : t.source}
                 </button>
@@ -587,6 +585,8 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
                   </button>
                 </div>
               </div>
+            ) : rows && !raw ? (
+              <TableView rows={rows} />
             ) : isMarkdown && !raw ? (
               <Markdown text={text.text} className="tl-file-md" />
             ) : (
@@ -594,13 +594,13 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
             )}
           </>
         )}
-        {!error && !image && !text && !media && <Skeleton kind="text" />}
+        {!error && !text && !media && <Skeleton kind="text" />}
       </div>
     </div>
   );
 }
 
-/** A sound or a video of the host's disk, in the browser's player, or a PDF in its viewer. */
+/** Play audio or video from the host disk in the browser. */
 function FileMedia({ entry, kind }: { entry: FileEntry; kind: MediaKind }) {
   const box = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -611,37 +611,4 @@ function FileMedia({ entry, kind }: { entry: FileEntry; kind: MediaKind }) {
     return drawMedia(node, entry.path, kind, { host: true, version }, { size: entry.size ?? undefined });
   }, [entry.path, entry.size, entry.mtime, kind]);
   return <div ref={box} className={`tl-file-media tl-file-media-${kind}`} />;
-}
-
-function CodeView({ text, language }: { text: string; language: string }) {
-  const [coloured, setColoured] = useState<{ text: string; language: string; html: string } | null>(null);
-  useLayoutEffect(() => {
-    if (!language || !canHighlightFile(text)) return;
-    let live = true;
-    let timer: number | undefined;
-    const colour = () => {
-      highlighter().then((h) => {
-        if (!live) return;
-        const html = h.highlight(text, language);
-        if (html) setColoured({ text, language, html });
-      }).catch(() => {});
-    };
-    // Leave time for the browser to present the plain frame before colouring on the main thread.
-    let frame = window.requestAnimationFrame(() => {
-      frame = window.requestAnimationFrame(() => {
-        timer = window.setTimeout(colour, 50);
-      });
-    });
-    return () => {
-      live = false;
-      window.cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
-    };
-  }, [text, language]);
-  const html = coloured?.text === text && coloured.language === language ? coloured.html : null;
-  return (
-    <pre className="tl-file-code">
-      {html ? <code className="hljs" dangerouslySetInnerHTML={{ __html: html }} /> : <code>{text}</code>}
-    </pre>
-  );
 }

@@ -32,6 +32,9 @@ export interface AssistantItem {
   /** How Hermes classified a failure seen live; stored rows carry none. */
   surface?: ErrorSurface;
   streaming?: boolean;
+  /** The gateway identifies each live piece by turn and segment. */
+  piece?: string;
+  incomplete?: boolean;
   rowId?: number;
   time?: number;
   reactions?: Reaction[];
@@ -56,6 +59,7 @@ export interface ToolItem {
 
 export interface NoticeItem {
   kind: "notice";
+  background?: { source: "process" | "delegation" | "internal"; exitCode?: number };
   key: string;
   text: string;
   time?: number;
@@ -148,6 +152,18 @@ const NOTICE_KINDS = new Set([
   "process_complete",
   "internal_notification",
 ]);
+/** Only Hermes-labelled wake-ups qualify. Never infer success from a command or its output. */
+function backgroundNotice(kind: string, text: string): NoticeItem["background"] {
+  if (kind === "async_delegation_complete") return { source: "delegation" };
+  if (kind !== "process_complete" && kind !== "internal_notification") return;
+  const header = text.slice(0, 512).split(/[\r\n]/, 1)[0];
+  if (!/^\[IMPORTANT: Background process\s/i.test(header)) {
+    return { source: kind === "process_complete" ? "process" : "internal" };
+  }
+  const code = /\(exit code (-?\d{1,10})\)/i.exec(header);
+  return code ? { source: "process", exitCode: Number(code[1]) } : { source: "process" };
+}
+
 const FAILED_KINDS = new Set(["failed_turn", "content_refused"]);
 const FAILED_FINISH = new Set(["error", "agent_error", "content_filter"]);
 
@@ -226,7 +242,10 @@ export function buildTranscript(rows: MessageRow[]): Item[] {
   const cards = new Map<string, ToolItem>();
   for (const row of sorted) {
     if (row.display_kind === "hidden") continue;
-    const text = (row.display_content ?? contentText(row.content)) || "";
+    const notification = row.role === "user" && row.display_kind === "internal_notification";
+    if (notification && row.display_metadata?.notification_category === "diagnostic") continue;
+    const display = notification ? row.display_metadata?.display_text : undefined;
+    const text = row.display_content ?? (typeof display === "string" ? display : contentText(row.content));
     const time = row.timestamp;
     if (row.role === "user" || row.role === "system") {
       const report = parseReport(text.trim());
@@ -239,7 +258,9 @@ export function buildTranscript(rows: MessageRow[]): Item[] {
 
     if (row.role === "user") {
       if (row.display_kind && NOTICE_KINDS.has(row.display_kind)) {
-        items.push({ kind: "notice", key: `m${row.id}`, text: text.trim(), time });
+        const body = text.trim();
+        const background = backgroundNotice(row.display_kind, body);
+        items.push({ kind: "notice", key: `m${row.id}`, text: body, time, ...(background && { background }) });
         continue;
       }
       const parsed = parseUserText(text);

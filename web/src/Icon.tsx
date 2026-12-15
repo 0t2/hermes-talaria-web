@@ -2,7 +2,14 @@
 // (build.mjs: loader ".svg": "text"), so only the icons named here are shipped, and the open-source
 // licences page lists the package. They draw in currentColor at 1em: size them with font-size.
 import React from "./react";
+import search from "@phosphor-icons/core/assets/regular/magnifying-glass.svg";
 import list from "@phosphor-icons/core/assets/regular/list.svg";
+import pushPin from "@phosphor-icons/core/assets/regular/push-pin.svg";
+import archive from "@phosphor-icons/core/assets/regular/archive.svg";
+import trash from "@phosphor-icons/core/assets/regular/trash.svg";
+import copy from "@phosphor-icons/core/assets/regular/copy.svg";
+import envelope from "@phosphor-icons/core/assets/regular/envelope.svg";
+import folderSimple from "@phosphor-icons/core/assets/regular/folder-simple.svg";
 import gearSix from "@phosphor-icons/core/assets/regular/gear-six.svg";
 import dotsThree from "@phosphor-icons/core/assets/regular/dots-three.svg";
 import moon from "@phosphor-icons/core/assets/regular/moon.svg";
@@ -16,6 +23,8 @@ import x from "@phosphor-icons/core/assets/regular/x.svg";
 import arrowSquareOut from "@phosphor-icons/core/assets/regular/arrow-square-out.svg";
 import image from "@phosphor-icons/core/assets/regular/image.svg";
 import fileText from "@phosphor-icons/core/assets/regular/file-text.svg";
+import arrowsIn from "@phosphor-icons/core/assets/regular/arrows-in.svg";
+import arrowsOut from "@phosphor-icons/core/assets/regular/arrows-out.svg";
 import arrowLeft from "@phosphor-icons/core/assets/regular/arrow-left.svg";
 import check from "@phosphor-icons/core/assets/regular/check.svg";
 import paperclip from "@phosphor-icons/core/assets/regular/paperclip.svg";
@@ -47,7 +56,14 @@ import microphone from "@phosphor-icons/core/assets/regular/microphone.svg";
 import stop from "@phosphor-icons/core/assets/regular/stop.svg";
 
 const ICONS = {
+  "search": search,
   "list": list,
+  "push-pin": pushPin,
+  "archive": archive,
+  "trash": trash,
+  "copy": copy,
+  "envelope": envelope,
+  "folder-simple": folderSimple,
   "gear-six": gearSix,
   "dots-three": dotsThree,
   "moon": moon,
@@ -61,6 +77,8 @@ const ICONS = {
   "arrow-square-out": arrowSquareOut,
   "image": image,
   "file-text": fileText,
+  "arrows-in": arrowsIn,
+  "arrows-out": arrowsOut,
   "arrow-left": arrowLeft,
   "check": check,
   "paperclip": paperclip,

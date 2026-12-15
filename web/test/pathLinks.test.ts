@@ -58,6 +58,10 @@ test("what a click does follows Hermes's answer", () => {
   assert.equal(pathAction({ status: 200 }, "out/report.pdf"), "pdf");
   assert.equal(pathAction({ status: 200 }, "out/clip.MP4"), "media");
   assert.equal(pathAction({ status: 200 }, "out/voice.ogg"), "media");
+  for (const name of ["note.md", "spec.MARKDOWN", "guide.mdx", "data.csv", "test.tsv", "notes.txt", "api.json", "a.py", "app.log", "README"]) {
+    assert.equal(pathAction({ status: 200 }, `out/${name}`), "document");
+  }
+  assert.equal(pathAction({ status: 200 }, "out/a.md.exe"), "download");
   assert.equal(pathAction({ status: 200 }, "out/data.zip"), "download");
   assert.equal(pathAction({ status: 400 }, "src"), "folder");
   assert.equal(pathAction({ status: 404 }, "nope.md"), "missing");

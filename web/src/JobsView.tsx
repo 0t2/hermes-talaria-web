@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "./react";
+import { reportJob } from "./workspace";
 import { sourceName } from "./ChatList";
 import { Icon } from "./Icon";
 import { JobTemplates } from "./JobTemplates";
@@ -33,6 +34,8 @@ interface Props {
   /** Opens an agent run as a chat. */
   onOpenRun: (sessionId: string, profile?: string) => void;
   /** A report to show in the inbox (its notification was clicked); `onReportOpened` once it is shown. */
+  jump?: JobJump | null;
+  onJumped?: () => void;
   openReport?: string | null;
   onReportOpened?: () => void;
 }
@@ -50,7 +53,8 @@ const scheduleWords = (job: CronJob) =>
 /** A thinking level as the model menu names it; one this app has no word for as written. */
 const effortLabel = (level: string) => String(t[`level_${level}` as keyof typeof t] ?? level);
 
-type Selection = { kind: "job"; id: string; note?: string } | { kind: "new" } | { kind: "template" } | { kind: "report"; id: string } | null;
+export type JobJump = { kind: "job"; id: string; profile?: string; note?: string } | { kind: "new" } | { kind: "inbox" | "jobs" };
+type Selection = Exclude<JobJump, { kind: "inbox" | "jobs" }> | { kind: "template" } | { kind: "report"; id: string } | null;
 type Pane = "jobs" | "inbox";
 
 function readPane(): Pane {
@@ -61,7 +65,7 @@ function readPane(): Pane {
   }
 }
 
-export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onReportOpened }: Props) {
+export function JobsView({ head, footer, onDetail, onOpenRun, jump, onJumped, openReport, onReportOpened }: Props) {
   const [jobs, setJobs] = useState<CronJob[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selection, setSelection] = useState<Selection>(null);
@@ -148,8 +152,17 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
     onDetail(!!next);
   };
 
-  const job = selection?.kind === "job" ? jobs?.find((j) => j.id === selection.id) : undefined;
+  useEffect(() => {
+    if (!jump) return;
+    setPane(jump.kind === "inbox" ? "inbox" : "jobs");
+    if (jump.kind === "job" || jump.kind === "new") select(jump);
+    onJumped?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jump]);
+
+  const job = selection?.kind === "job" ? jobs?.find((j) => j.id === selection.id && j.profile === selection.profile) : undefined;
   const report = selection?.kind === "report" ? inbox?.items.find((i) => i.sessionId === selection.id) : undefined;
+  const related = reportJob(jobs ?? [], report?.jobId, selectedProfile());
   const unread = inboxUnread(inbox);
   // What each delivered run reported, for the run list of a job: the inbox is already held here.
   const reports = new Map((inbox?.items ?? []).filter((entry) => entry.preview).map((entry) => [entry.sessionId, entry.preview ?? ""] as const));
@@ -223,11 +236,11 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
           {jobs === null && !error && <Skeleton />}
           {jobs?.length === 0 && <div className="tl-note">{t.noJobs}</div>}
           {sorted.map((j) => (
-            <div key={j.id} className={`tl-row-wrap ${selection?.kind === "job" && selection.id === j.id ? "tl-row-selected" : ""}`}>
+            <div key={JSON.stringify([j.profile, j.id])} className={`tl-row-wrap ${job === j ? "tl-row-selected" : ""}`}>
               <button
                 className="tl-row tl-bot-row"
-                aria-current={selection?.kind === "job" && selection.id === j.id ? "true" : undefined}
-                onClick={() => select({ kind: "job", id: j.id })}
+                aria-current={job === j ? "true" : undefined}
+                onClick={() => select({ kind: "job", id: j.id, profile: j.profile })}
               >
                 <span className="tl-bot-text">
                   <span className="tl-row-title">
@@ -235,6 +248,12 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
                     <JobState job={j} />
                   </span>
                   <span className="tl-snippet">{scheduleWords(j) ?? j.schedule_display}</span>
+                  {j.profile && <span className="tl-snippet">{t.work_scope} · {j.profile}</span>}
+                  {(j.last_status || toSeconds(j.last_run_at)) && (
+                    <span className="tl-snippet">
+                      {[t.lastRun, lastStatusLabel(j.last_status, t), toSeconds(j.last_run_at) && shortDateTime(toSeconds(j.last_run_at))].filter(Boolean).join(" · ")}
+                    </span>
+                  )}
                   {/* On a line of its own: a schedule in words leaves no room for it beside. */}
                   {j.next_run_at && j.enabled && (
                     <span className="tl-snippet">{`${t.nextRun} ${shortDateTime(toSeconds(j.next_run_at))}`}</span>
@@ -262,7 +281,7 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
               onCancel={() => select(null)}
               onSaved={(saved, note) => {
                 refresh();
-                select({ kind: "job", id: saved.id, note });
+                select({ kind: "job", id: saved.id, profile: saved.profile, note });
               }}
             />
           ) : selection?.kind === "template" ? (
@@ -270,7 +289,7 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
               onCancel={() => select(null)}
               onCreated={(saved) => {
                 refresh();
-                select({ kind: "job", id: saved.id });
+                select({ kind: "job", id: saved.id, profile: saved.profile });
               }}
             />
           ) : report ? (
@@ -279,13 +298,17 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
               entry={report}
               busy={marking}
               onMark={(read) => mark(report, read)}
+              onJob={related && (() => {
+                setPane("jobs");
+                select({ kind: "job", id: related.id, profile: related.profile });
+              })}
               onOpen={() => onOpenRun(report.sessionId)}
             />
           ) : pane === "inbox" ? (
             <div className="tl-hint">{t.pickReport}</div>
           ) : job ? (
             <JobDetail
-              key={job.id}
+              key={JSON.stringify([job.profile, job.id])}
               job={job}
               note={selection?.kind === "job" ? selection.note : undefined}
               onChanged={refresh}
@@ -302,7 +325,7 @@ export function JobsView({ head, footer, onDetail, onOpenRun, openReport, onRepo
   );
 }
 
-function ReportDetail({ entry, busy, onMark, onOpen }: { entry: InboxEntry; busy: boolean; onMark: (read: boolean) => void; onOpen: () => void }) {
+function ReportDetail({ entry, busy, onMark, onOpen, onJob }: { onJob?: () => void; entry: InboxEntry; busy: boolean; onMark: (read: boolean) => void; onOpen: () => void }) {
   const [body, setBody] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -319,6 +342,13 @@ function ReportDetail({ entry, busy, onMark, onOpen }: { entry: InboxEntry; busy
   }, [entry.sessionId, entry.deliveredAt, entry.running, attempt]);
 
   const shown = body ?? (body === null ? entry.preview : null);
+  const autoRead = React.useRef(false);
+  useEffect(() => {
+    if (shown && entry.unread && !busy && !autoRead.current) {
+      autoRead.current = true;
+      onMark(true);
+    }
+  }, [shown, entry.unread, busy, onMark]);
   return (
     <div className="tl-detail tl-report">
       <div className="tl-detail-actions">
@@ -329,6 +359,7 @@ function ReportDetail({ entry, busy, onMark, onOpen }: { entry: InboxEntry; busy
         <button className="tl-button" disabled={busy} onClick={() => onMark(entry.unread)}>
           {entry.unread ? t.markRead : t.markUnread}
         </button>
+        {onJob && <button className="tl-button" onClick={onJob}>{t.schedules}</button>}
         <button className="tl-button" onClick={onOpen}>
           {t.openAsChat}
         </button>

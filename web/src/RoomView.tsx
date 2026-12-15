@@ -230,7 +230,7 @@ export function RoomView({
         {lead ?? (
           <>
             <button className="tl-back" onClick={onBack}>
-              <Icon name="caret-left" /> {t.viewBots}
+              <Icon name="caret-left" /> {t.viewChats}
             </button>
             <span className="tl-chat-title">{room?.name ?? ""}</span>
           </>

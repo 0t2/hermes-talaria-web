@@ -3,7 +3,7 @@
 // Shapes: hermes-talaria docs/api/04-profiles-models-capabilities.md, 05-tasks-ops.md and
 // docs/features/capabilities-and-providers.md. Stored secrets are never read: no /api/env/reveal,
 // no /api/config/raw, and preview fields are not used. /api/config is read only by agentDefaults
-// and terminalBackend, which keep the fields they need and drop the rest at once, as the Android
+// and terminalUploadSettings, which keep the fields they need and drop the rest at once, as the Android
 // settings do.
 import { readIssues, type ConfigIssue } from "./problemText";
 import { sdk } from "./sdk";
@@ -746,9 +746,14 @@ export async function agentDefaults(profile: string): Promise<AgentDefaults> {
  * Nothing else of the config is kept.
  */
 export async function terminalBackend(profile?: string | null): Promise<unknown> {
+  return (await terminalUploadSettings(profile)).backend;
+}
+
+/** Keep only the terminal location and mount specs for the selected profile. */
+export async function terminalUploadSettings(profile?: string | null) {
   const raw = await sdk.fetchJSON<Record<string, unknown>>(`/api/config${query({ profile })}`);
-  const terminal = raw?.terminal;
-  return terminal && typeof terminal === "object" ? (terminal as Record<string, unknown>).backend : undefined;
+  const terminal = raw?.terminal as Record<string, unknown> | undefined;
+  return { backend: terminal?.backend, volumes: terminal?.docker_volumes };
 }
 
 /** Saves one default. The server merges it into the profile's config; nothing else is sent. */

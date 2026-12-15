@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { afterRelease, interruptParams, mayRelease, newestRow, queueAction, readServerQueue, redirectOutcome, placeKept, routeMessage, settleLive, storedSince, unstoredSame, type ServerQueue } from "../src/chatFlow";
+import { resumeSettingsReady, admittedSubmissions, afterRelease, interruptParams, mayRelease, newestRow, queueAction, readServerQueue, redirectOutcome, placeKept, routeMessage, settleLive, storedSince, unstoredSame, withStartedPrompt, type ServerQueue } from "../src/chatFlow";
 import { ownChatOf } from "../src/lastChat";
 import { addLocalUser, applyEvent, emptyLive, type LiveState } from "../src/live";
 import type { Item } from "../src/transcript";
@@ -9,6 +9,52 @@ const stored = (rowId: number, text: string): Item => ({ kind: "user", key: `m${
 const answer = (rowId: number, text: string): Item => ({ kind: "assistant", key: `a${rowId}`, text, rowId });
 const bubble = (key: string, text: string): Item => ({ kind: "user", key, text, attachments: [] });
 const live = (items: Item[]): LiveState => ({ ...emptyLive(), items, todos: [{ id: "1", content: "x", status: "pending" }], todoRevision: 4 });
+
+const started = { status: "started", admission_id: "other", execution_generation: 2, text: "OK" };
+const info = { running: true, execution_generation: 2, pending: [started] };
+
+test("a prompt from another client precedes even a delta that arrived first and appears once", () => {
+  const history = [stored(1, "OK"), answer(2, "done")];
+  const state = live([answer(3, "working")]);
+  const next = withStartedPrompt(state, info, history);
+  assert.deepEqual(next.items, [bubble("admitted:other", "OK"), ...state.items]);
+  assert.equal(withStartedPrompt(next, info, history), next);
+  assert.deepEqual(settleLive(next, history, []).live.items, next.items);
+  assert.deepEqual(settleLive(next, [...history, stored(3, "OK")], []).live.items, state.items);
+  const ended = applyEvent(next, { type: "message.complete", session_id: "s" });
+  assert.deepEqual(settleLive(ended, [...history, stored(3, "OK"), answer(4, "done")], []).live.items, []);
+});
+
+test("a resumed prompt can be admitted before it reaches the transcript", () => {
+  const pending = ["queued", "started", "unknown", "invalid"].map(status =>
+    ({ status, admission_id: "a", input_id: status }));
+  assert.deepEqual(admittedSubmissions({ pending }), ["queued", "started", "unknown"]);
+  assert.deepEqual(admittedSubmissions({ pending: [null, { status: "started", input_id: "missing admission" }] }), []);
+  assert.deepEqual(admittedSubmissions({}), []);
+});
+
+test("the input from a running resume never duplicates a stored or local prompt", () => {
+  const state = emptyLive();
+  assert.equal(withStartedPrompt(state, info, [stored(1, "OK")]), state);
+  const tool = { kind: "tool", key: "t1", callId: "1", name: "search" } as const;
+  assert.equal(withStartedPrompt(state, info, [stored(1, "OK"), answer(2, "work"), tool]), state);
+  const local = live([bubble("u1", "local preview")]);
+  assert.equal(withStartedPrompt(local, info, []), local);
+  const previous = { ...local, ended: ["u1"] };
+  assert.equal(withStartedPrompt(previous, info, []).items.length, 2);
+});
+
+test("only the running turn's visible user input belongs in the transcript", () => {
+  const prev = emptyLive();
+  for (const patch of [{ status: "queued" }, { status: "unknown" }, { steering: true }, { automation: true },
+    { display_kind: "hidden" }, { display_kind: "auto_continue" }, { execution_generation: 1 }, { text: 1 }, { text: "  " }]) {
+    assert.equal(withStartedPrompt(prev, { ...info, pending: [null, { ...started, ...patch }] }, []), prev);
+  }
+  assert.equal(withStartedPrompt(prev, { ...info, running: false }, []), prev);
+  const input = { ...started, text: "OK\n@file: notes.txt" };
+  const next = withStartedPrompt(prev, { ...info, pending: [input] }, []);
+  assert.deepEqual(next.items[0], { ...bubble("admitted:other", "OK"), attachments: [{ kind: "file", ref: "notes.txt" }] });
+});
 
 test("the newest stored row is found among items that have none", () => {
   assert.equal(newestRow([]), 0);
@@ -226,4 +272,12 @@ test("a redirect is sent again as an ordinary message only when no agent saw it"
   // The turn ended before the redirect arrived.
   assert.equal(redirectOutcome(undefined, "stale_generation"), "resend");
   assert.equal(redirectOutcome(undefined, "permission_denied"), "refused");
+});
+
+test("lazy authority resumes take settings without waiting for the first prompt", () => {
+  assert.equal(resumeSettingsReady({ authority_epoch: 5, info: { lazy: true } }), true);
+  assert.equal(resumeSettingsReady({ authority_epoch: 0, info: { lazy: true } }), true);
+  assert.equal(resumeSettingsReady({ info: { lazy: true } }), false);
+  assert.equal(resumeSettingsReady({ info: {} }), true);
+  assert.equal(resumeSettingsReady({}), false);
 });

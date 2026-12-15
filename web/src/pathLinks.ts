@@ -4,16 +4,29 @@ import { mediaKind } from "./media";
 import type { PathInfo } from "./ops";
 
 /** File types common enough that a name ending in one is a file. */
-const FILE_TYPES = new Set(
+const TEXT_TYPES = new Set(
   (
-    "md markdown txt log csv tsv json jsonl yaml yml toml xml ini cfg conf env lock " +
+    "md markdown mdx mdown mkd mkdn txt log csv tsv json jsonl yaml yml toml xml ini cfg conf env lock " +
     "py ipynb js mjs cjs ts tsx jsx kt kts java swift go rs rb php c h cc cpp hpp cs " +
     "sh bash zsh fish ps1 sql r lua pl dart scala html htm css scss vue svelte gradle " +
-    "pdf doc docx xls xlsx ppt pptx odt rtf tex epub " +
-    "png jpg jpeg gif webp bmp svg ico heic mp3 wav flac ogg opus m4a mp4 mov mkv webm avi " +
-    "zip tar gz tgz bz2 xz 7z db sqlite bin apk jar wasm patch diff"
+    "tex graphql patch diff"
   ).split(" "),
 );
+const FILE_TYPES = new Set([
+  ...TEXT_TYPES,
+  ...(
+    "pdf doc docx xls xlsx ppt pptx odt rtf epub " +
+    "png jpg jpeg gif webp bmp svg ico heic mp3 wav flac ogg opus m4a mp4 mov mkv webm avi " +
+    "zip tar gz tgz bz2 xz 7z db sqlite bin apk jar wasm"
+  ).split(" "),
+]);
+
+/** Only named text formats open a document reader. An unknown file keeps its download. */
+export function isTextPath(path: string): boolean {
+  const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase();
+  const dot = name.lastIndexOf(".");
+  return (dot >= 0 && TEXT_TYPES.has(name.slice(dot + 1))) || /^(readme|makefile|dockerfile|license|changelog|\.gitignore)$/.test(name);
+}
 const HOST = /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
 const SAFE = /^(?:[\w.@+~ /()[\]-]+|file:\/\/\/.*)$/;
 const SCHEME = /^[A-Za-z][A-Za-z0-9+.-]*:/;
@@ -88,11 +101,11 @@ export function folderTarget(path: string, cwd?: string): string | null {
 }
 
 /** What a click does with what Hermes said of the path: a sound or a video plays, a PDF shows (media.ts). */
-export function pathAction(info: PathInfo, path: string): "image" | "media" | "pdf" | "download" | "folder" | "missing" | "refused" {
+export function pathAction(info: PathInfo, path: string): "image" | "media" | "pdf" | "document" | "download" | "folder" | "missing" | "refused" {
   if (info.status === 200) {
     if (IMAGE.test(path)) return "image";
     const kind = mediaKind(path);
-    return kind === "pdf" ? "pdf" : kind ? "media" : "download";
+    return kind === "pdf" ? "pdf" : kind ? "media" : isTextPath(path) ? "document" : "download";
   }
   if (info.status === 400) return "folder";
   if (info.status === 404) return "missing";

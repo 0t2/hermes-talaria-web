@@ -2,7 +2,7 @@ import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { readImageDataUrl } from "../src/agentFiles";
 import { setChatProfile } from "../src/sdk";
-import { copyFileTo, downloadFile, probeFile, readDataUrl, readText } from "../src/ops";
+import { copyFileTo, downloadFile, probeFile, readChatText, readDataUrl, readText } from "../src/ops";
 
 const realFetch = globalThis.fetch;
 afterEach(() => void (globalThis.fetch = realFetch));
@@ -70,4 +70,18 @@ test("a missing chat image is requested once and failures do not cross chats or 
     if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
     else Reflect.deleteProperty(globalThis, "window");
   }
+});
+
+test("chat previews read the current bytes under the captured profile and chat, without a download", async () => {
+  const abort = new AbortController();
+  const answer = { text: "# Chapter", binary: false, truncated: true, byteSize: 700000 };
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    const request = new URL(url, "https://example.test");
+    assert.equal(request.pathname, "/api/fs/read-text");
+    assert.deepEqual(Object.fromEntries(request.searchParams), { profile: "other", session_id: "id+2", path: "docs/a & b.md" });
+    assert.equal(init?.cache, "no-store");
+    assert.equal(init?.signal, abort.signal);
+    return new Response(JSON.stringify(answer));
+  }) as typeof fetch;
+  assert.deepEqual(await readChatText("docs/a & b.md", { profile: "other", sessionId: "id+2" }, abort.signal), answer);
 });

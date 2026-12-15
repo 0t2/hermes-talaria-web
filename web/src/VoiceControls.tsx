@@ -74,6 +74,10 @@ export function useDictation(chat: Chat, focus: () => void): DictationState {
     setHeard("");
   }, []);
 
+  useEffect(() => {
+    if (chat.composerPaused) cancel();
+  }, [chat.composerPaused, cancel]);
+
   // Another chat, or the box going away, ends it.
   useEffect(() => cancel, [chat.selected, profile, cancel]);
 

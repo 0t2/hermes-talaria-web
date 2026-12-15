@@ -36,16 +36,19 @@ export interface ReadOptions {
    * since either may predate the change. Timed polls leave it off and share.
    */
   fresh?: boolean;
+  profile?: string;
   now?: () => number;
 }
 
 // Per gateway: a branch's own socket must not answer for the main one.
-const entries = new WeakMap<object, Entry>();
+const entries = new WeakMap<object, Map<string, Entry>>();
 
 /** The live sessions; a failure is not kept, so the next caller asks again. */
-export function readActiveList(gateway: Caller, { fresh = false, now = Date.now }: ReadOptions = {}): Promise<ActiveSession[]> {
-  let entry = entries.get(gateway);
-  if (!entry) entries.set(gateway, (entry = { at: 0, value: null, seq: 0, issued: 0, pending: null }));
+export function readActiveList(gateway: Caller, { fresh = false, profile, now = Date.now }: ReadOptions = {}): Promise<ActiveSession[]> {
+  let profiles = entries.get(gateway);
+  if (!profiles) entries.set(gateway, profiles = new Map());
+  let entry = profiles.get(profile ?? "");
+  if (!entry) profiles.set(profile ?? "", (entry = { at: 0, value: null, seq: 0, issued: 0, pending: null }));
   if (!fresh) {
     if (entry.pending) return entry.pending;
     if (entry.value && now() - entry.at < ACTIVE_TTL_MS) return Promise.resolve(entry.value);
@@ -53,7 +56,7 @@ export function readActiveList(gateway: Caller, { fresh = false, now = Date.now 
   const mine = entry;
   const seq = ++mine.issued;
   const pending = gateway
-    .call("session.active_list", {}, 15_000)
+    .call("session.active_list", profile ? { profile } : {}, 15_000)
     .then((reply) => {
       const value = ((reply?.sessions ?? []) as ActiveSession[]).filter((s) => !!s && typeof s === "object");
       if (seq > mine.seq) {

@@ -13,7 +13,14 @@ export interface Todo {
   status: "pending" | "in_progress" | "completed" | "cancelled" | string;
 }
 
+export interface ReplyPrefix {
+  piece: string;
+  text: string;
+}
+
 export interface LiveState {
+  /** Reuse only if the next delta confirms this exact turn and segment. */
+  prefix?: ReplyPrefix;
   items: Item[];
   /** Characters received per `turn:segment`, for the delta offset rule. */
   received: Record<string, number>;
@@ -36,7 +43,7 @@ export const emptyLive = (): LiveState => ({ items: [], received: {}, sealed: []
 function endTurn(state: LiveState): LiveState {
   const done = new Set(state.ended);
   for (const item of state.items) if (!(item.kind === "user" && item.tag === "queued")) done.add(item.key);
-  return { ...state, ended: [...done] };
+  return { ...state, ended: [...done], prefix: undefined };
 }
 
 let counter = 0;
@@ -88,7 +95,7 @@ export function applyEvent(state: LiveState, event: GatewayEvent): LiveState {
       const items = sealStreaming(state.items).map((item) =>
         item.kind === "user" && item.tag === "queued" ? { ...item, tag: undefined } : item,
       );
-      return { ...state, items, status: undefined };
+      return { ...state, items, status: undefined, prefix: undefined };
     }
 
     case "message.delta": {
@@ -96,26 +103,33 @@ export function applyEvent(state: LiveState, event: GatewayEvent): LiveState {
       if (!text) return state;
       const segmentKey = `${str(p.turn_id) ?? ""}:${num(p.segment) ?? 0}`;
       if (state.sealed.includes(segmentKey)) return state;
-      const held = state.received[segmentKey] ?? 0;
+      const piece = typeof p.turn_id === "string" && p.turn_id && Number.isSafeInteger(p.segment) ? segmentKey : undefined;
       const offset = num(p.offset);
+      const index = streamingIndex(state.items);
+      const current = index >= 0 ? (state.items[index] as AssistantItem) : undefined;
+      const continuing = current && index === state.items.length - 1 && (!current.text || !current.piece || !piece || current.piece === piece);
+      const prefix = piece && state.prefix?.piece === piece && offset && offset > 0 ? state.prefix.text : "";
+      const held = prefix.length || (state.received[segmentKey] ?? 0);
+      const gap = offset !== undefined && offset > held;
       if (offset !== undefined && offset < held) {
         const overlap = held - offset;
-        if (overlap >= text.length) return state;
+        if (overlap >= text.length && !prefix) return state;
         text = text.slice(overlap);
       }
-      const received = { ...state.received, [segmentKey]: held + text.length };
+      // Offsets count UTF-16 units from the actual beginning, even when we joined late.
+      const received = { ...state.received, [segmentKey]: (gap ? offset : held) + text.length };
+      const previous = prefix || (continuing ? current.text : "");
+      const body = previous + (gap && previous ? "\n\n[…]\n\n" : "") + text;
+      const fields = { text: body, piece, incomplete: gap || (continuing && current.incomplete) || undefined };
       const items = state.items.slice();
-      const index = streamingIndex(items);
-      if (index >= 0 && index === items.length - 1) {
-        const current = items[index] as AssistantItem;
-        items[index] = { ...current, text: current.text + text };
+      if (continuing) {
+        items[index] = { ...current, ...fields };
       } else {
-        // Text after a tool card starts a new bubble below it.
         const sealed = index >= 0 ? sealStreaming(items) : items;
-        sealed.push({ kind: "assistant", key: nextKey("l"), text, streaming: true });
-        return { ...state, items: sealed, received, status: undefined };
+        sealed.push({ kind: "assistant", key: nextKey("l"), streaming: true, ...fields });
+        return { ...state, items: sealed, received, status: undefined, prefix: undefined };
       }
-      return { ...state, items, received, status: undefined };
+      return { ...state, items, received, status: undefined, prefix: undefined };
     }
 
     case "message.interim": {
@@ -125,7 +139,7 @@ export function applyEvent(state: LiveState, event: GatewayEvent): LiveState {
       let items = state.items.slice();
       const index = streamingIndex(items);
       if (p.already_streamed === true && index >= 0) {
-        items[index] = { ...(items[index] as AssistantItem), text: text || (items[index] as AssistantItem).text };
+        if (text) items[index] = { ...(items[index] as AssistantItem), text, incomplete: false };
         items = sealStreaming(items);
       } else {
         items = sealStreaming(items);
@@ -244,7 +258,7 @@ export function applyEvent(state: LiveState, event: GatewayEvent): LiveState {
         items[items.length - 1] = { ...tail, text };
       } else if (text && !alreadyShown) {
         if (index >= 0) {
-          items[index] = { ...(items[index] as AssistantItem), text };
+          items[index] = { ...(items[index] as AssistantItem), text, incomplete: false };
         } else {
           const last = [...items].reverse().find((item) => item.kind === "assistant") as AssistantItem | undefined;
           if (last?.text !== text) items.push({ kind: "assistant", key: nextKey("l"), text });

@@ -8,11 +8,41 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Added
 
+- Expand Markdown, code, tables and other text previews to full screen in chats and Files. Escape returns to the same preview.
+- Open images and PDFs in a centered preview. Expand to full screen and return without reloading the file.
 - Search, add, edit and delete environment variables for a bot. New names use uppercase letters and underscores for spaces. Values stay masked. Replacing or deleting a variable requires confirmation.
+- Preview Markdown, tabular data, text and code in a centered dialog from chat attachments, paths and the chat file list. Switch to source or download the original.
+- Large chat attachments over 10 MiB and up to 100 MiB can be uploaded to the host with confirmation. The agent receives the file path.
+- Reopened conversations with lazy settings no longer wait 30 seconds to change thinking level or speed. Model controls show pending changes and errors.
+- Trust an HTTPS domain when opening a chat link to skip future prompts for that host and port. Remove it in Settings to ask again.
+- Search full history from the agent list, filter the bell by category, and return to the latest message after scrolling up.
+- Completed tool groups show failed steps even when collapsed. Stop explains how queued messages continue.
+
+- In-chat notifications open by default with formatted text and links. Click the heading to collapse or reopen a notification. Background process logs and delegated results stay collapsed until opened.
+- Right-click an agent, recent chat or history row for its actions, including Copy ID and Mark as unread. The menu stays inside the window.
+- Questions show separate choices with two-line previews. Expand a choice to read it or select it to see the full text.
+- While a question or approval is pending, the message box keeps your draft and the stop button is disabled. Use More and confirm to stop deliberately.
+
+- Consecutive tool calls fold into one expandable row when a reply finishes. Failed calls, manually opened details and steps being read stay visible.
+- Browser tabs show the chat title, non-default profile and unread chat count across recent and messaging conversations. The bell still includes reports, requests and group updates. A dot means work is in progress and a warning sign means input is needed.
+- Browse chats by agent or recent activity. Open an agent’s Bot Chat from its name, expand other topics, or start one with +. Find agent management in More.
+
+- Filter chats by waiting, running, unread, draft or idle. Unsent text and attachments stay with each chat while the tab is open.
+- Search chats, bots, scheduled jobs and settings with Ctrl+K or ⌘K. Open the inbox or jump to a bot setting from the results.
+- Search files and links in the current chat. Wide screens show them beside the conversation with the model, working folder and usage when available.
+- Scheduled jobs show their bot and last result alongside the next run. An inbox report links to the matching job when the ID and bot are known. Settings identify what belongs to this browser, a bot or the Hermes host.
+
 - When a command the agent runs needs `sudo`, Talaria asks for the host's password, as the Android app does. It goes only to your Hermes server.
 
 ### Fixed
 
+- Returning to a streaming chat recovers the text seen in this tab and recent reply fragments. Missing text is labeled until the full reply arrives.
+
+- Switching chats preserves queued messages and attachments in the current tab. Other agents’ reports open without reloading.
+- Keep notifications scoped to each agent and retry failed read updates, including chats on later pages. Keep cached results when agents are unavailable.
+
+- Messages sent from another device appear in the open chat while the agent is still replying.
+- On desktop, notifications open below the bell and stay within the list, leaving the navigation rail visible.
 - A command stopped with the reply, or one that failed, no longer shows the green "done" dot: tool calls follow Hermes's own rule (a terminal command that exits with a code other than 0 failed), live and in stored chats.
 
 ### Changed
