@@ -6,12 +6,12 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
 ### Added
 
 - Handle Hermes website login, vault unlock and one-time code prompts in chats. Use a private message in a masked field, see pending credential requests in the bell and manage website logins in the selected bot’s provider settings.
-
 - Separate requests from unread replies and reports on the Chats tab and in the bell. Swipe left or hold to mark a notification read on touch screens.
-
 - Settings → General → About links to a bug report with the Talaria version filled in.
 - A connection banner offers Retry and links to the proxy setup instructions. New entries wait for Hermes to connect, and drafts stay in place.
 - Ask a bot to help set up the private inbox or pair manually. Review the setup draft and its versioned CLI skill link in a new chat before sending. After pairing, open the guide to teach another bot.
@@ -27,21 +27,17 @@ Every change a user would notice is listed here, newest first. The format follow
 - Trust an HTTPS domain when opening a chat link to skip future prompts for that host and port. Remove it in Settings to ask again.
 - Search full history from the agent list, filter the bell by category, and return to the latest message after scrolling up.
 - Completed tool groups show failed steps even when collapsed. Stop explains how queued messages continue.
-
 - In-chat notifications open by default with formatted text and links. Click the heading to collapse or reopen a notification. Background process logs and delegated results stay collapsed until opened.
 - Right-click an agent, recent chat or history row for its actions, including Copy ID and Mark as unread. The menu stays inside the window.
 - Questions show separate choices with two-line previews. Expand a choice to read it or select it to see the full text.
 - While a question or approval is pending, the message box keeps your draft and the stop button is disabled. Use More and confirm to stop deliberately.
-
 - Consecutive tool calls fold into one expandable row when a reply finishes. Failed calls, manually opened details and steps being read stay visible.
 - Browser tabs show the chat title, non-default profile and unread chat count across recent and messaging conversations. The bell still includes reports, requests and group updates. A dot means work is in progress and a warning sign means input is needed.
 - Browse chats by agent or recent activity. Open an agent’s Bot Chat from its name, expand other topics, or start one with +. Find agent management in More.
-
 - Filter chats by waiting, running, unread, draft or idle. Unsent text and attachments stay with each chat while the tab is open.
 - Search chats, bots, scheduled jobs and settings with Ctrl+K or ⌘K. Open the inbox or jump to a bot setting from the results.
 - Search files and links in the current chat. Wide screens show them beside the conversation with the model, working folder and usage when available.
 - Scheduled jobs show their bot and last result alongside the next run. An inbox report links to the matching job when the ID and bot are known. Settings identify what belongs to this browser, a bot or the Hermes host.
-
 - When a command the agent runs needs `sudo`, Talaria asks for the host's password, as the Android app does. It goes only to your Hermes server.
 - **Audio, video and PDFs in the page.** Audio and video play in the browser's own player, and PDFs open in the browser's own PDF viewer: in the Files tab, in a reply that delivers them, from a path named in a reply, and from the chat's file list. A sound or a video a reply delivers plays in the reply. What the browser cannot play, a file Hermes does not send and a PDF over 50 MB say so and offer the download. A browser set to save PDFs rather than show them gets the download, and a connection that breaks while playing can be retried.
 - **A tab icon.** The browser tab, bookmarks and history show the Talaria icon, with the wing drawn larger than in the app so that it reads at that size. It is inside the page, so there is no further file to serve.
@@ -71,7 +67,6 @@ Every change a user would notice is listed here, newest first. The format follow
 ### Changed
 
 - Follow streaming replies smoothly at the bottom of chats and bot conversations. Scroll up to pause and return to the bottom to resume.
-
 - Background tabs wait until you return to refresh lists and commands after bursts of changes or reconnects. The chat stream and scheduled report notifications stay active.
 - Long chats release distant pictures and HTML previews after one second. HTML previews you interact with stay open while you scroll, so you can return to an unfinished form. Leaving the chat closes them.
 - Files in this chat scans one page at a time. File checks, pictures and HTML previews wait until their rows approach the screen. Closing the view cancels pending reads.
@@ -85,7 +80,6 @@ Every change a user would notice is listed here, newest first. The format follow
 - Missing pictures in chats are retried when you reload Talaria.
 - Long streamed replies update in fewer steps, and you can select finished text as the reply continues. A code block longer than 4,096 characters is shown without colours while it is still being written and gets them when the block closes or the reply ends.
 - The chat list stays responsive while a reply streams or you type.
-
 - The chat's thinking menu follows the levels Hermes advertises for the selected model and keeps the current level visible.
 - **Talaria is now a web app of its own, served beside the Hermes gateway, and no longer a dashboard plugin.** A reverse proxy serves the files in `site/` under `/talaria/` and passes everything else to the gateway; the README's Install section has the steps. It needs Hermes 0.23.6 or later with the Webapp on (`webapp.enabled`) and a sign-in provider. Signing in happens on Hermes's own page.
 - The link at the bottom left goes to the Hermes Webapp.
@@ -117,15 +111,11 @@ Every change a user would notice is listed here, newest first. The format follow
 - A background check for a different bot can no longer disable the open chat or hide its connection error.
 - If the selected bot is deleted while a chat is loading, the default bot no longer tries to open that chat.
 - A delayed connection error from an earlier chat no longer cuts short the retries that recover a reply after switching chats.
-
 - Failed requests show the operation and status. Proxy error pages and server response bodies stay out of the interface.
-
 - Choosing a one-time message for a key leaves it in the private inbox until you use its value. Files and invalid text stay available.
 - Returning to a streaming chat recovers the text seen in this tab and recent reply fragments. Missing text is labeled until the full reply arrives.
-
 - Switching chats preserves queued messages and attachments in the current tab. Other agents’ reports open without reloading.
 - Keep notifications scoped to each agent and retry failed read updates, including chats on later pages. Keep cached results when agents are unavailable.
-
 - Messages sent from another device appear in the open chat while the agent is still replying.
 - On desktop, notifications open below the bell and stay within the list, leaving the navigation rail visible.
 - A command stopped with the reply, or one that failed, no longer shows the green "done" dot: tool calls follow Hermes's own rule (a terminal command that exits with a code other than 0 failed), live and in stored chats.
@@ -159,7 +149,6 @@ Every change a user would notice is listed here, newest first. The format follow
 - An approval, an answer or a key given while the connection is down stays on screen with a note, so it can be given again; it used to vanish without being sent.
 - After an update the browser loads the new `app.js` on the next reload: the page names it by its content, and the README's proxy examples tell the browser to check for changes.
 - A downloaded file is always saved as a plain file, whatever type the server gave it.
-
 - Deleting the bot picked in the switcher goes back to the default bot without reloading the page, and settings stay open.
 - A deleted bot leaves the bot list at once, and the list of bots a new group can seat follows bots being made and deleted without a reload.
 - The menu of a row near the bottom of the file, chat or bot list opens above the row, where it can be seen.
@@ -231,6 +220,7 @@ The first public release: a Talaria tab for the Hermes dashboard.
 - Light and dark themes that meet WCAG AA contrast, browser notifications and keyboard shortcuts.
 - Ten languages, the same as the Android app, picked from the browser's languages or in Settings.
 
-[Unreleased]: https://github.com/0t2/hermes-talaria-web/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/0t2/hermes-talaria-web/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/0t2/hermes-talaria-web/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/0t2/hermes-talaria-web/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/0t2/hermes-talaria-web/releases/tag/v0.1.0
