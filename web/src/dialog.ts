@@ -65,20 +65,20 @@ const open: object[] = [];
  * Wires a dialog to the keyboard; put the returned ref on its element, with `tabIndex={-1}`.
  * `modal: false` is for a panel beside the page (a drawer): Escape and focus, but Tab may leave it.
  */
-export function useDialog<T extends HTMLElement = HTMLDivElement>(onClose: () => void, options: { modal?: boolean; guardFields?: boolean; enabled?: boolean } = {}) {
+export function useDialog<T extends HTMLElement = HTMLDivElement>(onClose: () => void, options: { modal?: boolean; focus?: boolean; guardFields?: boolean; enabled?: boolean } = {}) {
   const ref = useRef<T | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
-  const { modal = true, guardFields = false, enabled = true } = options;
+  const { modal = true, focus = true, guardFields = false, enabled = true } = options;
 
   useEffect(() => {
     if (!enabled) return;
     const node = ref.current;
-    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const before = focus && document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const id = {};
     open.push(id);
     // A field that asked for focus keeps it; otherwise the dialog itself takes it, so Tab starts inside.
-    if (node && !node.contains(document.activeElement)) node.focus();
+    if (focus && node && !node.contains(document.activeElement)) node.focus();
 
     const onKey = (event: KeyboardEvent) => {
       if (open[open.length - 1] !== id) return;
@@ -113,7 +113,7 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>(onClose: () =>
       if (at >= 0) open.splice(at, 1);
       if (before && before !== document.body && document.contains(before)) before.focus();
     };
-  }, [modal, guardFields, enabled]);
+  }, [modal, focus, guardFields, enabled]);
 
   return ref;
 }

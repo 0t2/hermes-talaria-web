@@ -1,6 +1,6 @@
 // Files, scheduled jobs and the Kanban board: REST routes the Hermes gateway serves.
 // Shapes: hermes-talaria docs/api/03-sessions-files.md (Files) and 05-tasks-ops.md (cron, Kanban).
-import { base64OfBytes, decodeText, languageOf, TEXT_PREVIEW_MAX, totalSize } from "./fileText";
+import { HTML, HTML_MAX, base64OfBytes, decodeText, languageOf, TEXT_PREVIEW_MAX, totalSize } from "./fileText";
 import { MAX_HOST_BYTES } from "./attachments";
 import { streamQuery } from "./media";
 import { terminalBackend } from "./mgmt";
@@ -86,25 +86,27 @@ export function readChatText(path: string, origin: { profile?: string; sessionId
   return sdk.fetchJSON<ChatText>(`/api/fs/read-text${params}`, { ...UNCACHED, signal });
 }
 
-/** The start of a file as text: all of it up to 512 KiB. `size` is the listing's, to ask for only that much of a longer one. */
+/** The listing size lets us request a bounded range. Larger HTML previews remain read-only. */
 export async function readText(path: string, size?: number | null): Promise<TextFile> {
-  const part = typeof size === "number" && size > TEXT_PREVIEW_MAX;
+  const limit = HTML.test(path) ? HTML_MAX : TEXT_PREVIEW_MAX;
+  const part = typeof size === "number" && size > limit;
   const response = await sdk.authedFetch(
     `/api/files/download${query({ path })}`,
-    part ? { ...UNCACHED, headers: { Range: `bytes=0-${TEXT_PREVIEW_MAX - 1}` } } : UNCACHED,
+    part ? { ...UNCACHED, headers: { Range: `bytes=0-${limit - 1}` } } : UNCACHED,
   );
   const all = new Uint8Array(await response.arrayBuffer());
   // A server that ignored the range sent everything: keep the part that is shown.
-  const bytes = all.length > TEXT_PREVIEW_MAX ? all.slice(0, TEXT_PREVIEW_MAX) : all;
+  const bytes = all.length > limit ? all.slice(0, limit) : all;
   const byteSize = totalSize(response.status === 206 ? response.headers.get("Content-Range") : null, all.length);
-  const truncated = byteSize > bytes.length;
+  // Even a range with a missing Content-Range header must not run as a complete page.
+  const truncated = byteSize > bytes.length || (response.status === 206 && HTML.test(path));
   return {
     bytes,
     byteSize,
     truncated,
     language: languageOf(path),
     mimeType: response.headers.get("Content-Type")?.split(";")[0] ?? "",
-    ...decodeText(bytes, truncated),
+    ...decodeText(bytes, truncated || bytes.length > TEXT_PREVIEW_MAX),
   };
 }
 

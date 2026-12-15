@@ -14,6 +14,7 @@
 // it allows is a `blob:` address, made in the browser, for a PDF (mediaView.ts); one the preview
 // made itself would open with the preview's own policy and sandbox, so it reaches no further. The
 // frame stays inside its card, and cannot move the Talaria page, open a window or start a download.
+import { HTML_MAX as PREVIEW_MAX_BYTES } from "./fileText";
 import { Lru } from "./markdown";
 import { mediaKind, type MediaKind } from "./media";
 import { drawMedia, saveFile, type FileOrigin } from "./mediaView";
@@ -25,7 +26,7 @@ import { t } from "./strings";
 import { errorText, formatSize, httpStatus } from "./util";
 
 const IMAGE = /\.(png|jpe?g|gif|webp|bmp|ico|avif)$/i;
-const PREVIEW_MAX_BYTES = 4 * 1024 * 1024;
+
 const CARD_MAX_HEIGHT = 900;
 
 /**
@@ -125,7 +126,7 @@ export async function readImageDataUrl(path: string, sessionId?: string, signal?
   throw new Error("Not an image");
 }
 
-function decodeText(dataUrl: string): string {
+export function decodeText(dataUrl: string): string {
   const comma = dataUrl.indexOf(",");
   if (dataUrl.length - comma - 1 > Math.ceil(PREVIEW_MAX_BYTES / 3) * 4) throw new Error("too large");
   const binary = atob(dataUrl.slice(comma + 1));

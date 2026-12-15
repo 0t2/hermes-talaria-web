@@ -5,7 +5,7 @@ import { Icon, type IconName } from "./Icon";
 import { Markdown } from "./MarkdownView";
 import { FullscreenButton, usePreviewWindow } from "./PreviewControls";
 import { NewEntries, NewEntry } from "./NewEntry";
-import { CodeView, TableView } from "./DocumentContent";
+import { CodeView, HtmlPage, TableView } from "./DocumentContent";
 import {
   MAX_UPLOAD,
   copyFileTo,
@@ -35,7 +35,7 @@ import { selectedProfile } from "./sdk";
 import { Skeleton } from "./Skeleton";
 import { t } from "./strings";
 import { errorText, formatSize, httpStatus, relativeTime, language } from "./util";
-import { MARKDOWN, tableRows, fromEditor, linkTarget, sameBytes, toEditor } from "./fileText";
+import { HTML, MARKDOWN, pageText, tableRows, fromEditor, linkTarget, sameBytes, toEditor } from "./fileText";
 import { placeMenu } from "./menuPlace";
 import { mediaKind, type MediaKind } from "./media";
 import { openVisual } from "./agentFiles";
@@ -496,6 +496,7 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
   const [notice, setNotice] = useState<string | null>(null);
   const [raw, setRaw] = useState(false);
   const isMarkdown = MARKDOWN.test(entry.name);
+  const html = HTML.test(entry.name) && pageText(text);
   const rows = useMemo(() => text && !text.binary ? tableRows(entry.name, text.text, text.truncated) : null, [entry.name, text]);
   const media = mediaKind(entry.name);
 
@@ -555,7 +556,7 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
         {text && !text.binary && (
           <>
             <div className="tl-file-tools">
-              {(isMarkdown || rows) && !editing && (
+              {(html || isMarkdown || rows) && !editing && (
                 <button className="tl-inline-action" onClick={() => setRaw(!raw)}>
                   {raw ? t.rendered : t.source}
                 </button>
@@ -594,6 +595,8 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
                   </button>
                 </div>
               </div>
+            ) : html && !raw ? (
+              <HtmlPage text={html} title={entry.name} />
             ) : rows && !raw ? (
               <TableView rows={rows} />
             ) : isMarkdown && !raw ? (

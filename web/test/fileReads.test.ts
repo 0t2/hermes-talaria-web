@@ -161,3 +161,16 @@ test("chat previews read the current bytes under the captured profile and chat, 
   }) as typeof fetch;
   assert.deepEqual(await readChatText("docs/a & b.md", { profile: "other", sessionId: "id+2" }, abort.signal), answer);
 });
+
+test("HTML beyond the editor limit is read-only, and an incomplete range never runs", async () => {
+  const page = "<p>" + "a".repeat(530000) + "</p>";
+  globalThis.fetch = async () => new Response(page);
+  const full = await readText("/w/article.html", page.length);
+  assert.equal(full.truncated, false);
+  assert.equal(full.editable, false);
+  assert.equal(full.text, page);
+  globalThis.fetch = async () => new Response("<b>part", { status: 206 });
+  const part = await readText("/w/article.html", 6 * 1024 * 1024);
+  assert.equal(part.truncated, true);
+  assert.equal(part.editable, false);
+});

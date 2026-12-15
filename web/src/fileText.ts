@@ -101,6 +101,29 @@ export function linkTarget(folder: string, entry: { name: string; path: string; 
   return entry.broken_link || entry.path !== here ? entry.path : null;
 }
 
+export const HTML = /\.(?:html?|xhtml)$/i;
+export const HTML_MAX = 4 * 1024 * 1024;
+
+/** Only render a complete page. Keep rejected pages available as source. */
+export function pageText(file: { text: string; binary: boolean; truncated: boolean; byteSize: number } | null) {
+  return file && !file.binary && !file.truncated && file.byteSize <= HTML_MAX && file.text && !/[\0�]/.test(file.text) ? file.text : null;
+}
+
+/** A gateway offer is a file in the chat's terminal, never a request to visit a website. */
+export function previewPath(url: unknown): string | null {
+  if (typeof url !== "string" || url.length > 4096) return null;
+  let path = url.trim();
+  if (/^file:\//i.test(path)) {
+    try {
+      const file = new URL(path);
+      if (file.host) return null;
+      path = decodeURIComponent(file.pathname);
+    } catch { return null; }
+  }
+  if (/^(?:[a-z][\w+.-]*:|\/\/)|[\\\x00-\x1f]/i.test(path)) return null;
+  return HTML.test(path) ? path : null;
+}
+
 export const MARKDOWN = /\.(md|markdown|mdx|mdown|mkd|mkdn)$/i;
 
 /** A small table only. Malformed rows, cut-off files and expensive grids stay readable as text. */

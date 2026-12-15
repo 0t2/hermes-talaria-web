@@ -17,6 +17,16 @@ import { errorText, formatSize } from "./util";
 
 type Filter = "all" | "images" | "files" | "links";
 
+const panelWidth = () => window.matchMedia("(min-width: 1100px)");
+export const hasPanelSpace = () => panelWidth().matches;
+function subscribeWidth(update: () => void) {
+  const screen = panelWidth();
+  screen.addEventListener("change", update);
+  return () => screen.removeEventListener("change", update);
+}
+
+export const useWidePanel = () => React.useSyncExternalStore(subscribeWidth, hasPanelSpace);
+
 export function ArtifactsPanel({
   sessionId,
   summary,
@@ -31,13 +41,7 @@ export function ArtifactsPanel({
   onShowInFolder: (folder: string) => void;
 }) {
   const [query, setQuery] = useState("");
-  const [wide, setWide] = useState(() => window.matchMedia("(min-width: 1100px)").matches);
-  useEffect(() => {
-    const screen = window.matchMedia("(min-width: 1100px)");
-    const resize = () => setWide(screen.matches);
-    screen.addEventListener("change", resize);
-    return () => screen.removeEventListener("change", resize);
-  }, []);
+  const wide = useWidePanel();
   const [revision, refresh] = useState(0);
   const wasRunning = useRef(running);
   useEffect(() => {

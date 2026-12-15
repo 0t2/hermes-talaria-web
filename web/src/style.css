@@ -6061,6 +6061,21 @@ button.tl-brand:focus-visible {
 .tl-work-info strong {
   margin: 12px 0 8px;
 }
+.tl-root:has(> .tl-workspace.tl-html-pane) {
+  --tl-work-width: min(45vw, calc(100vw - var(--tl-side-width) - 360px));
+}
+.tl-html-pane {
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--tl-border);
+}
+.tl-html-pane .tl-files-expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+}
+.tl-document .tl-viewer-frame { flex: 1; min-height: 0; }
+.tl-file-view .tl-viewer-frame { height: 70vh; }
 .tl-workspace.tl-artifacts {
   min-width: 0;
   min-height: 0;

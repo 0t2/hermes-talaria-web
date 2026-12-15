@@ -27,7 +27,7 @@ import { credentialRequest } from "./credentials";
 import { gateway, useChat } from "./useChat";
 import { readReport } from "./inbox";
 import { Markdown } from "./MarkdownView";
-import { DocumentViewer } from "./DocumentViewer";
+import { useDocumentViewer } from "./DocumentViewer";
 import { useDialog } from "./dialog";
 import { useInboxWatch } from "./inboxWatch";
 import { NoticePanel, setBell, setBellToggle, type NoticeTarget } from "./Notices";
@@ -376,6 +376,9 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   // Scheduled reports: read for the whole app, so one arriving on any screen is counted and announced.
   const inboxUnread = useInboxWatch((sessionId) => showReport(sessionId));
 
+  const documentView = useDocumentViewer(JSON.stringify([key, shown, roomId, foreignReport?.id]), chat.preview, visibleChat);
+  const filesVisible = showingFiles && !documentView.docked;
+
   // The notification bell: what waits for the user, on any bot, and what this browser saw happen.
   const onScreen = visibleChat && failedRead !== key;
   const needsCredentials = chat.requests.some(request => credentialRequest(request.method));
@@ -610,7 +613,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   };
   const dialogs = (
     <>
-      <DocumentViewer />
+      {documentView.viewer}
       {searchOpen && (
         <GlobalSearch
           bots={roster.bots}
@@ -692,7 +695,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
         </React.Suspense>
         </ScreenBoundary>
       )}
-      {showingFiles && chat.selected && !showTool && !roomId && (
+      {filesVisible && chat.selected && !showTool && !roomId && (
         <ArtifactsPanel
           key={JSON.stringify([owner, chat.selected])}
           running={chat.running}
@@ -808,7 +811,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
           )}
           <div className="tl-head-controls">
             {chat.selected && (
-              <button className="tl-head-icon" title={t.chatFiles} aria-label={t.chatFiles} aria-pressed={showingFiles} onClick={() => setShowingFiles((open) => !open)}>
+              <button className="tl-head-icon" title={t.chatFiles} aria-label={t.chatFiles} aria-pressed={filesVisible} onClick={() => { documentView.close(); setShowingFiles(!filesVisible); }}>
                 <Icon name="files" />
               </button>
             )}
@@ -861,6 +864,12 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
               onBrowse={() => setPickingFolder(true)}
             />
           </div>
+        )}
+        {chat.preview && !documentView.showing && (
+          <button type="button" className="tl-file-chip tl-file-download tl-file-preview" title={chat.preview.path}
+            onClick={() => documentView.open(chat.preview)}>
+            <span>{chat.preview.path.split("/").pop()}</span><span>{t.preview}</span>
+          </button>
         )}
         {!(lead && target.kind === "bot" && targetBot && !botHasChat && !chat.bot && !chat.selected && chat.itemCount === 0) && <Composer chat={chat} />}
         {dragging && <div className="tl-drop">{t.dropHere}</div>}

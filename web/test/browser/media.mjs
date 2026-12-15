@@ -247,3 +247,135 @@ test("an edited preview survives blur and scrolling, but leaving the chat releas
   await sheet.waitFor({ state: "detached" });
   assert.equal(await page.locator("iframe.tl-preview-frame").count(), 0);
 });
+
+const article = '<button onclick="this.textContent=\'Updated\'">Try the article</button>';
+const htmlFile = (text = article) => ({ text, byteSize: text.length, binary: false, truncated: false });
+
+test("an HTML chip opens a live isolated page beside chat, with source, fullscreen and a mobile layout", async (t) => {
+  const reads = [];
+  const { page } = await openSite(t, {
+    lastChat: true, profile: "studio", messages: rows(1, () => "MEDIA: /drafts/article-001.html"),
+    intercept(method, path, params) {
+      if (path !== "/api/fs/read-text") return;
+      reads.push(Object.fromEntries(params));
+      return { json: htmlFile() };
+    },
+  });
+  const chip = page.locator(".tl-thread .tl-file-preview");
+  await chip.waitFor();
+  assert.equal(reads.length, 0);
+  await chip.click();
+  const panel = page.locator(".tl-html-pane");
+  const reader = page.locator(".tl-document");
+  const frame = reader.frameLocator("iframe");
+  await frame.getByText("Try the article").click();
+  await frame.getByText("Updated").waitFor();
+  const chat = await page.locator("section.tl-chat").boundingBox();
+  assert.ok((await panel.boundingBox()).x >= chat.x + chat.width - 1);
+  assert.equal(await reader.locator("iframe").getAttribute("sandbox"), "allow-scripts");
+  assert.deepEqual(reads, [{ path: "/drafts/article-001.html", profile: "studio", session_id: "example" }]);
+  await reader.locator(".tl-preview-zoom").click();
+  await frame.getByText("Updated").waitFor();
+  await reader.locator(".tl-preview-zoom").click();
+  await reader.locator(".tl-segments button").last().click();
+  assert.match(await reader.locator(".tl-document-body").textContent(), /<button onclick/);
+  await reader.locator(".tl-segments button").first().click();
+  await frame.getByText("Try the article").waitFor();
+  await button(reader, "Close").click();
+  await page.setViewportSize({ width: 375, height: 780 });
+  await chip.click();
+  await frame.getByText("Try the article").click();
+  await frame.getByText("Updated").waitFor();
+  assert.equal(await reader.getAttribute("aria-modal"), "true");
+  assert.ok((await reader.boundingBox()).width >= 365);
+  await button(reader, "Close").click();
+  await chip.waitFor();
+});
+
+test("preview.open is scoped to the active chat and opens only a host HTML file, never a remote URL", async (t) => {
+  const reads = [];
+  const { page, state } = await openSite(t, {
+    lastChat: true, messages: rows(1, () => "Here is the article"),
+    rpc(method) {
+      if (method === "session.resume") return { result: { session_id: "attached", stored_session_id: "example" } };
+    },
+    intercept(method, path, params) {
+      if (path !== "/api/fs/read-text") return;
+      reads.push(params.get("path"));
+      return { json: htmlFile() };
+    },
+  });
+  const event = (type, url, session_id = "attached") => state.socket.send(JSON.stringify({
+    jsonrpc: "2.0", method: "event", params: { type, session_id, payload: { url } },
+  }));
+  await page.getByText("Here is the article").waitFor();
+  const composer = page.locator(".tl-composer textarea");
+  await composer.focus();
+  event("preview.open", "https://example.org/sample.html");
+  event("preview.open", "/foreign.html", "another");
+  event("preview.open", "file:///workspace/article%201.html");
+  const panel = page.locator(".tl-html-pane");
+  await panel.frameLocator("iframe").getByText("Try the article").waitFor();
+  assert.ok(await composer.evaluate((el) => el === document.activeElement));
+  event("preview.close", "/unrelated.html");
+  event("preview.close", "", "another");
+  await panel.frameLocator("iframe").getByText("Try the article").click();
+  event("preview.close", "file:///workspace/article%201.html");
+  await panel.waitFor({ state: "detached" });
+  assert.deepEqual(reads, ["/workspace/article 1.html"]);
+  await page.setViewportSize({ width: 375, height: 780 });
+  event("preview.open", "/phone.htm");
+  const chip = page.locator(".tl-file-preview").filter({ hasText: "phone.htm" });
+  await chip.waitFor();
+  assert.equal(reads.length, 1);
+  await chip.click();
+  await page.frameLocator("iframe").getByText("Try the article").waitFor();
+  event("preview.close", "");
+  await page.locator(".tl-document").waitFor({ state: "detached" });
+});
+
+test("only a complete page can execute scripts, even if the source preview ends inside the HTML", async (t) => {
+  let attempts = 0;
+  const { page } = await openSite(t, {
+    lastChat: true, messages: rows(1, () => "MEDIA: /long.xhtml"),
+    intercept(method, path, params) {
+      if (path === "/api/fs/read-text") return { json: { ...htmlFile("<b>Incomplete"), byteSize: 600000, truncated: true } };
+      if (path === "/api/fs/read-data-url") {
+        assert.equal(params.get("session_id"), "example");
+        assert.equal(params.get("path"), "/long.xhtml");
+        return ++attempts === 1 ? { status: 413 } : { json: { dataUrl: preview(article) } };
+      }
+    },
+  });
+  const chip = page.locator(".tl-thread .tl-file-preview");
+  await chip.click();
+  await page.locator(".tl-document-body").getByText("Incomplete", { exact: false }).first().waitFor();
+  assert.equal(await page.locator(".tl-document iframe").count(), 0);
+  await button(page.locator(".tl-document"), "Close").click();
+  await chip.click();
+  await page.frameLocator(".tl-document iframe").getByText("Try the article").waitFor();
+});
+
+test("switching chats closes the HTML pane and reads the next chat's own copy", async (t) => {
+  const sessions = ["first", "second"].map(id => ({ id, title: id, source: "gui", started_at: 1_720_000_000 }));
+  const { page } = await openSite(t, {
+    intercept(method, path, params) {
+      if (path === "/api/sessions") return { json: { sessions, total: sessions.length } };
+      if (/^\/api\/sessions\/(first|second)\/messages$/.test(path)) {
+        return { json: { messages: rows(1, () => "MEDIA: /article.html") } };
+      }
+      if (path === "/api/fs/read-text") return { json: htmlFile("<p>From " + params.get("session_id") + "</p>") };
+    },
+    rpc(method, params) {
+      if (method === "session.resume") return { result: { session_id: params.session_id } };
+    },
+  });
+  await button(page, "Projects and history").click();
+  const panel = page.locator(".tl-html-pane");
+  for (const id of ["first", "second"]) {
+    await page.locator(".tl-list").getByText(id, { exact: true }).click();
+    await panel.waitFor({ state: "detached" });
+    await page.locator(".tl-thread .tl-file-preview").click();
+    await panel.frameLocator("iframe").getByText("From " + id).waitFor();
+  }
+});

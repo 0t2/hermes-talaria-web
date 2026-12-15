@@ -17,6 +17,7 @@ import { BotChatUnsure, resolveBotChat, type Bot } from "./bots";
 import { Flight } from "./flight";
 import { resumeSettingsReady, afterRelease, afterReplay, interruptParams, mayRelease, mergeRequests, newestRow, overlayLive, toolIndex, withExtras, placeKept, Recovery, recoveryVerdict, redirectOutcome, rejoinLive, rejoinTarget, routeMessage, settleLive, stillAsked, storedSince, unstoredSame, withStartedPrompt, type RecoveryJob, type Sent, type SentMark } from "./chatFlow";
 import { ownChatOf, readLastChat, saveLastChat } from "./lastChat";
+import { previewPath } from "./fileText";
 import { addLocalUser, applyEvent, applyEvents, BATCHED_EVENTS, emptyLive, type LiveState } from "./live";
 import { recentReply, ReplyPrefixes, restoreReply } from "./replyRecovery";
 import { chatProfile, selectedProfile, session, setChatProfile } from "./sdk";
@@ -126,6 +127,7 @@ export function speedWord(raw: string | null | undefined): string {
 
 export function useChat(onListChanged: () => void) {
   const { hasNewDraft, current: composer, selected, setSelected: selectDraft, draft, pending, setDraft, setPending, input, draftIds } = useDrafts();
+  const [preview, setPreview] = useState<{ path: string; sessionId: string; profile: string } | null>(null);
   const [live, setLive] = useState<LiveState>(emptyLive);
   const [extras, setExtras] = useState<Extra[]>([]);
   // A replay or a stored receipt can replace the last row. Only an explicit
@@ -629,6 +631,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
         applyEvents(liveRef.current, deltaQueue.current));
     }
     endChat();
+    setPreview(null);
     setAnswering(0);
     setSettling(false);
     startRef.current = null;
@@ -1396,6 +1399,14 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
       if (isNumber(event.execution_generation)) chatSession.generation = Math.max(chatSession.generation, event.execution_generation);
 
       switch (event.type) {
+        case "preview.open": {
+          const path = previewPath(p.url);
+          if (!replayed && path && storedId.current) setPreview({ path, sessionId: storedId.current, profile: chatProfile() ?? "" });
+          return;
+        }
+        case "preview.close":
+          setPreview((last) => !p.url || last?.path === previewPath(p.url) ? null : last);
+          return;
         case "approval.request":
         case "clarify.request": {
           const request = promptRequest(p, event.execution_generation);
@@ -1789,6 +1800,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
   const setUnsent = useCallback((text: string | null) => setUnsentItem(text === null ? null : { text, attachments: [] }), []);
 
   return {
+    preview,
     selected,
     title,
     scrollRequest,

@@ -6,6 +6,10 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ## [Unreleased]
 
+### Fixed
+
+- Preview interactive HTML files beside the chat on wide screens, or full screen on a phone. Switch to source at any time. A live Hermes preview request can open the file in the side panel.
+
 ## [0.3.0] - 2026-12-15
 
 ### Added

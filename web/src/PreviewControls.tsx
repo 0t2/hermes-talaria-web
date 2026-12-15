@@ -4,9 +4,10 @@ import { Icon } from "./Icon";
 import { t } from "./strings";
 
 /** File panes only take over the keyboard while expanded. Dialogs also handle Escape at normal size. */
-export function usePreviewWindow(close?: () => void) {
+export function usePreviewWindow(close?: () => void, docked = false) {
   const [expanded, setExpanded] = useState(false);
-  const dialog = useDialog(() => expanded ? restore() : close?.(), { enabled: !!close || expanded });
+  const modal = !docked || expanded;
+  const dialog = useDialog(() => expanded ? restore() : close?.(), { enabled: !!close || expanded, modal, focus: modal });
 
   useEffect(() => {
     const changed = () => setExpanded(document.fullscreenElement === dialog.current);

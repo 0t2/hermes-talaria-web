@@ -8,7 +8,7 @@ const TEXT_TYPES = new Set(
   (
     "md markdown mdx mdown mkd mkdn txt log csv tsv json jsonl yaml yml toml xml ini cfg conf env lock " +
     "py ipynb js mjs cjs ts tsx jsx kt kts java swift go rs rb php c h cc cpp hpp cs " +
-    "sh bash zsh fish ps1 sql r lua pl dart scala html htm css scss vue svelte gradle " +
+    "sh bash zsh fish ps1 sql r lua pl dart scala html htm xhtml css scss vue svelte gradle " +
     "tex graphql patch diff"
   ).split(" "),
 );
