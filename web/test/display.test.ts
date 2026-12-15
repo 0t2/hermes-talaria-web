@@ -224,15 +224,16 @@ test("the screen closing says why; being taken over is told apart", async () => 
   assert.equal(gone.session.view.taken, false);
 });
 
-test("a screen that is not running ends the view with Hermes's reason", async () => {
+test("a screen that is not running ends the view with the failed method and code", async () => {
   const { gateway, sockets, session } = setup();
   gateway.answers["display.observe"] = () => {
-    throw new RpcError(5300, "this profile's Bot Desktop is not running; call display.start first");
+    throw new RpcError(5300, "this profile's Bot Desktop is not running; call display.start first", undefined, "display.observe");
   };
   await session.start();
   assert.equal(sockets.length, 0);
   assert.equal(session.view.phase, "ended");
-  assert.match(session.view.error ?? "", /not running/);
+  assert.match(session.view.error ?? "", /display\.observe.*RPC 5300/);
+  assert.doesNotMatch(session.view.error ?? "", /not running|display\.start/);
   await tick();
   assert.equal(gateway.closed, true);
 });

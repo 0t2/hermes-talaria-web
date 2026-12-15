@@ -2,7 +2,8 @@ import { useDark } from "./theme";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "./react";
 import { highlightCached, Lru, renderMarkdown, renderRoomMarkdown, setHighlighter } from "./markdown";
 import { highlighter, mathRenderer, mermaidRenderer } from "./lazy";
-import { drawAgentFiles, forgetDetached, rethemePreviews } from "./agentFiles";
+import { drawAgentFiles, rethemePreviews } from "./agentFiles";
+import { chatProfile } from "./sdk";
 import { t } from "./strings";
 import { useDialog } from "./dialog";
 import { chatLink, linkAction, setTrusted, trustableHost } from "./trustedLinks";
@@ -201,6 +202,7 @@ export function Markdown({
   onPath?: (path: string, link: HTMLElement) => void;
 }) {
   const paths = !!onPath;
+  const profile = chatProfile() ?? "";
   const html = useMemo(() => live ? null : renderMarkdown(text, false, paths), [text, live, paths]);
   const root = useRef<HTMLDivElement>(null);
   const stream = useRef({ parts: [] as string[], last: 0 });
@@ -247,23 +249,24 @@ export function Markdown({
     return () => {
       cancelled = true;
     };
-  }, [html, live, dark]);
+  }, [html, live, dark, profile, sessionId]);
 
   useEffect(() => {
     const element = root.current;
     if (live || !element) return;
     let cancelled = false;
     decorateMarkdown(element, () => cancelled);
-    drawAgentFiles(element, sessionId);
+    const cancelFiles = drawAgentFiles(element, sessionId, profile);
     return () => {
       cancelled = true;
       // The old HTML was replaced or removed: let go of its previews.
-      forgetDetached();
+      cancelFiles();
     };
-  }, [html, live, sessionId]);
+  }, [html, live, sessionId, profile]);
 
   return (
     <div
+      key={live ? "live" : `${profile}\0${sessionId ?? ""}`}
       ref={root}
       className={`tl-md ${className ?? ""}`}
       onClick={(e) => {

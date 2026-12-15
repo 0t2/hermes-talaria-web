@@ -1,6 +1,6 @@
 // REST calls. History from REST is authoritative; the socket only supplies the live part of a reply.
 // Shapes: hermes-talaria docs/api/03-sessions-files.md.
-import { chatProfile, sdk, selectedProfile } from "./sdk";
+import { chatProfile, HttpError, sdk, selectedProfile } from "./sdk";
 import { uuid } from "./util";
 
 export interface SessionRow {
@@ -168,7 +168,9 @@ export async function listSessions(view: ListView, offset = 0, profile?: string)
     if (view.source) params.source = view.source;
     else params.exclude_sources = [...HIDDEN_SOURCES, ...OWN_SOURCES].join(",");
   }
-  const reply = await sdk.fetchJSON<{ sessions: SessionRow[]; total: number }>(`/api/sessions?${query(params)}`);
+  const reply = await sdk.fetchJSON<{ sessions: SessionRow[]; total: number }>(
+    `/api/sessions?${query(params)}`, { otherProfile: profile !== undefined },
+  );
   return { sessions: reply.sessions, total: reply.total ?? reply.sessions.length };
 }
 
@@ -194,6 +196,7 @@ export const PAGE_SIZE = 120;
 export async function loadMessages(
   sessionId: string,
   offset = 0,
+  signal?: AbortSignal,
   profile = chatProfile(),
 ): Promise<{ sessionId: string; messages: MessageRow[] }> {
   const reply = await sdk.fetchJSON<{ session_id: string; messages: MessageRow[] }>(
@@ -205,6 +208,7 @@ export async function loadMessages(
       inline_images: false,
       profile,
     })}`,
+    { signal },
   );
   return { sessionId: reply.session_id || sessionId, messages: reply.messages };
 }
@@ -220,15 +224,12 @@ async function snapshot(id: string, profile?: string | null): Promise<Snapshot> 
   return sdk.fetchJSON<Snapshot>(`${sessionPath(id)}/mutation-snapshot?${query({ profile: profile ?? selectedProfile() })}`);
 }
 
-const RETRYABLE = /(revision_conflict|stale_generation|mutation_identity_required)/;
-
 /** Runs a fenced write, once more with a fresh snapshot if the fence moved meanwhile. */
 async function fenced<T>(id: string, write: (snap: Snapshot) => Promise<T>, profile?: string | null): Promise<T> {
   try {
     return await write(await snapshot(id, profile));
   } catch (e) {
-    const error = e as { status?: number; message?: string };
-    if (error?.status === 409 && RETRYABLE.test(String(error.message ?? ""))) {
+    if (e instanceof HttpError && e.movedFence) {
       return write(await snapshot(id, profile));
     }
     throw e;

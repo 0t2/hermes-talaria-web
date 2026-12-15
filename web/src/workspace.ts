@@ -23,6 +23,11 @@ export type Drafts = Map<string, Draft>;
 export const emptyDraft: Draft = { draft: "", pending: [] };
 export const draftKey = (profile: string | undefined, id: string | null) => JSON.stringify([profile ?? "default", id]);
 
+/** A setup draft must never absorb text or attachments from an unfinished new topic. */
+export function hasTopicDraft(drafts: Drafts, profile: string) {
+  return drafts.has(draftKey(profile, null));
+}
+
 export function editDraft(drafts: Drafts, key: string, change: (current: Draft) => Draft): Drafts {
   const next = new Map(drafts);
   const value = change(next.get(key) ?? emptyDraft);

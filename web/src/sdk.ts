@@ -9,51 +9,153 @@ declare global {
 
 const TOKEN_HEADER = "X-Hermes-Session-Token";
 
-/** A reply that was not 2xx. The message is `<status>: <body>`, which util.ts `errorText` reads. */
+/** Keep just enough of a refusal to retry a fenced write. A response may echo a secret. */
 export class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    body: string,
-  ) {
-    super(`${status}: ${body}`);
+  readonly movedFence: boolean;
+
+  constructor(readonly status: number, body: unknown, readonly request = "") {
+    super(`HTTP ${status} ${request}`.trim());
+    this.movedFence = status === 409 && /\b(revision_conflict|stale_generation|mutation_identity_required)\b/.test(JSON.stringify(body));
   }
 }
 
-/**
- * A call refused because the sign-in is gone, on a page that stays (see `SessionWatch`). The banner
- * says so, so what shows errors gives a short sentence for it, not the reply (util.ts `message`).
- */
+/** No usable API reply. A proxy's 404, for example, does not mean the chat was deleted. */
+export class ApiUnavailable extends Error {
+  constructor(readonly request: string, readonly responseStatus?: number) {
+    super(responseStatus ? `HTTP ${responseStatus} ${request}` : request);
+  }
+}
+
 export class SignedOutError extends HttpError {}
 
-/** Hermes answers these to anyone, so a reply from one says nothing about the session. */
-const PUBLIC_PATHS = new Set(["/api/status"]);
+/**
+ * Only the signed-in list and the session check speak for REST as a whole. A public status page,
+ * a missing optional route or a working ticket endpoint says nothing about the other routes.
+ * The notice feed also reads other bots' lists. A deleted bot must not take the active one
+ * offline, or a healthy neighbour hide its outage. A slow reply cannot undo a newer check.
+ */
+class Availability {
+  offline = false;
+  private last = 0;
+  private listeners = new Set<(offline: boolean) => void>();
 
-async function authedFetch(url: string, init?: RequestInit): Promise<Response> {
+  report(order: number, offline: boolean) {
+    if (order <= this.last) return;
+    this.last = order;
+    if (offline === this.offline) return;
+    this.offline = offline;
+    this.listeners.forEach((listener) => listener(offline));
+  }
+
+  onChange(listener: (offline: boolean) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+}
+
+export const availability = new Availability();
+let check = 0;
+
+/** No query (file paths, search words), OAuth flow ids or chat ids in a displayed request. */
+function requestName(method: string, path: string): string {
+  const route = path.replace(
+    /^(\/api\/(?:providers\/oauth\/(?:sessions|[^/]+\/poll)|mcp\/oauth\/flows|sessions(?!\/search$)|profiles|cron\/jobs|actions))\/[^/]+/,
+    "$1/…",
+  );
+  return `${method} ${route.slice(0, 120)}`;
+}
+
+/**
+ * Sign-in is shared by JSON calls, downloads and HEAD. For a JSON call, only a decoded API
+ * reply can establish the session. A misrouted proxy can serve its own HTML with any status.
+ */
+async function readApi(url: string, init: RequestInit | undefined, kind: "download" | "json" | "otherProfile") {
+  const json = kind !== "download";
+  const path = url.split(/[?#]/, 1)[0];
+  const method = init?.method?.toUpperCase() ?? "GET";
+  const request = requestName(method, path);
+  const order = kind !== "otherProfile" && method === "GET" && (path === "/api/sessions" || path === "/api/auth/me") ? ++check : 0;
   const headers = new Headers(init?.headers);
   const token = window.__HERMES_SESSION_TOKEN__;
   if (token && !headers.has(TOKEN_HEADER)) headers.set(TOKEN_HEADER, token);
-  // After `...init`, so no caller sends the cookie to another origin.
-  const response = await fetch(url, { ...init, headers, credentials: "include", mode: "same-origin" });
-  if (response.status === 401) {
-    const body = await response.clone().text().catch(() => "");
-    if (await signIn(body)) throw new SignedOutError(401, body);
-  } else if (response.ok && !PUBLIC_PATHS.has(url.split("?")[0])) session.answered();
+  const unavailable = (status?: number): never => {
+    availability.report(order, true);
+    throw new ApiUnavailable(request, status);
+  };
+
+  let response: Response | undefined;
+  let body: unknown;
+  try {
+    response = await fetch(url, { ...init, headers, credentials: "include", mode: "same-origin" });
+    const html = /^(text\/html|application\/xhtml\+xml)\b/i.test(response.headers.get("Content-Type") ?? "");
+    if (html && (json || !response.ok || !response.headers.has("Content-Disposition"))) {
+      void response.body?.cancel().catch(() => {});
+      return unavailable(response.status);
+    }
+    if (json || response.status === 401) {
+      if (response.ok) body = await response.json();
+      else {
+        const text = await response.text();
+        if (text.trimStart().startsWith("<")) return unavailable(response.status);
+        try {
+          body = JSON.parse(text);
+        } catch {
+          // Some optional routes return a plain 404 or 405. Only a real session reply
+          // may clear the remembered chat or confirm that a Bot Chat is gone.
+          if (order || path.startsWith("/api/sessions/") || response.status >= 500) return unavailable(response.status);
+        }
+      }
+    }
+  } catch (error) {
+    if (error instanceof ApiUnavailable || (error instanceof Error && error.name === "AbortError")) throw error;
+    return unavailable(response?.status);
+  }
+
+  if (response.status === 401 && await signIn(body)) throw new SignedOutError(401, null, request);
+  // A generic proxy 404 must never clear the last chat or make a bot start a new one.
+  if (method === "GET" && response.status === 404 && /^\/api\/sessions\/[^/]+(?:\/messages)?$/.test(path) &&
+      (body as { detail?: unknown } | null)?.detail !== "Session not found") return unavailable(404);
+  if (order && !response.ok) {
+    // A healthy gateway can report a busy session store. Keep the cached list in that case.
+    const problem = body as { detail?: unknown; error?: unknown } | null;
+    const storeError = path === "/api/sessions" && response.status === 503 &&
+      (problem?.error === "state_db_corrupt" || String(problem?.detail).startsWith("Session store is "));
+    if (!storeError && [404, 502, 503, 504].includes(response.status)) return unavailable(response.status);
+  }
+  if (response.ok) {
+    const fields = body as { ticket?: unknown; user_id?: unknown; sessions?: unknown } | null;
+    if (json && (
+      (path === "/api/auth/me" && typeof fields?.user_id !== "string") ||
+      (path === "/api/sessions" && !Array.isArray(fields?.sessions)) ||
+      ((path === "/api/auth/ws-ticket" || path === "/api/webapp/socket-ticket") && (typeof fields?.ticket !== "string" || !fields.ticket.trim()))
+    )) return unavailable(response.status);
+    availability.report(order, false);
+    if (kind !== "otherProfile" && path !== "/api/status") session.answered();
+  }
+  return { response, body, request };
+}
+
+/** Downloads and HEAD probes. A HEAD caller decides what the status means for that file. */
+async function authedFetch(url: string, init?: RequestInit): Promise<Response> {
+  const { response, request } = await readApi(url, init, "download");
+  if (!response.ok && init?.method !== "HEAD") throw new HttpError(response.status, null, request);
   return response;
 }
 
-/**
- * Asks Hermes who is signed in: the cheapest signed-in call there is. Nothing else may be asking
- * over HTTP for a long while (the chat and the lists run on the socket, which outlives the
- * sign-in), so this is how a sign-in that ran out, or came back in another tab, gets noticed.
- */
-async function checkSession(): Promise<void> {
-  await authedFetch("/api/auth/me").catch(() => {});
+/** A refusal a route has to interpret itself, for example whether an in-place rename exists. */
+async function jsonReply(url: string, init?: RequestInit) {
+  return readApi(url, init, "json");
 }
 
-async function fetchJSON<T = unknown>(url: string, init?: RequestInit): Promise<T> {
-  const response = await authedFetch(url, init);
-  if (!response.ok) throw new HttpError(response.status, await response.text().catch(() => response.statusText));
-  return response.json();
+async function fetchJSON<T = unknown>(url: string, { otherProfile, ...init }: RequestInit & { otherProfile?: boolean } = {}): Promise<T> {
+  const { response, body, request } = await readApi(url, init, otherProfile ? "otherProfile" : "json");
+  if (!response.ok) throw new HttpError(response.status, body, request);
+  return body as T;
+}
+
+/** The socket can outlive the sign-in. Ask while the tab is visible and on a manual retry. */
+async function checkSession(): Promise<void> {
+  await fetchJSON("/api/auth/me", { cache: "no-store", signal: AbortSignal.timeout(10_000) }).catch(() => {});
 }
 
 /**
@@ -116,13 +218,8 @@ export const session = new SessionWatch();
  * A 401's body. Not signed in, or the sign-in ran out: Hermes's sign-in page, at once or when the
  * user asks. True when that is what the 401 said and the page stays.
  */
-async function signIn(text: string): Promise<boolean> {
-  let body: { error?: string; login_url?: string } | null = null;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    // Not the gate's reply.
-  }
+async function signIn(reply: unknown): Promise<boolean> {
+  const body = reply as { error?: string; login_url?: string } | null;
   // Any other 401 is the answer to this one call (a permission, say) and goes to the caller.
   if (!body?.login_url || (body.error !== "unauthenticated" && body.error !== "session_expired")) return false;
   const back = window.location.pathname + window.location.search + window.location.hash;
@@ -145,8 +242,7 @@ async function buildWsUrl(path: string, params?: Record<string, string>, socket?
   const query = new URLSearchParams(params);
   const token = window.__HERMES_SESSION_TOKEN__;
   if (socket) {
-    const reply = await fetchJSON<{ ticket?: unknown }>(`/api/webapp/socket-ticket?${new URLSearchParams({ socket })}`, { method: "POST", signal: AbortSignal.timeout(TICKET_TIMEOUT_MS) });
-    if (typeof reply?.ticket !== "string" || !reply.ticket) throw new HttpError(502, "No ticket in Hermes's answer");
+    const reply = await fetchJSON<{ ticket: string }>(`/api/webapp/socket-ticket?${new URLSearchParams({ socket })}`, { method: "POST", signal: AbortSignal.timeout(TICKET_TIMEOUT_MS) });
     query.set("ticket", reply.ticket);
   } else if (token) query.set("token", token);
   // Bounded: a hung ticket request would hold the reconnect that waits for it.
@@ -163,7 +259,7 @@ function socketUrl(path: string, params?: Record<string, string> | URLSearchPara
   return `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}${path}?${query}`;
 }
 
-export const sdk = { fetchJSON, authedFetch, buildWsUrl, socketUrl, checkSession };
+export const sdk = { fetchJSON, jsonReply, authedFetch, buildWsUrl, socketUrl, checkSession };
 
 // Which bot's (profile's) chats Talaria shows. Picked in Talaria's own switcher and sent as the
 // native `profile` param on every call, the way the apps do. A `?profile=` in the address wins

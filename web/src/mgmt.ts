@@ -7,6 +7,7 @@
 // settings do.
 import { readIssues, type ConfigIssue } from "./problemText";
 import { sdk } from "./sdk";
+import { httpStatus } from "./util";
 import { forgetVoiceOffers } from "./voice";
 
 function query(params: Record<string, string | number | boolean | undefined | null>) {
@@ -157,7 +158,7 @@ export async function followAction(name: string, onLines: (lines: string[]) => v
     try {
       status = await sdk.fetchJSON<ActionStatus>(`/api/actions/${enc(name)}/status${query({ lines: 40 })}`);
     } catch (e) {
-      if ((e as { status?: number }).status === 404 || /^404/.test(String((e as Error).message))) return null;
+      if (httpStatus(e) === 404) return null;
       throw e;
     }
     onLines(status.lines ?? []);
@@ -329,8 +330,8 @@ let toolFilterRoute: Promise<boolean> | null = null;
  * proxies). Either answer is kept for the page's life; any other is not, and is asked again next time.
  */
 export function canFilterTools(): Promise<boolean> {
-  toolFilterRoute ??= sdk.authedFetch("/api/mcp/servers/_/tools", json("PUT", { include: "" })).then(
-    (response) => {
+  toolFilterRoute ??= sdk.jsonReply("/api/mcp/servers/_/tools", json("PUT", { include: "" })).then(
+    ({ response }) => {
       if (response.status === 422) return true;
       if (response.status !== 404 && response.status !== 405) toolFilterRoute = null;
       return false;
@@ -460,17 +461,12 @@ export class SecretRefused extends Error {
   }
 }
 
-const statusOf = (e: unknown): number | undefined => {
-  const status = (e as { status?: number })?.status;
-  return typeof status === "number" ? status : undefined;
-};
-
 /** Runs a call that carries a key; a 422 becomes SecretRefused, so its words never reach the screen. */
 async function secret<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (e) {
-    if (statusOf(e) === 422) throw new SecretRefused();
+    if (httpStatus(e) === 422) throw new SecretRefused();
     throw e;
   }
 }

@@ -4,6 +4,8 @@
 // reason, never the code, and never repeat a refused call on its own.
 import { useCallback, useEffect, useRef, useState } from "./react";
 import { RpcError } from "./gateway";
+import { useListRecovery } from "./connection";
+import { watchPageRefresh } from "./pageRefresh";
 import { sameJson, sameSet } from "./poll";
 import { gateway } from "./useChat";
 import { t } from "./strings";
@@ -112,13 +114,11 @@ const REFUSALS: Record<string, keyof typeof t> = {
 export function roomError(error: unknown): string {
   const reason = refusalReason(error);
   if (error instanceof RpcError) {
-    const detail = (error.data as { detail?: unknown } | undefined)?.detail;
-    if (reason === "invalid_params") return `${t.roomInvalid}${typeof detail === "string" ? ` ${detail}` : ""}`;
-    if (REFUSALS[reason]) return t[REFUSALS[reason]] as string;
+    if (reason === "invalid_params") return t.roomInvalid;
+    if (Object.prototype.hasOwnProperty.call(REFUSALS, reason)) return t[REFUSALS[reason]] as string;
     if (/still stopping/i.test(error.message)) return t.roomStopPending;
     if (error.code === -32601) return t.roomTooOld;
     if (!reason && error.code === 5124) return t.roomNoAnswer;
-    if (reason && reason !== "request_failed") return t.roomRefused.replace("{reason}", reason);
   }
   return message(error).slice(0, 300);
 }
@@ -138,12 +138,12 @@ const MEMBER_REFUSALS: Record<string, keyof typeof t> = {
  */
 export function membersError(error: unknown): string {
   const reason = refusalReason(error);
-  if (MEMBER_REFUSALS[reason]) return t[MEMBER_REFUSALS[reason]] as string;
+  if (Object.prototype.hasOwnProperty.call(MEMBER_REFUSALS, reason)) return t[MEMBER_REFUSALS[reason]] as string;
   if (error instanceof RpcError && (reason === "invalid_params" || reason === "permission_denied")) {
-    const data = error.data as { field?: unknown; detail?: unknown } | undefined;
+    const data = error.data as { field?: unknown } | undefined;
     const field = typeof data?.field === "string" ? data.field : "";
     if (field === "members" || field.startsWith("hosted_rooms.profiles")) {
-      return `${t.roomMembersSeat}${typeof data?.detail === "string" ? ` ${data.detail}` : ""}`;
+      return t.roomMembersSeat;
     }
   }
   return roomError(error);
@@ -1205,30 +1205,28 @@ export function useRooms(visible: boolean): RoomsState {
     void refresh();
   }, [refresh]);
 
+  const recovery = useListRecovery();
   useEffect(() => {
     if (!visible) return;
-    refresh();
-    let settle = 0;
+    // A group can change on every message. The list can wait, the open room's stream cannot.
+    let timer: number;
+    const list = watchPageRefresh(() => {
+      window.clearTimeout(timer);
+      void refresh();
+      timer = window.setTimeout(list.now, 30_000);
+    }, { afterHiddenMs: 0 });
+    recovery.current = list;
+    list.now();
     const offEvent = gateway.onEvent((event) => {
-      if (event.type !== "groups.changed") return;
-      window.clearTimeout(settle);
-      settle = window.setTimeout(refresh, 1000);
+      if (event.type === "groups.changed") list.after(1000);
     });
-    const offState = gateway.onState((state, reconnected) => {
-      if (state === "open" && reconnected) refresh();
-    });
-    // The events above carry changes; this only covers a missed one, and not while hidden.
-    const timer = window.setInterval(() => document.visibilityState === "visible" && refresh(), 30_000);
-    const onVisible = () => document.visibilityState === "visible" && refresh();
-    document.addEventListener("visibilitychange", onVisible);
     return () => {
-      document.removeEventListener("visibilitychange", onVisible);
+      recovery.current = null;
       offEvent();
-      offState();
-      window.clearInterval(timer);
-      window.clearTimeout(settle);
+      window.clearTimeout(timer);
+      list.stop();
     };
-  }, [visible, refresh]);
+  }, [visible, refresh, recovery]);
 
   return { caps, unsupported, rooms, error, refresh, recheck };
 }

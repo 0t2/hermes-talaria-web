@@ -1,3 +1,5 @@
+import { envCommand } from "./commands";
+import { useConnected } from "./connection";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { type Roster } from "./bots";
@@ -140,14 +142,20 @@ export function RoomView({
     if (stick.current) el.scrollTop = el.scrollHeight;
   }, [rows, activity.length, approvals.length, state?.pending]);
 
+  const connected = useConnected();
   const canSend =
-    !!caps && caps.driver && caps.methods.has("groups.send") && !disbanded && !state?.pending && !state?.sending && !state?.journalBroken;
+    connected && !!caps && caps.driver && caps.methods.has("groups.send") && !disbanded && !state?.pending && !state?.sending && !state?.journalBroken;
   const working = !!driver && (driver.working || activity.length > 0);
   const showStop =
     !!caps?.methods.has("groups.stop") && !disbanded && (working || !!state?.pending || (state?.stop ?? "none") !== "none");
 
   const send = () => {
     if (!conn || !canSend || uploading > 0 || (!draft.trim() && !files.length)) return;
+    if (envCommand(draft) !== null) {
+      setDraft("");
+      setReturnedReason(t.envSingle);
+      return;
+    }
     const text = draft;
     setDraft("");
     setReturnedReason(null);

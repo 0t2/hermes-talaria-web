@@ -1,4 +1,5 @@
 // Making a bot: a new profile, cloned from the default one or blank, with the name people see.
+import { useConnected } from "./connection";
 import React, { useState } from "./react";
 import { useDialog } from "./dialog";
 import type { Roster } from "./bots";
@@ -16,7 +17,7 @@ export function NewBotDialog({ roster, onClose, onCreated }: { roster: Roster; o
   const [error, setError] = useState<string | null>(null);
 
   const taken = !!roster.bots?.some((b) => b.name === id);
-  const valid = title.trim().length > 0 && isValidBotId(id) && !taken;
+  const valid = useConnected() && title.trim().length > 0 && isValidBotId(id) && !taken;
 
   const submit = async () => {
     if (!valid || busy) return;

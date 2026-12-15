@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HttpError, loginTarget, sdk, session, SessionWatch, SignedOutError } from "../src/sdk";
-import { errorText, message } from "../src/util";
+import { ApiUnavailable, availability, HttpError, loginTarget, sdk, session, SessionWatch, SignedOutError } from "../src/sdk";
+import { listSessions } from "../src/api";
+import { RpcError } from "../src/gateway";
+import { errorText, httpStatus, message } from "../src/util";
 import { t } from "../src/strings";
 
 const ORIGIN = "https://hermes.example.com";
@@ -79,7 +81,7 @@ function answerWith(...replies: [number, string][]) {
 
 test("a call refused for want of a session fails as SignedOutError, and other 401s as they were", async () => {
   Object.assign(location, { origin: ORIGIN, hash: "" });
-  answerWith([200, "{}"], [401, GATE_401], [401, '{"detail":"Unauthorized"}'], [401, GATE_401], [200, '{"user_id":"u"}']);
+  answerWith([200, '{"sessions":[]}'], [401, GATE_401], [401, '{"detail":"Unauthorized"}'], [401, GATE_401], [200, '{"user_id":"u"}']);
   const seen: (string | null)[] = [];
   const off = session.onChange((value) => seen.push(value));
 
@@ -90,10 +92,10 @@ test("a call refused for want of a session fails as SignedOutError, and other 40
   assert.equal(refused.status, 401);
   assert.equal(session.signedOut, `${ORIGIN}/login?next=%2Ftalaria`);
 
-  // A 401 that is this one call's answer: not a sign-out, and shown as before.
+  // A 401 specific to one call names the request.
   const denied = await sdk.fetchJSON("/api/env").catch((e) => e);
   assert.ok(denied instanceof HttpError && !(denied instanceof SignedOutError));
-  assert.equal(errorText(denied), "Unauthorized");
+  assert.equal(errorText(denied), t.apiRequestFailed.replace("{request}", "GET /api/env").replace("{status}", "HTTP 401"));
 
   // The same for calls that read the reply themselves (uploads, downloads).
   await assert.rejects(sdk.authedFetch("/api/fs/download?path=a"), SignedOutError);
@@ -110,9 +112,10 @@ test("what shows errors gives a short sentence for a sign-out, not the gate's re
     assert.equal(text, t.signedOutError);
     assert.doesNotMatch(text, /login_url|unauthenticated|401/);
   }
-  // Code that reads the status or the raw message still can.
+  // Callers can still read the status without retaining the reply.
   assert.equal(refused.status, 401);
-  assert.match(refused.message, /^401: /);
+  assert.equal(refused.message, "HTTP 401");
+  assert.doesNotMatch(JSON.stringify(refused), /login_url|unauthenticated/);
 });
 
 test("the session check asks who is signed in, and a failure of its own is not an error", async () => {
@@ -123,6 +126,83 @@ test("the session check asks who is signed in, and a failure of its own is not a
     throw new TypeError("network");
   }) as typeof fetch;
   await sdk.checkSession();
+  assert.equal(availability.offline, true);
+  answerWith([200, '{"user_id":"u"}']);
+  await sdk.checkSession();
+  assert.equal(availability.offline, false);
+});
+
+test("a misrouted proxy is reported once until a signed-in REST check succeeds", async () => {
+  const changes: boolean[] = [];
+  const off = availability.onChange((offline) => changes.push(offline));
+  const page = "<!doctype html><style>" + "private".repeat(3000);
+  globalThis.fetch = async () => new Response(page, { status: 404, headers: { "Content-Type": "text/html; charset=utf-8" } });
+  const proxy = await sdk.fetchJSON("/api/sessions?profile=private").catch((e) => e);
+  assert.ok(proxy instanceof ApiUnavailable);
+  assert.equal(httpStatus(proxy), null);
+  assert.match(message(proxy), /GET \/api\/sessions.*404/);
+  assert.equal(errorText(proxy), message(proxy));
+  assert.doesNotMatch(message(proxy) + JSON.stringify(proxy), /private|html|style/);
+  answerWith([404, page], [200, page], [200, "{}"], [200, '{"ticket":"hello"}'], [200, '{"user_id":"u"}']);
+  await assert.rejects(sdk.fetchJSON("/api/sessions/abc/messages"), ApiUnavailable);
+  await assert.rejects(sdk.fetchJSON("/api/sessions"), ApiUnavailable);
+  await sdk.fetchJSON("/api/status");
+  await sdk.buildWsUrl("/api/ws");
+  assert.equal(availability.offline, true);
+  await sdk.checkSession();
+  off();
+  assert.deepEqual(changes, [true, false]);
+});
+
+test("REST and RPC failures identify the request without showing the reply or parameters", async () => {
+  answerWith([404, '{"detail":"Session not found"}'], [422, '{"detail":[{"input":"private"}]}'], [403, "private"]);
+  const missing = await sdk.fetchJSON("/api/sessions/private/messages").catch((e) => e);
+  assert.equal(httpStatus(missing), 404);
+  assert.match(message(missing), /GET \/api\/sessions\/…\/messages.*404/);
+  const rejected = await sdk.fetchJSON("/api/cron/jobs?profile=private", { method: "POST" }).catch((e) => e);
+  assert.match(message(rejected), /POST \/api\/cron\/jobs.*422/);
+  const download = await sdk.authedFetch("/api/fs/download?path=private").catch((e) => e);
+  assert.match(message(download), /GET \/api\/fs\/download.*403/);
+  for (const error of [missing, rejected, download]) {
+    assert.doesNotMatch(String(error) + message(error) + JSON.stringify(error), /private|Session not found/);
+  }
+  const rpc = new RpcError(4001, "private", { input: "private" }, "profiles.list");
+  assert.equal(message(rpc), t.apiRequestFailed.replace("{request}", "profiles.list").replace("{status}", "RPC 4001"));
+  assert.equal(availability.offline, false);
+});
+
+test("a proxy page or an unusable ticket never ends a sign-out", async () => {
+  session.answered();
+  session.refused("/login");
+  answerWith([401, "<html>login</html>"], [200, "{}"], [200, '{"ticket":"  "}'], [200, '{"user_id":"u"}']);
+  await sdk.checkSession();
+  await assert.rejects(sdk.buildWsUrl("/api/ws"), ApiUnavailable);
+  await assert.rejects(sdk.buildWsUrl("/api/host-terminal", {}, "host-terminal"), ApiUnavailable);
+  assert.equal(session.signedOut, "/login");
+  assert.equal(availability.offline, true);
+  await sdk.checkSession();
+  assert.equal(session.signedOut, null);
+  assert.equal(availability.offline, false);
+});
+
+test("late and cancelled calls cannot undo a more recent availability check", async () => {
+  let finish!: (response: Response) => void;
+  globalThis.fetch = () => new Promise<Response>((resolve) => { finish = resolve; });
+  const old = sdk.checkSession();
+  answerWith([200, '{"sessions":[]}']);
+  await sdk.fetchJSON("/api/sessions");
+  finish(new Response("bad gateway", { status: 502 }));
+  await old;
+  globalThis.fetch = async () => { throw new DOMException("cancelled", "AbortError"); };
+  await assert.rejects(sdk.fetchJSON("/api/sessions"), { name: "AbortError" });
+  assert.equal(availability.offline, false);
+});
+
+test("an HTML file explicitly served as a download is still a file", async () => {
+  const headers = { "Content-Type": "text/html", "Content-Disposition": "attachment; filename=page.html" };
+  globalThis.fetch = async () => new Response("<html>hello</html>", { headers });
+  const download = await sdk.authedFetch("/api/fs/download?path=page.html");
+  assert.equal(await download.text(), "<html>hello</html>");
 });
 
 test("the socket's ticket request is bounded, so a hung one cannot hold a reconnect", async () => {
@@ -141,4 +221,42 @@ test("the socket's ticket request is bounded, so a hung one cannot hold a reconn
     throw init?.signal?.reason ?? new DOMException("The operation timed out.", "TimeoutError");
   }) as typeof fetch;
   await assert.rejects(sdk.buildWsUrl("/api/ws"));
+});
+
+test("a JSON proxy refusal is neither an absent chat nor a busy session store", async () => {
+  answerWith([404, '{"detail":"Not Found"}'], [503, '{"detail":"Session store is busy"}'],
+    [502, '{"error":"upstream"}'], [200, '{"sessions":[]}']);
+  await assert.rejects(sdk.fetchJSON("/api/sessions/abc"), ApiUnavailable);
+  await assert.rejects(sdk.fetchJSON("/api/sessions"), { status: 503 });
+  assert.equal(availability.offline, false);
+  await sdk.checkSession();
+  assert.equal(availability.offline, true);
+  await sdk.fetchJSON("/api/sessions");
+  assert.equal(availability.offline, false);
+});
+
+test("another bot's list cannot mark the selected profile offline or hide an outage", async () => {
+  const view = { kind: "own" } as const;
+  const ok: [number, string] = [200, '{"sessions":[]}'];
+  const missing: [number, string] = [404, '{"detail":"Unknown profile"}'];
+  answerWith(ok, missing, [502, '{"error":"proxy"}'], ok, ok);
+  await listSessions(view);
+  await assert.rejects(listSessions(view, 0, "gone"));
+  assert.equal(availability.offline, false);
+  await assert.rejects(listSessions(view), ApiUnavailable);
+  assert.equal(availability.offline, true);
+  await listSessions(view, 0, "work");
+  assert.equal(availability.offline, true);
+  await listSessions(view);
+  assert.equal(availability.offline, false);
+});
+
+test("a background profile still reports an expired sign-in, but cannot sign back in", async () => {
+  answerWith([401, GATE_401], [200, '{"sessions":[]}'], [200, '{"user_id":"u"}']);
+  session.answered();
+  await assert.rejects(listSessions({ kind: "own" }, 0, "work"), SignedOutError);
+  await listSessions({ kind: "own" }, 0, "work");
+  assert.ok(session.signedOut);
+  await sdk.checkSession();
+  assert.equal(session.signedOut, null);
 });

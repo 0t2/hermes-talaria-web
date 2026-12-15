@@ -18,13 +18,28 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      - run: npm ls --all > /dev/null
       - run: npm run typecheck
       - run: npm test
+      - run: npm run test:coverage
+      - name: Summarize unit coverage of loaded sources
+        run: |
+          awk -F: '
+            /^SF:src\// { files++ }
+            /^LF:/ { total += $2 }
+            /^LH:/ { hit += $2 }
+            END {
+              if (!files || !total) exit 1
+              printf "Unit tests covered %d of %d lines (%.2f%%) across %d loaded source files.\n", hit, total, hit * 100 / total, files
+            }
+          ' .test-out/coverage.info >> "$GITHUB_STEP_SUMMARY"
       - run: npm run build
+      - run: npm run check:size
+      - run: npm run test:browser
       # site/ is committed: it is served from a clone of the repository as it is.
       # A difference here means web/src changed and the build was not run before the commit.
       - name: The committed build matches the source

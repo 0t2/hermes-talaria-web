@@ -29,7 +29,7 @@ export function useDismiss(open: boolean, close: () => void, ref: React.RefObjec
 /** How long the model chip keeps the previous chat's settings while the next chat's load. */
 const CHIP_HOLD_MS = 3000;
 
-export function ModelMenu({ chat }: { chat: Chat }) {
+export function ModelMenu({ chat, credentials }: { chat: Chat; credentials: (profile: string) => void }) {
   const [open, setOpen] = useState(false);
   /** The list last read, with the bot it was read for: another bot's is not offered while this one's loads. */
   const [loaded, setLoaded] = useState<{ profile: string; options: ModelOptions } | null>(null);
@@ -138,6 +138,9 @@ export function ModelMenu({ chat }: { chat: Chat }) {
       {open && (
         <div className="tl-popover tl-model-menu">
           {chat.settingError && <div className="tl-note tl-error" role="alert">{chat.settingError}</div>}
+          <button type="button" className="tl-button" onClick={() => { setOpen(false); credentials(defaultsProfile); }}>
+            {t.credentialsTitle} · {defaultsProfile}
+          </button>
           {showThinking && (
             <div className="tl-popover-section">
               <div className="tl-popover-label">{t.thinkingLevel}{chat.applying === "reasoning" && <span role="status">{t.saving}</span>}</div>

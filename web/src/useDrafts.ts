@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "./react";
 import type { Pending } from "./attachments";
 import { chatProfile, selectedProfile } from "./sdk";
-import { draftKey, draftsFor, editDraft, emptyDraft, type Drafts } from "./workspace";
+import { draftKey, draftsFor, hasTopicDraft, editDraft, emptyDraft, type Drafts } from "./workspace";
 
 type Change<T> = T | ((current: T) => T);
 
@@ -43,5 +43,5 @@ export function useDrafts() {
     setPending: (value: Change<Pending[]>) => setPending(value, composer),
   }), [composer, setDraft, setPending]);
   const draftIds = useMemo(() => draftsFor(drafts, selectedProfile()), [drafts]);
-  return { current, selected, setSelected, ...drafts.get(composer.key) ?? emptyDraft, setDraft, setPending, input, draftIds };
+  return { hasNewDraft: (profile: string) => hasTopicDraft(drafts, profile), current, selected, setSelected, ...drafts.get(composer.key) ?? emptyDraft, setDraft, setPending, input, draftIds };
 }

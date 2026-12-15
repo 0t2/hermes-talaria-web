@@ -437,3 +437,17 @@ test("a gateway that was never asked to connect, or was closed, ignores the sign
   other.close();
   assert.equal(listening(), before);
 });
+
+test("the first failed connection is visible and Retry skips the back-off", async () => {
+  const opening = gateway.connect();
+  await settle();
+  last().closed();
+  await assert.rejects(opening);
+  assert.deepEqual(states.at(-1), ["reconnecting", false]);
+  gateway.wake();
+  await settle();
+  assert.equal(FakeSocket.all.length, 2);
+  last().ready();
+  await settle();
+  assert.deepEqual(states.at(-1), ["open", false]);
+});

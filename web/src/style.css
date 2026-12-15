@@ -286,6 +286,29 @@
   padding: 4px 6px 4px 0;
   color: var(--tl-muted) !important;
 }
+.tl-reading {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.tl-jump-latest {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--tl-border);
+  border-radius: 50%;
+  background: var(--tl-bg);
+  color: var(--tl-fg);
+  box-shadow: var(--tl-shadow);
+  z-index: 1;
+}
 .tl-scroll {
   flex: 1;
   overflow-y: auto;
@@ -657,15 +680,21 @@
   outline-offset: 2px;
 }
 
-/* Connection banner */
-.tl-banner {
-  flex: none;
-  padding: 7px 16px;
-  font-size: var(--tl-text-13);
-  text-align: center;
-  color: var(--tl-muted);
-  background: var(--tl-surface);
-  border-bottom: 1px solid var(--tl-border);
+.tl-disconnected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 8px;
+  padding-block: 4px;
+}
+.tl-disconnected .tl-inline-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+@media (pointer: coarse) {
+  .tl-disconnected .tl-inline-action { min-height: 44px; }
 }
 .tl-inline-action {
   margin-left: 8px;
@@ -1031,6 +1060,19 @@
 .tl-md a.tl-path-missing {
   color: var(--tl-muted);
   text-decoration-line: line-through;
+}
+/* Keep the observed slot when a distant picture or preview gives way to its measured space. */
+.tl-file-block,
+.tl-file-space {
+  display: block;
+}
+.tl-file-space {
+  visibility: hidden;
+}
+.tl-thumb-slot {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
 }
 .tl-file-image {
   display: block;
@@ -5323,11 +5365,16 @@ button.tl-brand:focus-visible {
   background: var(--tl-primary-container);
   color: var(--tl-on-primary-container) !important;
 }
-.tl-bell-count {
+.tl-bell .tl-bell-count {
+  background: #a34312;
+  color: #fff;
   position: absolute;
   top: -4px;
   right: -7px;
   pointer-events: none;
+}
+.tl-bell .tl-bell-urgent {
+  background: #b91c1c;
 }
 .tl-bell:focus-visible,
 .tl-nitem-open:focus-visible,
@@ -5378,6 +5425,47 @@ button.tl-brand:focus-visible {
 .tl-notices .tl-link:disabled {
   cursor: default;
 }
+.tl-notices:has(.tl-private) {
+  width: min(400px, 100%);
+}
+.tl-private-toggle {
+  min-height: 44px;
+}
+.tl-private {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 8px;
+  overflow-wrap: anywhere;
+  font-size: var(--tl-text-14);
+}
+.tl-private input, .tl-private pre, .tl-private code {
+  min-width: 0;
+  display: block;
+  padding: 10px;
+  color: inherit;
+  background: var(--tl-surface);
+  border: 1px solid var(--tl-border);
+  border-radius: var(--tl-radius-sm);
+  font-family: var(--tl-font-mono);
+  white-space: pre-wrap;
+}
+.tl-private summary {
+  cursor: pointer;
+  padding-block: 8px;
+  font-weight: 600;
+}
+.tl-private details p {
+  margin: 8px 0;
+}
+.tl-private pre {
+  max-height: 33vh;
+  overflow: auto;
+}
+.tl-private .tl-button {
+  white-space: normal;
+  min-height: 44px;
+}
 .tl-notices-body {
   min-height: 0;
   overflow-y: auto;
@@ -5411,7 +5499,16 @@ button.tl-brand:focus-visible {
   padding: 0;
   list-style: none;
 }
+.tl-notice-shelf {
+  margin: 0 6px 8px;
+}
+.tl-notice-shelf .tl-notices-list {
+  border: 1px solid var(--tl-border);
+  border-radius: var(--tl-radius-lg);
+  overflow: hidden;
+}
 .tl-nitem {
+  overflow: hidden;
   position: relative;
   display: flex;
   align-items: center;
@@ -5428,8 +5525,32 @@ button.tl-brand:focus-visible {
   background: transparent;
   text-align: left;
 }
-.tl-nitem-open:hover {
-  background: var(--tl-hover);
+.tl-nitem-review {
+  color: #a34312;
+  font-size: var(--tl-text-12);
+  white-space: nowrap;
+}
+.tl-nitem-swipe {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  padding-right: 16px;
+  background: #207443;
+  color: white;
+}
+.tl-nitem .tl-nitem-open {
+  position: relative;
+  background: var(--tl-field);
+  border-radius: 0;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition: transform 160ms ease-out;
+}
+.tl-nitem .tl-nitem-open:hover {
+  background: linear-gradient(var(--tl-hover), var(--tl-hover)), var(--tl-field);
 }
 .tl-nitem-icon {
   flex: none;
@@ -5496,28 +5617,34 @@ button.tl-brand:focus-visible {
   right: 4px;
   opacity: 0;
   background: var(--tl-field);
+  pointer-events: none;
 }
-.tl-nitem:hover .tl-nitem-mark,
-.tl-nitem-mark:focus-visible {
+.tl-nitem-mark:focus-visible,
+.tl-nitem-mark.tl-nitem-held {
   opacity: 1;
+  pointer-events: auto;
+}
+.tl-nitem-held {
+  padding: 8px;
+  color: var(--tl-primary);
+  border: 1px solid var(--tl-border);
+  border-radius: var(--tl-radius-sm);
+  box-shadow: var(--tl-shadow);
 }
 @media (hover: hover) {
+  .tl-nitem:hover .tl-nitem-mark,
+  .tl-nitem:focus-within .tl-nitem-mark {
+    opacity: 1;
+    pointer-events: auto;
+  }
   .tl-nitem:has(.tl-nitem-mark):hover .tl-nitem-time,
-  .tl-nitem:has(.tl-nitem-mark:focus-visible) .tl-nitem-time {
+  .tl-nitem:has(.tl-nitem-mark):focus-within .tl-nitem-time {
     visibility: hidden;
   }
 }
 .tl-root .tl-notices-more {
   display: block;
   margin: 2px 8px 0 43px;
-}
-@media (hover: none) {
-  .tl-nitem-mark {
-    position: static;
-    flex: none;
-    opacity: 1;
-    background: transparent;
-  }
 }
 @media (max-width: 720px) {
   /* A page of its own, with the way back. */
@@ -5544,9 +5671,6 @@ button.tl-brand:focus-visible {
   }
   .tl-notices-body {
     padding: 0 8px calc(12px + env(safe-area-inset-bottom, 0px));
-  }
-  .tl-nitem-mark {
-    background: transparent;
   }
 }
 
@@ -6138,3 +6262,16 @@ button.tl-brand:focus-visible {
 .tl-notice-kinds [aria-pressed="true"] { text-decoration: underline; }
 .tl-modal.tl-run-report { width: min(680px, calc(100vw - 32px)); }
 .tl-run-report .tl-report-body { overflow: auto; }
+
+.tl-chat-tools { position: relative; }
+.tl-popover.tl-chat-add {
+  inset: auto auto calc(100% + 6px) 0;
+  display: grid;
+  gap: 6px;
+  width: max-content;
+  max-width: min(320px, 78vw);
+  padding: 8px;
+}
+.tl-chat-add .tl-button { justify-content: flex-start; text-align: start; }
+.tl-env-dialog .tl-panel { padding: 0; border: 0; background: transparent; }
+.tl-env-dialog .tl-private { max-height: 35vh; overflow: auto; }

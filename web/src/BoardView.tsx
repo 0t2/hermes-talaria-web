@@ -1,3 +1,4 @@
+import { useConnected, useOnRecovery } from "./connection";
 import React, { useCallback, useEffect, useRef, useState } from "./react";
 import { boardAfterArchive, boardSlug, boardTaskCount, DEFAULT_BOARD, runOutcomeLabel, slugProblem } from "./boardText";
 import { useDialog } from "./dialog";
@@ -77,11 +78,13 @@ export function BoardView({ head, footer, onDetail }: Props) {
   const boardRef = useRef(board);
   boardRef.current = board;
 
+  const connected = useConnected();
   const loadBoards = useCallback(
     () =>
       listBoards()
         .then((reply) => {
           setBoards(reply.boards);
+          if (!boardRef.current) setError(null);
           if (!boardRef.current || !reply.boards.some((b) => b.slug === boardRef.current)) setBoard(reply.current);
         })
         .catch((e) => setError(errorText(e))),
@@ -107,6 +110,11 @@ export function BoardView({ head, footer, onDetail }: Props) {
     },
     (e) => setError(errorText(e)),
   );
+  useOnRecovery(() => {
+    void loadBoards();
+    if (board) refresh();
+    if (!workflow) void getWorkflow().then(setWorkflow).catch(() => {});
+  });
 
   useEffect(() => {
     if (!board) return;
@@ -250,13 +258,13 @@ export function BoardView({ head, footer, onDetail }: Props) {
             {notice}
           </div>
         )}
-        {error && <div className="tl-note tl-error tl-board-error">{error}</div>}
+        {connected && error && <div className="tl-note tl-error tl-board-error">{error}</div>}
         {emptyBoard && (
           <div className="tl-empty">
             <Icon name="kanban" className="tl-empty-icon" />
             <div className="tl-empty-title">{t.boardEmpty}</div>
             <div className="tl-empty-text">{t.boardEmptyHint}</div>
-            <button className="tl-button tl-primary" onClick={() => setCreating(true)}>
+            <button className="tl-button tl-primary" disabled={!connected} onClick={() => setCreating(true)}>
               <Icon name="plus" /> {t.newTask}
             </button>
           </div>
@@ -677,7 +685,9 @@ function NewTaskDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const connected = useConnected();
   const submit = async () => {
+    if (!connected || saving) return;
     setSaving(true);
     setError(null);
     try {
@@ -721,7 +731,7 @@ function NewTaskDialog({
           <button className="tl-button" onClick={onClose} disabled={saving}>
             {t.cancel}
           </button>
-          <button className="tl-button tl-primary" onClick={submit} disabled={saving || !title.trim()}>
+          <button className="tl-button tl-primary" onClick={submit} disabled={!connected || saving || !title.trim()}>
             {saving ? t.creating : t.create}
           </button>
         </div>
@@ -749,7 +759,9 @@ function BoardDialog({
   const [error, setError] = useState<string | null>(null);
   const problem = meta ? null : slugProblem(slug, boards);
 
+  const connected = useConnected();
   const submit = async () => {
+    if (!connected || saving) return;
     setSaving(true);
     setError(null);
     try {
@@ -764,7 +776,7 @@ function BoardDialog({
   };
 
   const title = meta ? t.editBoard : t.newBoard;
-  const ready = !saving && !!name.trim() && !problem;
+  const ready = connected && !saving && !!name.trim() && !problem;
   // Enter in a one-line field saves, as in the other naming dialogs.
   const onEnter = (e: { key: string; nativeEvent: { isComposing?: boolean } }) => {
     if (e.key === "Enter" && !e.nativeEvent.isComposing && ready) void submit();

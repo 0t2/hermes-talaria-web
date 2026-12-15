@@ -3,6 +3,7 @@ const hook = () => {
   throw new Error("React hooks are not available in unit tests");
 };
 
+export const createContext = (initial: unknown) => ({ initial });
 export const createElement = () => null;
 export const Fragment = "f";
 export const useState = hook;

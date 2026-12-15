@@ -84,3 +84,11 @@ export function routeCommand(line: string, catalog: Catalog | null): LocalComman
   if (name === "/steer" && arg) return { kind: "steer", text: arg };
   return { kind: "server", name, arg, line, skill: catalog?.skills.has(name) ?? false };
 }
+
+/** Reserved locally even for malformed arguments. Never echo a pasted assignment. */
+export function envCommand(text: string): string | null {
+  const line = text.trim();
+  if (!/^\/env(?=$|\s|=)/i.test(line)) return null;
+  const name = line.slice(4).trim();
+  return /^[a-zA-Z_][a-zA-Z_0-9]*$/.test(name) ? name.toUpperCase() : "";
+}

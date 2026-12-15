@@ -27,7 +27,7 @@ export function VisualViewer({ target, close }: { target: VisualTarget; close: (
       return;
     }
     let live = true;
-    const read = origin.host ? readDataUrl(path) : readImageDataUrl(path, origin.sessionId, origin.profile ?? "");
+    const read = origin.host ? readDataUrl(path) : readImageDataUrl(path, origin.sessionId, undefined, origin.profile ?? "");
     read.then((url) => {
       if (live) setImage(url);
     }).catch(() => {

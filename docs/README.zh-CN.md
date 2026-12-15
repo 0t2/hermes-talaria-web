@@ -54,7 +54,9 @@
 ### 对话
 
 - 回复以流式呈现，支持 Markdown、思考过程和工具调用。可以停止回复，也能在回复进行中发送消息：排队等待，或引导 agent。
-- 审批工具调用（允许一次、这个对话都允许、一律允许或拒绝），回答 agent 的提问，并在它需要时提供密钥。Talaria 从不索要你的管理员密码：agent 需要时，它会列出那条命令，让你自己在终端中运行，或跳过这个请求。
+- 审批工具调用（允许一次、这个对话都允许、一律允许或拒绝），回答 agent 的提问，并在它需要时提供密钥。
+- 在对话中输入 `/env MY_API_KEY`，打开当前配置文件的 `.env` 表单。只在隐藏内容的输入框里填写值，或从私人收件箱选取。
+- 点击铃铛，打开私人收件箱。通过 Mac 上的 [Talaria CLI](https://github.com/0t2/talaria-cli#install) 离线配对，即可在对话之外接收加密文本和文件。
 - 代码块带语法高亮，支持公式（KaTeX），agent 提到的文件直接在回复中预览。Mermaid 图表在回复完成后画成图。
 - 双向收发图片和文件，支持拖放或粘贴。支持斜杠命令、表情回应、从任意一条回复分支，以及用量查看和上下文压缩。
 - 用麦克风语音输入消息，也可以让回复朗读出来，用的是 Hermes 自己的语音识别和语音合成。bot 的服务商支持流式传输时，边说边出字。
@@ -96,7 +98,7 @@
 | **[Tailscale](#示例caddy-配合-tailscale-serve)** | Caddy 监听 loopback，再用一行 `tailscale serve` 提供 HTTPS。无需管理证书，也无需开放端口。 | Hermes 主机在 tailnet 中，而且只从你自己的设备打开。 |
 | **一台电脑** | 使用 `http://talaria.localhost:8080` 这类名称，不用 HTTPS。 | 想在运行 Hermes 的那台电脑上试用。 |
 
-Talaria 就是 `site/` 文件夹：`index.html`、`app.js`、只在回复里有图表时浏览器才会去取的 `mermaid/`，以及只在打开终端时才会去取的 `terminal/`。反向代理在 `/talaria/` 下提供这个文件夹，其余请求（包括 WebSocket）全部转发给 Hermes gateway。这样浏览器看到的 Talaria 和 Hermes 在同一个地址，Hermes 的登录就同时覆盖两者。
+Talaria 就是 `site/` 文件夹：`index.html`、`app.js`、打开私人收件箱时才加载的 `inbox/`、只在回复里有图表时浏览器才会去取的 `mermaid/`，以及只在打开终端时才会去取的 `terminal/`。反向代理在 `/talaria/` 下提供这个文件夹，其余请求（包括 WebSocket）全部转发给 Hermes gateway。这样浏览器看到的 Talaria 和 Hermes 在同一个地址，Hermes 的登录就同时覆盖两者。
 
 你需要：
 
@@ -127,6 +129,8 @@ hermes gateway restart
 gateway 仍然监听 `127.0.0.1:9120`（`webapp.host` 和 `webapp.port`）。`webapp.public_url` 会开启登录，并告诉 Hermes 登录后返回哪里。
 
 这个地址不能是 `localhost` 或 `127.0.0.1`：用了这两个，Hermes 就不会开启浏览器登录，Talaria 也就无法登录。如果想在同一台电脑上试用全部功能，请改用 `http://talaria.localhost:8080` 这类名称，浏览器会把它解析到本机。
+
+<a name="hermes-connection"></a>
 
 ### 3. 配置反向代理
 
@@ -196,6 +200,17 @@ hermes.example.com {
 访问 `https://hermes.example.com/talaria/`。第一次访问会把你带到 Hermes 的登录页面，登录后再带你回来。Hermes Webapp 仍在 `https://hermes.example.com/`；Talaria 左下角的机器人切换器里有通往它的链接。
 
 更新时，在克隆中运行 `git pull`，然后刷新页面。
+
+### 无法使用时
+
+| 看到的情况 | 要检查的地方 |
+|---|---|
+| `/talaria/` 显示空白页或返回 404 | 步骤 1、3。确保 `/talaria/` 提供完整的 `site/` 文件夹，且 `app.js` 的内容类型为 JavaScript。 |
+| 没有出现登录页，或一直回到登录页 | 步骤 2。检查登录提供方，将 `webapp.public_url` 设为浏览器使用的网址，包含端口，去掉 `/talaria/`。修改后请重启网关。 |
+| 显示「无法连接到 Hermes」，或旧版的对话列表出现 404 | [步骤 3](#hermes-connection)。确认 `webapp.enabled` 为 true，且代理把 `/api/` 转发给网关。在同一地址检查 `/api/health`，然后点击「**重试**」。 |
+| 可以看到对话列表，但回复没有实时显示 | [步骤 3](#hermes-connection)。确认代理允许 `/api/ws` 升级为 WebSocket 连接。 |
+
+如果仍有问题，可以从「**设置 → 通用 → 关于**」打开[问题报告表单](https://github.com/0t2/hermes-talaria-web/issues/new?template=bug_report.yml)，表单会自动填入 Talaria 版本。
 
 ### 示例：Caddy 配合 tailscale serve
 
@@ -297,7 +312,7 @@ restart the gateway: a restart interrupts the chats that are running, this one i
 
 - 它运行在你的浏览器里。它不是 Hermes 插件：不会往 Hermes 里安装任何东西，agent 不会多出任何工具、hook 或 middleware，Hermes 进程里也不会运行任何东西。
 - 它只和加载它的那个地址通信，通过 gateway 自己的 REST 路由和套接字，以你的身份登录。它不会从其他网站加载任何内容，也不发送任何遥测数据。唯一的例外是你自己指定的字体：在设置里打开“从 Google Fonts 加载字体”之后（默认关闭），每次打开页面时，浏览器会从 Google 下载这个字体的样式表和字体文件。
-- 只有在你使用“文件”标签页或附加文件时，它才会通过 gateway 的文件路由读写 Hermes 主机上的文件，能访问到哪里由这些路由决定。
+- 附件、预览、“文件”标签页和私人收件箱的文件访问权限由 Hermes 控制。浏览器在 IndexedDB 中保存配对密钥，在本地解密收件箱内容。
 - 只有在你从“文件”标签页打开终端时，它才会通过 Webapp 自己的终端套接字在 Hermes 主机上打开 shell。shell 以运行 Hermes 的用户身份、用该用户的权限运行。关闭终端会结束 shell；没有窗口的 shell（重新加载、连接中断）会在 15 分钟后由 Hermes 结束。
 - 它会在这个浏览器的 local storage 中保存几项设置（主题、文字大小、字体、上次的对话和标签页、专注模式、“文件”标签页的文件夹、通知）。登录状态仍由 Hermes 管理。
 - agent 运行的命令需要 `sudo` 时，Talaria 会列出那条命令并询问主机的密码，也可以跳过这个请求。密码只发送到你的 Hermes 服务器，服务器重启前会保留；Talaria 不保存。想让 agent 不经询问就使用 `sudo`，请在 Hermes 主目录的 `.env`（`~/.hermes/.env`）中添加 `SUDO_PASSWORD`，然后重启 gateway。

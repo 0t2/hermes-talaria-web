@@ -54,7 +54,9 @@ Pochi file statici e nessun server proprio: comunica con il gateway che usi già
 ### Chat
 
 - Le risposte arrivano in tempo reale, con Markdown, ragionamento e chiamate agli strumenti. Ferma una risposta o invia un messaggio mentre un’altra è in corso: mettilo in coda o guida l’agente.
-- Approva le chiamate agli strumenti (una volta, per la chat, sempre, oppure nega), rispondi alle domande dell’agente e forniscigli una chiave quando la chiede. Talaria non chiede mai la tua password di amministratore: quando l’agente ne vuole una, mostra il comando così puoi eseguirlo tu in un terminale, oppure saltarlo.
+- Approva le chiamate agli strumenti (una volta, per la chat, sempre, oppure nega), rispondi alle domande dell’agente e forniscigli una chiave quando la chiede.
+- Digita `/env MY_API_KEY` nella chat per aprire il modulo del file `.env` del profilo. Inserisci il valore solo nel campo mascherato o selezionalo dalla posta privata.
+- Apri la posta privata dalla campanella. Abbina il dispositivo offline con [Talaria CLI](https://github.com/0t2/talaria-cli#install) sul Mac per ricevere testo e file cifrati fuori dalla chat.
 - Blocchi di codice con evidenziazione della sintassi, formule (KaTeX) e anteprime nella risposta dei file indicati dall’agente. I diagrammi Mermaid vengono disegnati quando la risposta è completa.
 - Immagini e file in entrambe le direzioni, trascinati o incollati. Comandi slash, reazioni, nuove chat a partire da qualsiasi risposta, utilizzo e compressione del contesto.
 - Detta un messaggio con il microfono e fatti leggere ad alta voce una risposta, con il riconoscimento e la sintesi vocale di Hermes stesso. Se il fornitore del bot può trasmetterle in diretta, le parole compaiono mentre parli.
@@ -96,7 +98,7 @@ Pochi file statici e nessun server proprio: comunica con il gateway che usi già
 | **[Tailscale](#esempio-caddy-dietro-tailscale-serve)** | Caddy su loopback e una riga di `tailscale serve` per l’HTTPS. Nessun certificato da gestire, nessuna porta aperta. | L’host Hermes è in una tailnet e lo apri solo dai tuoi dispositivi. |
 | **Un solo computer** | Un nome come `http://talaria.localhost:8080`, senza HTTPS. | Vuoi provarlo sul computer su cui gira Hermes. |
 
-Talaria è la cartella `site/`: `index.html`, `app.js`, `mermaid/`, da cui il browser scarica qualcosa solo quando una risposta contiene un diagramma, e `terminal/`, scaricata solo quando apri un terminale. Un reverse proxy serve la cartella sotto `/talaria/` e inoltra ogni altra richiesta, WebSocket compreso, al gateway di Hermes. Il browser vede così Talaria e Hermes a un unico indirizzo, quindi l’accesso di Hermes vale per entrambi.
+Talaria è la cartella `site/`: `index.html`, `app.js`, `inbox/` (scaricata quando apri la posta privata), `mermaid/`, da cui il browser scarica qualcosa solo quando una risposta contiene un diagramma, e `terminal/`, scaricata solo quando apri un terminale. Un reverse proxy serve la cartella sotto `/talaria/` e inoltra ogni altra richiesta, WebSocket compreso, al gateway di Hermes. Il browser vede così Talaria e Hermes a un unico indirizzo, quindi l’accesso di Hermes vale per entrambi.
 
 Ti servono:
 
@@ -127,6 +129,8 @@ hermes gateway restart
 Il gateway continua ad ascoltare su `127.0.0.1:9120` (`webapp.host` e `webapp.port`). `webapp.public_url` attiva l’accesso e dice a Hermes dove tornare al termine.
 
 L’indirizzo non può essere `localhost` né `127.0.0.1`: con uno di questi Hermes lascia disattivato l’accesso dal browser, e Talaria non riesce ad accedere. Per provare tutto su un solo computer, usa un nome come `http://talaria.localhost:8080`, che i browser risolvono sullo stesso computer.
+
+<a name="hermes-connection"></a>
 
 ### 3. Configura il reverse proxy
 
@@ -196,6 +200,17 @@ Qualsiasi altro proxy funziona allo stesso modo: `/talaria/` è una cartella di 
 Vai su `https://hermes.example.com/talaria/`. Alla prima visita vieni mandato alla pagina di accesso di Hermes e poi riportato indietro. La Webapp di Hermes resta su `https://hermes.example.com/`; il selettore dei bot, in basso a sinistra in Talaria, rimanda lì.
 
 Per aggiornarlo, esegui `git pull` nel clone e ricarica la pagina.
+
+### Se non funziona
+
+| Sintomo | Cosa controllare |
+|---|---|
+| `/talaria/` mostra una pagina vuota o restituisce un errore 404 | Passaggi 1 e 3. Pubblica l’intera cartella `site/` sotto `/talaria/` con un tipo di contenuto JavaScript per `app.js`. |
+| La pagina di accesso non appare mai o si ripresenta di continuo | Passaggio 2. Verifica il provider di accesso e imposta `webapp.public_url` sull’indirizzo aperto nel browser, porta inclusa, senza `/talaria/`. Dopo le modifiche riavvia il gateway. |
+| «Nessuna connessione a Hermes» o un errore 404 nell’elenco delle chat nelle versioni precedenti | [Passaggio 3](#hermes-connection). Verifica che `webapp.enabled` sia true e che il proxy inoltri `/api/` al gateway. Controlla `/api/health` allo stesso indirizzo, poi seleziona **Riprova**. |
+| L’elenco delle chat si carica, ma le risposte non appaiono in tempo reale | [Passaggio 3](#hermes-connection). Verifica che il proxy consenta l’aggiornamento a WebSocket su `/api/ws`. |
+
+Il problema persiste? Da **Impostazioni → Generali → Informazioni** puoi aprire il [modulo di segnalazione](https://github.com/0t2/hermes-talaria-web/issues/new?template=bug_report.yml) con la versione di Talaria già compilata.
 
 ### Esempio: Caddy dietro tailscale serve
 
@@ -297,7 +312,7 @@ La scheda File riapre l’ultima cartella che hai visto in questo browser. Quand
 
 - Funziona nel tuo browser. Non è un plugin di Hermes: in Hermes non viene installato nulla, l’agente non riceve strumenti, hook né middleware, e nulla viene eseguito nel processo di Hermes.
 - Comunica solo con l’indirizzo da cui viene caricato, tramite le route REST e il socket del gateway stesso, con il tuo accesso. Non carica nulla da altri siti e non invia telemetria. L’unica eccezione è un carattere che chiedi tu: finché «Carica un carattere da Google Fonts» è attivo nelle Impostazioni (di norma è disattivato), il browser scarica da Google il foglio di stile e i file di quel carattere a ogni apertura della pagina.
-- Legge e scrive file sull’host Hermes solo quando usi la scheda File o alleghi un file, tramite le route dei file del gateway, che decidono che cosa è raggiungibile.
+- Hermes controlla l’accesso ai file per gli allegati, le anteprime, la scheda File e la posta privata. Il browser conserva la chiave di abbinamento in IndexedDB e decifra i messaggi sul dispositivo.
 - Apre una shell sull’host Hermes solo quando apri un terminale nella scheda File, tramite il socket del terminale della Webapp stessa. La shell gira come l’utente con cui gira Hermes, con i suoi permessi. Chiudere il terminale la termina; una shell rimasta senza finestra (un ricaricamento, una connessione persa) viene terminata da Hermes dopo 15 minuti.
 - Conserva alcune impostazioni nella memoria locale di questo browser (tema, dimensione del testo, carattere, ultima chat e scheda, modalità Focus, cartella della scheda File, notifiche). L’accesso resta gestito da Hermes.
 - Quando un comando dell’agente richiede `sudo`, Talaria mostra il comando e chiede la password dell’host, oppure ti permette di saltare la richiesta. La password va solo al tuo server Hermes, che la conserva fino al riavvio; Talaria non la memorizza. Per far usare `sudo` all’agente senza chiedere, aggiungi `SUDO_PASSWORD` al file `.env` nella tua home di Hermes (`~/.hermes/.env`) e riavvia il gateway.

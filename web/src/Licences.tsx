@@ -19,13 +19,13 @@ declare const __TALARIA_VERSION__: string;
 export const appVersion = typeof __TALARIA_VERSION__ === "string" ? __TALARIA_VERSION__ : "";
 
 // Each licence text is written once; a row names its text by its place in `texts`.
-declare const __TALARIA_LICENCES__: { texts: string[]; rows: (Omit<Licence, "text"> & { text: number })[] };
-const loadLicences = (): Promise<Licence[]> =>
-  Promise.resolve(
-    typeof __TALARIA_LICENCES__ === "undefined"
-      ? []
-      : __TALARIA_LICENCES__.rows.map((row) => ({ ...row, text: __TALARIA_LICENCES__.texts[row.text] ?? "" })),
-  );
+declare const __TALARIA_LICENCES__: { lines: string[]; texts: number[][]; rows: (Omit<Licence, "text"> & { text: number })[] };
+async function loadLicences(): Promise<Licence[]> {
+  if (typeof __TALARIA_LICENCES__ === "undefined") return [];
+  const { lines, texts, rows } = __TALARIA_LICENCES__;
+  const content = texts.map(text => text.map(i => lines[i]).join("\n"));
+  return rows.map(row => ({ ...row, text: content[row.text] ?? "" }));
+}
 
 export function LicencesView({ onBack }: { onBack: () => void }) {
   const [rows, setRows] = useState<Licence[] | null>(null);

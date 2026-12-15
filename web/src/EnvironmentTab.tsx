@@ -1,9 +1,14 @@
 import React, { useLayoutEffect, useRef, useState } from "./react";
 import { deleteEnvVariable, envNames, normalizeEnvName, saveEnvVariable, validEnvName, validEnvValue } from "./mgmt";
+import { PrivateFill } from "./PrivateInbox";
 import { t } from "./strings";
 
 /** One form per profile. Only the password field holds the value between edits. */
-export function EnvironmentTab({ profile }: { profile: string }) {
+export function EnvironmentTab({ profile, quick }: { profile: string; quick?: {
+  name: string; saved?: (name: string) => void; answer?: (value: string) => void; close: () => void;
+} }) {
+  const compact = !!quick;
+  const native = !!quick?.answer;
   const field = useRef<HTMLInputElement>(null);
   const check = useRef<AbortController | null>(null);
   const listing = useRef<AbortController | null>(null);
@@ -12,14 +17,15 @@ export function EnvironmentTab({ profile }: { profile: string }) {
   const [filter, setFilter] = useState("");
   const [editing, setEditing] = useState(false);
   const [deletion, setDeletion] = useState("");
-  const [name, setName] = useState("");
+  const [name, setName] = useState(quick?.name ?? "");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [saved, setSaved] = useState("");
-  const invalidName = !editing && !!name && !validEnvName(name);
+  const invalidName = !native && !editing && !!name && !validEnvName(name);
   const shown = names?.filter(key => key.toUpperCase().includes(filter.trim().toUpperCase()));
 
   const reload = React.useCallback(() => {
+    if (compact) return;
     listing.current?.abort();
     const request = new AbortController();
     listing.current = request;
@@ -29,7 +35,7 @@ export function EnvironmentTab({ profile }: { profile: string }) {
       keys => { if (!request.signal.aborted) setNames(keys); },
       () => { if (!request.signal.aborted) setListError(true); },
     );
-  }, [profile]);
+  }, [profile, compact]);
 
   const startEdit = (key: string) => {
     setNotice("");
@@ -65,11 +71,17 @@ export function EnvironmentTab({ profile }: { profile: string }) {
 
   const save = async () => {
     const input = field.current;
-    if (!input || check.current || !name || invalidName) return;
+    if (!input || check.current || (!name && !native) || invalidName) return;
     setSaved("");
     setDeletion("");
     if (!validEnvValue(input.value)) {
       setNotice(t.envInvalidValue);
+      return;
+    }
+    if (quick?.answer) {
+      const value = input.value;
+      input.value = "";
+      quick.answer(value);
       return;
     }
     const controller = new AbortController();
@@ -83,6 +95,7 @@ export function EnvironmentTab({ profile }: { profile: string }) {
       if (controller.signal.aborted) return;
       cancelled = result === "cancelled";
       if (!cancelled) {
+        quick?.saved?.(name);
         setSaved(name);
         setEditing(false);
         setName("");
@@ -125,16 +138,16 @@ export function EnvironmentTab({ profile }: { profile: string }) {
   return (
     <div className="tl-mgmt-stack">
       <section className="tl-panel">
-        <div className="tl-panel-title">{editing ? t.envEdit : t.envAdd}</div>
+        <div className="tl-panel-title">{native ? t.secretTitle : editing ? t.envEdit : t.envAdd}</div>
         <div className="tl-mgmt-hint">{t.envHint.replace("{profile}", profile)}</div>
         <label className="tl-popover-label" htmlFor="tl-env-name">{t.envName}</label>
         <input className="tl-field" id="tl-env-name" placeholder="MY_API_KEY" autoComplete="off"
-          spellCheck={false} autoCapitalize="characters" disabled={busy} readOnly={editing} value={name} aria-invalid={invalidName}
+          spellCheck={false} autoCapitalize="characters" disabled={busy} readOnly={editing || native} value={name} aria-invalid={invalidName}
           onChange={e => editName(e.currentTarget)}
           onPaste={e => {
             // Normalize line breaks before the single-line input strips them.
             const text = e.clipboardData.getData("text");
-            if (editing || !/[\r\n]/.test(text)) return;
+            if (native || editing || !/[\r\n]/.test(text)) return;
             e.preventDefault();
             const input = e.currentTarget;
             input.setRangeText(normalizeEnvName(text), input.selectionStart ?? 0, input.selectionEnd ?? 0, "end");
@@ -153,16 +166,22 @@ export function EnvironmentTab({ profile }: { profile: string }) {
               setNotice(t.envInvalidValue);
             }
           }} />
+        {!busy && <PrivateFill fill={value => {
+          if (field.current) field.current.value = value;
+          setNotice("");
+          setSaved("");
+        }} />}
         {notice && <div className="tl-mgmt-hint tl-error" role="alert">{notice}</div>}
         {saved && <div className="tl-mgmt-hint" role="status">{t.saved} · {saved}</div>}
         <div className="tl-panel-actions">
+          {quick && <button className="tl-button" onClick={quick.close}>{t.cancel}</button>}
           {editing && <button className="tl-button" disabled={busy} onClick={() => startEdit("")}>{t.cancel}</button>}
-          <button className="tl-button tl-primary" disabled={busy || !name || invalidName} onClick={save}>
-            {busy ? t.saving : t.save}
+          <button className="tl-button tl-primary" disabled={busy || (!name && !native) || invalidName} onClick={save}>
+            {native ? t.submit : busy ? t.saving : t.save}
           </button>
         </div>
       </section>
-      <section className="tl-panel">
+      {!quick && <section className="tl-panel">
         <div className="tl-panel-actions tl-env-heading">
           <span className="tl-panel-title">{t.envConfigured}{names && <span className="tl-tag">{names.length}</span>}</span>
           <button className="tl-inline-action" disabled={busy} onClick={reload}>{t.refresh}</button>
@@ -184,7 +203,7 @@ export function EnvironmentTab({ profile }: { profile: string }) {
               </div>
             ))}
           </div>}
-      </section>
+      </section>}
     </div>
   );
 }
