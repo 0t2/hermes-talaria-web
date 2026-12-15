@@ -8,6 +8,10 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Added
 
+- Handle Hermes website login, vault unlock and one-time code prompts in chats. Use a private message in a masked field, see pending credential requests in the bell and manage website logins in the selected bot’s provider settings.
+
+- Separate requests from unread replies and reports on the Chats tab and in the bell. Swipe left or hold to mark a notification read on touch screens.
+
 - Settings → General → About links to a bug report with the Talaria version filled in.
 - A connection banner offers Retry and links to the proxy setup instructions. New entries wait for Hermes to connect, and drafts stay in place.
 - Ask a bot to help set up the private inbox or pair manually. Review the setup draft and its versioned CLI skill link in a new chat before sending. After pairing, open the guide to teach another bot.
@@ -66,6 +70,12 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Changed
 
+- Follow streaming replies smoothly at the bottom of chats and bot conversations. Scroll up to pause and return to the bottom to resume.
+
+- Background tabs wait until you return to refresh lists and commands after bursts of changes or reconnects. The chat stream and scheduled report notifications stay active.
+- Long chats release distant pictures and HTML previews after one second. HTML previews you interact with stay open while you scroll, so you can return to an unfinished form. Leaving the chat closes them.
+- Files in this chat scans one page at a time. File checks, pictures and HTML previews wait until their rows approach the screen. Closing the view cancels pending reads.
+- Streaming text reuses the displayed history. Files other than pictures are read one at a time when the message is sent.
 - Stop ends the reply and queued messages are sent next, instead of waiting until you resume them.
 - The reverse-proxy examples compress the app download.
 - The nginx example accepts requests up to 40 MB (nginx's own limit is 1 MB), so a long dictation, and pictures and files, reach Hermes.
@@ -102,6 +112,11 @@ Every change a user would notice is listed here, newest first. The format follow
 - Installing with `hermes plugins install`, and running in a dashboard started with `hermes dashboard`. Remove an earlier install with `hermes plugins remove talaria`.
 
 ### Fixed
+
+- Opening a notification marks a reply or report read once its content loads, including chats owned by another bot. Requests stay until answered.
+- A background check for a different bot can no longer disable the open chat or hide its connection error.
+- If the selected bot is deleted while a chat is loading, the default bot no longer tries to open that chat.
+- A delayed connection error from an earlier chat no longer cuts short the retries that recover a reply after switching chats.
 
 - Failed requests show the operation and status. Proxy error pages and server response bodies stay out of the interface.
 

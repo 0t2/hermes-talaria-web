@@ -541,6 +541,36 @@ test("a replay that keeps failing on an open socket is given up after two tries,
   await assert.rejects(askReplay(async () => { throw busy; }, moving, "s"), busy);
 });
 
+for (const change of ["another chat", "a fresh resume", "a newer event", "a new epoch"]) {
+  test(`a late replay timeout does not cost ${change} a retry`, async () => {
+    const cursor = new ReplayCursor();
+    cursor.resumed("s", EPOCH, 4);
+    const timeout = new ConnectionLost("session.events.since timed out");
+    const busy = async () => { throw timeout; };
+    await assert.rejects(askReplay(busy, cursor, "s"), timeout);
+    let fail!: (error: Error) => void;
+    const old = askReplay(() => new Promise((_resolve, reject) => (fail = reject)), cursor, "s");
+
+    const session = change === "another chat" ? "other" : "s";
+    if (change === "a newer event") cursor.admit(delta(5, "next"));
+    else if (change === "a new epoch") cursor.admit({ session_id: session, replay_epoch: "new", seq: 4 });
+    else cursor.resumed(session, EPOCH, 4);
+
+    // Fail the last allowed attempt without reading the new position first.
+    fail(timeout);
+    await assert.rejects(old, timeout);
+
+    // Only failures of replays requested from the current position count toward giving up.
+    await assert.rejects(askReplay(busy, cursor, session), timeout);
+    assert.deepEqual(cursor.position(session), {
+      epoch: change === "a new epoch" ? "new" : EPOCH,
+      seq: change === "a newer event" ? 5 : 4,
+    });
+    assert.equal(await askReplay(busy, cursor, session), null);
+    assert.equal(cursor.position(session), null);
+  });
+}
+
 // ---- Trying a failed read again ----------------------------------------------------------------------
 
 test("waits grow to 30 s and stay there", () => {

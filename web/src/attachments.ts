@@ -9,15 +9,16 @@ export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_IMAGE_SIDE = 1568;
 export const LONG_PASTE = 3000;
 
-/** Large files stay as browser handles until Send, never base64 in a socket frame. */
+/** Only a picture needs an immediate preview. Other files are read one at a time at submission. */
 export type Pending = { id: string; name: string; size: number } & (
-  | { kind: "image" | "file"; dataUrl: string }
+  | { kind: "image"; dataUrl: string }
+  | { kind: "file"; file: File }
   | { kind: "host"; source: File }
 );
 
 let next = 0;
 
-function readAsDataUrl(blob: Blob): Promise<string> {
+export function readAsDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
@@ -76,7 +77,7 @@ export async function prepare(files: File[], held: Pending[]): Promise<AddResult
         if (others >= MAX_FILES) throw new Error("too many");
         const item = { id: `a${next++}`, name: file.name || "file", size: file.size };
         if (file.size > MAX_FILE_BYTES) added.push({ ...item, kind: "host", source: file });
-        else added.push({ ...item, kind: "file", dataUrl: await readAsDataUrl(file) });
+        else added.push({ ...item, kind: "file", file });
         others++;
       }
     } catch {

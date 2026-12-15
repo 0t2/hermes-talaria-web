@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 Object.assign(document, { querySelector: () => null, documentElement: {} });
 Object.assign(globalThis, { getComputedStyle: () => ({ getPropertyValue: (name: string) => `var-of${name}` }) });
 
-const { frameDocument } = await import("../src/agentFiles");
+const { drawAgentFiles, frameDocument, readDataUrl } = await import("../src/agentFiles");
 
 const POLICY = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/;
 
@@ -49,7 +49,6 @@ test("a file a chat names is asked for with that chat, and kept apart from the s
     return new Response(JSON.stringify({ dataUrl: `data:text/plain;base64,${asked.length}` }));
   }) as typeof fetch;
   try {
-    const { readDataUrl } = await import("../src/agentFiles");
     const inFirst = await readDataUrl("/workspace/chart.png", false, "chat-1");
     const inSecond = await readDataUrl("/workspace/chart.png", false, "chat-2");
     const again = await readDataUrl("/workspace/chart.png", false, "chat-1");
@@ -93,12 +92,83 @@ test("an image opened later still names the profile and chat where it was clicke
   }) as typeof fetch;
   try {
     for (const profile of ["first", "second", "first"]) {
-      await readImageDataUrl("diagram.png", "topic", profile);
+      await readImageDataUrl("diagram.png", "topic", undefined, profile);
     }
     const params = asked.map((url) => new URL(url, "http://x").searchParams);
     assert.deepEqual(params.map((q) => q.get("profile")), ["first", "second"]);
     assert.ok(params.every((q) => q.get("session_id") === "topic"));
   } finally {
     globalThis.fetch = realFetch;
+  }
+});
+
+test("previews wait for visibility, remain observed and ignore late replies after removal", async () => {
+  const originalFetch = globalThis.fetch;
+  const observed = new Set<Element>();
+  let enter!: (target: Element, isIntersecting: boolean) => void;
+  class Observer {
+    constructor(callback: IntersectionObserverCallback) {
+      enter = (target, isIntersecting) => callback([{ target, isIntersecting } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+    }
+    observe(target: Element) { observed.add(target); }
+    unobserve(target: Element) { observed.delete(target); }
+  }
+  Object.assign(globalThis, { IntersectionObserver: Observer });
+  const created: string[] = [];
+  Object.assign(document, { createElement: (tag: string) => { created.push(tag); return {}; } });
+  const files = ["preview.html", "photo.png", "never.html"].map((path) => ({
+    isConnected: true,
+    dataset: { path, preview: path.endsWith(".html") ? "1" : "0" },
+    closest: () => null,
+  }));
+  const root = { querySelectorAll: () => files } as unknown as HTMLElement;
+  const reads: { url: string; signal: AbortSignal; finish: () => void }[] = [];
+  globalThis.fetch = (async (url: string, init?: RequestInit) => new Promise<Response>((resolve) => {
+    const finish = () => resolve(Response.json({ dataUrl: "data:text/html;base64,SGk=" }));
+    reads.push({ url, signal: init!.signal!, finish });
+  })) as typeof fetch;
+  try {
+    const stop = drawAgentFiles(root, "chat", "original");
+    assert.equal(observed.size, 3);
+    const [preview, photo, unseen] = files as unknown as Element[];
+    enter(preview, false);
+    assert.equal(reads.length, 0);
+    enter(preview, true);
+    enter(preview, true);
+    assert.equal(reads.length, 1);
+    assert.equal(observed.size, 3);
+    assert.match(reads[0].url, /profile=original&session_id=chat/);
+    // A detached node can receive its reply just before React runs the cleanup.
+    files[0].isConnected = false;
+    reads[0].finish();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(created, []);
+    enter(photo, true);
+    stop();
+    assert.equal(reads[1].signal.aborted, true);
+    assert.equal(observed.size, 0);
+    enter(unseen, true);
+    assert.equal(reads.length, 2);
+    reads[1].finish();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(created, []);
+  } finally {
+    globalThis.fetch = originalFetch;
+    Reflect.deleteProperty(globalThis, "IntersectionObserver");
+    Reflect.deleteProperty(document, "createElement");
+  }
+});
+
+test("a preview is read afresh even where the same path was cached", async () => {
+  const originalFetch = globalThis.fetch;
+  let count = 0;
+  globalThis.fetch = async () => Response.json({ dataUrl: String(++count) });
+  try {
+    assert.equal(await readDataUrl("revision.html"), "1");
+    assert.equal(await readDataUrl("revision.html", true), "2");
+    assert.equal(await readDataUrl("revision.html", true), "3");
+    assert.equal(await readDataUrl("revision.html"), "4");
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });

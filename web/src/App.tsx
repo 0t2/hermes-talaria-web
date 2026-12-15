@@ -6,8 +6,8 @@ import { Icon } from "./Icon";
 import { Brand, setBrandHome, setSideCollapse } from "./BrandMark";
 import { BotAvatar, BotList } from "./BotList";
 import { FILES_OPEN } from "./ops";
-import { botName, useRoster, type Bot } from "./bots";
-import { ChatList, useChatList } from "./ChatList";
+import { botName, useRoster } from "./bots";
+import { ChatList, liveStateOf, useChatList } from "./ChatList";
 import { useRooms } from "./groups";
 import { readLastChat, saveLastChat } from "./lastChat";
 import { canCreateRoom, NewRoomDialog, RoomsSection } from "./RoomsList";
@@ -23,6 +23,7 @@ import { Connection, connectionState, installLink, useConnected, useOnRecovery }
 import { currentLanguage } from "./languages";
 import { availability, sdk, selectedProfile, session, setChatProfile } from "./sdk";
 import { t } from "./strings";
+import { credentialRequest } from "./credentials";
 import { gateway, useChat } from "./useChat";
 import { readReport } from "./inbox";
 import { Markdown } from "./MarkdownView";
@@ -143,7 +144,7 @@ function ConnectionBanner() {
   );
 }
 
-type Settings = { tab: SettingsTab; section?: BotTab; bot?: string | null };
+type Settings = { tab: SettingsTab; credentials?: boolean; section?: BotTab; bot?: string | null };
 
 /** How often the sign-in is checked over HTTP while the tab is shown. */
 const SESSION_CHECK_MS = 60_000;
@@ -224,9 +225,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   // Read on every screen: the notification bell counts the group chats that moved.
   const rooms = useRooms(true);
   useOnRecovery(() => {
-    void list.refresh();
-    if (noticesOpen || focus || mode === "chats" || mode === "more" || chat.ofBot || roomId || settings || searchOpen) void roster.refresh();
-    void rooms.refresh();
+    if (!document.hidden && (noticesOpen || focus || mode === "chats" || mode === "more" || chat.ofBot || roomId || settings || searchOpen)) void roster.refresh();
   });
   // Who can be seated in a group follows the bots: a new one can join, a deleted one cannot.
   const knownBots = useRef(roster.names);
@@ -372,14 +371,19 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   const [retryRead, setRetryRead] = useState(0);
   const key = JSON.stringify([owner, chat.selected]);
   const visibleChat = !showTool && !roomId && !foreignReport && !keepUnread && pageVisible &&
-    chat.historyReady && !chat.loading && chat.items.length > 0;
+    chat.historyReady && !chat.loading && chat.itemCount > 0;
 
   // Scheduled reports: read for the whole app, so one arriving on any screen is counted and announced.
   const inboxUnread = useInboxWatch((sessionId) => showReport(sessionId));
 
   // The notification bell: what waits for the user, on any bot, and what this browser saw happen.
   const onScreen = visibleChat && failedRead !== key;
+  const needsCredentials = chat.requests.some(request => credentialRequest(request.method));
+  const credential = useMemo(() => needsCredentials && chat.selected
+    ? { profile: chat.ofBot || pickedProfile(), bot: chat.bot, id: chat.selected } : undefined,
+    [needsCredentials, chat.selected, chat.ofBot, chat.bot]);
   const notices = useNotices({
+    credential,
     list,
     roster,
     rooms,
@@ -395,7 +399,8 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     if ((shown === "chats" || shown === "more") && list.view.kind !== "own") list.setView({ kind: "own" });
   }, [shown, list.view.kind, list.setView]);
   setBellToggle(() => setNoticesOpen((open) => !open));
-  useEffect(() => setBell(notices.total, noticesOpen), [notices.total, noticesOpen]);
+  const hasRequests = notices.unread.some((item) => item.kind === "ask");
+  useEffect(() => setBell(notices.total, noticesOpen, hasRequests), [notices.total, noticesOpen, hasRequests]);
   const showReport = (sessionId: string) => {
     setOpenReport(sessionId);
     // A terminal window stays open: leaving Files would close it and leave its shell running out
@@ -406,7 +411,10 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   };
   const otherRow = notices.otherChats?.get(owner)?.find(r => r.id === chat.selected);
   const currentRow = row ?? otherRow;
-  const needsRead = !currentRow || !!currentRow.unread || currentRow.last_read_at == null;
+  const waiting = chat.requests.length > 0 || (owner === pickedProfile()
+    ? !!row && ["waiting", "approval"].includes(liveStateOf(list.live, row) ?? "")
+    : notices.otherActive.get(owner)?.some(active => active.session_key === chat.selected && active.status === "waiting"));
+  const needsRead = !waiting && (!currentRow || !!currentRow.unread || currentRow.last_read_at == null);
   const lastActive = currentRow?.last_active;
   const mark = useRef(notices.markRead);
   mark.current = notices.markRead;
@@ -432,6 +440,11 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     setNoticesOpen(false);
     setSideOpen(false);
     if (target.where === "chat" || target.where === "bot") setHeld(null);
+    if (credential && onScreen && target.profile === credential.profile &&
+        (target.where === "bot" ? credential.bot === target.id : target.where === "chat" && credential.id === target.id)) {
+      document.querySelector(".tl-credential")?.scrollIntoView({ block: "center" });
+      return;
+    }
     const mine = target.profile === pickedProfile();
     if (target.where === "report") {
       if (mine) return showReport(target.id);
@@ -467,6 +480,15 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     setRoomId(null);
     chat.openChat(target.id, mine ? undefined : target.profile);
   };
+
+  // Keep the memoized chat list independent of streaming deltas. Actions use the latest render.
+  const actions = useRef({ openNotice, notices });
+  actions.current = { openNotice, notices };
+  const shelf = useMemo(() => (
+    <NoticePanel shelf notices={{ ...notices, markRead: (item) => actions.current.notices.markRead(item) }}
+      roster={roster} onOpen={(target) => actions.current.openNotice(target)} onClose={() => setNoticesOpen(true)} />
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [notices.unread, roster.bots]);
 
   const caption = showTool ? null : roomId ? rooms.rooms?.find((room) => room.room_id === roomId)?.name
     : chat.bot ? t.feed_fixed : chat.selected ? chat.title || row?.title || otherRow?.title : null;
@@ -657,6 +679,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
           initialTab={settings.tab}
           initialBot={settings.bot}
           initialSection={settings.section}
+          credentials={settings.credentials}
           onClose={() => setSettings(null)}
           onDeleted={(name) => {
             // Any chat of its, its Bot Chat or another: nothing of it can stay open.
@@ -795,7 +818,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
               </button>
             )}
             <UsageMenu chat={chat} />
-            <ModelMenu chat={chat} />
+            <ModelMenu chat={chat} credentials={bot => setSettings({ tab: "bot", bot, credentials: true })} />
             {((lead && target.kind === "bot") || (chat.running && chat.requests.length > 0)) && (
               <FocusMore key={chat.requests[0]?.id}
                 onNewTopic={lead && target.kind === "bot" ? () => chat.newTopic(target.profile) : undefined}
@@ -814,7 +837,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
         )}
         {lead && !rosterReady ? (
           <Skeleton kind="chat" />
-        ) : lead && target.kind === "bot" && targetBot && !botHasChat && !chat.bot && !chat.selected && chat.items.length === 0 ? (
+        ) : lead && target.kind === "bot" && targetBot && !botHasChat && !chat.bot && !chat.selected && chat.itemCount === 0 ? (
           <div className="tl-focus-start">
             <BotAvatar bot={targetBot} avatars={roster.avatars} size={56} />
             <div className="tl-focus-start-name">{botName(targetBot)}</div>
@@ -828,7 +851,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
             <Conversation chat={chat} onOpenFolder={showFolder} />
           </ScreenBoundary>
         )}
-        {!lead && !chat.selected && !chat.bot && chat.items.length === 0 && (
+        {!lead && !chat.selected && !chat.bot && chat.itemCount === 0 && (
           <div className="tl-start-folder">
             {t.startsIn}{" "}
             <StartFolderMenu
@@ -839,7 +862,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
             />
           </div>
         )}
-        {!(lead && target.kind === "bot" && targetBot && !botHasChat && !chat.bot && !chat.selected && chat.items.length === 0) && <Composer chat={chat} />}
+        {!(lead && target.kind === "bot" && targetBot && !botHasChat && !chat.bot && !chat.selected && chat.itemCount === 0) && <Composer chat={chat} />}
         {dragging && <div className="tl-drop">{t.dropHere}</div>}
       </section>
       )}
@@ -910,13 +933,14 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
       ref={root}
       onMouseOver={onPeekOver}
       style={textStyle}
-      className={`tl-root ${folded} ${theme.dark ? "tl-dark" : ""} ${fontClass} ${shown !== "more" && (roomId || chat.selected || chat.bot || chat.items.length || composing) ? "tl-has-chat" : ""}`}
+      className={`tl-root ${folded} ${theme.dark ? "tl-dark" : ""} ${fontClass} ${shown !== "more" && (roomId || chat.selected || chat.bot || chat.itemCount || composing) ? "tl-has-chat" : ""}`}
     >
       {sideExpand}
       {shown === "history" ? (
         <ChatList
           createProject={createProject}
           draftIds={chat.draftIds}
+          shelf={shelf}
           list={list}
           selected={chat.bot ? null : chat.selected}
           onOpen={openFromList}
@@ -929,6 +953,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
         />
       ) : (
         <BotList
+          shelf={shelf}
           key={shown}
           roster={roster}
           list={list}

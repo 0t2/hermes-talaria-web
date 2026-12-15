@@ -1,13 +1,13 @@
 // The bell beside the name in every list's header, and the panel it opens: what waits for the
-// user now ("Unread"), and what this browser saw happen while the tab was open ("Recent").
+// user now (requests and unread notices), and what this browser saw while the tab was open.
 // noticeFeed.ts gathers both; App.tsx opens what is clicked. Android: ui/notifications/.
-import { PrivateInbox } from "./PrivateInbox";
 import React, { useEffect, useRef, useState } from "./react";
 import { Icon, type IconName } from "./Icon";
 import { botName, type Roster } from "./bots";
+import { PrivateInbox } from "./PrivateInbox";
 import type { NoticeItem } from "./noticeList";
 import { clearNotices, targetKey, type NoticeEntry, type NoticeKind, type NoticeWhere } from "./noticeLog";
-import type { Notices } from "./noticeFeed";
+import { pickedProfile, type Notices } from "./noticeFeed";
 import { t } from "./strings";
 import { relativeTime } from "./util";
 
@@ -16,13 +16,13 @@ const SHOWN = 5;
 
 // The bell is drawn inside every list header (BrandMark.tsx), wherever that header is built, so it
 // reads its count from here and not from props.
-let bell: { count: number; open: boolean; toggle: () => void } = { count: 0, open: false, toggle: () => {} };
+let bell: { requests: boolean; count: number; open: boolean; toggle: () => void } = { requests: false, count: 0, open: false, toggle: () => {} };
 const bellListeners = new Set<() => void>();
 
 /** From an effect: it redraws the bells. */
-export function setBell(count: number, open: boolean) {
-  if (bell.count === count && bell.open === open) return;
-  bell = { ...bell, count, open };
+export function setBell(count: number, open: boolean, requests: boolean) {
+  if (bell.count === count && bell.open === open && bell.requests === requests) return;
+  bell = { ...bell, count, open, requests };
   bellListeners.forEach((listener) => listener());
 }
 
@@ -55,7 +55,7 @@ export function NoticeBell() {
     >
       <Icon name="bell" />
       {count > 0 && (
-        <span className="tl-count tl-bell-count" aria-hidden>
+        <span className={`tl-count tl-bell-count ${bell.requests ? "tl-bell-urgent" : ""}`} aria-hidden>
           {countLabel(count)}
         </span>
       )}
@@ -78,13 +78,15 @@ const kindLabel = (kind: NoticeKind) =>
 export function NoticePanel({
   insert,
   setup,
+  shelf = false,
   notices,
   roster,
   onOpen,
   onClose,
 }: {
   insert?: (text: string) => void;
-  setup: (profile: string, text: string) => boolean;
+  setup?: (profile: string, text: string) => boolean;
+  shelf?: boolean;
   notices: Notices;
   roster: Roster;
   onOpen: (target: NoticeTarget) => void;
@@ -102,6 +104,7 @@ export function NoticePanel({
 
   // Opened by keyboard or pointer, the panel takes focus; Escape gives it back to the bell.
   useEffect(() => {
+    if (shelf) return;
     panel.current?.focus();
     notices.refresh();
     const onDown = (e: MouseEvent) => {
@@ -123,7 +126,7 @@ export function NoticePanel({
       document.removeEventListener("keydown", onKey, true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [shelf]);
 
   const run = async (work: () => Promise<void>) => {
     if (busy) return;
@@ -148,57 +151,56 @@ export function NoticePanel({
 
   const filtered = filter && notices.unread.some(item => item.kind === filter)
     ? notices.unread.filter(item => item.kind === filter) : notices.unread;
-  const unread = allUnread ? filtered : filtered.slice(0, SHOWN);
   const counts = new Map<NoticeKind, number>();
   for (const item of notices.unread) counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
   const beyond = notices.total - notices.unread.length;
   if (beyond > 0) counts.set("report", (counts.get("report") ?? 0) + beyond);
+  const items = shelf ? notices.unread.filter((item) => item.credential || item.where === "report" ||
+    item.where === "room" || item.profile !== pickedProfile()) : filtered;
+  const limit = shelf ? 3 : SHOWN;
+  const groups = [true, false].map((ask) => items.filter((item) => (item.kind === "ask") === ask)).filter((group) => group.length);
   const recent = allRecent ? notices.recent : notices.recent.slice(0, SHOWN);
   const marks = notices.unread.some(notices.canMark);
 
   const row = (key: string, kind: NoticeKind, target: NoticeTarget, detail: string | undefined, at: number | null | undefined, item: NoticeItem | null) => (
-    <li key={key} className={`tl-nitem ${item ? "" : "tl-nitem-past"}`}>
-      <button type="button" className="tl-nitem-open" onClick={() => onOpen(target)}>
-        <span className={`tl-nitem-icon tl-nitem-${kind}`} aria-hidden>
-          <Icon name={ICONS[kind]} />
-        </span>
-        <span className="tl-nitem-text">
-          <span className="tl-nitem-title">{target.title}</span>
-          <span className="tl-nitem-detail">{detail || kindLabel(kind)}</span>
-        </span>
-        <span className="tl-nitem-time">{relativeTime(at)}</span>
-      </button>
-      {item && notices.canMark(item) && (
-        <button
-          type="button"
-          className="tl-head-icon tl-nitem-mark"
-          title={t.markRead}
-          aria-label={`${t.markRead}: ${target.title}`}
-          disabled={busy}
-          onClick={() => run(() => notices.markRead(item))}
-        >
-          <Icon name="check" />
-        </button>
-      )}
-    </li>
+    <NoticeRow key={key} kind={kind} target={target} detail={detail} at={at} item={item}
+      busy={busy} onOpen={onOpen} mark={item && notices.canMark(item) ? () => run(() => notices.markRead(item)) : undefined} />
   );
 
   const unreadRow = (item: NoticeItem) => {
     const title = nameOf(item.where, item.profile, item.title);
     // What asks says so even when the row has a line of its own to show.
-    const detail = item.kind === "ask" ? [item.where === "chat" ? item.detail : undefined, t.noticeAsk].filter(Boolean).join(" · ") : item.detail;
+    const detail = item.credential ? t.credentialsPending : item.kind === "ask" ? [item.where === "chat" ? item.detail : undefined, t.noticeAsk].filter(Boolean).join(" · ") : item.detail;
     return row(`${item.kind}:${targetKey(item)}`, item.kind, { where: item.where, profile: item.profile, id: item.id, title }, detail, item.at, item);
   };
   const recentRow = (entry: NoticeEntry) => {
     const title = nameOf(entry.where, entry.profile, entry.title);
     return row(`${entry.kind}:${targetKey(entry)}`, entry.kind, { where: entry.where, profile: entry.profile, id: entry.id, title }, undefined, entry.at / 1000, null);
   };
-  const more = (shown: number, total: number, all: boolean, set: (all: boolean) => void) =>
-    total > SHOWN && (
+  const more = (hidden: number, all: boolean, set: (all: boolean) => void) =>
+    hidden > 0 && (
       <button type="button" className="tl-link tl-notices-more" aria-expanded={all} onClick={() => set(!all)}>
-        {all ? t.noticesLess : t.noticesMore.replace("{count}", String(total - shown))}
+        {all ? t.noticesLess : t.noticesMore.replace("{count}", String(hidden))}
       </button>
     );
+
+  const sections = groups.map((group) => {
+    const ask = group[0].kind === "ask";
+    const shown = allUnread && !shelf ? group : group.slice(0, limit);
+    return (
+      <section key={ask ? "requests" : "unread"}>
+        <div className="tl-notices-section">{ask ? t.noticesWaiting : t.noticesUnread} · {group.length}</div>
+        <ul className="tl-notices-list">{shown.map(unreadRow)}</ul>
+      </section>
+    );
+  });
+  const hidden = groups.reduce((n, group) => n + Math.max(0, group.length - limit), 0);
+  if (shelf) return items.length ? (
+    <div className="tl-notice-shelf">
+      {sections}
+      {hidden > 0 && <button type="button" className="tl-link tl-notices-more" onClick={onClose}>{t.noticesMore.replace("{count}", String(hidden))}</button>}
+    </div>
+  ) : null;
 
   return (
     <div ref={panel} className="tl-notices" role="dialog" aria-label={t.noticesTitle} tabIndex={-1}>
@@ -218,25 +220,16 @@ export function NoticePanel({
         <button type="button" className="tl-link tl-private-toggle" aria-expanded={privateOpen} onClick={() => setPrivateOpen(!privateOpen)}>
           {privateOpen ? "‹ " + t.noticesTitle : "🔒 " + t.privateInbox + " ›"}
         </button>
-        {privateOpen ? <PrivateInbox close={onClose} insert={insert} setup={{ roster, open: setup }} /> : <>
-        <div className="tl-notices-section">
-          {t.noticesUnread}
-          {notices.total > 0 && ` · ${notices.total}`}
-        </div>
+        {privateOpen ? <PrivateInbox close={onClose} insert={insert} setup={setup && { roster, open: setup }} /> : <>
         <div className="tl-notice-kinds">
           {[...counts].map(([kind, count]) => <button key={kind} className="tl-link" aria-pressed={filter === kind}
             onClick={() => setFilter(filter === kind ? null : kind)}>{kindLabel(kind)} {count}</button>)}
         </div>
         {failed > 0 && <div role="alert" className="tl-note tl-error">{t.markFailed} ({failed})</div>}
         {!!notices.stale.length && <button className="tl-link" onClick={notices.refresh}>{t.retry} · {notices.stale.join(", ")}</button>}
-        {filtered.length === 0 ? (
-          <div className="tl-notices-empty">{t.noticesEmpty}</div>
-        ) : (
-          <>
-            <ul className="tl-notices-list">{unread.map(unreadRow)}</ul>
-            {more(unread.length, filtered.length, allUnread, setAllUnread)}
-          </>
-        )}
+        {sections}
+        {!items.length && <div className="tl-notices-empty">{t.noticesEmpty}</div>}
+        {more(hidden, allUnread, setAllUnread)}
         {notices.recent.length > 0 && (
           <>
             <div className="tl-notices-section tl-notices-recent" title={t.noticesRecentHint}>
@@ -247,11 +240,102 @@ export function NoticePanel({
             </div>
             <div className="tl-notices-hint">{t.noticesRecentHint}</div>
             <ul className="tl-notices-list">{recent.map(recentRow)}</ul>
-            {more(recent.length, notices.recent.length, allRecent, setAllRecent)}
+            {more(notices.recent.length - SHOWN, allRecent, setAllRecent)}
           </>
         )}
         </>}
       </div>
     </div>
+  );
+}
+
+function NoticeRow({ kind, target, detail, at, item, busy, onOpen, mark }: {
+  kind: NoticeKind;
+  target: NoticeTarget;
+  detail?: string;
+  at?: number | null;
+  item: NoticeItem | null;
+  busy: boolean;
+  onOpen: (target: NoticeTarget) => void;
+  mark?: () => void;
+}) {
+  const skip = useRef(false);
+  const start = useRef<{ x: number; y: number; timer: number; id: number } | null>(null);
+  const [held, setHeld] = useState(false);
+  useEffect(() => () => clearTimeout(start.current?.timer), []);
+  const finish = (event: React.PointerEvent<HTMLButtonElement>, cancel = false) => {
+    const touch = start.current;
+    if (!touch || event.pointerId !== touch.id) return;
+    clearTimeout(touch.timer);
+    start.current = null;
+    const button = event.currentTarget;
+    button.style.removeProperty("transition");
+    button.style.removeProperty("transform");
+    const dx = touch.x - event.clientX;
+    if (!cancel && !held && mark && !busy && dx >= button.clientWidth * 0.4 && dx > Math.abs(touch.y - event.clientY)) {
+      skip.current = true;
+      navigator.vibrate?.(10);
+      mark();
+    }
+  };
+  const handlers = {
+    onPointerDown(event: React.PointerEvent<HTMLButtonElement>) {
+      skip.current = false;
+      if (event.pointerType === "mouse" || !event.isPrimary) return;
+      setHeld(false);
+      const timer = window.setTimeout(() => {
+        if (mark && !busy) {
+          skip.current = true;
+          setHeld(true);
+        }
+      }, 550);
+      start.current = { x: event.clientX, y: event.clientY, timer, id: event.pointerId };
+    },
+    onPointerMove(event: React.PointerEvent<HTMLButtonElement>) {
+      const touch = start.current;
+      if (!touch || touch.id !== event.pointerId) return;
+      const dx = touch.x - event.clientX, dy = Math.abs(touch.y - event.clientY);
+      if (Math.abs(dx) + dy < 8 && !skip.current) return;
+      clearTimeout(touch.timer);
+      skip.current = true;
+      if (!mark || held || busy) return;
+      event.currentTarget.style.transition = "none";
+      event.currentTarget.style.transform = `translateX(${dx > dy ? -dx : 0}px)`;
+    },
+    onPointerUp: (event: React.PointerEvent<HTMLButtonElement>) => finish(event),
+    onPointerCancel: (event: React.PointerEvent<HTMLButtonElement>) => finish(event, true),
+    onContextMenu: (event: React.MouseEvent) => { if (mark && start.current) event.preventDefault(); },
+  };
+  return (
+    <li className={`tl-nitem ${item ? "" : "tl-nitem-past"}`}>
+      {mark && <span className="tl-nitem-swipe" aria-hidden><Icon name="check" /></span>}
+      <button type="button" className="tl-nitem-open" {...handlers}
+        onClick={(event) => {
+          if (!skip.current || event.detail === 0) onOpen(target);
+          skip.current = false;
+        }}>
+        <span className={`tl-nitem-icon tl-nitem-${kind}`} aria-hidden>
+          <Icon name={ICONS[kind]} />
+        </span>
+        <span className="tl-nitem-text">
+          <span className="tl-nitem-title">{target.title}</span>
+          <span className="tl-nitem-detail">{detail || kindLabel(kind)}</span>
+        </span>
+        {item?.kind === "ask" && <span className="tl-nitem-review">{t.noticesReview} ›</span>}
+        <span className="tl-nitem-time">{relativeTime(at)}</span>
+      </button>
+      {mark && (
+        <button
+          type="button"
+          className={held ? "tl-nitem-mark tl-nitem-held" : "tl-head-icon tl-nitem-mark"}
+          title={t.markRead}
+          aria-label={`${t.markRead}: ${target.title}`}
+          disabled={busy}
+          onClick={() => { setHeld(false); mark(); }}
+        >
+          {held ? t.markRead : <Icon name="check" />}
+        </button>
+      )}
+    </li>
   );
 }

@@ -31,7 +31,8 @@ export class SignedOutError extends HttpError {}
 /**
  * Only the signed-in list and the session check speak for REST as a whole. A public status page,
  * a missing optional route or a working ticket endpoint says nothing about the other routes.
- * A slow reply cannot undo a more recent check.
+ * The notice feed also reads other bots' lists. A deleted bot must not take the active one
+ * offline, or a healthy neighbour hide its outage. A slow reply cannot undo a newer check.
  */
 class Availability {
   offline = false;
@@ -68,11 +69,12 @@ function requestName(method: string, path: string): string {
  * Sign-in is shared by JSON calls, downloads and HEAD. For a JSON call, only a decoded API
  * reply can establish the session. A misrouted proxy can serve its own HTML with any status.
  */
-async function readApi(url: string, init: RequestInit | undefined, json: boolean) {
+async function readApi(url: string, init: RequestInit | undefined, kind: "download" | "json" | "otherProfile") {
+  const json = kind !== "download";
   const path = url.split(/[?#]/, 1)[0];
   const method = init?.method?.toUpperCase() ?? "GET";
   const request = requestName(method, path);
-  const order = method === "GET" && (path === "/api/sessions" || path === "/api/auth/me") ? ++check : 0;
+  const order = kind !== "otherProfile" && method === "GET" && (path === "/api/sessions" || path === "/api/auth/me") ? ++check : 0;
   const headers = new Headers(init?.headers);
   const token = window.__HERMES_SESSION_TOKEN__;
   if (token && !headers.has(TOKEN_HEADER)) headers.set(TOKEN_HEADER, token);
@@ -128,25 +130,25 @@ async function readApi(url: string, init: RequestInit | undefined, json: boolean
       ((path === "/api/auth/ws-ticket" || path === "/api/webapp/socket-ticket") && (typeof fields?.ticket !== "string" || !fields.ticket.trim()))
     )) return unavailable(response.status);
     availability.report(order, false);
-    if (path !== "/api/status") session.answered();
+    if (kind !== "otherProfile" && path !== "/api/status") session.answered();
   }
   return { response, body, request };
 }
 
 /** Downloads and HEAD probes. A HEAD caller decides what the status means for that file. */
 async function authedFetch(url: string, init?: RequestInit): Promise<Response> {
-  const { response, request } = await readApi(url, init, false);
+  const { response, request } = await readApi(url, init, "download");
   if (!response.ok && init?.method !== "HEAD") throw new HttpError(response.status, null, request);
   return response;
 }
 
 /** A refusal a route has to interpret itself, for example whether an in-place rename exists. */
 async function jsonReply(url: string, init?: RequestInit) {
-  return readApi(url, init, true);
+  return readApi(url, init, "json");
 }
 
-async function fetchJSON<T = unknown>(url: string, init?: RequestInit): Promise<T> {
-  const { response, body, request } = await jsonReply(url, init);
+async function fetchJSON<T = unknown>(url: string, { otherProfile, ...init }: RequestInit & { otherProfile?: boolean } = {}): Promise<T> {
+  const { response, body, request } = await readApi(url, init, otherProfile ? "otherProfile" : "json");
   if (!response.ok) throw new HttpError(response.status, body, request);
   return body as T;
 }

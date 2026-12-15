@@ -1,3 +1,4 @@
+import { vaultRequests } from "./credentials";
 // JSON-RPC 2.0 over the gateway's chat socket, /api/ws.
 // Protocol notes: hermes-talaria docs/api/02-chat-streaming.md.
 import { sdk } from "./sdk";
@@ -53,7 +54,7 @@ const WINDOW_OWNED = new Set(["terminal.read", "preview.read", "window.read", "p
 /** Requests for the Desktop app's own window, which no person answers here: declined at once. */
 const DESKTOP_ONLY = new Set(["theme.apply", "theme.pick", "setup_beat"]);
 /** Requests answered in a form of Talaria's own. Any other request shown is one Talaria does not answer. */
-export const ANSWERED_REQUESTS = new Set(["approval", "clarify", "secret", "sudo"]);
+export const ANSWERED_REQUESTS = new Set(["approval", "clarify", "secret", "sudo", ...vaultRequests]);
 /**
  * Server requests this client shows to the user: the ones it answers, and any other that waits for a
  * person (a password manager), shown so the user can skip it.

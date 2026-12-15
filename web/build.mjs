@@ -7,6 +7,7 @@
 // is several megabytes and drawn only for a finished reply that holds a diagram; xterm.js is drawn
 // only when a terminal on the Hermes host opens. A page that uses neither asks for nothing from
 // either folder.
+import { localeBuild } from "./scripts/locale-build.mjs";
 import * as esbuild from "esbuild";
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -49,6 +50,7 @@ async function katexCss() {
 const options = async (licenceList, stamps) => ({
   entryPoints: ["src/main.tsx"],
   outfile: out,
+  plugins: [localeBuild],
   bundle: true,
   format: "esm",
   target: "es2020",
@@ -166,11 +168,11 @@ const folderInputs = folders.flatMap((folder) => built[folder.name].inputs);
 if (watch) {
   // Rebuilt in place while watching: reload with the cache off. The folders are built once.
   await writeFile("../site/index.html", page("watch"));
-  await (await esbuild.context(await options({ texts: [], rows: [] }, stamps))).watch();
+  await (await esbuild.context(await options({ lines: [], texts: [], rows: [] }, stamps))).watch();
 } else {
   // Twice: the first pass only says which packages are in the bundle, the second has their licences
   // in it, those of the folders included.
-  const dry = await esbuild.build({ ...(await options({ texts: [], rows: [] }, stamps)), write: false, logLevel: "silent" });
+  const dry = await esbuild.build({ ...(await options({ lines: [], texts: [], rows: [] }, stamps)), write: false, logLevel: "silent" });
   const inputs = Object.keys(dry.metafile.inputs);
   for (const folder of folders) {
     if (inputs.some((input) => input === folder.entry || folder.packages.test(input))) throw new Error(`${folder.entry} ended up in app.js: it belongs in ${folder.name}/`);
@@ -229,5 +231,10 @@ async function licences(inputs) {
     }
     row.text = textIndex.get(row.text);
   }
-  return { texts: shared, rows };
+  // Identical licences often differ only in the copyright line. Keep all text
+  // verbatim, but only include each line once in the initial download.
+  const lines = [...new Set(shared.flatMap(text => text.split("\n")))];
+  const index = new Map(lines.map((line, i) => [line, i]));
+  const texts = shared.map(text => text.split("\n").map(line => index.get(line)));
+  return { lines, texts, rows };
 }

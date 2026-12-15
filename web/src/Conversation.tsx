@@ -5,7 +5,9 @@ import { useConnected } from "./connection";
 import { reportPreview } from "./reports";
 import { chatProfile } from "./sdk";
 import { isTextPath } from "./pathLinks";
-import { openDocument, openPathLink, openVisual, readImageDataUrl } from "./agentFiles";
+import { openDocument, openPathLink, openVisual, watchAttachment } from "./agentFiles";
+import { PrivateFill } from "./PrivateInbox";
+import { credentialRequest, loginSecret, siteOrigin } from "./credentials";
 import { editable } from "./rewind";
 import type { ServerRequest } from "./gateway";
 import { copyText, Markdown, RoomMarkdown } from "./MarkdownView";
@@ -24,54 +26,87 @@ const REACTIONS = ["👍", "👎", "❤️", "😂", "🎉", "🤔"];
 /** `onOpenFolder` opens a folder of the Hermes host in the Files tab (a folder path a reply named). */
 export function Conversation({ chat, onOpenFolder }: { chat: Chat; onOpenFolder?: (folder: string) => void }) {
   const scroller = useRef<HTMLDivElement | null>(null);
-  const stickToBottom = useRef(true);
-  const [away, setAway] = useState(false);
   const thread = useRef<HTMLDivElement | null>(null);
-  const { items } = chat;
-  const anchor = useRef<{ node: Element; top: number; scroll: number } | null>(null);
+  const olderAnchor = useRef<{ row: Element; top: number } | null>(null);
+  const following = useRef(true);
+  const lastTop = useRef(0);
+  const [below, setBelow] = useState(false);
+  const { storedItems, tail } = chat;
   const connected = useConnected();
 
-  const bottom = useCallback(() => {
-    stickToBottom.current = true;
-    anchor.current = null;
-    setAway(false);
+  const jump = useCallback(() => {
     const el = scroller.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    following.current = true;
+    el.scrollTop = el.scrollHeight;
+    lastTop.current = el.scrollTop;
+    setBelow(false);
   }, []);
-  useLayoutEffect(bottom, [chat.selected, chat.ofBot, bottom]);
 
-  // History can be prepended at the same time as a reply grows below the viewport.
-  // Keep the visible node's offset, allowing for the browser's own scroll anchoring.
-  const rememberPlace = useCallback(() => {
+  useLayoutEffect(() => {
+    olderAnchor.current = null;
+    if (!chat.loading) jump();
+  }, [chat.selected, chat.loading, chat.scrollRequest, jump]);
+
+  useLayoutEffect(() => {
+    const anchor = olderAnchor.current;
     const el = scroller.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const node = document.elementFromPoint(rect.left + el.clientWidth / 2, rect.top + 16);
-    anchor.current = node && node !== thread.current && thread.current?.contains(node)
-      ? { node, top: node.getBoundingClientRect().top - rect.top, scroll: el.scrollTop } : null;
-  }, []);
-  const align = useCallback(() => {
+    if (!anchor || !el || chat.loadingOlder) return;
+    olderAnchor.current = null;
+    // Only compensate for rows added above us. The live tail can grow during the read.
+    if (anchor.row.isConnected) el.scrollTop += anchor.row.getBoundingClientRect().top - anchor.top;
+  }, [chat.loadingOlder, storedItems]);
+
+  // One moving target per frame. New tokens extend the current scroll instead of
+  // restarting an animation. A reader moving upward takes control immediately.
+  useLayoutEffect(() => {
     const el = scroller.current;
-    if (!el) return;
-    if (stickToBottom.current) return bottom();
-    const saved = anchor.current;
-    if (saved && saved.node.isConnected && saved.scroll === el.scrollTop) {
-      const delta = saved.node.getBoundingClientRect().top - el.getBoundingClientRect().top - saved.top;
-      if (Math.abs(delta) >= 1) el.scrollTop += delta;
-    } else rememberPlace();
-    if (el.scrollHeight - el.clientHeight - el.scrollTop <= 1) bottom();
-    else setAway(true);
-  }, [bottom, rememberPlace]);
-  useLayoutEffect(align, [align, items, chat.requests, chat.status, chat.running, chat.compressing, chat.unsent, chat.error]);
-  useEffect(() => {
-    if (!thread.current || !scroller.current || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(align);
-    observer.observe(thread.current);
-    observer.observe(scroller.current);
-    return () => observer.disconnect();
-  }, [align]);
+    const inner = thread.current;
+    if (!el || !inner) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let frame = 0;
+    let previous = 0;
+    const advance = (now: number) => {
+      frame = 0;
+      if (!following.current || el.scrollTop < lastTop.current - 1) return;
+      const remaining = el.scrollHeight - el.clientHeight - el.scrollTop;
+      if (remaining <= 1 || reduced.matches) {
+        jump();
+        return;
+      }
+      const elapsed = Math.min(50, now - previous);
+      previous = now;
+      el.scrollTop += Math.max(1, remaining * (1 - Math.exp(-elapsed / 60)));
+      lastTop.current = el.scrollTop;
+      frame = requestAnimationFrame(advance);
+    };
+    const measure = () => {
+      const remaining = el.scrollHeight - el.clientHeight - el.scrollTop;
+      if (remaining <= 1) {
+        lastTop.current = el.scrollTop;
+        following.current = true;
+        setBelow(false);
+      } else if (!following.current) {
+        setBelow(true);
+      } else if (!frame) {
+        previous = performance.now();
+        frame = requestAnimationFrame(advance);
+      }
+    };
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(inner);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [jump]);
+
   const loadOlder = () => {
-    rememberPlace();
+    following.current = false;
+    const row = thread.current?.querySelector(".tl-turn");
+    if (row) olderAnchor.current = { row, top: row.getBoundingClientRect().top };
     chat.loadOlder();
   };
 
@@ -85,118 +120,112 @@ export function Conversation({ chat, onOpenFolder }: { chat: Chat; onOpenFolder?
   );
   const read = useReadAloud(setNotice);
 
-  const liveText = items.some((item) => item.kind === "assistant" && item.streaming && item.text);
-  const runningTool = items.some((item) => item.kind === "tool" && item.running);
-
-  // Day headings, worked out again only when the transcript changes.
-  const rows = useMemo(() => {
-    let lastDay = "";
-    const grouped = groupTools(items, chat.running);
-    // When REST replaces the live turn its new nodes would first get the off-screen estimate
-    // (120px), even for a 20px reasoning row. Measure that turn at its real height throughout.
-    let latest = grouped.length - 1;
-    for (let i = latest; i >= 0; i--) {
-      const item = grouped[i];
-      if (item.kind === "user" && !item.tag) {
-        latest = i;
-        break;
-      }
-    }
-    return grouped.map((item, index) => {
-      const time = "time" in item ? item.time : undefined;
-      let day: { key: string; label: string } | null = null;
-      if (time) {
-        const key = dayKey(time);
-        if (key !== lastDay) {
-          day = { key, label: dayLabel(time) };
-          lastDay = key;
-        }
-      }
-      const changing = item.kind === "assistant" && item.streaming;
-      return { item, day, skippable: index < latest && !changing };
-    });
-  }, [items, chat.running]);
-
-  const actions = {
-    running: chat.running, branch: chat.branch, quote: chat.quote, react: chat.react, sessionId,
-    canEdit: chat.canEdit, edit: chat.editMessage, onPath, read, stickToBottom,
-  };
+  const { running, branch, quote, react, canEdit, editMessage: edit } = chat;
+  const actions = { stickToBottom: following, scroller, running, branch, quote, react, canEdit, edit, sessionId, onPath, read };
+  const today = dayKey(Date.now() / 1000);
+  const stored = useMemo(() => groupRows(storedItems, "", running), [storedItems, today, running]);
+  const live = useMemo(() => groupRows(tail, stored.lastDay, running), [tail, stored.lastDay, today, running]);
 
   return (
-    <div className="tl-reader">
-    <div
-      className="tl-scroll"
-      ref={scroller}
-      onScroll={(e) => {
-        const el = e.currentTarget;
-        stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 1;
-        setAway(!stickToBottom.current);
-        if (!stickToBottom.current) rememberPlace();
-        else anchor.current = null;
-        if (connected && el.scrollTop < 120 && chat.hasOlder && !chat.loadingOlder) loadOlder();
-      }}
-    >
-      {/* Said once when a reply starts and when it ends; the line below changes too often to be read out. */}
-      <div className="tl-sr" role="status">{chat.composerPaused ? t.promptWaiting : chat.compressing ? t.compressing : chat.running ? t.replying : ""}</div>
-      <div className="tl-thread" ref={thread}>
-        {chat.hasOlder && (
-          <button className="tl-more" onClick={loadOlder} disabled={!connected || chat.loadingOlder}>
-            {chat.loadingOlder ? t.loading : t.loadOlder}
-          </button>
-        )}
-        {chat.loading && <Skeleton kind="chat" />}
-        {!chat.loading && !chat.selected && items.length === 0 && <div className="tl-hint">{t.startHint}</div>}
-        {rows.map(({ item, day, skippable }) => (
-          <React.Fragment key={item.key}>
-            {day && (
-              <div className="tl-day" key={`d${day.key}`}>
-                <span>{day.label}</span>
-              </div>
-            )}
-            {item.kind === "tools" ? (
-              <ToolRunView run={item} stick={stickToBottom} scroller={scroller}>
-                {item.steps.map((step) => <ItemView key={step.key} item={step} skippable={false} {...actions} />)}
-              </ToolRunView>
-            ) : (
-              <ItemView item={item} skippable={skippable} {...actions} />
-            )}
-          </React.Fragment>
-        ))}
-        {!chat.composerPaused && chat.running && (chat.status || (!liveText && !runningTool)) && (
-          <div className="tl-status tl-pulse">{chat.status || t.thinking}</div>
-        )}
-        {chat.compressing && <div className="tl-status tl-pulse">{t.compressing}</div>}
-        {chat.requests.map((request) => (
-          <RequestCard key={request.id} request={request} chat={chat} />
-        ))}
-        {chat.unsent && (
-          <div className="tl-note">
-            {t.unsent}
-            <button
-              className="tl-inline-action"
-              onClick={chat.resendUnsent}
-            >
-              {t.resend}
+    <div className="tl-reading">
+      <div
+        className="tl-scroll"
+        ref={scroller}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          const more = el.scrollHeight - el.scrollTop - el.clientHeight > 1;
+          if (!more) following.current = true;
+          else if (el.scrollTop < lastTop.current) following.current = false;
+          lastTop.current = el.scrollTop;
+          setBelow(more && !following.current);
+          if (connected && !following.current && el.scrollTop < 120 && chat.hasOlder && !chat.loadingOlder) loadOlder();
+        }}
+      >
+        {/* Said once when a reply starts and when it ends; the line below changes too often to be read out. */}
+        <div className="tl-sr" role="status">{chat.compressing ? t.compressing : chat.running ? t.replying : ""}</div>
+        <div className="tl-thread" ref={thread}>
+          {chat.hasOlder && (
+            <button className="tl-more" onClick={loadOlder} disabled={!connected || chat.loadingOlder}>
+              {chat.loadingOlder ? t.loading : t.loadOlder}
             </button>
-          </div>
-        )}
-        {connected && chat.error && (
-          <div className="tl-note tl-error" onClick={() => chat.setError(null)}>
-            {chat.error}
-          </div>
-        )}
+          )}
+          {chat.loading && <Skeleton kind="chat" />}
+          {!chat.loading && !chat.selected && chat.itemCount === 0 && <div className="tl-hint">{t.startHint}</div>}
+          <MessageRows rows={stored.rows} followed={!!tail.length} {...actions} />
+          <MessageRows rows={live.rows} followed={false} {...actions} />
+          {!chat.composerPaused && chat.running && (chat.status || (!stored.active && !live.active)) && (
+            <div className="tl-status tl-pulse">{chat.status || t.thinking}</div>
+          )}
+          {chat.compressing && <div className="tl-status tl-pulse">{t.compressing}</div>}
+          {chat.requests.map((request) => (
+            <RequestCard key={request.id} request={request} chat={chat} />
+          ))}
+          {chat.unsent && (
+            <div className="tl-note">
+              {t.unsent}
+              <button
+                className="tl-inline-action"
+                onClick={chat.resendUnsent}
+              >
+                {t.resend}
+              </button>
+            </div>
+          )}
+          {connected && chat.error && (
+            <div className="tl-note tl-error" onClick={() => chat.setError(null)}>
+              {chat.error}
+            </div>
+          )}
+        </div>
       </div>
-    </div>
-    {away && <button className="tl-return-bottom" aria-label={t.backToBottom} title={t.backToBottom} onClick={bottom}>
-      <span aria-hidden="true">↓</span>
-    </button>}
+      {below && (
+        <button className="tl-jump-latest" onClick={jump} title={t.jumpLatest} aria-label={t.jumpLatest}>
+          <Icon name="caret-down" />
+        </button>
+      )}
     </div>
   );
 }
 
+function groupRows(items: Item[], lastDay: string, running: boolean) {
+  let active = false;
+  const rows = groupTools(items, running).map((item) => {
+    const time = "time" in item ? item.time : undefined;
+    let day: { key: string; label: string } | null = null;
+    if (time) {
+      const key = dayKey(time);
+      if (key !== lastDay) {
+        day = { key, label: dayLabel(time) };
+        lastDay = key;
+      }
+    }
+    const changing = !!((item.kind === "assistant" && item.streaming) || (item.kind === "tools" && item.steps.some(step => step.kind === "tool" && step.running)));
+    if (changing && (item.kind !== "assistant" || item.text)) active = true;
+    return { item, day, changing };
+  });
+  return { rows, lastDay, active };
+}
+
+// Keep the newest row and active steps visible, even when the browser skips older rows.
+const MessageRows = React.memo(function MessageRows({
+  rows, followed, ...actions
+}: { rows: ReturnType<typeof groupRows>["rows"]; followed: boolean } & RowActions) {
+  return rows.map(({ item, day, changing }, index) => (
+    <React.Fragment key={item.key}>
+      {day && <div className="tl-day" key={`d${day.key}`}><span>{day.label}</span></div>}
+      {item.kind === "tools" ? (
+        <ToolRunView run={item} stick={actions.stickToBottom} scroller={actions.scroller}>
+          {item.steps.map((step) => <ItemView key={step.key} item={step} skippable={false} {...actions} />)}
+        </ToolRunView>
+      ) : <ItemView item={item} skippable={!changing && (followed || index < rows.length - 1)} {...actions} />}
+    </React.Fragment>
+  ));
+});
+
 /** What a row needs from the chat: stable callbacks, so a row is redrawn only when its item changes. */
 interface RowActions {
   stickToBottom: { current: boolean };
+  scroller: { current: HTMLDivElement | null };
   running: boolean;
   branch: Chat["branch"];
   quote: Chat["quote"];
@@ -327,35 +356,13 @@ function UserView({ item, cls, running, branch, sessionId, canEdit, edit }: { it
 
 function AttachmentView({ attachment, sessionId }: { attachment: Attachment; sessionId?: string }) {
   const { kind, ref } = attachment;
-  const inline = ref.startsWith("data:image/") ? ref : null;
-  const [src, setSrc] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    setSrc(null);
-    setFailed(false);
-    if (kind !== "image" || inline) return;
-    let cancelled = false;
-    readImageDataUrl(ref, sessionId)
-      .then((url) => !cancelled && setSrc(url))
-      .catch(() => !cancelled && setFailed(true));
-    return () => {
-      cancelled = true;
-    };
-  }, [kind, ref, inline, sessionId]);
-  const image = inline ?? src;
-  if (kind === "image" && image) {
-    const name = inline ? t.imageMarker : ref.split("/").pop() || t.imageMarker;
-    return (
-      <button type="button" className="tl-image-button" aria-label={`${t.preview} ${name}`}
-        onClick={(e) => openVisual(e.currentTarget, { kind: "image", path: name, origin: { sessionId }, src: image })}>
-        <img className="tl-thumb" src={image} alt="" />
-      </button>
-    );
-  }
-  const name =
-    attachment.kind === "marker"
-      ? t.imageMarker
-      : attachment.ref.replace(/^attachments\//, "").split("/").pop() || attachment.ref;
+  const image = useRef<HTMLSpanElement>(null);
+  const profile = chatProfile() ?? "";
+  const name = kind === "marker" || ref.startsWith("data:image/") ? t.imageMarker : ref.replace(/^attachments\//, "").split("/").pop() || ref;
+  useLayoutEffect(() => {
+    if (kind === "image" && image.current) return watchAttachment(image.current, ref, name, sessionId, profile);
+  }, [ref, name, sessionId, profile, kind]);
+  if (kind === "image") return <span className="tl-thumb-slot" ref={image} />;
   // Only stored paths are readable. A local pick still in the composer has a display name alone.
   const pdf = /\.pdf$/i.test(ref);
   if (kind === "file" && ref.includes("/") && !/^(?:[a-z][\w+.-]*:|\/\/)/i.test(ref) && (pdf || isTextPath(ref))) {
@@ -368,7 +375,7 @@ function AttachmentView({ attachment, sessionId }: { attachment: Attachment; ses
       </button>
     );
   }
-  return <span className={`tl-file-chip ${failed ? "tl-file-missing" : ""}`}>{name}</span>;
+  return <span className="tl-file-chip">{name}</span>;
 }
 
 function AssistantView({ item, cls, running, branch, quote, react, sessionId, onPath, read }: { item: AssistantItem; cls: string } & RowActions) {
@@ -636,7 +643,7 @@ function RequestCard({ request, chat }: { request: ServerRequest; chat: Chat }) 
   if (request.method === "approval") return <ApprovalCard request={request} chat={chat} />;
   if (request.method === "clarify") return <ClarifyCard request={request} chat={chat} />;
   if (request.method === "secret") return <SecretCard request={request} chat={chat} />;
-  if (request.method === "sudo") return <SudoCard request={request} chat={chat} />;
+  if (credentialRequest(request.method) || request.method === "sudo") return <SudoCard request={request} chat={chat} />;
   return <ElsewhereCard request={request} chat={chat} />;
 }
 
@@ -815,7 +822,7 @@ function SecretCard({ request, chat }: { request: ServerRequest; chat: Chat }) {
     chat.answerSecret(request, value);
   };
   return (
-    <div className="tl-approval">
+    <div className="tl-approval tl-credential">
       <div className="tl-approval-title">{t.secretTitle} · {profile}</div>
       <code>{name}</code>
       {typeof prompt === "string" && <div className="tl-approval-desc">{prompt}</div>}
@@ -830,39 +837,53 @@ function SecretCard({ request, chat }: { request: ServerRequest; chat: Chat }) {
 
 function SudoCard({ request, chat }: { request: ServerRequest; chat: Chat }) {
   const field = useRef<HTMLInputElement | null>(null);
-  const command = request.params.command;
-  const submit = (value: string) => {
+  const account = useRef<HTMLInputElement | null>(null);
+  const p = request.params;
+  const sudo = request.method === "sudo";
+  const login = request.method === "vault.save_login";
+  const unlock = request.method === "vault.unlock_prompt";
+  const otp = request.method === "vault.code";
+  const origin = login ? siteOrigin(p.origin) : null;
+  const title = login ? t.credentialsSave : unlock ? t.credentialsUnlock : otp ? t.credentialsOtp : sudo ? t.sudoTitle : t.secretTitle;
+  const wipe = () => {
     if (field.current) field.current.value = "";
-    chat.answerSecret(request, value);
+    if (account.current) account.current.value = "";
+  };
+  useEffect(() => {
+    const hide = () => { if (document.hidden) wipe(); };
+    document.addEventListener("visibilitychange", hide);
+    return () => document.removeEventListener("visibilitychange", hide);
+  }, [request]);
+  const submit = (decline = false) => {
+    const password = field.current?.value ?? "";
+    const user = account.current?.value.trim() ?? "";
+    if (!decline && (!password || (login && (!origin || !user)))) return;
+    wipe();
+    chat.answerSecret(request, decline ? "" : login ? JSON.stringify(loginSecret(user, password)) : password);
   };
   return (
-    <form
-      className="tl-approval"
-      autoComplete="off"
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit(field.current?.value ?? "");
-      }}
-    >
-      <div className="tl-approval-title">{t.sudoTitle}</div>
-      {typeof command === "string" && command && <pre className="tl-approval-command">{command}</pre>}
-      <div className="tl-approval-desc">{t.sudoNote}</div>
-      <input
-        ref={field}
-        className="tl-field"
-        type="password"
-        autoComplete="new-password"
-        autoFocus
-        spellCheck={false}
-        placeholder={t.sudoPlaceholder}
-      />
+    <form className="tl-approval tl-credential" autoComplete="off" onSubmit={e => { e.preventDefault(); submit(); }}>
+      <div className="tl-approval-title">{title} · <bdi>{chatProfile() || "default"}</bdi></div>
+      {sudo ? <>
+        {typeof p.command === "string" && <pre className="tl-approval-command">{p.command}</pre>}
+        <div className="tl-approval-desc">{t.sudoNote}</div>
+      </> : login ? <>
+        {origin ? <><strong dir="ltr">{origin}</strong><div>{t.credentialsHint}</div></> : <div role="alert">{t.credentialsFailed}</div>}
+      </> : <div className="tl-approval-desc">
+        {String(unlock ? p.display_name || p.backend || "" : otp ? p.site || "" : p.prompt || "")}
+        {otp && typeof p.hint === "string" && <div>{p.hint}</div>}
+        {request.method === "secret" && <code>{String(p.env_var || "")}</code>}
+      </div>}
+      {(!login || origin) && <>
+        {login && <input className="tl-field" autoComplete="off" spellCheck={false} ref={account}
+          placeholder={t.credentialsUser} aria-label={t.credentialsUser} required />}
+        <input ref={field} className="tl-field" type="password" autoComplete="new-password" spellCheck={false}
+          aria-label={title} required placeholder={sudo ? t.sudoPlaceholder : login || unlock ? t.credentialsPassword : t.secretPlaceholder} />
+        {!sudo && !unlock && <PrivateFill fill={text => { if (field.current) field.current.value = text.replace(/\r?\n$/, ""); }} />}
+      </>}
       <div className="tl-approval-actions">
-        <button type="submit" className="tl-button tl-primary">
-          {t.submit}
-        </button>
-        <button type="button" className="tl-button" onClick={() => submit("")}>
-          {t.decline}
-        </button>
+        <button type="submit" disabled={login && !origin} className="tl-button tl-primary">{login ? t.credentialsSave : t.submit}</button>
+        <button type="button" className="tl-button" onClick={() => submit(true)}>{t.decline}</button>
       </div>
     </form>
   );

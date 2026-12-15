@@ -250,6 +250,49 @@ export function rejoinLive(prev: LiveState, before: ReadonlySet<string>, todoSta
   return setTodos({ ...prev, items, status: undefined }, todoState);
 }
 
+/** An item kept beside the stored transcript (command output, background agents), placed after `after`. */
+export interface Extra {
+  item: Item;
+  after: string | null;
+  /** A stored row this item already shows: the row is left out and the item stands in its place. */
+  covers?: string;
+}
+
+/** Keep the original order, including extras whose anchors have left the loaded pages. */
+export function withExtras(history: Item[], extras: readonly Extra[]): Item[] {
+  if (!extras.length) return history;
+  const groups = new Map<string | null, Item[]>();
+  const covered = new Set<string>();
+  for (const extra of extras) {
+    if (extra.covers !== undefined) covered.add(extra.covers);
+    const group = groups.get(extra.after);
+    if (group) group.push(extra.item);
+    else groups.set(extra.after, [extra.item]);
+  }
+  const list: Item[] = [];
+  const append = (key: string | null) => {
+    const group = groups.get(key);
+    if (!group) return;
+    for (const item of group) list.push(item);
+    groups.delete(key);
+  };
+  append(null);
+  for (const item of history) {
+    if (!covered.has(item.key)) list.push(item);
+    append(item.key);
+  }
+  for (const extra of extras) if (groups.has(extra.after)) list.push(extra.item);
+  return list;
+}
+
+export function toolIndex(history: readonly Item[]) {
+  const stored = new Map<string, number>();
+  history.forEach((item, index) => {
+    if (item.kind === "tool") stored.set(item.key, index);
+  });
+  return stored;
+}
+
 /** One card for a call both stored and seen live: the row names it, the events say how it is going. */
 function mergeTool(stored: ToolItem, live: ToolItem): ToolItem {
   const finished = stored.result !== undefined || live.result !== undefined || live.running === false;
@@ -277,11 +320,7 @@ function mergeTool(stored: ToolItem, live: ToolItem): ToolItem {
  * - Live text before such a card is that step's text, which the rows hold too: it is not drawn twice.
  * - While a reply runs, the stored calls at the end of the rows with no result yet are still running.
  */
-export function overlayLive(history: readonly Item[], live: readonly Item[], running: boolean): { history: Item[]; tail: Item[] } {
-  const stored = new Map<string, number>();
-  history.forEach((item, index) => {
-    if (item.kind === "tool") stored.set(item.key, index);
-  });
+export function overlayLive(history: readonly Item[], live: readonly Item[], running: boolean, stored = toolIndex(history)): { history: Item[]; tail: Item[] } {
   const changed = new Map<number, Item>();
   let lastStored = -1;
   live.forEach((item, index) => {
@@ -317,6 +356,8 @@ export function overlayLive(history: readonly Item[], live: readonly Item[], run
 /** How many times a replay from one position is asked, the socket staying open, before going without it. */
 export const REPLAY_TRIES = 2;
 
+type ReplayPosition = Readonly<{ epoch: string; seq: number }>;
+
 export class ReplayCursor {
   private session: string | null = null;
   private epoch = "";
@@ -325,8 +366,8 @@ export class ReplayCursor {
   private floor = 0;
   /** Frames were missed that no replay from here would bring: no position until the next attach. */
   private stale = false;
-  /** Replays asked from one position that failed in a way that may pass: `${epoch}:${seq}` and how many. */
-  private failed = { at: "", count: 0 };
+  /** Each resume starts a new set of attempts, even at the same epoch and sequence. */
+  private retries: { position: ReplayPosition; failures: number } | null = null;
 
   /** Another chat, or none: nothing is known about its numbering. */
   reset(session: string | null = null) {
@@ -335,7 +376,7 @@ export class ReplayCursor {
     this.seq = 0;
     this.floor = 0;
     this.stale = false;
-    this.failed = { at: "", count: 0 };
+    this.retries = null;
   }
 
   /** The frames that follow are `session`'s: counted from where it stands, or from nothing for another chat. */
@@ -378,7 +419,7 @@ export class ReplayCursor {
   resumed(session: string, epoch: unknown, lastSequence: unknown, viewer = false) {
     this.bind(session);
     this.stale = false;
-    this.failed = { at: "", count: 0 };
+    this.retries = null;
     if (typeof epoch !== "string" || !epoch) return;
     const last = typeof lastSequence === "number" && Number.isSafeInteger(lastSequence) && lastSequence >= 0 ? lastSequence : 0;
     if (epoch !== this.epoch) {
@@ -395,18 +436,23 @@ export class ReplayCursor {
    * (a timeout, a busy Hermes). True once that happened `REPLAY_TRIES` times from the same position:
    * the replay is given up (`lost`), so the chat is attached without one rather than not at all.
    */
-  replayFailed(): boolean {
-    const at = `${this.epoch}:${Math.max(this.seq, this.floor)}`;
-    this.failed = this.failed.at === at ? { at, count: this.failed.count + 1 } : { at, count: 1 };
-    if (this.failed.count < REPLAY_TRIES) return false;
+  replayFailed(at: ReplayPosition): boolean {
+    // A late timeout belongs to the position it was asked from, never to the next one.
+    if (!this.retries || this.position(this.session) !== at) return false;
+    if (++this.retries.failures < REPLAY_TRIES) return false;
     this.lost();
     return true;
   }
 
   /** What to ask `session.events.since` from; null when `session` is not the chat counted or no resume said its epoch. */
-  position(session: string | null): { epoch: string; seq: number } | null {
+  position(session: string | null): ReplayPosition | null {
     if (!session || session !== this.session || !this.epoch || this.stale) return null;
-    return { epoch: this.epoch, seq: Math.max(this.seq, this.floor) };
+    const seq = Math.max(this.seq, this.floor);
+    // Keep a stable identity while retrying. Live events can move the cursor during an RPC.
+    if (this.retries?.position.epoch !== this.epoch || this.retries.position.seq !== seq) {
+      this.retries = { position: { epoch: this.epoch, seq }, failures: 0 };
+    }
+    return this.retries.position;
   }
 }
 
@@ -509,7 +555,7 @@ export async function askReplay(
     if (error instanceof ConnectionLost && !error.message.endsWith(" timed out")) throw error;
     // A timeout or a busy Hermes, the socket still open: tried again, but not for ever. After
     // `REPLAY_TRIES` from the same position the chat is attached without a replay.
-    if (recoveryVerdict(error) === "retry" && !cursor.replayFailed()) throw error;
+    if (recoveryVerdict(error) === "retry" && !cursor.replayFailed(at)) throw error;
     return null;
   }
   // Another chat opened, or a resume of another session, while it was asked.

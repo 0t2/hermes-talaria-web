@@ -1,5 +1,5 @@
 import { useConnected, useOnRecovery } from "./connection";
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "./react";
 import { HostTerminalDialog } from "./HostTerminal";
 import { Icon, type IconName } from "./Icon";
 import { Markdown } from "./MarkdownView";

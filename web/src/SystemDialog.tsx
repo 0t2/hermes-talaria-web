@@ -56,6 +56,7 @@ export function SystemDialog({
   initialTab = "general",
   initialBot,
   initialSection,
+  credentials,
   onDeleted,
 }: {
   onClose: () => void;
@@ -63,6 +64,7 @@ export function SystemDialog({
   initialTab?: SettingsTab;
   initialBot?: string | null;
   initialSection?: BotTab;
+  credentials?: boolean;
   onDeleted: (name: string) => void;
 }) {
   const [tab, setTab] = useState<SettingsTab>(initialTab);
@@ -168,6 +170,7 @@ export function SystemDialog({
             <ProfilePanel
               key={botId}
               initialTab={initialSection}
+              credentials={credentials}
               bot={managed}
               roster={roster}
               onDeleted={(name) => {

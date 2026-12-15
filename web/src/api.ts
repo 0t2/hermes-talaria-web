@@ -168,7 +168,9 @@ export async function listSessions(view: ListView, offset = 0, profile?: string)
     if (view.source) params.source = view.source;
     else params.exclude_sources = [...HIDDEN_SOURCES, ...OWN_SOURCES].join(",");
   }
-  const reply = await sdk.fetchJSON<{ sessions: SessionRow[]; total: number }>(`/api/sessions?${query(params)}`);
+  const reply = await sdk.fetchJSON<{ sessions: SessionRow[]; total: number }>(
+    `/api/sessions?${query(params)}`, { otherProfile: profile !== undefined },
+  );
   return { sessions: reply.sessions, total: reply.total ?? reply.sessions.length };
 }
 
@@ -194,6 +196,7 @@ export const PAGE_SIZE = 120;
 export async function loadMessages(
   sessionId: string,
   offset = 0,
+  signal?: AbortSignal,
   profile = chatProfile(),
 ): Promise<{ sessionId: string; messages: MessageRow[] }> {
   const reply = await sdk.fetchJSON<{ session_id: string; messages: MessageRow[] }>(
@@ -205,6 +208,7 @@ export async function loadMessages(
       inline_images: false,
       profile,
     })}`,
+    { signal },
   );
   return { sessionId: reply.session_id || sessionId, messages: reply.messages };
 }

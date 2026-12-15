@@ -14,7 +14,7 @@ import { ProvidersTab } from "./Providers";
 import { EnvironmentTab } from "./EnvironmentTab";
 import { Skeleton } from "./Skeleton";
 import { t } from "./strings";
-import { errorText, formatTokens, httpStatus } from "./util";
+import { errorText, httpStatus } from "./util";
 
 export type BotTab = "info" | "providers" | "environment" | "skills" | "hub" | "tools" | "mcp";
 /** What most people change. The rest waits behind "More". Built when drawn: the labels are in the language picked by then. */
@@ -33,8 +33,8 @@ const MORE_KEYS = new Set<BotTab>(["hub", "tools", "mcp"]);
 const MORE_KEY = "talaria:more-tabs";
 
 /** One bot's settings, shown in the Settings window's Bots tab. */
-export function ProfilePanel({ bot, roster, initialTab = "info", onDeleted }: { initialTab?: BotTab; bot: Bot; roster: Roster; onDeleted: (name: string) => void }) {
-  const [tab, setTab] = useState<BotTab>(initialTab);
+export function ProfilePanel({ bot, roster, credentials, initialTab = "info", onDeleted }: { credentials?: boolean; initialTab?: BotTab; bot: Bot; roster: Roster; onDeleted: (name: string) => void }) {
+  const [tab, setTab] = useState<BotTab>(credentials ? "providers" : initialTab);
   const [more, setMore] = useState(() => {
     if (MORE_KEYS.has(initialTab)) return true;
     try {

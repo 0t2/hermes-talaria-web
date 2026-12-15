@@ -4,6 +4,8 @@
 // reason, never the code, and never repeat a refused call on its own.
 import { useCallback, useEffect, useRef, useState } from "./react";
 import { RpcError } from "./gateway";
+import { useListRecovery } from "./connection";
+import { watchPageRefresh } from "./pageRefresh";
 import { sameJson, sameSet } from "./poll";
 import { gateway } from "./useChat";
 import { t } from "./strings";
@@ -1203,30 +1205,28 @@ export function useRooms(visible: boolean): RoomsState {
     void refresh();
   }, [refresh]);
 
+  const recovery = useListRecovery();
   useEffect(() => {
     if (!visible) return;
-    refresh();
-    let settle = 0;
+    // A group can change on every message. The list can wait, the open room's stream cannot.
+    let timer: number;
+    const list = watchPageRefresh(() => {
+      window.clearTimeout(timer);
+      void refresh();
+      timer = window.setTimeout(list.now, 30_000);
+    }, { afterHiddenMs: 0 });
+    recovery.current = list;
+    list.now();
     const offEvent = gateway.onEvent((event) => {
-      if (event.type !== "groups.changed") return;
-      window.clearTimeout(settle);
-      settle = window.setTimeout(refresh, 1000);
+      if (event.type === "groups.changed") list.after(1000);
     });
-    const offState = gateway.onState((state, reconnected) => {
-      if (state === "open" && reconnected) refresh();
-    });
-    // The events above carry changes; this only covers a missed one, and not while hidden.
-    const timer = window.setInterval(() => document.visibilityState === "visible" && refresh(), 30_000);
-    const onVisible = () => document.visibilityState === "visible" && refresh();
-    document.addEventListener("visibilitychange", onVisible);
     return () => {
-      document.removeEventListener("visibilitychange", onVisible);
+      recovery.current = null;
       offEvent();
-      offState();
-      window.clearInterval(timer);
-      window.clearTimeout(settle);
+      window.clearTimeout(timer);
+      list.stop();
     };
-  }, [visible, refresh]);
+  }, [visible, refresh, recovery]);
 
   return { caps, unsupported, rooms, error, refresh, recheck };
 }

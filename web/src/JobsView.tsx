@@ -1,4 +1,5 @@
-import { useConnected, useOnRecovery } from "./connection";
+import { watchPageRefresh } from "./pageRefresh";
+import { useConnected, useListRecovery } from "./connection";
 import React, { useCallback, useEffect, useState } from "./react";
 import { reportJob } from "./workspace";
 import { sourceName } from "./ChatList";
@@ -128,18 +129,22 @@ export function JobsView({ head, footer, onDetail, onOpenRun, jump, onJumped, op
     }
   }, []);
 
-  useOnRecovery(refresh);
+  const recovery = useListRecovery();
   useEffect(() => {
-    refresh();
+    const jobs = watchPageRefresh(refresh, { afterHiddenMs: 60_000 });
+    recovery.current = jobs;
+    jobs.now();
     // `cron.changed` is pushed on the chat socket when the job store changes; the slow timer only
     // covers a missed push (a socket that was down) and next-run times moving on.
-    const off = gateway.onEvent((event) => event.type === "cron.changed" && refresh());
-    const timer = window.setInterval(() => document.visibilityState === "visible" && refresh(), 60_000);
+    const off = gateway.onEvent((event) => event.type === "cron.changed" && jobs.soon(1000));
+    const timer = window.setInterval(jobs.now, 60_000);
     return () => {
+      recovery.current = null;
+      jobs.stop();
       off();
       window.clearInterval(timer);
     };
-  }, [refresh]);
+  }, [refresh, recovery]);
 
   const hasRunningJob = jobs?.some(jobIsRunning);
   useEffect(() => {
@@ -343,13 +348,20 @@ function ReportDetail({ entry, busy, onMark, onOpen, onJob }: { onJob?: () => vo
   }, [entry.sessionId, entry.deliveredAt, entry.running, attempt]);
 
   const shown = body ?? (body === null ? entry.preview : null);
-  const autoRead = React.useRef(false);
+  // Only the first successful display consumes the notification. The reader can mark it unread again.
+  const displayed = React.useRef(false);
   useEffect(() => {
-    if (shown && entry.unread && !busy && !autoRead.current) {
-      autoRead.current = true;
-      onMark(true);
-    }
-  }, [shown, entry.unread, busy, onMark]);
+    if (displayed.current || !shown || entry.running || busy) return;
+    const read = () => {
+      if (document.hidden || displayed.current) return;
+      displayed.current = true;
+      if (entry.unread) onMark(true);
+    };
+    read();
+    if (displayed.current) return;
+    document.addEventListener("visibilitychange", read);
+    return () => document.removeEventListener("visibilitychange", read);
+  }, [shown, entry.running, entry.unread, busy, onMark]);
   return (
     <div className="tl-detail tl-report">
       <div className="tl-detail-actions">
