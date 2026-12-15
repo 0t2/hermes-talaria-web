@@ -23,7 +23,7 @@ export interface ServerRequest {
 export type ConnectionState = "connecting" | "open" | "reconnecting";
 
 export class RpcError extends Error {
-  constructor(public code: number, message: string, public data?: unknown) {
+  constructor(public code: number, message: string, public data?: unknown, public method?: string) {
     super(message);
   }
 }
@@ -32,6 +32,7 @@ export class RpcError extends Error {
 export class ConnectionLost extends Error {}
 
 interface Pending {
+  method: string;
   resolve: (value: any) => void;
   reject: (error: Error) => void;
   timer: number;
@@ -294,6 +295,7 @@ export class Gateway {
           // Its own call, so a refused client label cannot take server_requests with it.
           const capabilitiesId = this.nextId++;
           this.pending.set(capabilitiesId, {
+            method: "client.capabilities",
             resolve: (reply) => (this.declinesNotShown = reply?.declines_not_shown === true),
             reject: () => {},
             timer: 0,
@@ -340,7 +342,7 @@ export class Gateway {
 
   private scheduleReconnect() {
     if (!this.wanted) return;
-    this.setState(this.everOpened ? "reconnecting" : "connecting", false);
+    this.setState("reconnecting", false);
     window.clearTimeout(this.retryTimer);
     const delay = RETRY_DELAYS_MS[Math.min(this.retry, RETRY_DELAYS_MS.length - 1)];
     this.retry++;
@@ -458,7 +460,7 @@ export class Gateway {
       this.pending.delete(frame.id);
       window.clearTimeout(pending.timer);
       if (frame.error) {
-        pending.reject(new RpcError(frame.error.code, frame.error.message, frame.error.data));
+        pending.reject(new RpcError(frame.error.code, frame.error.message, frame.error.data, pending.method));
       } else {
         pending.resolve(frame.result);
       }
@@ -475,7 +477,7 @@ export class Gateway {
         this.pending.delete(id);
         reject(new ConnectionLost(`${method} timed out`));
       }, timeoutMs);
-      this.pending.set(id, { resolve, reject, timer, socket });
+      this.pending.set(id, { method, resolve, reject, timer, socket });
       socket.send(JSON.stringify({ jsonrpc: "2.0", id, method, params: dropUndefined(params) }));
     });
   }

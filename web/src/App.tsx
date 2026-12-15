@@ -19,7 +19,9 @@ import type { BotTab } from "./ProfileDialog";
 import type { JobJump } from "./JobsView";
 import { ArtifactsPanel } from "./Artifacts";
 import type { SettingsTab } from "./SystemDialog";
-import { sdk, selectedProfile, session, setChatProfile } from "./sdk";
+import { Connection, connectionState, installLink, useConnected, useOnRecovery } from "./connection";
+import { currentLanguage } from "./languages";
+import { availability, sdk, selectedProfile, session, setChatProfile } from "./sdk";
 import { t } from "./strings";
 import { gateway, useChat } from "./useChat";
 import { readReport } from "./inbox";
@@ -63,17 +65,24 @@ function usePageVisible(): boolean {
 }
 
 /**
- * The sign-in ran out while the page was in use. Said over whichever screen is shown, with the way
- * to sign in again: in another tab, so a message being written or a file being edited stays. It
- * takes its own room at the top and goes away when a call is answered again.
+ * A single recovery action for every screen. A sign-in opens in another tab so a message
+ * being written or a file being edited stays here.
  */
-function SignedOut() {
-  const [target, setTarget] = useState(session.signedOut);
+function ConnectionBanner() {
+  const link = React.useContext(Connection);
+  const target = session.signedOut;
+  const [retrying, setRetrying] = useState(false);
+  const retry = async () => {
+    if (retrying) return;
+    setRetrying(true);
+    gateway.wake();
+    try {
+      await sdk.checkSession();
+    } finally {
+      setRetrying(false);
+    }
+  };
   const bar = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    setTarget(session.signedOut);
-    return session.onChange(setTarget);
-  }, []);
   // The chat and the lists run on the socket, which outlives the sign-in: ask over HTTP now and
   // then while the tab is shown, and at once on coming back to it while signed out (from the
   // sign-in tab, most likely).
@@ -84,12 +93,16 @@ function SignedOut() {
       void sdk.checkSession();
     };
     const onVisible = () => {
-      if (document.visibilityState === "visible" && (session.signedOut || Date.now() - asked >= SESSION_CHECK_MS)) ask();
+      if (document.visibilityState === "visible" && (session.signedOut || availability.offline || Date.now() - asked >= SESSION_CHECK_MS)) ask();
     };
+    const unsubscribe = gateway.onState((state) => {
+      if (state === "open" && availability.offline) ask();
+    });
     const timer = window.setInterval(() => document.visibilityState === "visible" && ask(), SESSION_CHECK_MS);
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
     return () => {
+      unsubscribe();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
@@ -109,8 +122,17 @@ function SignedOut() {
       watch?.disconnect();
       page.style.removeProperty("--tl-signed-out");
     };
-  }, [target]);
-  if (!target) return null;
+  }, [link, target]);
+  if (link === "ready" || link === "starting") return null;
+  if (!target) return (
+    <div ref={bar} className="tl-signed-out tl-disconnected" role="alert">
+      <span><strong>{t.notConnected}</strong> {link === "socket" ? t.checkSocket : t.checkProxy}</span>
+      <span>
+        <a className="tl-inline-action" href={installLink(currentLanguage())} target="_blank" rel="noopener noreferrer">{t.installStep}</a>
+        <button className="tl-inline-action" onClick={retry} disabled={retrying}>{t.retry}</button>
+      </span>
+    </div>
+  );
   return (
     <div ref={bar} className="tl-signed-out" role="alert">
       {t.signedOut}
@@ -131,18 +153,27 @@ const SESSION_CHECK_MS = 60_000;
  * picked, as a page reload would do, without leaving the page. Settings stay open across it.
  */
 export function App() {
+  const socket = React.useSyncExternalStore(subscribeSocket, () => gateway.state);
+  const offline = React.useSyncExternalStore(subscribeApi, () => availability.offline);
+  const signedOut = React.useSyncExternalStore(subscribeSession, () => session.signedOut);
   const [run, setRun] = useState<{ key: number; settings: Settings | null }>({ key: 0, settings: null });
   return (
-    <Screens
-      key={run.key}
-      initialSettings={run.settings}
-      onRestart={(settings) => {
-        setChatProfile(null);
-        setRun((prev) => ({ key: prev.key + 1, settings }));
-      }}
-    />
+    <Connection.Provider value={connectionState(socket, offline, signedOut)}>
+      <Screens
+        key={run.key}
+        initialSettings={run.settings}
+        onRestart={(settings) => {
+          setChatProfile(null);
+          setRun((prev) => ({ key: prev.key + 1, settings }));
+        }}
+      />
+    </Connection.Provider>
   );
 }
+
+const subscribeSocket = (notify: () => void) => gateway.onState(notify);
+const subscribeApi = (notify: () => void) => availability.onChange(notify);
+const subscribeSession = (notify: () => void) => session.onChange(notify);
 
 function Screens({ initialSettings, onRestart }: { initialSettings: Settings | null; onRestart: (settings: Settings | null) => void }) {
   const root = useRef<HTMLDivElement | null>(null);
@@ -153,6 +184,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   const textStyle = { ...textSizeStyle(useTextSize()), ...fontStyle(font) };
   // The monospace preset is a third wider than the others; style.css gives its tab labels room.
   const fontClass = font.face === "mono" ? "tl-font-mono" : "";
+  const connected = useConnected();
   const list = useChatList();
   const chat = useChat(list.refresh);
   useDefaultProject(chat.setDefaultStart);
@@ -191,6 +223,11 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   const roster = useRoster(gateway, noticesOpen || focus || mode === "chats" || mode === "more" || !!chat.ofBot || !!roomId || !!settings || searchOpen);
   // Read on every screen: the notification bell counts the group chats that moved.
   const rooms = useRooms(true);
+  useOnRecovery(() => {
+    void list.refresh();
+    if (noticesOpen || focus || mode === "chats" || mode === "more" || chat.ofBot || roomId || settings || searchOpen) void roster.refresh();
+    void rooms.refresh();
+  });
   // Who can be seated in a group follows the bots: a new one can join, a deleted one cannot.
   const knownBots = useRef(roster.names);
   useEffect(() => {
@@ -277,6 +314,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   const keys = useRef({ newChat: () => {}, changeMode });
   keys.current = {
     newChat: () => {
+      if (!connected) return;
       if (focus) setAway("chats");
       changeMode("chats");
       setRoomId(null);
@@ -594,7 +632,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
           chat.setDraft((old) => old ? old + "\n" + text : text);
           setSideOpen(false);
         } : undefined} />}
-      <SignedOut />
+      <ConnectionBanner />
       {creatingBot && (
         <ScreenBoundary>
         <React.Suspense fallback={null}>
@@ -769,7 +807,6 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
         {failedRead === key && visibleChat && <div className="tl-banner" role="alert">{t.markFailed}{" "}
           <button className="tl-link" onClick={() => { setFailedRead(null); setRetryRead(n => n + 1); }}>{t.retry}</button>
         </div>}
-        {chat.connection === "reconnecting" && <div className="tl-banner">{t.reconnecting}</div>}
         {chat.notice && (
           <div className="tl-toast" onClick={() => chat.setNotice(null)}>
             {chat.notice}
@@ -781,7 +818,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
           <div className="tl-focus-start">
             <BotAvatar bot={targetBot} avatars={roster.avatars} size={56} />
             <div className="tl-focus-start-name">{botName(targetBot)}</div>
-            <button className="tl-button tl-primary" onClick={() => chat.openBot(targetBot)}>
+            <button className="tl-button tl-primary" disabled={!connected} onClick={() => chat.openBot(targetBot)}>
               {t.startChatting}
             </button>
           </div>

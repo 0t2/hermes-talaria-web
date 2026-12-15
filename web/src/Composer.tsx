@@ -1,3 +1,4 @@
+import { useConnected } from "./connection";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { LONG_PASTE, pasteAsFile, prepare } from "./attachments";
@@ -89,6 +90,7 @@ export function Composer({ chat }: { chat: Chat }) {
     focus();
   };
 
+  const connected = useConnected();
   const hasContent = draft.trim().length > 0 || chat.pending.length > 0;
   const done = chat.todos.filter((todo) => todo.status === "completed").length;
   const activeTodo = chat.todos.find((todo) => todo.status === "in_progress");
@@ -310,6 +312,7 @@ export function Composer({ chat }: { chat: Chat }) {
               }
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
+                if (!connected) return;
                 // Cmd/Ctrl+Enter steers the running reply; Enter holds the message until it ends.
                 send(running && !chat.pending.length && (e.metaKey || e.ctrlKey));
               }
@@ -319,10 +322,10 @@ export function Composer({ chat }: { chat: Chat }) {
           {/* Text alone can steer or redirect the running reply; pictures and files wait their turn. */}
           {!composerPaused && local === null && running && hasContent && chat.pending.length === 0 && (
             <>
-              <button className="tl-button" title={t.steerHint} onClick={() => chat.steer(draft)}>
+              <button className="tl-button" disabled={!connected} title={t.steerHint} onClick={() => chat.steer(draft)}>
                 {t.steer}
               </button>
-              <button className="tl-button" title={t.redirectHint} onClick={() => chat.redirect(draft)}>
+              <button className="tl-button" disabled={!connected} title={t.redirectHint} onClick={() => chat.redirect(draft)}>
                 {t.redirect}
               </button>
             </>
@@ -331,7 +334,7 @@ export function Composer({ chat }: { chat: Chat }) {
             <button
               className="tl-button tl-primary"
               onClick={() => send()}
-              disabled={!hasContent || !!chat.uploading || !!chat.applying}
+              disabled={!connected || !hasContent || !!chat.uploading || !!chat.applying}
               title={running ? t.queueHint : undefined}
             >
               {local !== null ? t.openFull : running ? t.queue : t.send}

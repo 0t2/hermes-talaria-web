@@ -7,7 +7,7 @@ for (const target of [globalThis, (globalThis as { document?: object }).document
   target.addEventListener ??= () => {};
   target.removeEventListener ??= () => {};
 }
-const { buildRoomRows, RoomConnection, sha256, storedUserEventId } = await import("../src/groups");
+const { buildRoomRows, RoomConnection, roomError, sha256, storedUserEventId } = await import("../src/groups");
 const { gateway } = await import("../src/useChat");
 type RoomEvent = import("../src/groups").RoomEvent;
 type RoomSnapshot = import("../src/groups").RoomSnapshot;
@@ -204,9 +204,17 @@ test("refused member changes are said in words", () => {
   // A bot Hermes will not seat names the roster, even with a reason that elsewhere means "gone".
   assert.equal(
     membersError(refusal("permission_denied", { field: "members", detail: "member 2 profile 'x': only a host-scoped connection seats a served profile without an entry" })),
-    `${t.roomMembersSeat} member 2 profile 'x': only a host-scoped connection seats a served profile without an entry`,
+    t.roomMembersSeat,
   );
   assert.equal(membersError(refusal("invalid_params", { field: "hosted_rooms.profiles.x" })), t.roomMembersSeat);
   assert.equal(membersError(refusal("permission_denied")), t.roomGone);
   assert.equal(membersError(new RpcError(-32601, "unknown method", { reason: "unknown_method" })), t.roomTooOld);
+});
+
+test("group errors keep local guidance and never display remote reasons or details", () => {
+  const detail = "<html>private</html>";
+  assert.equal(roomError(new RpcError(4001, detail, { reason: "invalid_params", detail })), t.roomInvalid);
+  const unknown = roomError(new RpcError(4001, detail, { reason: detail }, "groups.create"));
+  assert.match(unknown, /groups\.create.*RPC 4001/);
+  assert.doesNotMatch(unknown, /private|html/);
 });

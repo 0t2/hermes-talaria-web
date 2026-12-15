@@ -1,6 +1,6 @@
 // REST calls. History from REST is authoritative; the socket only supplies the live part of a reply.
 // Shapes: hermes-talaria docs/api/03-sessions-files.md.
-import { chatProfile, sdk, selectedProfile } from "./sdk";
+import { chatProfile, HttpError, sdk, selectedProfile } from "./sdk";
 import { uuid } from "./util";
 
 export interface SessionRow {
@@ -220,15 +220,12 @@ async function snapshot(id: string, profile?: string | null): Promise<Snapshot> 
   return sdk.fetchJSON<Snapshot>(`${sessionPath(id)}/mutation-snapshot?${query({ profile: profile ?? selectedProfile() })}`);
 }
 
-const RETRYABLE = /(revision_conflict|stale_generation|mutation_identity_required)/;
-
 /** Runs a fenced write, once more with a fresh snapshot if the fence moved meanwhile. */
 async function fenced<T>(id: string, write: (snap: Snapshot) => Promise<T>, profile?: string | null): Promise<T> {
   try {
     return await write(await snapshot(id, profile));
   } catch (e) {
-    const error = e as { status?: number; message?: string };
-    if (error?.status === 409 && RETRYABLE.test(String(error.message ?? ""))) {
+    if (e instanceof HttpError && e.movedFence) {
       return write(await snapshot(id, profile));
     }
     throw e;

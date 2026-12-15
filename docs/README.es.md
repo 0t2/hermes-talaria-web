@@ -130,6 +130,8 @@ La pasarela sigue escuchando en `127.0.0.1:9120` (`webapp.host` y `webapp.port`)
 
 La dirección no puede ser `localhost` ni `127.0.0.1`: con cualquiera de ellas Hermes deja desactivado el inicio de sesión desde el navegador, y Talaria no puede iniciar sesión. Para probarlo todo en un solo equipo, usa un nombre como `http://talaria.localhost:8080`, que los navegadores resuelven al propio equipo.
 
+<a name="hermes-connection"></a>
+
 ### 3. Configura el proxy inverso
 
 **nginx**
@@ -198,6 +200,17 @@ Cualquier otro proxy funciona igual: `/talaria/` es una carpeta de archivos est�
 Ve a `https://hermes.example.com/talaria/`. La primera visita te lleva a la página de inicio de sesión de Hermes y te trae de vuelta. La Webapp de Hermes sigue en `https://hermes.example.com/`; el selector de bots, abajo a la izquierda en Talaria, enlaza con ella.
 
 Para actualizar, ejecuta `git pull` en el clon y recarga la página.
+
+### Si no funciona
+
+| Síntoma | Qué revisar |
+|---|---|
+| `/talaria/` aparece en blanco o devuelve un 404 | Pasos 1 y 3. Sirve toda la carpeta `site/` en `/talaria/` y usa un tipo de contenido JavaScript para `app.js`. |
+| El inicio de sesión nunca aparece o vuelve a empezar una y otra vez | Paso 2. Comprueba el proveedor de inicio de sesión y configura `webapp.public_url` con la dirección del navegador, incluido el puerto y sin `/talaria/`. Reinicia la pasarela tras cualquier cambio. |
+| «Sin conexión a Hermes» o un 404 en la lista de chats en versiones anteriores | [Paso 3](#hermes-connection). Comprueba que `webapp.enabled` esté en true y que el proxy reenvíe `/api/` a la pasarela. Revisa `/api/health` en la misma dirección y pulsa **Reintentar**. |
+| La lista de chats se carga, pero las respuestas no aparecen en tiempo real | [Paso 3](#hermes-connection). Comprueba que el proxy permita la actualización a WebSocket en `/api/ws`. |
+
+¿Sigue fallando? Desde **Ajustes → General → Acerca de** puedes abrir un [informe de error](https://github.com/0t2/hermes-talaria-web/issues/new?template=bug_report.yml) con la versión de Talaria ya rellenada.
 
 ### Ejemplo: Caddy detrás de tailscale serve
 

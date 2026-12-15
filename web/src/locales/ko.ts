@@ -109,7 +109,10 @@ const strings: Strings = {
   react: "반응",
   branch: "분기",
   branching: "분기를 만드는 중…",
-  reconnecting: "연결이 끊겼습니다. 다시 연결하는 중…",
+  notConnected: "Hermes에 연결할 수 없습니다",
+  checkProxy: "리버스 프록시와 webapp.enabled 설정을 확인하세요.",
+  checkSocket: "/api/ws의 WebSocket 전달 설정을 확인하세요.",
+  installStep: "설치 3단계",
   signedOut: "로그아웃되었습니다. 로그인은 새 탭에서 열리므로 여기 내용은 그대로 남습니다.",
   signedOutError: "로그아웃되었습니다.",
   answerNotSent: "연결이 끊겨 답변을 보내지 못했습니다. 다시 연결된 뒤에 다시 시도하세요.",
@@ -327,7 +330,6 @@ const strings: Strings = {
   roomStorage: "Hermes가 방금 저장소를 읽지 못했습니다.",
   roomTooOld: "이 Hermes 버전은 너무 오래되어 지원하지 않습니다.",
   roomNoAnswer: "Hermes 게이트웨이가 응답하지 않았습니다. 다시 시도하는 중입니다.",
-  roomRefused: "Hermes가 거부했습니다: {reason}",
 
   // Tools
   viewFiles: "파일",
@@ -815,6 +817,7 @@ const strings: Strings = {
   openAsChat: "채팅으로 열기",
   reportEmpty: "이 실행은 보고서를 남기지 않았습니다",
   about: "정보",
+  reportBug: "GitHub에서 버그 신고",
   licences: "오픈소스 라이선스",
   licencesHint: "Talaria에 포함된 서드파티 코드와 각각의 라이선스입니다.",
   licencesSearch: "이름 또는 라이선스로 검색",
@@ -1037,6 +1040,8 @@ const strings: Strings = {
   mediaElsewhere: "Hermes는 오디오와 동영상을 이 디스크가 아닌 SSH 컴퓨터에서 스트리밍하므로 파일 탭에서 이 파일을 재생할 수 없습니다. 대신 다운로드하세요.",
   pdfNotPdf: "이 파일은 여기서 보여 줄 수 있는 PDF가 아닙니다. 다운로드해서 여세요.",
   pdfNoViewer: "이 브라우저는 PDF를 보여 주지 않고 저장합니다. 다운로드해서 여세요.",
+  apiRequestFailed: "{request} 요청에 실패했습니다({status}).",
+  apiUnavailable: "{request} 요청 중 Hermes에 연결할 수 없습니다.",
 };
 
 export default strings;

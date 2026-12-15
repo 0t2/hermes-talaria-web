@@ -1,5 +1,6 @@
 // The way to make a new thing in a list: a row across the top of that list, a plus and the words,
 // the same in every tab (New chat, New job, New task, New bot, New group chat, and the files' three).
+import { useConnected } from "./connection";
 import { Icon, type IconName } from "./Icon";
 import React from "./react";
 
@@ -24,8 +25,9 @@ export function NewEntry({
   pressed?: boolean;
   title?: string;
 }) {
+  const connected = useConnected();
   return (
-    <button className={`tl-row tl-new-entry ${pressed ? "tl-new-entry-on" : ""}`} onClick={onClick} disabled={disabled} aria-pressed={pressed} title={title}>
+    <button className={`tl-row tl-new-entry ${pressed ? "tl-new-entry-on" : ""}`} onClick={onClick} disabled={disabled || !connected} aria-pressed={pressed} title={title}>
       <Icon name={icon} />
       <span className="tl-row-title">{label}</span>
     </button>

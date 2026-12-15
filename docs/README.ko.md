@@ -130,6 +130,8 @@ hermes gateway restart
 
 이 주소로 `localhost`나 `127.0.0.1`은 쓸 수 없습니다. 둘 중 하나를 쓰면 Hermes가 브라우저 로그인을 꺼 두기 때문에 Talaria에서 로그인할 수 없습니다. 컴퓨터 한 대에서 전부 시험해 보려면 `http://talaria.localhost:8080` 같은 이름을 쓰세요. 브라우저가 이 이름을 같은 컴퓨터로 연결합니다.
 
+<a name="hermes-connection"></a>
+
 ### 3. 리버스 프록시 설정하기
 
 **nginx**
@@ -198,6 +200,17 @@ hermes.example.com {
 `https://hermes.example.com/talaria/`로 이동하세요. 처음 방문하면 Hermes의 로그인 페이지로 이동했다가 다시 돌아옵니다. Hermes Webapp은 그대로 `https://hermes.example.com/`에 있으며, Talaria 왼쪽 아래의 봇 전환 메뉴에 그곳으로 가는 링크가 있습니다.
 
 업데이트하려면 클론에서 `git pull`을 실행하고 페이지를 새로고침하세요.
+
+### 작동하지 않을 때
+
+| 증상 | 확인할 사항 |
+|---|---|
+| `/talaria/`에 빈 화면이나 404 오류가 표시됨 | 1단계와 3단계. `/talaria/`에서 `site/` 폴더 전체를 제공하고 `app.js`의 콘텐츠 유형을 JavaScript로 설정하세요. |
+| 로그인 화면이 나타나지 않거나 계속 반복됨 | 2단계. 로그인 제공자를 확인하고 브라우저에서 여는 주소에서 `/talaria/`를 빼고 포트 번호를 포함해 `webapp.public_url`에 설정하세요. 변경 후 게이트웨이를 다시 시작하세요. |
+| “Hermes에 연결할 수 없습니다” 메시지가 나오거나 이전 버전에서 채팅 목록에 404가 표시됨 | [3단계](#hermes-connection). `webapp.enabled`가 true이고 프록시가 `/api/`를 게이트웨이로 전달하는지 확인하세요. 같은 주소에서 `/api/health`를 확인한 다음 **다시 시도**를 누르세요. |
+| 채팅 목록은 보이지만 응답이 실시간으로 표시되지 않음 | [3단계](#hermes-connection). 프록시가 `/api/ws`에서 WebSocket 업그레이드를 허용하는지 확인하세요. |
+
+문제가 계속되면 **설정 → 일반 → 정보**에서 [버그 신고 양식](https://github.com/0t2/hermes-talaria-web/issues/new?template=bug_report.yml)을 여세요. Talaria 버전이 자동으로 입력됩니다.
 
 ### 예시: tailscale serve 뒤의 Caddy
 

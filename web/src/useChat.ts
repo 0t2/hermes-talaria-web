@@ -716,10 +716,9 @@ export function useChat(onListChanged: () => void) {
         // while it was down still has to be attached.
         if (state === "open" && (reconnected || recovery.current!.wanted)) {
           resync();
-          listChanged();
         }
       }),
-    [resync, listChanged],
+    [resync],
   );
 
   // A resume sent outside `attach` (a model change, a compression, an edit) makes the socket a viewer
@@ -743,9 +742,8 @@ export function useChat(onListChanged: () => void) {
       session.onChange((signedOut) => {
         if (signedOut) return;
         resync();
-        listChanged();
       }),
-    [resync, listChanged],
+    [resync],
   );
 
   useEffect(() => {
@@ -871,8 +869,8 @@ export function useChat(onListChanged: () => void) {
         } catch (e) {
           // The remembered chat was deleted: start a new one instead of showing an error.
           if (httpStatus(e) === 404) {
-            saveLastChat(null);
             if (token === openToken.current) {
+              saveLastChat(null);
               resetChat();
               leaveBot();
               setSelected(null);

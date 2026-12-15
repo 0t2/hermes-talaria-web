@@ -109,7 +109,10 @@ const strings: Strings = {
   react: "回应",
   branch: "分支",
   branching: "正在创建分支…",
-  reconnecting: "连接中断，正在重新连接…",
+  notConnected: "无法连接到 Hermes",
+  checkProxy: "请检查反向代理和 webapp.enabled 设置。",
+  checkSocket: "请检查 /api/ws 的 WebSocket 转发设置。",
+  installStep: "安装步骤 3",
   signedOut: "你已退出登录。登录会在新标签页打开，这里的内容不会丢失。",
   signedOutError: "你已退出登录。",
   answerNotSent: "连接中断，回答没有发送出去。请在重新连接后再试一次。",
@@ -327,7 +330,6 @@ const strings: Strings = {
   roomStorage: "Hermes 暂时无法读取存储。",
   roomTooOld: "这个 Hermes 版本太旧，不支持这项功能。",
   roomNoAnswer: "Hermes gateway 没有响应，正在重试。",
-  roomRefused: "Hermes 拒绝了：{reason}",
 
   // Tools
   viewFiles: "文件",
@@ -815,6 +817,7 @@ const strings: Strings = {
   openAsChat: "以对话打开",
   reportEmpty: "这次运行没有留下报告",
   about: "关于",
+  reportBug: "在 GitHub 上报告问题",
   licences: "开源许可",
   licencesHint: "Talaria 内含的第三方代码，以及各自采用的许可证。",
   licencesSearch: "按名称或许可证搜索",
@@ -1037,6 +1040,8 @@ const strings: Strings = {
   mediaElsewhere: "Hermes 从它的 SSH 机器串流音频和视频，而不是从这个磁盘，所以“文件”标签无法播放这个文件，请改为下载。",
   pdfNotPdf: "这个文件不是能在这里显示的 PDF，请下载后打开。",
   pdfNoViewer: "这个浏览器会把 PDF 保存下来而不显示，请下载后打开。",
+  apiRequestFailed: "{request} 失败（{status}）。",
+  apiUnavailable: "无法连接 Hermes（{request}）。",
 };
 
 export default strings;

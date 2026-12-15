@@ -47,14 +47,14 @@ test("Hermes's answers to a rename: done, no route, not here, or refused", () =>
   assert.deepEqual(renameAnswer(404, { detail: "Not Found" }), { kind: "missing" });
   assert.deepEqual(renameAnswer(404, { detail: "No such API endpoint: /api/fs/rename" }), { kind: "missing" });
   // The route's own 404 names what is missing.
-  assert.deepEqual(renameAnswer(404, { detail: "Path not found" }), { kind: "refused", status: 404, detail: "Path not found", taken: false });
+  assert.deepEqual(renameAnswer(404, { detail: "Path not found" }), { kind: "refused" });
   assert.deepEqual(renameAnswer(501, { code: "rename_backend_unsupported", detail: "x" }), { kind: "unsupported" });
   assert.deepEqual(renameAnswer(501, { code: "atomic_rename_unsupported", detail: "x" }), { kind: "unsupported" });
   assert.equal(renameAnswer(501, { detail: "SSH rename requires Python 3" }).kind, "refused");
   // A name already there is never replaced.
-  assert.deepEqual(renameAnswer(409, { detail: "Path already exists" }), { kind: "refused", status: 409, detail: "Path already exists", taken: true });
-  assert.deepEqual(renameAnswer(409, { detail: "database is open" }), { kind: "refused", status: 409, detail: "database is open", taken: false });
-  assert.deepEqual(renameAnswer(403, null), { kind: "refused", status: 403, detail: "HTTP 403", taken: false });
+  assert.deepEqual(renameAnswer(409, { detail: "Path already exists" }), { kind: "taken" });
+  assert.deepEqual(renameAnswer(409, { detail: "database is open" }), { kind: "refused" });
+  assert.deepEqual(renameAnswer(403, null), { kind: "refused" });
 });
 
 test("a rename sends the path and the bare name for the bot, and remembers a missing route", async () => {
@@ -71,6 +71,14 @@ test("a rename sends the path and the bare name for the bot, and remembers a mis
   assert.deepEqual(await renameInPlace("/w/old", "new", null), { kind: "missing" });
   assert.equal(sent[1].url, "/api/fs/rename");
   assert.equal(renameRouteMissing(), true);
+});
+
+test("a rename rejection carries no server text, and a taken name still has its own outcome", async () => {
+  globalThis.fetch = async () => Response.json({ detail: "private" }, { status: 403 });
+  await assert.rejects(renameInPlace("/w/old", "new"), { message: "HTTP 403 POST /api/fs/rename" });
+  globalThis.fetch = async () => Response.json({ detail: "Path already exists" }, { status: 409 });
+  const taken = await renameInPlace("/w/old", "new");
+  assert.equal(taken.kind, "taken");
 });
 
 test("what to offer comes from /api/status and the bot's terminal.backend", async () => {

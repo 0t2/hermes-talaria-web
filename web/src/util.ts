@@ -1,16 +1,27 @@
 import { currentLanguage } from "./languages";
-import { SignedOutError } from "./sdk";
+import { RpcError } from "./gateway";
+import { ApiUnavailable, HttpError, SignedOutError } from "./sdk";
 import { t } from "./strings";
 
 /** The UI language, also used for dates and times so they read like the rest of the text. */
 export const language = currentLanguage();
 
+/** API failures name the operation and status, without any response text or request parameters. */
 export function message(e: unknown): string {
-  // The banner explains it; the gate's reply is of no use to the reader.
   if (e instanceof SignedOutError) return t.signedOutError;
-  if (e instanceof Error) return e.message;
-  return String(e);
+  if (e instanceof ApiUnavailable) {
+    const request = e.responseStatus ? `${e.request} (HTTP ${e.responseStatus})` : e.request;
+    return t.apiUnavailable.replace("{request}", request);
+  }
+  if (e instanceof HttpError || e instanceof RpcError) {
+    const request = e instanceof HttpError ? e.request : e.method;
+    const status = e instanceof HttpError ? `HTTP ${e.status}` : `RPC ${e.code}`;
+    return request ? t.apiRequestFailed.replace("{request}", request).replace("{status}", status) : status;
+  }
+  return e instanceof Error ? e.message : String(e);
 }
+
+export const errorText = message;
 
 /** HTTP status of a failed request (`HttpError.status`). */
 export function httpStatus(e: unknown): number | null {
@@ -99,21 +110,6 @@ export function prettyJson(value: unknown): string {
 
 export function clip(text: string, max = 8000): string {
   return text.length > max ? `${text.slice(0, max)}\n…` : text;
-}
-
-/** An SDK error as words: "409: {\"detail\": \"…\"}" and similar become the detail itself. */
-export function errorText(e: unknown): string {
-  const text = message(e);
-  const match = /^\d{3}:\s*([\s\S]*)$/.exec(text);
-  const body = match ? match[1] : text;
-  try {
-    const parsed = JSON.parse(body);
-    if (typeof parsed?.detail === "string") return parsed.detail;
-    if (parsed?.detail) return JSON.stringify(parsed.detail);
-  } catch {
-    // not JSON
-  }
-  return body.slice(0, 400);
 }
 
 export function formatSize(bytes: number | null | undefined): string {

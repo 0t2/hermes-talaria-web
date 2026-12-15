@@ -31,6 +31,7 @@ import { useGoogleFontState } from "./googleFont";
 import { Skeleton } from "./Skeleton";
 import { LicencesView, appVersion } from "./Licences";
 import { BrandMark } from "./BrandMark";
+import { bugReportUrl } from "./bugReport";
 import { setFocusOn, useFocusMode } from "./focus";
 import { t } from "./strings";
 import { errorText, formatTokens } from "./util";
@@ -459,6 +460,12 @@ function AboutPanel({ onLicences }: { onLicences: () => void }) {
           Talaria {appVersion}
         </span>
       </div>
+      <a className="tl-mgmt-row tl-row-flat tl-row-link tl-link" href={bugReportUrl(appVersion)} target="_blank" rel="noopener noreferrer">
+        <span className="tl-mgmt-main">
+          <span className="tl-mgmt-name">{t.reportBug}</span>
+        </span>
+        <Icon name="arrow-square-out" />
+      </a>
       <button className="tl-mgmt-row tl-row-flat tl-row-link" onClick={onLicences}>
         <span className="tl-mgmt-main">
           <span className="tl-mgmt-name">{t.licences}</span>

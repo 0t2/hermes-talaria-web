@@ -8,6 +8,8 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Added
 
+- Settings → General → About links to a bug report with the Talaria version filled in.
+- A connection banner offers Retry and links to the proxy setup instructions. New entries wait for Hermes to connect, and drafts stay in place.
 - Ask a bot to help set up the private inbox or pair manually. Review the setup draft and its versioned CLI skill link in a new chat before sending. After pairing, open the guide to teach another bot.
 - Add a profile environment variable from the chat’s + menu or the local `/env NAME` shortcut. Fill the masked field from the private inbox and confirm before overwriting.
 - Open a masked form from a Hermes secret request card, or decline the request without leaving chat.
@@ -100,6 +102,8 @@ Every change a user would notice is listed here, newest first. The format follow
 - Installing with `hermes plugins install`, and running in a dashboard started with `hermes dashboard`. Remove an earlier install with `hermes plugins remove talaria`.
 
 ### Fixed
+
+- Failed requests show the operation and status. Proxy error pages and server response bodies stay out of the interface.
 
 - Choosing a one-time message for a key leaves it in the private inbox until you use its value. Files and invalid text stay available.
 - Returning to a streaming chat recovers the text seen in this tab and recent reply fragments. Missing text is labeled until the full reply arrives.

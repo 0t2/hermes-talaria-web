@@ -130,6 +130,8 @@ Das Gateway lauscht weiterhin auf `127.0.0.1:9120` (`webapp.host` und `webapp.po
 
 Die Adresse darf weder `localhost` noch `127.0.0.1` sein: Damit lässt Hermes die Anmeldung im Browser ausgeschaltet, und Talaria kann sich nicht anmelden. Um alles auf einem einzigen Rechner auszuprobieren, verwenden Sie einen Namen wie `http://talaria.localhost:8080`, den Browser auf denselben Rechner auflösen.
 
+<a name="hermes-connection"></a>
+
 ### 3. Reverse-Proxy einrichten
 
 **nginx**
@@ -198,6 +200,17 @@ Jeder andere Proxy funktioniert genauso: `/talaria/` ist ein Ordner mit statisch
 Rufen Sie `https://hermes.example.com/talaria/` auf. Beim ersten Besuch werden Sie zur Anmeldeseite von Hermes geschickt und danach zurückgebracht. Die Hermes-Webapp bleibt unter `https://hermes.example.com/`; der Bot-Umschalter unten links in Talaria verlinkt dorthin.
 
 Zum Aktualisieren führen Sie im Klon `git pull` aus und laden die Seite neu.
+
+### Wenn etwas nicht funktioniert
+
+| Symptom | Was Sie prüfen können |
+|---|---|
+| `/talaria/` bleibt leer oder gibt 404 zurück | Schritte 1 und 3. Stellen Sie den gesamten Ordner `site/` unter `/talaria/` bereit und liefern Sie `app.js` mit einem JavaScript-Inhaltstyp aus. |
+| Die Anmeldung erscheint nie oder beginnt immer wieder von vorn | Schritt 2. Prüfen Sie den Anmeldeanbieter und setzen Sie `webapp.public_url` auf die Adresse im Browser einschließlich Port, ohne `/talaria/`. Starten Sie das Gateway nach Änderungen neu. |
+| „Keine Verbindung zu Hermes“ oder 404 in der Chatliste bei älteren Versionen | [Schritt 3](#hermes-connection). Prüfen Sie, ob `webapp.enabled` auf true steht und der Proxy `/api/` an das Gateway weiterleitet. Rufen Sie unter derselben Adresse `/api/health` auf und wählen Sie dann **Erneut versuchen**. |
+| Die Chatliste lädt, aber Antworten erscheinen nicht in Echtzeit | [Schritt 3](#hermes-connection). Prüfen Sie, ob der Proxy WebSocket-Upgrades für `/api/ws` zulässt. |
+
+Bleibt das Problem bestehen? Unter **Einstellungen → Allgemein → Info** öffnen Sie eine [Fehlermeldung](https://github.com/0t2/hermes-talaria-web/issues/new?template=bug_report.yml) mit vorausgefüllter Talaria-Version.
 
 ### Beispiel: Caddy hinter tailscale serve
 

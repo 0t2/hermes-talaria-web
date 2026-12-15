@@ -1,0 +1,43 @@
+name: Bug report
+description: Report a problem with Talaria for the web.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reports are public. Leave out private addresses, credentials, cookies, chat contents and full logs.
+        If you cannot find a version, enter "unknown".
+  - type: input
+    id: talaria
+    attributes:
+      label: Talaria version
+      description: See Settings → General → About.
+    validations:
+      required: true
+  - type: input
+    id: hermes
+    attributes:
+      label: Hermes version
+      description: See Settings → Advanced.
+    validations:
+      required: true
+  - type: input
+    id: proxy
+    attributes:
+      label: Reverse proxy
+      placeholder: e.g. nginx, Caddy behind Tailscale Serve, or none
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: e.g. Firefox 145 on Linux
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Give the steps to reproduce the problem, what you expected and what you saw instead.
+    validations:
+      required: true

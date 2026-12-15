@@ -1,4 +1,5 @@
 import { matchesFilter, type ChatFilter } from "./workspace";
+import { useConnected } from "./connection";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { Brand } from "./BrandMark";
@@ -258,6 +259,7 @@ interface Props {
 
 export const ChatList = React.memo(function ChatList({ list, createProject, draftIds, selected, onOpen, onNew, onNewIn, onDeleted, onUnread, switcher, footer }: Props) {
   const [addingProject, setAddingProject] = useState(!!createProject);
+  const connected = useConnected();
   // Other apps and Archive: other ranges of chats, behind the ⋯ by the search field.
   const [viewsOpen, setViewsOpen] = useState(false);
   const viewsRef = useRef<HTMLDivElement>(null);
@@ -564,7 +566,7 @@ export const ChatList = React.memo(function ChatList({ list, createProject, draf
                 }}
               />
             )}
-            {list.error && rows.length === 0 && <div className="tl-note tl-error">{list.error}</div>}
+            {connected && list.error && rows.length === 0 && <div className="tl-note tl-error">{list.error}</div>}
             {list.rows === null && !list.error && <Skeleton />}
             {list.rows && !rows.length && (
               <div className="tl-note">{filter ? t.noResults : view.kind === "archived" ? t.noArchived : view.kind === "platforms" ? t.noPlatforms : t.empty}</div>

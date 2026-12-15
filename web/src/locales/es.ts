@@ -109,7 +109,10 @@ const strings: Strings = {
   react: "Reaccionar",
   branch: "Crear rama",
   branching: "Creando una rama…",
-  reconnecting: "Se perdió la conexión. Reconectando…",
+  notConnected: "Sin conexión a Hermes",
+  checkProxy: "Revisa el proxy inverso y webapp.enabled.",
+  checkSocket: "Revisa el reenvío de WebSocket en /api/ws.",
+  installStep: "Instalación · paso 3",
   signedOut: "Se cerró tu sesión. El inicio de sesión se abre en otra pestaña, así que aquí no se pierde nada.",
   signedOutError: "Se cerró tu sesión.",
   answerNotSent: "Tu respuesta no se envió porque no hay conexión. Inténtalo de nuevo cuando vuelva.",
@@ -327,7 +330,6 @@ const strings: Strings = {
   roomStorage: "Hermes no pudo leer sus datos almacenados.",
   roomTooOld: "La versión de Hermes es demasiado antigua para eso.",
   roomNoAnswer: "La pasarela de Hermes no respondió. Reintentando.",
-  roomRefused: "Hermes lo rechazó: {reason}",
 
   // Tools
   viewFiles: "Archivos",
@@ -815,6 +817,7 @@ const strings: Strings = {
   openAsChat: "Abrir como chat",
   reportEmpty: "Esta ejecución no dejó ningún informe",
   about: "Acerca de",
+  reportBug: "Informar de un error en GitHub",
   licences: "Licencias de código abierto",
   licencesHint: "Código de terceros incluido en Talaria, con la licencia de cada uno.",
   licencesSearch: "Buscar por nombre o licencia",
@@ -1037,6 +1040,8 @@ const strings: Strings = {
   mediaElsewhere: "Hermes transmite el audio y el vídeo desde su máquina SSH, no desde este disco, así que la pestaña Archivos no puede reproducir este archivo. Descárgalo.",
   pdfNotPdf: "Este archivo no es un PDF que se pueda mostrar aquí. Descárgalo para abrirlo.",
   pdfNoViewer: "Este navegador guarda los PDF en lugar de mostrarlos. Descárgalo para abrirlo.",
+  apiRequestFailed: "Falló la solicitud {request} ({status}).",
+  apiUnavailable: "No se pudo conectar con Hermes para {request}.",
 };
 
 export default strings;

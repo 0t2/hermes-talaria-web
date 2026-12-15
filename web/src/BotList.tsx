@@ -5,6 +5,7 @@ import { liveStateOf, type ChatListState, type LiveState } from "./ChatList";
 import { pickedProfile, type Notices } from "./noticeFeed";
 import { topicTarget, matchTopic, recentTopics, sideChats, topicTime, type FeedFilter, type Topic } from "./feed";
 
+import { useConnected } from "./connection";
 import React, { useEffect, useState } from "./react";
 import { Icon } from "./Icon";
 import { avatarInk, botColor, initialSize, botMeta, botName, type Bot, type Roster } from "./bots";
@@ -64,6 +65,7 @@ const statusLabel = (state?: LiveState) => state === "approval" ? t.needsApprova
 
 export function BotList({ roster, list, notices, readStamp, pendingCounts, manageOnly, selectedBot, selected, owner, onOpenBot, onTopic,
   onDeleted, onUnread, onManage, onHistory, onSettings, head, footer, rooms, onNew, onNewRoom }: Props) {
+  const connected = useConnected();
   const [query, setQuery] = useState("");
   const [recent, setRecent] = useState(() => preference("recent"));
   const [hint, setHint] = useState(() => !preference("feedHintSeen"));
@@ -202,7 +204,7 @@ export function BotList({ roster, list, notices, readStamp, pendingCounts, manag
     return (
       <button key={JSON.stringify([bot.name, row?.id])}
         className={`tl-row tl-topic ${nested ? "tl-nested" : ""} ${active ? "tl-row-selected" : ""}`}
-        aria-haspopup="menu" onContextMenu={e => showMenu(e, item)}
+        disabled={!connected && !row && !bot.canonical_session} aria-haspopup="menu" onContextMenu={e => showMenu(e, item)}
         aria-current={active || undefined} onClick={() => row ? onTopic(bot, row) : open(bot)}>
         {!nested && <BotAvatar bot={bot} avatars={roster.avatars} size={28} />}
         <span className="tl-bot-text">
@@ -307,7 +309,7 @@ export function BotList({ roster, list, notices, readStamp, pendingCounts, manag
         {manageOnly ? <NewEntries><NewEntry label={t.newBot} onClick={onNew} /><NewEntry label={t.system} icon="gear-six" onClick={onSettings} /></NewEntries> :
           hint && !recent && <button className="tl-feed-hint" onClick={() => { setHint(false); remember("feedHintSeen", true); }}>{t.feed_hint}<Icon name="x" /></button>}
         {!roster.bots && !roster.error && <Skeleton />}
-        {roster.error && !roster.bots && <div className="tl-note tl-error">{roster.error}</div>}
+        {connected && roster.error && !roster.bots && <div className="tl-note tl-error">{roster.error}</div>}
         {manageOnly ? section(t.feed_manage, matches.map(renderAgent)) : <>
           {section(t.pinned, pins.map(row => renderTopic(row)))}
           {recent ? section(t.feed_recent, ordered.filter(row => !row.pinned).map(row => renderTopic(row))) :

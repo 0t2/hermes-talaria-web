@@ -97,7 +97,7 @@ test("the list and the new job name the picked bot, and the default one when non
   ]);
 });
 
-test("a field Hermes refuses comes back as its error", async () => {
+test("a field Hermes refuses never comes back in the error", async () => {
   globalThis.fetch = (async () => Response.json({ detail: "invalid time '7' — use HH:MM (24h)" }, { status: 422 })) as typeof fetch;
-  await assert.rejects(instantiateBlueprint(brief, { time: "7" }), /invalid time/);
+  await assert.rejects(instantiateBlueprint(brief, { time: "7" }), { message: "HTTP 422 POST /api/cron/blueprints/instantiate" });
 });
