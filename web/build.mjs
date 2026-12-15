@@ -19,6 +19,7 @@ const out = "../site/app.js";
 // <name>.js. `packages` names what must stay out of app.js: the build fails if any of it ends up
 // there. `stamp` is the name app.js knows the folder's hash by (src/lazy.ts).
 const folders = [
+  { name: "inbox", entry: "src/extras/inbox.ts", packages: /^$/, stamp: "__INBOX_STAMP__" },
   { name: "mermaid", entry: "src/extras/mermaid.ts", packages: /node_modules\/mermaid\//, stamp: "__MERMAID_STAMP__" },
   { name: "terminal", entry: "src/extras/terminal.ts", packages: /node_modules\/@xterm\//, stamp: "__TERMINAL_STAMP__" },
 ];

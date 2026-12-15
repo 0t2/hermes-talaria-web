@@ -5378,6 +5378,47 @@ button.tl-brand:focus-visible {
 .tl-notices .tl-link:disabled {
   cursor: default;
 }
+.tl-notices:has(.tl-private) {
+  width: min(400px, 100%);
+}
+.tl-private-toggle {
+  min-height: 44px;
+}
+.tl-private {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 8px;
+  overflow-wrap: anywhere;
+  font-size: var(--tl-text-14);
+}
+.tl-private input, .tl-private pre, .tl-private code {
+  min-width: 0;
+  display: block;
+  padding: 10px;
+  color: inherit;
+  background: var(--tl-surface);
+  border: 1px solid var(--tl-border);
+  border-radius: var(--tl-radius-sm);
+  font-family: var(--tl-font-mono);
+  white-space: pre-wrap;
+}
+.tl-private summary {
+  cursor: pointer;
+  padding-block: 8px;
+  font-weight: 600;
+}
+.tl-private details p {
+  margin: 8px 0;
+}
+.tl-private pre {
+  max-height: 33vh;
+  overflow: auto;
+}
+.tl-private .tl-button {
+  white-space: normal;
+  min-height: 44px;
+}
 .tl-notices-body {
   min-height: 0;
   overflow-y: auto;
@@ -6138,3 +6179,16 @@ button.tl-brand:focus-visible {
 .tl-notice-kinds [aria-pressed="true"] { text-decoration: underline; }
 .tl-modal.tl-run-report { width: min(680px, calc(100vw - 32px)); }
 .tl-run-report .tl-report-body { overflow: auto; }
+
+.tl-chat-tools { position: relative; }
+.tl-popover.tl-chat-add {
+  inset: auto auto calc(100% + 6px) 0;
+  display: grid;
+  gap: 6px;
+  width: max-content;
+  max-width: min(320px, 78vw);
+  padding: 8px;
+}
+.tl-chat-add .tl-button { justify-content: flex-start; text-align: start; }
+.tl-env-dialog .tl-panel { padding: 0; border: 0; background: transparent; }
+.tl-env-dialog .tl-private { max-height: 35vh; overflow: auto; }

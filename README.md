@@ -54,7 +54,9 @@ A few static files and no server of its own: it talks to the gateway you already
 ### Chat
 
 - Replies stream in with Markdown, thinking and tool calls. Stop a reply, or send a message while one runs: queue it or steer the agent.
-- Approve tool calls (once, for the chat, always, or deny), answer the agent's questions, and give it a key when it asks. Talaria never asks for your administrator password: when the agent wants one, it shows the command so you can run it in a terminal yourself, or skip it.
+- Approve tool calls (once, for the chat, always, or deny), answer the agent's questions, and give it a key when it asks.
+- Use `/env MY_API_KEY` in chat to open the profile’s `.env` form. Enter the value only in the masked field or pick it from Private inbox.
+- Open Private inbox from the bell. Pair offline with [Talaria CLI](https://github.com/0t2/talaria-cli#install) on your Mac to receive encrypted text and files outside chat.
 - Code blocks with syntax colours, formulas (KaTeX), and files the agent points to, previewed in the reply. Mermaid diagrams are drawn once the reply is complete.
 - Pictures and files in both directions, dropped or pasted. Slash commands, reactions, branching from any reply, usage and context compression.
 - Dictate a message with the microphone, and have a reply read aloud, through Hermes's own speech-to-text and text-to-speech. Words appear as you speak when the bot's provider can stream them.
@@ -96,7 +98,7 @@ A few static files and no server of its own: it talks to the gateway you already
 | **[Tailscale](#example-caddy-behind-tailscale-serve)** | Caddy on loopback, and one `tailscale serve` line for HTTPS. No certificate to manage, no port opened. | The Hermes host is on a tailnet and you open it from your own devices only. |
 | **One computer** | A name such as `http://talaria.localhost:8080`, no HTTPS. | You want to try it on the computer Hermes runs on. |
 
-Talaria is the folder `site/`: `index.html`, `app.js`, `mermaid/`, which the browser fetches from only when a reply has a diagram, and `terminal/`, fetched only when you open a terminal. A reverse proxy serves the folder under `/talaria/` and passes every other request, WebSocket included, to the Hermes gateway. The browser then sees Talaria and Hermes at one address, so Hermes's sign-in covers both.
+Talaria is the folder `site/`: `index.html`, `app.js`, `inbox/` (loaded when you open Private inbox), `mermaid/`, which the browser fetches from only when a reply has a diagram, and `terminal/`, fetched only when you open a terminal. A reverse proxy serves the folder under `/talaria/` and passes every other request, WebSocket included, to the Hermes gateway. The browser then sees Talaria and Hermes at one address, so Hermes's sign-in covers both.
 
 You need:
 
@@ -305,7 +307,7 @@ The Files tab reopens the folder you last looked at in this browser. When the de
 
 - It runs in your browser. It is not a Hermes plugin: nothing is installed into Hermes, the agent gets no tools, hooks or middleware, and nothing runs in the Hermes process.
 - It talks only to the address it is loaded from, through the gateway's own REST routes and socket, signed in as you. It loads nothing from other sites and sends no telemetry. The one exception is a font you ask for: while "Load a font from Google Fonts" is on in Settings (it is off by default), the browser downloads that font's stylesheet and font files from Google each time the page opens.
-- It reads and writes files on the Hermes host only when you use the Files tab or attach a file, through the gateway's file routes, which decide what may be reached.
+- Hermes controls file access for attachments, previews, the Files tab and Private inbox. The browser stores the pairing key in IndexedDB and decrypts inbox items locally.
 - It opens a shell on the Hermes host only when you open a terminal in the Files tab, through the Webapp's own terminal socket. The shell runs as the user Hermes runs as, with that user's rights. Closing the terminal ends it; a shell left without a window (a reload, a lost connection) is ended by Hermes after 15 minutes.
 - It keeps a few settings in this browser's local storage (theme, text size, font, the last chat and tab, focus mode, the Files tab's folder, notifications). Sign-in stays with Hermes.
 - When a command the agent runs needs `sudo`, Talaria shows the command and asks for the host's password, or lets you skip the request. The password goes only to your Hermes server, which keeps it until it restarts; Talaria does not store it. To let the agent use `sudo` without asking, add `SUDO_PASSWORD` to the `.env` in your Hermes home (`~/.hermes/.env`) and restart the gateway.

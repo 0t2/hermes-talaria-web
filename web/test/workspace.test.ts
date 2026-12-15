@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { reportJob, draftKey, draftsFor, editDraft, emptyDraft, matchesFilter, matchesWords } from "../src/workspace";
+import { reportJob, hasTopicDraft, draftKey, draftsFor, editDraft, emptyDraft, matchesFilter, matchesWords } from "../src/workspace";
 
 test("idle requires a successful live read and excludes questions and working chats", () => {
   assert.equal(matchesFilter("idle", undefined, false, false, false), false);
@@ -68,4 +68,15 @@ test("local messages keep their order and files across creation and same-ID agen
   assert.deepEqual(boxes.at(a).waiting.map(item => item.text), ["first", "second"]);
   assert.equal(boxes.at(a).waiting[0].attachments[0], file);
   assert.equal(boxes.at(a).unsure[0].submissionId, "once");
+});
+
+test("setup avoids mixing a new topic with unsent text or files for that bot", () => {
+  const existing = editDraft(new Map(), draftKey("work", "chat"), () => ({ draft: "private", pending: [] }));
+  assert.equal(hasTopicDraft(existing, "work"), false);
+  const typed = editDraft(existing, draftKey(undefined, null), () => ({ draft: "notes", pending: [] }));
+  assert.equal(hasTopicDraft(typed, "default"), true);
+  assert.equal(hasTopicDraft(typed, "work"), false);
+  const attached = editDraft(typed, draftKey("work", null), () => ({ draft: "", pending: [{ id: "1", name: "file.txt", kind: "file", dataUrl: "", size: 0 }] }));
+  assert.equal(hasTopicDraft(attached, "work"), true);
+  assert.equal(hasTopicDraft(editDraft(attached, draftKey("work", null), () => emptyDraft), "work"), false);
 });

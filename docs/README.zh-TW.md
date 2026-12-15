@@ -54,7 +54,9 @@
 ### 對話
 
 - 回覆即時串流，支援 Markdown、思考過程與工具呼叫。可以停止回覆，或在回覆進行中送出訊息：排隊，或引導 agent。
-- 批准工具呼叫（一次、這個對話、永遠，或拒絕），回答 agent 的問題，並在它需要時提供金鑰。Talaria 從不要你的管理員密碼：agent 需要時，它會列出那條指令，讓你自己到終端機執行，或略過這個請求。
+- 批准工具呼叫（一次、這個對話、永遠，或拒絕），回答 agent 的問題，並在它需要時提供金鑰。
+- 在對話輸入 `/env MY_API_KEY`，開啟目前 profile 的 `.env` 表單。只在遮罩欄位輸入值，或從私人收件匣選取。
+- 點鈴鐺，開啟私人收件匣。用 Mac 上的 [Talaria CLI](https://github.com/0t2/talaria-cli#install) 離線配對，就能在對話之外接收加密文字和檔案。
 - 程式碼區塊上色、數學公式（KaTeX），agent 提到的檔案直接在回覆裡預覽。Mermaid 圖表在回覆完成後畫成圖。
 - 圖片與檔案雙向傳送，可以拖放或貼上。斜線指令、表情回應、從任一則回覆分支、用量與上下文壓縮。
 - 用麥克風語音輸入訊息，也能讓回覆朗讀出來，用的是 Hermes 自己的語音辨識和語音合成。bot 的服務商支援串流時，邊說邊出字。
@@ -96,7 +98,7 @@
 | **[Tailscale](#範例caddy-搭配-tailscale-serve)** | Caddy 監聽 loopback，再用一行 `tailscale serve` 取得 HTTPS。不用管理憑證，也不用開放連接埠。 | Hermes 主機在 tailnet 裡，而且只會從你自己的裝置開啟。 |
 | **單一電腦** | 使用 `http://talaria.localhost:8080` 這類名稱，不用 HTTPS。 | 想在執行 Hermes 的那台電腦上試用。 |
 
-Talaria 就是 `site/` 資料夾：`index.html`、`app.js`、只在回覆裡有圖表時瀏覽器才會去拿的 `mermaid/`，以及只在開啟終端機時才會去拿的 `terminal/`。反向代理把這個資料夾放在 `/talaria/` 底下提供，其他請求（包含 WebSocket）全部轉給 Hermes 閘道。這樣瀏覽器看到的 Talaria 和 Hermes 在同一個網址，Hermes 的登入就同時涵蓋兩者。
+Talaria 就是 `site/` 資料夾：`index.html`、`app.js`、開啟私人收件匣時才載入的 `inbox/`、只在回覆裡有圖表時瀏覽器才會去拿的 `mermaid/`，以及只在開啟終端機時才會去拿的 `terminal/`。反向代理把這個資料夾放在 `/talaria/` 底下提供，其他請求（包含 WebSocket）全部轉給 Hermes 閘道。這樣瀏覽器看到的 Talaria 和 Hermes 在同一個網址，Hermes 的登入就同時涵蓋兩者。
 
 你需要：
 
@@ -297,7 +299,7 @@ restart the gateway: a restart interrupts the chats that are running, this one i
 
 - 它在你的瀏覽器裡執行。它不是 Hermes 外掛：不會在 Hermes 裡安裝任何東西，agent 不會多出任何工具、hook 或 middleware，Hermes 程序裡也不會執行任何東西。
 - 它只跟載入它的那個網址溝通，透過閘道自己的 REST 路由和連線，以你的身分登入。不會從其他網站載入任何東西，也不傳送任何使用數據。唯一的例外是你自己指定的字型：在設定裡打開「從 Google Fonts 載入字型」之後（預設關閉），每次開啟頁面時，瀏覽器會從 Google 下載這個字型的樣式表和字型檔。
-- 只有在你使用「檔案」分頁或附加檔案時，才會透過閘道的檔案路由讀寫 Hermes 主機上的檔案，能存取到哪裡由這些路由決定。
+- 附件、預覽、「檔案」分頁和私人收件匣可存取的檔案都由 Hermes 決定。瀏覽器在 IndexedDB 保存配對金鑰，在本機解密收件匣內容。
 - 只有在你從「檔案」分頁開啟終端機時，它才會透過 Webapp 自己的終端機連線在 Hermes 主機上開啟 shell。shell 以執行 Hermes 的使用者身分、用該使用者的權限執行。關閉終端機會結束 shell；沒有視窗的 shell（重新載入、連線中斷）會在 15 分鐘後由 Hermes 結束。
 - 它會在這個瀏覽器的 local storage 存幾項設定（主題、文字大小、字型、上次的對話和分頁、專注模式、「檔案」分頁的資料夾、通知）。登入狀態仍由 Hermes 管理。
 - agent 執行的指令需要 `sudo` 時，Talaria 會列出那條指令並詢問主機的密碼，也可以略過這個請求。密碼只送到你的 Hermes 伺服器，伺服器重新啟動前會保留；Talaria 不保存。想讓 agent 不經詢問就使用 `sudo`，請在 Hermes 主目錄的 `.env`（`~/.hermes/.env`）加上 `SUDO_PASSWORD`，再重新啟動閘道。

@@ -54,7 +54,9 @@ Unos pocos archivos estáticos y ningún servidor propio: se comunica con la pas
 ### Chat
 
 - Las respuestas llegan en tiempo real, con Markdown, razonamiento y llamadas a herramientas. Detén una respuesta o envía un mensaje mientras otra está en curso: déjalo en cola o da indicaciones al agente.
-- Aprueba llamadas a herramientas (una vez, en este chat, siempre, o deniégalas), responde a las preguntas del agente y dale una clave cuando te la pida. Talaria nunca te pide tu contraseña de administrador: cuando el agente la necesita, muestra el comando para que lo ejecutes tú mismo en una terminal, o lo omitas.
+- Aprueba llamadas a herramientas (una vez, en este chat, siempre, o deniégalas), responde a las preguntas del agente y dale una clave cuando te la pida.
+- Escribe `/env MY_API_KEY` en el chat para abrir el formulario de `.env` del perfil. Introduce el valor solo en el campo enmascarado o selecciónalo en la bandeja privada.
+- Abre la bandeja privada desde la campana. Vincula el dispositivo sin conexión con [Talaria CLI](https://github.com/0t2/talaria-cli#install) en tu Mac para recibir texto y archivos cifrados fuera del chat.
 - Bloques de código con resaltado de sintaxis, fórmulas (KaTeX) y los archivos que señala el agente, con vista previa en la respuesta. Los diagramas Mermaid se dibujan cuando la respuesta está completa.
 - Imágenes y archivos en ambos sentidos, arrastrados o pegados. Comandos con barra, reacciones, ramas desde cualquier respuesta, uso y compresión del contexto.
 - Dicta un mensaje con el micrófono y haz que se lea en voz alta una respuesta, con el reconocimiento y la síntesis de voz del propio Hermes. Si el proveedor del bot puede transmitirlas, las palabras aparecen mientras hablas.
@@ -96,7 +98,7 @@ Unos pocos archivos estáticos y ningún servidor propio: se comunica con la pas
 | **[Tailscale](#ejemplo-caddy-detrás-de-tailscale-serve)** | Caddy en loopback y una línea de `tailscale serve` para el HTTPS. Sin certificado que gestionar ni puerto que abrir. | El host de Hermes está en una tailnet y solo lo abres desde tus propios dispositivos. |
 | **Un solo equipo** | Un nombre como `http://talaria.localhost:8080`, sin HTTPS. | Quieres probarlo en el equipo donde se ejecuta Hermes. |
 
-Talaria es la carpeta `site/`: `index.html`, `app.js`, `mermaid/`, de la que el navegador solo descarga algo cuando una respuesta tiene un diagrama, y `terminal/`, que solo descarga cuando abres un terminal. Un proxy inverso sirve la carpeta bajo `/talaria/` y pasa todas las demás peticiones, WebSocket incluido, a la pasarela de Hermes. Así el navegador ve Talaria y Hermes en una misma dirección, y el inicio de sesión de Hermes vale para ambos.
+Talaria es la carpeta `site/`: `index.html`, `app.js`, `inbox/` (se descarga al abrir la bandeja privada), `mermaid/`, de la que el navegador solo descarga algo cuando una respuesta tiene un diagrama, y `terminal/`, que solo descarga cuando abres un terminal. Un proxy inverso sirve la carpeta bajo `/talaria/` y pasa todas las demás peticiones, WebSocket incluido, a la pasarela de Hermes. Así el navegador ve Talaria y Hermes en una misma dirección, y el inicio de sesión de Hermes vale para ambos.
 
 Necesitas:
 
@@ -297,7 +299,7 @@ La pestaña Archivos vuelve a abrir la última carpeta que viste en este navegad
 
 - Se ejecuta en tu navegador. No es un complemento de Hermes: no se instala nada en Hermes, el agente no recibe herramientas, hooks ni middleware, y nada se ejecuta en el proceso de Hermes.
 - Solo se comunica con la dirección desde la que se carga, a través de las rutas REST y el socket de la propia pasarela, con tu sesión. No carga nada de otros sitios y no envía telemetría. La única excepción es una fuente que pidas tú: mientras «Cargar una fuente de Google Fonts» esté activado en Ajustes (viene desactivado), el navegador descarga de Google la hoja de estilos y los archivos de esa fuente cada vez que se abre la página.
-- Lee y escribe archivos en el host de Hermes solo cuando usas la pestaña Archivos o adjuntas un archivo, a través de las rutas de archivos de la pasarela, que deciden a qué se puede acceder.
+- Hermes controla el acceso a los archivos adjuntos, las vistas previas, la pestaña Archivos y la bandeja privada. El navegador guarda la clave de vinculación en IndexedDB y descifra los mensajes en el dispositivo.
 - Abre una shell en el host de Hermes solo cuando abres un terminal en la pestaña Archivos, a través del propio socket de terminal de la Webapp. La shell se ejecuta como el usuario con el que se ejecuta Hermes, con sus permisos. Al cerrar el terminal, la shell termina; una shell que se queda sin ventana (al recargar o perder la conexión) la termina Hermes a los 15 minutos.
 - Guarda unos pocos ajustes en el almacenamiento local de este navegador (tema, tamaño del texto, fuente, el último chat y la última pestaña, el modo enfoque, la carpeta de la pestaña Archivos, las notificaciones). El inicio de sesión queda en manos de Hermes.
 - Cuando un comando del agente necesita `sudo`, Talaria muestra el comando y te pide la contraseña del equipo, o te deja omitir la solicitud. La contraseña va solo a tu servidor Hermes, que la guarda hasta reiniciarse; Talaria no la guarda. Para que el agente use `sudo` sin preguntar, añade `SUDO_PASSWORD` al `.env` de tu directorio de Hermes (`~/.hermes/.env`) y reinicia la pasarela.

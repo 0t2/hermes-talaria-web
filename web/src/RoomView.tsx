@@ -1,3 +1,4 @@
+import { envCommand } from "./commands";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { type Roster } from "./bots";
@@ -148,6 +149,11 @@ export function RoomView({
 
   const send = () => {
     if (!conn || !canSend || uploading > 0 || (!draft.trim() && !files.length)) return;
+    if (envCommand(draft) !== null) {
+      setDraft("");
+      setReturnedReason(t.envSingle);
+      return;
+    }
     const text = draft;
     setDraft("");
     setReturnedReason(null);

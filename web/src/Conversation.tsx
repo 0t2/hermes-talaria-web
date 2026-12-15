@@ -1,3 +1,4 @@
+import { ChatEnvironment } from "./ChatEnvironment";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { reportPreview } from "./reports";
@@ -632,7 +633,8 @@ function SubagentView({ item, cls }: { item: SubagentItem; cls: string }) {
 function RequestCard({ request, chat }: { request: ServerRequest; chat: Chat }) {
   if (request.method === "approval") return <ApprovalCard request={request} chat={chat} />;
   if (request.method === "clarify") return <ClarifyCard request={request} chat={chat} />;
-  if (request.method === "secret" || request.method === "sudo") return <SecretCard request={request} chat={chat} />;
+  if (request.method === "secret") return <SecretCard request={request} chat={chat} />;
+  if (request.method === "sudo") return <SudoCard request={request} chat={chat} />;
   return <ElsewhereCard request={request} chat={chat} />;
 }
 
@@ -801,16 +803,32 @@ function ClarifyCard({ request, chat }: { request: ServerRequest; chat: Chat }) 
   );
 }
 
-/**
- * A key the agent asked for, or the sudo password of the Hermes host for a command (`sudo`, with the
- * command). The value lives only in this field until it is sent, and is never logged. Hermes keeps a
- * sudo password until it restarts; an empty one declines and is not kept.
- */
 function SecretCard({ request, chat }: { request: ServerRequest; chat: Chat }) {
+  const [open, setOpen] = useState(false);
+  const { env_var, prompt } = request.params;
+  const name = typeof env_var === "string" ? env_var : "";
+  const profile = chatProfile() ?? "default";
+  const answer = (value: string) => {
+    setOpen(false);
+    chat.answerSecret(request, value);
+  };
+  return (
+    <div className="tl-approval">
+      <div className="tl-approval-title">{t.secretTitle} · {profile}</div>
+      <code>{name}</code>
+      {typeof prompt === "string" && <div className="tl-approval-desc">{prompt}</div>}
+      <div className="tl-approval-actions">
+        <button className="tl-button tl-primary" onClick={() => setOpen(true)}>{t.openFull}</button>
+        <button className="tl-button" onClick={() => answer("")}>{t.decline}</button>
+      </div>
+      {open && <ChatEnvironment profile={profile} name={name} close={() => setOpen(false)} answer={answer} />}
+    </div>
+  );
+}
+
+function SudoCard({ request, chat }: { request: ServerRequest; chat: Chat }) {
   const field = useRef<HTMLInputElement | null>(null);
-  const p = request.params;
-  const sudo = request.method === "sudo";
-  const command = sudo && typeof p.command === "string" ? p.command : "";
+  const command = request.params.command;
   const submit = (value: string) => {
     if (field.current) field.current.value = "";
     chat.answerSecret(request, value);
@@ -824,17 +842,9 @@ function SecretCard({ request, chat }: { request: ServerRequest; chat: Chat }) {
         submit(field.current?.value ?? "");
       }}
     >
-      <div className="tl-approval-title">{sudo ? t.sudoTitle : t.secretTitle}</div>
-      {sudo ? (
-        <>
-          {command && <pre className="tl-approval-command">{command}</pre>}
-          <div className="tl-approval-desc">{t.sudoNote}</div>
-        </>
-      ) : (
-        <div className="tl-approval-desc">
-          {p.prompt ? String(p.prompt) : ""} {p.env_var && <code>{String(p.env_var)}</code>}
-        </div>
-      )}
+      <div className="tl-approval-title">{t.sudoTitle}</div>
+      {typeof command === "string" && command && <pre className="tl-approval-command">{command}</pre>}
+      <div className="tl-approval-desc">{t.sudoNote}</div>
       <input
         ref={field}
         className="tl-field"
@@ -842,7 +852,7 @@ function SecretCard({ request, chat }: { request: ServerRequest; chat: Chat }) {
         autoComplete="new-password"
         autoFocus
         spellCheck={false}
-        placeholder={sudo ? t.sudoPlaceholder : t.secretPlaceholder}
+        placeholder={t.sudoPlaceholder}
       />
       <div className="tl-approval-actions">
         <button type="submit" className="tl-button tl-primary">

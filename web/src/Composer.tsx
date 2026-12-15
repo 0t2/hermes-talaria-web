@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { LONG_PASTE, pasteAsFile, prepare } from "./attachments";
-import { matchCommands } from "./commands";
+import { ChatEnvironment } from "./ChatEnvironment";
+import { chatProfile } from "./sdk";
+import { envCommand, matchCommands } from "./commands";
 import { t } from "./strings";
 import { formatSize } from "./util";
 import type { Chat } from "./useChat";
@@ -34,7 +36,28 @@ export function Composer({ chat }: { chat: Chat }) {
   const { draft, setDraft, running, composerPaused } = chat;
   const hint = composerPaused ? t.promptWaiting : running ? t.placeholderRunning : t.placeholder;
 
-  const matches = composerPaused || menuClosed ? [] : matchCommands(chat.catalog, draft);
+  const [adding, setAdding] = useState(false);
+  const [editor, setEditor] = useState<{ name: string; profile: string; id: Chat["selected"] } | null>(null);
+  const profile = chatProfile() ?? "default";
+  const local = envCommand(draft);
+  const open = (name: string) => {
+    setAdding(false);
+    setEditor({ name, profile, id: chat.selected });
+  };
+  useLayoutEffect(() => {
+    if (editor && (editor.profile !== profile || editor.id !== chat.selected)) setEditor(null);
+  }, [editor, profile, chat.selected]);
+  const send = (steer = false) => {
+    if (local !== null) {
+      setDraft("");
+      open(local);
+    } else if (steer) chat.steer(draft);
+    else chat.send();
+  };
+  const matches = composerPaused || menuClosed ? [] : matchCommands(chat.catalog, draft).filter(m => m.name.toLowerCase() !== "/env");
+  if (!composerPaused && !menuClosed && draft.startsWith("/") && "/env".startsWith(draft.toLowerCase())) {
+    matches.unshift({ name: "/env", description: "Talaria · " + t.envAdd, skill: false, usage: 0 });
+  }
   useEffect(() => setMenuIndex(0), [draft]);
   useEffect(() => setMenuClosed(false), [draft === ""]);
 
@@ -81,6 +104,8 @@ export function Composer({ chat }: { chat: Chat }) {
 
   return (
     <div className="tl-composer-wrap" onKeyDown={dictation.onKeyDown}>
+      {editor && <ChatEnvironment name={editor.name} profile={editor.profile} close={() => setEditor(null)}
+        saved={name => { setEditor(null); chat.setNotice(t.saved + " · " + name); }} />}
       <div className="tl-sr" role="status">{queueSaid}</div>
       {chat.todos.length > 0 && (
         <div className="tl-todos">
@@ -214,9 +239,18 @@ export function Composer({ chat }: { chat: Chat }) {
         {chat.uploading && <div className="tl-note" role="status">{t.uploading} {chat.uploading}</div>}
         <DictationStrip dictation={dictation} />
         <div className="tl-input-row">
-          <button className="tl-icon-button" disabled={composerPaused} aria-label={t.attach} title={t.attach} onClick={() => picker.current?.click()}>
-            <Icon name="plus" />
-          </button>
+          <div className="tl-chat-tools" onBlur={e => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setAdding(false);
+          }} onKeyDown={e => { if (e.key === "Escape") setAdding(false); }}>
+            <button className="tl-icon-button" disabled={composerPaused} aria-label={t.add} title={t.add}
+              aria-expanded={adding} onClick={() => setAdding(!adding)}>
+              <Icon name="plus" />
+            </button>
+            {adding && <div className="tl-popover tl-chat-add" onMouseDown={e => e.preventDefault()}>
+              <button className="tl-button" onClick={() => { setAdding(false); picker.current?.click(); }}>{t.attach}</button>
+              <button className="tl-button" onClick={() => open("")}>{t.envAdd}</button>
+            </div>}
+          </div>
           <input
             ref={picker}
             type="file"
@@ -244,7 +278,7 @@ export function Composer({ chat }: { chat: Chat }) {
                 return;
               }
               const text = e.clipboardData.getData("text/plain");
-              if (text.length > LONG_PASTE) {
+              if (local === null && envCommand(text) === null && text.length > LONG_PASTE) {
                 e.preventDefault();
                 addFiles([pasteAsFile(text)]);
               }
@@ -277,14 +311,13 @@ export function Composer({ chat }: { chat: Chat }) {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 // Cmd/Ctrl+Enter steers the running reply; Enter holds the message until it ends.
-                if (running && !chat.pending.length && (e.metaKey || e.ctrlKey)) chat.steer(draft);
-                else chat.send();
+                send(running && !chat.pending.length && (e.metaKey || e.ctrlKey));
               }
             }}
           />
           {!composerPaused && <DictateButton dictation={dictation} />}
           {/* Text alone can steer or redirect the running reply; pictures and files wait their turn. */}
-          {!composerPaused && running && hasContent && chat.pending.length === 0 && (
+          {!composerPaused && local === null && running && hasContent && chat.pending.length === 0 && (
             <>
               <button className="tl-button" title={t.steerHint} onClick={() => chat.steer(draft)}>
                 {t.steer}
@@ -297,11 +330,11 @@ export function Composer({ chat }: { chat: Chat }) {
           {!composerPaused && (!running || hasContent) && (
             <button
               className="tl-button tl-primary"
-              onClick={() => chat.send()}
+              onClick={() => send()}
               disabled={!hasContent || !!chat.uploading || !!chat.applying}
               title={running ? t.queueHint : undefined}
             >
-              {running ? t.queue : t.send}
+              {local !== null ? t.openFull : running ? t.queue : t.send}
             </button>
           )}
           {(running || composerPaused) && (

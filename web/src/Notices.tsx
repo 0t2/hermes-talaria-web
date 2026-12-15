@@ -1,6 +1,7 @@
 // The bell beside the name in every list's header, and the panel it opens: what waits for the
 // user now ("Unread"), and what this browser saw happen while the tab was open ("Recent").
 // noticeFeed.ts gathers both; App.tsx opens what is clicked. Android: ui/notifications/.
+import { PrivateInbox } from "./PrivateInbox";
 import React, { useEffect, useRef, useState } from "./react";
 import { Icon, type IconName } from "./Icon";
 import { botName, type Roster } from "./bots";
@@ -75,17 +76,22 @@ const kindLabel = (kind: NoticeKind) =>
   kind === "ask" ? t.noticeAsk : kind === "report" ? t.noticeReport : kind === "reply" ? t.noticeReply : t.noticeRoom;
 
 export function NoticePanel({
+  insert,
+  setup,
   notices,
   roster,
   onOpen,
   onClose,
 }: {
+  insert?: (text: string) => void;
+  setup: (profile: string, text: string) => boolean;
   notices: Notices;
   roster: Roster;
   onOpen: (target: NoticeTarget) => void;
   onClose: () => void;
 }) {
   const panel = useRef<HTMLDivElement | null>(null);
+  const [privateOpen, setPrivateOpen] = useState(false);
   const [allUnread, setAllUnread] = useState(false);
   const [allRecent, setAllRecent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -202,13 +208,17 @@ export function NoticePanel({
           <Icon name="caret-left" />
         </button>
         <span className="tl-notices-title">{t.noticesTitle}</span>
-        {marks && (
+        {!privateOpen && marks && (
           <button type="button" className="tl-link" disabled={busy} onClick={() => run(notices.markAll)}>
             {t.noticesMarkAll}
           </button>
         )}
       </div>
       <div className="tl-notices-body">
+        <button type="button" className="tl-link tl-private-toggle" aria-expanded={privateOpen} onClick={() => setPrivateOpen(!privateOpen)}>
+          {privateOpen ? "‹ " + t.noticesTitle : "🔒 " + t.privateInbox + " ›"}
+        </button>
+        {privateOpen ? <PrivateInbox close={onClose} insert={insert} setup={{ roster, open: setup }} /> : <>
         <div className="tl-notices-section">
           {t.noticesUnread}
           {notices.total > 0 && ` · ${notices.total}`}
@@ -240,6 +250,7 @@ export function NoticePanel({
             {more(recent.length, notices.recent.length, allRecent, setAllRecent)}
           </>
         )}
+        </>}
       </div>
     </div>
   );

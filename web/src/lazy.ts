@@ -129,3 +129,10 @@ export function addStyle(name: string, css: string) {
   style.textContent = css;
   document.head.appendChild(style);
 }
+
+declare const __INBOX_STAMP__: string;
+export const privateInbox = extra<typeof import("./extras/inbox")>(
+  "inbox/inbox.js",
+  typeof __INBOX_STAMP__ === "string" ? __INBOX_STAMP__ : "dev",
+  (m) => m,
+);

@@ -151,7 +151,7 @@ export function speedWord(raw: string | null | undefined): string {
 }
 
 export function useChat(onListChanged: () => void) {
-  const { current: composer, selected, setSelected: selectDraft, draft, pending, setDraft, setPending, input, draftIds } = useDrafts();
+  const { hasNewDraft, current: composer, selected, setSelected: selectDraft, draft, pending, setDraft, setPending, input, draftIds } = useDrafts();
   const [history, setHistory] = useState<Item[]>([]);
   const [hasOlder, setHasOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -913,7 +913,7 @@ export function useChat(onListChanged: () => void) {
 
   /** A fresh chat in a bot's profile (not its Bot Chat): focus mode's "New topic". */
   const newTopic = useCallback(
-    (profile: string) => {
+    (profile: string, initialDraft?: string) => {
       resetChat();
       enterProfile(profile);
       // Stored with the chat so that reopening it later reads the right profile.
@@ -922,8 +922,10 @@ export function useChat(onListChanged: () => void) {
       setBot(null);
       setOfBot(profile);
       setSelected(null);
+      // Write to the newly selected composer, not the one captured by the previous render.
+      if (initialDraft) setDraft(initialDraft);
     },
-    [enterProfile, resetChat],
+    [enterProfile, resetChat, setSelected, setDraft],
   );
 
   /** Back to the list on a phone; the chat stays the one to reopen next time. */
@@ -2208,6 +2210,7 @@ export function useChat(onListChanged: () => void) {
     openChat,
     openBot,
     newTopic,
+    hasNewDraft,
     newChat,
     startFolder,
     defaultStart,

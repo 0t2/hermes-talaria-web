@@ -187,7 +187,8 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   const [sideCollapsed, setSideCollapsed] = useSideCollapsed();
   const [sidePeek, onPeekOver] = useSidePeek(sideCollapsed);
   const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(readFocusTarget);
-  const roster = useRoster(gateway, focus || mode === "chats" || mode === "more" || !!chat.ofBot || !!roomId || !!settings || searchOpen);
+  const [noticesOpen, setNoticesOpen] = useState(false);
+  const roster = useRoster(gateway, noticesOpen || focus || mode === "chats" || mode === "more" || !!chat.ofBot || !!roomId || !!settings || searchOpen);
   // Read on every screen: the notification bell counts the group chats that moved.
   const rooms = useRooms(true);
   // Who can be seated in a group follows the bots: a new one can join, a deleted one cannot.
@@ -355,7 +356,6 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   useEffect(() => {
     if ((shown === "chats" || shown === "more") && list.view.kind !== "own") list.setView({ kind: "own" });
   }, [shown, list.view.kind, list.setView]);
-  const [noticesOpen, setNoticesOpen] = useState(false);
   setBellToggle(() => setNoticesOpen((open) => !open));
   useEffect(() => setBell(notices.total, noticesOpen), [notices.total, noticesOpen]);
   const showReport = (sessionId: string) => {
@@ -577,7 +577,23 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
         />
       )}
       {foreignReport && <ReportOverlay target={foreignReport} mark={notices.markRead} close={() => setForeignReport(null)} />}
-      {noticesOpen && <NoticePanel notices={notices} roster={roster} onOpen={openNotice} onClose={() => setNoticesOpen(false)} />}
+      {noticesOpen && <NoticePanel notices={notices} roster={roster} onOpen={openNotice} onClose={() => setNoticesOpen(false)}
+        setup={(profile, text) => {
+          if (chat.hasNewDraft(profile)) return false;
+          setNoticesOpen(false);
+          setSideOpen(false);
+          setHeld(null);
+          if (focus) setAway("chats");
+          changeMode("chats");
+          setRoomId(null);
+          setComposing(true);
+          chat.newTopic(profile, text);
+          return true;
+        }}
+        insert={onScreen && !roomId ? (text) => {
+          chat.setDraft((old) => old ? old + "\n" + text : text);
+          setSideOpen(false);
+        } : undefined} />}
       <SignedOut />
       {creatingBot && (
         <ScreenBoundary>
