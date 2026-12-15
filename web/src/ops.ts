@@ -1,6 +1,7 @@
 // Files, scheduled jobs and the Kanban board: REST routes the Hermes gateway serves.
 // Shapes: hermes-talaria docs/api/03-sessions-files.md (Files) and 05-tasks-ops.md (cron, Kanban).
 import { base64OfBytes, decodeText, languageOf, TEXT_PREVIEW_MAX, totalSize } from "./fileText";
+import { MAX_HOST_BYTES } from "./attachments";
 import { streamQuery } from "./media";
 import { terminalBackend } from "./mgmt";
 import { sdk, selectedProfile } from "./sdk";
@@ -77,6 +78,14 @@ export interface TextFile {
  */
 const UNCACHED: RequestInit = { cache: "no-store" };
 
+export type ChatText = Omit<TextFile, "bytes" | "editable">;
+
+/** Chat paths belong to the terminal for this profile and session. Hermes returns at most 512 KiB. */
+export function readChatText(path: string, origin: { profile?: string; sessionId?: string }, signal?: AbortSignal) {
+  const params = query({ path, profile: origin.profile, session_id: origin.sessionId });
+  return sdk.fetchJSON<ChatText>(`/api/fs/read-text${params}`, { ...UNCACHED, signal });
+}
+
 /** The start of a file as text: all of it up to 512 KiB. `size` is the listing's, to ask for only that much of a longer one. */
 export async function readText(path: string, size?: number | null): Promise<TextFile> {
   const part = typeof size === "number" && size > TEXT_PREVIEW_MAX;
@@ -110,7 +119,7 @@ export const writeText = (path: string, content: string) =>
 export const readDataUrl = (path: string) =>
   sdk.fetchJSON<{ data_url: string }>(`/api/files/read${query({ path })}`, UNCACHED).then((r) => r.data_url);
 
-export const MAX_UPLOAD = 100 * 1024 * 1024;
+export const MAX_UPLOAD = MAX_HOST_BYTES;
 
 /** `overwrite` defaults to true on the server; this sends false unless asked. 409 when it exists. */
 export async function uploadFile(folder: string, file: File, overwrite = false) {

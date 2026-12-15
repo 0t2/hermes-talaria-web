@@ -174,7 +174,7 @@ export function FocusSwitcher({
 }
 
 /** The conversation menu: a fresh chat with the same bot. */
-export function FocusMore({ onNewTopic }: { onNewTopic: () => void }) {
+export function FocusMore({ onNewTopic, onStop }: { onNewTopic?: () => void; onStop?: () => void }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement | null>(null);
   useDismiss(wrap, open, () => setOpen(false));
@@ -185,7 +185,13 @@ export function FocusMore({ onNewTopic }: { onNewTopic: () => void }) {
       </button>
       {open && (
         <div className="tl-menu" role="menu">
-          <button
+          {onStop && (
+            <button className="tl-menu-item" role="menuitem" onClick={() => {
+              setOpen(false);
+              if (window.confirm(t.promptStopConfirm)) onStop();
+            }}>{t.stop}</button>
+          )}
+          {onNewTopic && <button
             className="tl-menu-item"
             onClick={() => {
               setOpen(false);
@@ -193,7 +199,7 @@ export function FocusMore({ onNewTopic }: { onNewTopic: () => void }) {
             }}
           >
             {t.newTopic}
-          </button>
+          </button>}
         </div>
       )}
     </div>

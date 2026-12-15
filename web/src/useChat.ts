@@ -1,3 +1,6 @@
+import { Outboxes, type Outbox, type Unconfirmed, type Unsent, type Waiting } from "./outboxes";
+export type { Unsent, Waiting } from "./outboxes";
+import { useDrafts } from "./useDrafts";
 // Everything about the open chat: history, the live reply, sending, prompts from the server,
 // model and usage. Protocol: hermes-talaria docs/api/02-chat-streaming.md and
 // docs/features/chat-controls.md.
@@ -8,16 +11,18 @@ import { isCommand, parseCatalog, routeCommand, type Catalog } from "./commands"
 import { ConnectionLost, Gateway, RpcError, type ConnectionState, type GatewayEvent, type ServerRequest } from "./gateway";
 import { BotChatUnsure, resolveBotChat, type Bot } from "./bots";
 import { Flight } from "./flight";
-import { afterRelease, afterReplay, answeredGeneration, askReplay, HeldFrames, interruptParams, mayRelease, mergeRequests, newestRow, overlayLive, placeKept, queueAction, readOpenRequests, readServerQueue, Recovery, recoveryVerdict, redirectOutcome, rejoinLive, rejoinTarget, ReplayCursor, routeMessage, settleLive, stillAsked, storedSince, unstoredSame, type RecoveryJob, type Sent, type SentMark, type ServerQueue } from "./chatFlow";
+import { resumeSettingsReady, admittedSubmissions, afterRelease, afterReplay, answeredGeneration, askReplay, HeldFrames, interruptParams, mayRelease, mergeRequests, newestRow, overlayLive, placeKept, queueAction, readOpenRequests, readServerQueue, Recovery, recoveryVerdict, redirectOutcome, rejoinLive, rejoinTarget, ReplayCursor, routeMessage, settleLive, stillAsked, storedSince, unstoredSame, withStartedPrompt, type RecoveryJob, type Sent, type SentMark, type ServerQueue } from "./chatFlow";
 import { ownChatOf, readLastChat, saveLastChat } from "./lastChat";
 import { addLocalUser, applyEvent, applyEvents, BATCHED_EVENTS, emptyLive, type LiveState } from "./live";
+import { recentReply, ReplyPrefixes, restoreReply } from "./replyRecovery";
 import { chatProfile, selectedProfile, session, setChatProfile } from "./sdk";
 import { recordNotice, type NoticeKind } from "./noticeLog";
 import { editAllowed, readRewindSnapshot, reasonOf, rewindMatches, rewindRefusal, turnsFrom, withRestoredTurn } from "./rewind";
 import { notify } from "./notify";
 import { t } from "./strings";
 import { branchSeeds, buildTranscript, type Attachment, type Item, type UserItem } from "./transcript";
-import { httpStatus, message, uuid } from "./util";
+import { uploadForChat } from "./hostUploads";
+import { formatSize, httpStatus, message, uuid } from "./util";
 
 // One socket for the whole tab, kept for as long as the page is open.
 export const gateway = new Gateway();
@@ -47,18 +52,6 @@ export interface SessionInfo {
   title?: string;
   cwd?: string;
   branch?: string;
-}
-
-export interface Waiting {
-  id: string;
-  text: string;
-  attachments: Pending[];
-}
-
-/** A message whose prompt.submit lost its answer, with the files it carried. */
-export interface Unsent {
-  text: string;
-  attachments: Pending[];
 }
 
 /** An item kept beside the stored transcript (command output, background agents), placed after `after`. */
@@ -158,13 +151,14 @@ export function speedWord(raw: string | null | undefined): string {
 }
 
 export function useChat(onListChanged: () => void) {
-  const [selected, setSelected] = useState<string | null>(null);
+  const { current: composer, selected, setSelected: selectDraft, draft, pending, setDraft, setPending, input, draftIds } = useDrafts();
   const [history, setHistory] = useState<Item[]>([]);
   const [hasOlder, setHasOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [live, setLive] = useState<LiveState>(emptyLive);
   const [extras, setExtras] = useState<Extra[]>([]);
   const [loading, setLoading] = useState(false);
+  const [historyReady, setHistoryReady] = useState(false);
   const [running, setRunning] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [compressing, setCompressing] = useState(false);
@@ -175,19 +169,48 @@ export function useChat(onListChanged: () => void) {
   const generation = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [unsent, setUnsentItem] = useState<Unsent | null>(null);
+
   const [connection, setConnection] = useState<ConnectionState>(gateway.state);
   const [info, setInfo] = useState<SessionInfo>({});
   /** The chat's full settings have arrived (not only a lazy resume's partial ones). */
   const [infoComplete, setInfoComplete] = useState(false);
+  const [applying, setApplying] = useState<"reasoning" | "speed" | "model" | null>(null);
+  const [settingError, setSettingError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState<string | null>(null);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
-  const [draft, setDraft] = useState("");
-  const [pending, setPending] = useState<Pending[]>([]);
-  const [waiting, setWaiting] = useState<Waiting[]>([]);
-  const [waitingHeld, setWaitingHeld] = useState(false);
+  // Tab-local only. The composer key includes the agent and follows session.create.
+  const [boxes] = useState(() => new Outboxes());
+  const [, repaint] = useState(0);
+  const currentBox = useCallback(() => boxes.at(composer.current.key), [boxes]);
+  const changed = useCallback(() => repaint(n => n + 1), []);
+  const setSelected = useCallback((id: string | null, created = false) => {
+    const old = composer.current.key;
+    selectDraft(id, created);
+    boxes.select(old, composer.current.key, created);
+    changed();
+  }, [selectDraft, boxes, changed]);
+  const { waiting, held: waitingHeld, unsent: undelivered } = currentBox();
+  const unsent = undelivered[0];
+  const setUnsentItem = useCallback((item: Unsent | null) => {
+    const box = currentBox();
+    box.unsent = item ? [...box.unsent, item] : box.unsent.slice(1);
+    changed();
+  }, [currentBox, changed]);
+  const setWaiting = useCallback((value: Waiting[] | ((rows: Waiting[]) => Waiting[])) => {
+    const box = currentBox();
+    box.waiting = typeof value === "function" ? value(box.waiting) : value;
+    if (!box.waiting.length) box.held = false;
+    changed();
+  }, [currentBox, changed]);
+  const setWaitingHeld = useCallback((held: boolean) => {
+    currentBox().held = held;
+    changed();
+  }, [currentBox, changed]);
+  const pendingCounts = boxes.counts();
   const [serverQueue, setServerQueue] = useState<ServerQueue>({ pending: [] });
   const queueRef = useRef(serverQueue);
+  const admitted = useRef(new Set<string>());
   const [actingOnQueue, setActingOnQueue] = useState(false);
   const lostInput = serverQueue.pending.find((input) => input.status === "unknown");
   const [title, setTitle] = useState<string | null>(null);
@@ -204,6 +227,30 @@ export function useChat(onListChanged: () => void) {
   const runtimeId = useRef<string | null>(null);
   const storedId = useRef<string | null>(null);
   const openToken = useRef(0);
+  // Cards leave the screen optimistically. Keep the composer paused until the last RPC
+  // finishes and a second tap cannot hit Stop. Legacy response frames have no RPC reply.
+  const [answering, setAnswering] = useState(0);
+  const [settling, setSettling] = useState(false);
+  const asked = requests.length > 0 || answering > 0;
+  useEffect(() => {
+    if (asked) {
+      setSettling(true);
+      return;
+    }
+    if (!settling || connection !== "open") return;
+    const timer = window.setTimeout(() => setSettling(false), 500);
+    return () => window.clearTimeout(timer);
+  }, [asked, settling, connection]);
+  const composerPaused = asked || settling;
+  const stopGuard = useRef({ paused: false, prompt: "" });
+  stopGuard.current = { paused: composerPaused, prompt: requests[0]?.id ?? "" };
+  const trackAnswer = useCallback((work: Promise<unknown>) => {
+    const token = openToken.current;
+    setAnswering((count) => count + 1);
+    void work.finally(() => {
+      if (openToken.current === token) setAnswering((count) => count - 1);
+    });
+  }, []);
   /** Notes, for the notification panel, that the open chat was answered or asks something. Refs only: safe from any effect. */
   const noteOpenChat = (kind: NoticeKind) => {
     const own = ownRef.current ? botRef.current : null;
@@ -216,7 +263,7 @@ export function useChat(onListChanged: () => void) {
   const sending = useRef<Promise<unknown> | null>(null);
   const rows = useRef(new Map<number, MessageRow>());
   /** A message whose prompt.submit lost its answer to a dropped connection: sent or not is unknown. */
-  const uncertain = useRef<(Unsent & SentMark & { submissionId?: string; key?: string }) | null>(null);
+  const uncertain = useRef<Unconfirmed | null>(null);
   /** The messages this page sent to the open chat, newest last: a reload that began before one must not take its bubble away. */
   const sentLog = useRef<Sent[]>([]);
   /**
@@ -229,6 +276,7 @@ export function useChat(onListChanged: () => void) {
   recovery.current ??= new Recovery((job) => recoveryJobs.current(job), () => gateway.state === "open");
   /** The open chat's event numbering: each frame is applied once, replayed, caught up or live (chatFlow.ts `ReplayCursor`). */
   const replayCursor = useRef(new ReplayCursor()).current;
+  const prefixes = useRef(new ReplyPrefixes()).current;
   /**
    * The socket's handler for the open chat's events, which a replay goes through as well. A replayed
    * frame (`replayed`) changes the transcript only: it neither settles, nor says whether a reply runs
@@ -334,6 +382,7 @@ export function useChat(onListChanged: () => void) {
     for (const row of page.messages) held.set(row.id, row);
     if (held.size === page.messages.length) setHasOlder(page.messages.length >= PAGE_SIZE);
     rebuild();
+    setHistoryReady(true);
     return true;
   }, [rebuild]);
 
@@ -402,6 +451,8 @@ export function useChat(onListChanged: () => void) {
 
   const applyQueue = useCallback((value: Record<string, unknown>, reset = false) => {
     if (!gateway.sessionAuthority) return;
+    // A resume may be followed by a newer, empty session.info before the history read finishes.
+    for (const id of admittedSubmissions(value)) admitted.current.add(id);
     const next = readServerQueue(reset ? { pending: [] } : queueRef.current, value);
     queueRef.current = next;
     setServerQueue(next);
@@ -446,7 +497,12 @@ export function useChat(onListChanged: () => void) {
   const attach = useCallback(
     async (id: string, token: number, replayed = false): Promise<Record<string, any> | false> => {
       infoSeen.current = false;
-      const call = chatCallsFor();
+      const profile = chatProfile();
+      const call = chatCallsFor(profile);
+      if (!replayed && runtimeId.current) {
+        prefixes.save(profile, storedId.current, runtimeId.current, replayCursor.position(runtimeId.current),
+          applyEvents(liveRef.current, deltaQueue.current));
+      }
       // The socket is a viewer of the chat before the reply comes: mark what the overlay holds now.
       // Updates run in order, so this one has run by the time the one after the reply does.
       flushDeltas();
@@ -473,6 +529,18 @@ export function useChat(onListChanged: () => void) {
         heldFrames.take(hold, null);
         return false;
       }
+      let recovered: Awaited<ReturnType<typeof recentReply>> | undefined;
+      if (!replayed && result.running === true && typeof result.session_id === "string" &&
+          typeof result.replay_epoch === "string" && result.replay_epoch &&
+          Number.isSafeInteger(result.last_sequence) && result.last_sequence > 0) {
+        const at = { epoch: result.replay_epoch, seq: result.last_sequence };
+        const saved = prefixes.take(profile, id, result.session_id, at);
+        recovered = await recentReply(call, result.session_id, at, saved);
+        if (token !== openToken.current) {
+          heldFrames.take(hold, null);
+          return false;
+        }
+      }
       const same = runtimeId.current === result.session_id;
       const wasViewer = viewing.has(result.session_id);
       runtimeId.current = result.session_id;
@@ -484,9 +552,13 @@ export function useChat(onListChanged: () => void) {
       else if (isString(result.session_key)) storedId.current = result.session_key;
       applyInfo(result.info);
       applyQueue(result, true);
-      if (result.info && result.info.lazy !== true) markInfoSeen();
+      if (resumeSettingsReady(result)) markInfoSeen();
       markRunning(result.running === true);
-      updateLive((prev) => rejoinLive(prev, before.keys, result.todo_state ?? null));
+      const history = historyRef.current;
+      updateLive((prev) => {
+        const joined = withStartedPrompt(rejoinLive(prev, before.keys, result.todo_state ?? null), result, history);
+        return recovered ? restoreReply(joined, recovered) : joined;
+      });
       takeOpenRequests(result.open_requests, result.prompts);
       // Came after the socket became a viewer, before the answer: newer than what it describes (or a
       // replay's catch-up), so applied over it, and counted before the answer's watermark is.
@@ -533,14 +605,19 @@ export function useChat(onListChanged: () => void) {
 
   /** After a fresh history load: a message the newest rows lack comes back as "may not have been sent". */
   const decideUncertain = useCallback(() => {
-    const held = uncertain.current;
-    if (!held) return true;
+    const box = currentBox();
+    const checks = box.unsure.splice(0);
+    if (uncertain.current) checks.push(uncertain.current);
     uncertain.current = null;
-    if (queueRef.current.pending.some((input) => held.submissionId && input.inputId === held.submissionId) || isStored(held)) return true;
-    // Its bubble gives way to the banner that offers to send it again.
-    if (held.key) updateLive((prev) => ({ ...prev, items: prev.items.filter((item) => item.key !== held.key) }));
-    setUnsentItem(held);
-    return false;
+    let confirmed = true;
+    for (const held of checks) {
+      if ((held.submissionId && admitted.current.has(held.submissionId)) || isStored(held)) continue;
+      if (held.key) updateLive(prev => ({ ...prev, items: prev.items.filter(item => item.key !== held.key) }));
+      setUnsentItem(held);
+      confirmed = false;
+    }
+    if (checks.length) changed();
+    return confirmed;
   }, [updateLive]);
 
   /** Whether a stored row newer than the ones held when it was sent is this message: the same words said before are not it. */
@@ -714,12 +791,19 @@ export function useChat(onListChanged: () => void) {
   }, []);
 
   const resetChat = useCallback(() => {
+    if (runningRef.current) {
+      prefixes.save(chatProfile(), storedId.current, runtimeId.current, replayCursor.position(runtimeId.current),
+        applyEvents(liveRef.current, deltaQueue.current));
+    }
     openToken.current++;
+    setAnswering(0);
+    setSettling(false);
     startRef.current = null;
     setStartFolder(null);
     runtimeId.current = null;
     storedId.current = null;
     rows.current = new Map();
+    if (uncertain.current) currentBox().unsure.push(uncertain.current);
     uncertain.current = null;
     sentLog.current = [];
     recovery.current!.reset();
@@ -732,6 +816,9 @@ export function useChat(onListChanged: () => void) {
     staleInfo.current = 0;
     infoSeen.current = false;
     setInfoComplete(false);
+    setApplying(null);
+    setSettingError(null);
+    setUploading(null);
     setHistory([]);
     setHasOlder(false);
     setLive(emptyLive());
@@ -740,14 +827,14 @@ export function useChat(onListChanged: () => void) {
     setCompressing(false);
     setRequests([]);
     setError(null);
-    setUnsentItem(null);
     setLoading(false);
+    setLoadingOlder(false);
+    setHistoryReady(false);
     setInfo({});
     pendingModel.current = {};
     setUsage(null);
     setTitle(null);
-    setWaiting([]);
-    setWaitingHeld(false);
+    admitted.current.clear();
     queueRef.current = { pending: [] };
     setServerQueue(queueRef.current);
     setActingOnQueue(false);
@@ -799,7 +886,7 @@ export function useChat(onListChanged: () => void) {
         if (!(await attach(storedId.current ?? id, token))) return;
         // A reply that ended, or a step stored, between that read and the attach reached neither.
         if (!(await reloadNewest(storedId.current ?? id))) return;
-        if (token === openToken.current) settleOverlay();
+        if (token === openToken.current) { settleOverlay(); decideUncertain(); }
       } catch (e) {
         if (token === openToken.current) {
           if (!(e instanceof ConnectionLost)) setError(message(e));
@@ -940,7 +1027,7 @@ export function useChat(onListChanged: () => void) {
     if (prefs.reasoning && prefs.reasoning !== info.reasoning_effort) await apply("reasoning", prefs.reasoning);
     if (prefs.speed && prefs.speed !== speedWord(info.service_tier as string | undefined)) await apply("fast", prefs.speed);
     if (token !== openToken.current) throw new ConnectionLost("Chat changed");
-    setSelected(result.stored_session_id);
+    setSelected(result.stored_session_id, true);
     // A chat made here in a bot's profile is a new topic, never its Bot Chat.
     saveLastChat({ id: result.stored_session_id, bot: botRef.current ?? undefined, ...(botRef.current ? { topic: true } : {}) });
     return result.session_id;
@@ -975,7 +1062,8 @@ export function useChat(onListChanged: () => void) {
   const submit = useCallback(
     (text: string, attachments: Pending[], queued: boolean, progress: { submitted: boolean; id: string }) => {
       // Files can take a while to upload, and another bot's chat may be opened meanwhile.
-      const chatCall = chatCallsFor();
+      const profile = chatProfile();
+      const chatCall = chatCallsFor(profile);
       const token = openToken.current;
       return withSession(async (sid) => {
         // A retry after the server forgot the session starts over.
@@ -983,7 +1071,22 @@ export function useChat(onListChanged: () => void) {
         const staged: { path: string; mime: string }[] = [];
         const refs: string[] = [];
         try {
+          // Stage large files first so a failed upload cannot leave an image on the next turn.
           for (const file of attachments) {
+            if (file.kind !== "host") continue;
+            if (token !== openToken.current) throw new ConnectionLost("Chat changed");
+            setUploading(file.name);
+            try {
+              refs.push("`" + await uploadForChat(file.source, profile) + "`");
+            } catch (e) {
+              throw new Error(file.name + " · " + message(e));
+            } finally {
+              if (token === openToken.current) setUploading(null);
+            }
+          }
+          if (token !== openToken.current) throw new ConnectionLost("Chat changed");
+          for (const file of attachments) {
+            if (file.kind === "host") continue;
             if (file.kind === "image") {
               const reply = await chatCall(
                 "image.attach_bytes",
@@ -1045,6 +1148,18 @@ export function useChat(onListChanged: () => void) {
     if (attachments.length) setPending((current) => [...current, ...attachments]);
   }, []);
 
+  // Late failures stay with the original composer, even if its first upload was interrupted.
+  const recoverMoved = useCallback((box: Outbox, item: Unconfirmed, submitted: boolean) => {
+    if (submitted) {
+      box.unsure.push(item);
+      if (box === currentBox()) resync();
+    } else {
+      box.waiting = [...box.waiting, { ...item, id: localKey("w") }];
+    }
+    box.held = true;
+    changed();
+  }, [changed, currentBox, resync]);
+
   const dropLocal = useCallback((key: string) => {
     updateLive((prev) => ({ ...prev, items: prev.items.filter((item) => item.key !== key) }));
   }, [updateLive]);
@@ -1105,10 +1220,10 @@ export function useChat(onListChanged: () => void) {
    * "moved": another chat was opened meanwhile, so nothing was touched.
    */
   const sendNow = useCallback(
-    async (text: string, attachments: Pending[], shownText = text): Promise<"sent" | "refused" | "unsure" | "moved"> => {
+    async (text: string, attachments: Pending[], shownText = text, releasing = false): Promise<"sent" | "refused" | "unsure" | "moved"> => {
       const token = openToken.current;
       setError(null);
-      setUnsentItem(null);
+      const box = currentBox();
       const shown = showUser(shownText, attachments);
       const key = shown.key;
       markRunning(true);
@@ -1120,7 +1235,10 @@ export function useChat(onListChanged: () => void) {
         listChanged();
       } catch (e) {
         // Another chat is open now: nothing here belongs to it.
-        if (token !== openToken.current) return "moved";
+        if (token !== openToken.current) {
+          recoverMoved(box, { ...shown, attachments, submissionId: progress.id }, e instanceof ConnectionLost && progress.submitted);
+          return "moved";
+        }
         markRunning(false);
         // Lost before prompt.submit went out (session.create or an upload timed out or dropped):
         // it was never sent, so it is given back like a refusal. Leaving it to a resync would
@@ -1128,13 +1246,13 @@ export function useChat(onListChanged: () => void) {
         if (e instanceof ConnectionLost && progress.submitted) {
           // It may have reached the server. Decide after the reconnect, from stored history;
           // the files are kept so that a Resend brings them back too.
-          uncertain.current = { text: shownText, attachments, afterRow: shown.afterRow, ahead: shown.ahead, key };
+          uncertain.current = { text: shownText, attachments, afterRow: shown.afterRow, ahead: shown.ahead, key, submissionId: progress.id };
           // A call that timed out leaves the socket open, so no reconnect will come to decide.
           if (e.message.endsWith(" timed out")) decideAfterTimeout(key, token);
           return "unsure";
         }
         dropLocal(key);
-        giveBack(shownText, attachments);
+        if (!releasing) giveBack(shownText, attachments);
         setError(message(e));
         return "refused";
       } finally {
@@ -1154,7 +1272,9 @@ export function useChat(onListChanged: () => void) {
     setExtras((list) => [...list, { item: { kind: "output", key: localKey("o"), command, text, warning }, after }]);
   }, []);
 
-  const stop = useCallback(() => {
+  const stop = useCallback((confirmedPrompt?: string) => {
+    const allowed = () => confirmedPrompt ? stopGuard.current.prompt === confirmedPrompt : !stopGuard.current.paused;
+    if (!allowed()) return;
     const token = openToken.current;
     // A new chat's first message has no session yet, and no turn until the gateway has taken it.
     const start = runtimeId.current ? null : starting.pending(token);
@@ -1165,6 +1285,10 @@ export function useChat(onListChanged: () => void) {
       await gateway.connect();
       const id = runtimeId.current;
       if (!id || token !== openToken.current || !runningRef.current) return;
+      if (!allowed()) {
+        setStopping(false);
+        return;
+      }
       return call("session.interrupt", interruptParams(id, generation.current));
     };
     const settled = (work: Promise<unknown> | null) => (work ? work.then(() => {}, () => {}) : Promise.resolve());
@@ -1360,7 +1484,10 @@ export function useChat(onListChanged: () => void) {
   const send = useCallback(async () => {
     const text = draft.trim();
     const files = pending;
-    if (!text && files.length === 0) return;
+    if (applying || uploading || (!text && files.length === 0)) return;
+    const large = files.filter((file) => file.kind === "host");
+    if (large.length && !window.confirm(t.hostUploadAsk + "\n\n" +
+      large.map((file) => file.name + " · " + formatSize(file.size)).join("\n"))) return;
     if (isCommand(text) && files.length === 0) {
       setDraft("");
       await runCommand(text);
@@ -1380,13 +1507,18 @@ export function useChat(onListChanged: () => void) {
     } else if (route === "gateway") {
       const token = openToken.current;
       const progress = { submitted: false, id: uuid() };
+      const box = currentBox();
       const mark = { text, afterRow: newestRow(historyRef.current), ahead: queueRef.current.pending.filter((input) => input.text === text).length };
       setError(null);
       try {
         await submit(text, files, true, progress);
       } catch (e) {
-        if (token !== openToken.current) return;
+        if (token !== openToken.current) {
+          recoverMoved(box, { ...mark, attachments: files, submissionId: progress.id }, e instanceof ConnectionLost && progress.submitted);
+          return;
+        }
         if (e instanceof ConnectionLost && progress.submitted) {
+          if (uncertain.current) box.unsure.push(uncertain.current);
           uncertain.current = { ...mark, attachments: files, submissionId: progress.id };
           if (gateway.state === "open") resync();
         } else {
@@ -1397,19 +1529,22 @@ export function useChat(onListChanged: () => void) {
     } else {
       await sendNow(text, files);
     }
-  }, [compressing, draft, giveBack, pending, queueLocal, resync, runCommand, sendNow, submit]);
+  }, [applying, uploading, compressing, draft, giveBack, pending, queueLocal, resync, runCommand, sendNow, submit]);
 
   // Waiting messages go one at a time once nothing is running.
   useEffect(() => {
+    if (loading || (selected && !runtimeId.current) || currentBox().unsure.length || uncertain.current || unsent || waiting !== currentBox().waiting) return;
     if (!mayRelease({ running, compressing, held: waitingHeld || serverQueue.held === true || !!lostInput || serverQueue.pending.length > 0, open: connection === "open", count: waiting.length })) return;
     const [head, ...rest] = waiting;
     setWaiting(rest);
-    sendNow(head.text, head.attachments).then((outcome) => {
+    const box = currentBox();
+    sendNow(head.text, head.attachments, head.text, true).then((outcome) => {
+      if (box !== currentBox()) return;
       const { requeue, hold } = afterRelease(outcome);
       if (requeue) setWaiting((list) => [head, ...list]);
       if (hold) setWaitingHeld(true);
     });
-  }, [running, compressing, waitingHeld, connection, waiting, sendNow, serverQueue, lostInput]);
+  }, [selected, loading, unsent, running, compressing, waitingHeld, connection, waiting, sendNow, serverQueue, lostInput]);
 
   const removeWaiting = useCallback((id: string) => setWaiting((list) => list.filter((w) => w.id !== id)), []);
   const editWaiting = useCallback(
@@ -1465,12 +1600,12 @@ export function useChat(onListChanged: () => void) {
       const token = openToken.current;
       removeRequest(request.id);
       if (isString(request.params.prompt_id)) {
-        chatCall("approval.respond", {
+        trackAnswer(chatCall("approval.respond", {
           session_id: runtimeId.current,
           prompt_id: request.params.prompt_id,
           execution_generation: request.params.generation,
           choice,
-        }).catch((e) => answerFailed(request, e, token));
+        }).catch((e) => answerFailed(request, e, token)));
         return;
       }
       const respond = () => {
@@ -1478,12 +1613,12 @@ export function useChat(onListChanged: () => void) {
       };
       const queueId = request.params.request_id;
       if (isString(queueId) && queueId && runtimeId.current) {
-        gateway.call("approval.respond", { session_id: runtimeId.current, request_id: queueId, choice }).catch(respond);
+        trackAnswer(gateway.call("approval.respond", { session_id: runtimeId.current, request_id: queueId, choice }).catch(respond));
       } else {
         respond();
       }
     },
-    [answerFailed, keepRequest, removeRequest],
+    [answerFailed, keepRequest, removeRequest, trackAnswer],
   );
 
   const answerClarify = useCallback(
@@ -1492,17 +1627,17 @@ export function useChat(onListChanged: () => void) {
       removeRequest(request.id);
       if (isString(request.params.prompt_id)) {
         // One question per prompt; no answer (or a cancel) is the empty answer, which lets the agent go on.
-        chatCall("clarify.respond", {
+        trackAnswer(chatCall("clarify.respond", {
           session_id: runtimeId.current,
           prompt_id: request.params.prompt_id,
           execution_generation: request.params.generation,
           answer: answers?.[request.params.prompt_id] ?? "",
-        }).catch((e) => answerFailed(request, e, token));
+        }).catch((e) => answerFailed(request, e, token)));
         return;
       }
       if (!gateway.respond(request.id, answers ? { answers, outcome: "submitted" } : { outcome: "cancelled" })) keepRequest(request);
     },
-    [answerFailed, keepRequest, removeRequest],
+    [answerFailed, keepRequest, removeRequest, trackAnswer],
   );
 
   /** A key the agent asked for. An empty value declines. The value is sent once and never kept. */
@@ -1664,7 +1799,11 @@ export function useChat(onListChanged: () => void) {
           applyInfo(p);
           applyQueue(p);
           if (p.lazy !== true) markInfoSeen();
-          if (!replayed && p.running === true && !runningRef.current) markRunning(true);
+          if (!replayed && p.running === true) {
+            if (!runningRef.current) markRunning(true);
+            const history = historyRef.current;
+            updateLive((prev) => withStartedPrompt(prev, p, history));
+          }
           // An admitted prompt that is about to start is not idle. A held queue or an unknown
           // execution can stay idle with pending inputs until the user acts.
           const blocked = queueRef.current.held || queueRef.current.pending.some((input) => input.status === "unknown");
@@ -1720,23 +1859,30 @@ export function useChat(onListChanged: () => void) {
   // ---- Model and usage ----------------------------------------------------------------------
 
   const configSet = useCallback(
-    (key: string, value: string, extra: Record<string, unknown> = {}) =>
-      withSession(async (sid) => {
+    (key: string, value: string) => {
+      const token = openToken.current;
+      const call = chatCallsFor();
+      return withSession(async (sid) => {
         await waitForInfo();
-        return chatCall("config.set", { session_id: sid, key, value, ...extra }, 60_000);
-      }),
+        if (token !== openToken.current) throw new ConnectionLost("Chat changed");
+        return call("config.set", { session_id: sid, key, value }, 60_000);
+      });
+    },
     [waitForInfo, withSession],
   );
 
   const setModel = useCallback(
     async (provider: string, model: string) => {
       setError(null);
+      setSettingError(null);
+      setApplying("model");
       const token = openToken.current;
       try {
         // The chat must exist (and its agent be built) before its model can change.
         const change = (confirm?: string) =>
           withSession(async (sid) => {
             await waitForInfo();
+            if (token !== openToken.current) throw new ConnectionLost("Chat changed");
             return mutateSession(sid, "model", { provider, model, ...(confirm ? { confirm } : {}) });
           });
         let reply = await change();
@@ -1751,7 +1897,12 @@ export function useChat(onListChanged: () => void) {
         if (reply?.deferred) setNotice(t.modelNextTurn);
         if (isString(reply?.warning) && reply.warning) setNotice(reply.warning);
       } catch (e) {
-        if (token === openToken.current) setError(message(e));
+        if (token === openToken.current) {
+          setError(message(e));
+          setSettingError(message(e));
+        }
+      } finally {
+        if (token === openToken.current) setApplying(null);
       }
     },
     [waitForInfo, withSession],
@@ -1760,12 +1911,14 @@ export function useChat(onListChanged: () => void) {
   const setReasoning = useCallback(
     async (level: string) => {
       setError(null);
+      setSettingError(null);
       // A chat with no messages yet takes it when it is made; no empty chat is created for it.
       if (!runtimeId.current && !storedId.current) {
         pendingModel.current.reasoning = level;
         setInfo((prev) => ({ ...prev, reasoning_effort: level }));
         return;
       }
+      setApplying("reasoning");
       const token = openToken.current;
       try {
         let reply: any;
@@ -1774,13 +1927,18 @@ export function useChat(onListChanged: () => void) {
         } catch (e) {
           // Some gateways refuse the setting verb for this key and take it as a change to the chat.
           const reason = e instanceof RpcError ? ((e.data as { reason?: string } | undefined)?.reason ?? e.message) : "";
-          if (reason !== "invalid_params" || !runtimeId.current) throw e;
+          if (token !== openToken.current || reason !== "invalid_params" || !runtimeId.current) throw e;
           await mutateSession(runtimeId.current, "reasoning", { effort: level });
         }
         if (token !== openToken.current) return;
         setInfo((prev) => ({ ...prev, reasoning_effort: isString(reply?.value) ? reply.value : level }));
       } catch (e) {
-        if (token === openToken.current) setError(message(e));
+        if (token === openToken.current) {
+          setError(message(e));
+          setSettingError(message(e));
+        }
+      } finally {
+        if (token === openToken.current) setApplying(null);
       }
     },
     [configSet],
@@ -1790,18 +1948,25 @@ export function useChat(onListChanged: () => void) {
   const setSpeed = useCallback(
     async (speed: string) => {
       setError(null);
+      setSettingError(null);
       if (!runtimeId.current && !storedId.current) {
         pendingModel.current.speed = speed;
         setInfo((prev) => ({ ...prev, service_tier: speed }));
         return;
       }
+      setApplying("speed");
       const token = openToken.current;
       try {
         const reply = await configSet("fast", speed);
         if (token !== openToken.current) return;
         setInfo((prev) => ({ ...prev, service_tier: isString(reply?.value) ? reply.value : speed }));
       } catch (e) {
-        if (token === openToken.current) setError(message(e));
+        if (token === openToken.current) {
+          setError(message(e));
+          setSettingError(message(e));
+        }
+      } finally {
+        if (token === openToken.current) setApplying(null);
       }
     },
     [configSet],
@@ -2001,28 +2166,34 @@ export function useChat(onListChanged: () => void) {
     loadingOlder,
     loadOlder,
     loading,
+    historyReady,
     running,
     stopping,
     compressing,
     status: live.status,
     todos: live.todos,
     requests,
+    composerPaused,
     error,
     setError,
     notice,
     setNotice,
-    unsent: unsent?.text ?? null,
+    unsent: unsent ? unsent.text || unsent.attachments[0]?.name || "…" : null,
     setUnsent,
     resendUnsent,
     connection,
     info,
     infoComplete,
+    applying,
+    settingError,
+    uploading,
     usage,
     catalog,
     draft,
-    setDraft,
     pending,
-    setPending,
+    draftIds,
+    pendingCounts,
+    ...input,
     waiting,
     waitingHeld,
     serverQueue,

@@ -3,6 +3,7 @@ import { Icon } from "./Icon";
 import { LONG_PASTE, pasteAsFile, prepare } from "./attachments";
 import { matchCommands } from "./commands";
 import { t } from "./strings";
+import { formatSize } from "./util";
 import type { Chat } from "./useChat";
 import { DictateButton, DictationStrip, useDictation } from "./VoiceControls";
 
@@ -10,10 +11,14 @@ import { DictateButton, DictationStrip, useDictation } from "./VoiceControls";
 export function useAddFiles(chat: Chat) {
   return useCallback(
     async (files: File[]) => {
-      if (files.length === 0) return;
-      const { added, refused } = await prepare(files, chat.pending);
+      if (chat.composerPaused || files.length === 0) return;
+      const { added, refused, tooLarge } = await prepare(files, chat.pending);
       if (added.length) chat.setPending((current) => [...current, ...added]);
-      if (refused.length) chat.setNotice(t.attachRefused.replace("{names}", refused.join(", ")));
+      const reasons = [
+        refused.length && t.attachRefused.replace("{names}", refused.join(", ")),
+        tooLarge.length && t.uploadTooLarge.replace("{names}", tooLarge.join(", ")),
+      ].filter(Boolean);
+      if (reasons.length) chat.setNotice(reasons.join(" "));
     },
     [chat],
   );
@@ -26,9 +31,10 @@ export function Composer({ chat }: { chat: Chat }) {
   const [menuClosed, setMenuClosed] = useState(false);
   const [todosOpen, setTodosOpen] = useState(false);
   const addFiles = useAddFiles(chat);
-  const { draft, setDraft, running } = chat;
+  const { draft, setDraft, running, composerPaused } = chat;
+  const hint = composerPaused ? t.promptWaiting : running ? t.placeholderRunning : t.placeholder;
 
-  const matches = menuClosed ? [] : matchCommands(chat.catalog, draft);
+  const matches = composerPaused || menuClosed ? [] : matchCommands(chat.catalog, draft);
   useEffect(() => setMenuIndex(0), [draft]);
   useEffect(() => setMenuClosed(false), [draft === ""]);
 
@@ -38,7 +44,7 @@ export function Composer({ chat }: { chat: Chat }) {
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, window.innerHeight / 3)}px`;
-  }, [draft]);
+  }, [draft, composerPaused]);
 
   // A chat opening, and the start screen, put the caret in the box: typing is the next thing to do.
   // Not while something else is being typed in or a dialog is open, which would lose its place.
@@ -97,6 +103,9 @@ export function Composer({ chat }: { chat: Chat }) {
         </div>
       )}
 
+      {running && !chat.composerPaused && !chat.lostInput && !chat.serverQueue.held &&
+        (chat.serverQueue.pending.length > 0 || (!chat.waitingHeld && chat.waiting.length > 0)) &&
+        <div className="tl-note">{t.stopNext}</div>}
       {(chat.serverQueue.pending.length > 0 || chat.serverQueue.held) && (
         <div className="tl-queue">
           <div className="tl-queue-head">
@@ -143,7 +152,7 @@ export function Composer({ chat }: { chat: Chat }) {
                   </>
                 )}
               </span>
-              <button className="tl-action" onClick={() => (chat.editWaiting(item.id), focus())}>
+              <button className="tl-action" disabled={composerPaused} onClick={() => (chat.editWaiting(item.id), focus())}>
                 {t.edit}
               </button>
               <button className="tl-action" onClick={() => chat.removeWaiting(item.id)}>
@@ -177,14 +186,17 @@ export function Composer({ chat }: { chat: Chat }) {
           </div>
         )}
 
-        {chat.pending.length > 0 && (
+        {!composerPaused && chat.pending.length > 0 && (
           <div className="tl-pending">
             {chat.pending.map((file) => (
               <div key={file.id} className="tl-pending-item">
                 {file.kind === "image" ? (
                   <img src={file.dataUrl} alt={file.name} />
                 ) : (
-                  <span className="tl-file-chip">{file.name}</span>
+                  <span className="tl-file-chip">
+                    {file.kind === "host" && <Icon name="upload-simple" />}
+                    {file.name}{file.kind === "host" && " · " + formatSize(file.size)}
+                  </span>
                 )}
                 <button
                   className="tl-pending-remove"
@@ -199,9 +211,10 @@ export function Composer({ chat }: { chat: Chat }) {
           </div>
         )}
 
+        {chat.uploading && <div className="tl-note" role="status">{t.uploading} {chat.uploading}</div>}
         <DictationStrip dictation={dictation} />
         <div className="tl-input-row">
-          <button className="tl-icon-button" aria-label={t.attach} title={t.attach} onClick={() => picker.current?.click()}>
+          <button className="tl-icon-button" disabled={composerPaused} aria-label={t.attach} title={t.attach} onClick={() => picker.current?.click()}>
             <Icon name="plus" />
           </button>
           <input
@@ -218,9 +231,10 @@ export function Composer({ chat }: { chat: Chat }) {
             ref={input}
             className="tl-input"
             rows={1}
-            placeholder={running ? t.placeholderRunning : t.placeholder}
-            aria-label={running ? t.placeholderRunning : t.placeholder}
-            value={draft}
+            placeholder={hint}
+            aria-label={hint}
+            disabled={composerPaused}
+            value={composerPaused ? "" : draft}
             onChange={(e) => setDraft(e.target.value)}
             onPaste={(e) => {
               const files = Array.from(e.clipboardData.files);
@@ -263,14 +277,14 @@ export function Composer({ chat }: { chat: Chat }) {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 // Cmd/Ctrl+Enter steers the running reply; Enter holds the message until it ends.
-                if (running && (e.metaKey || e.ctrlKey)) chat.steer(draft);
+                if (running && !chat.pending.length && (e.metaKey || e.ctrlKey)) chat.steer(draft);
                 else chat.send();
               }
             }}
           />
-          <DictateButton dictation={dictation} />
+          {!composerPaused && <DictateButton dictation={dictation} />}
           {/* Text alone can steer or redirect the running reply; pictures and files wait their turn. */}
-          {running && hasContent && chat.pending.length === 0 && (
+          {!composerPaused && running && hasContent && chat.pending.length === 0 && (
             <>
               <button className="tl-button" title={t.steerHint} onClick={() => chat.steer(draft)}>
                 {t.steer}
@@ -280,18 +294,18 @@ export function Composer({ chat }: { chat: Chat }) {
               </button>
             </>
           )}
-          {(!running || hasContent) && (
+          {!composerPaused && (!running || hasContent) && (
             <button
               className="tl-button tl-primary"
               onClick={() => chat.send()}
-              disabled={!hasContent}
+              disabled={!hasContent || !!chat.uploading || !!chat.applying}
               title={running ? t.queueHint : undefined}
             >
               {running ? t.queue : t.send}
             </button>
           )}
-          {running && (
-            <button className="tl-button" onClick={chat.stop} disabled={chat.stopping}>
+          {(running || composerPaused) && (
+            <button className="tl-button" onClick={() => chat.stop()} disabled={composerPaused || chat.stopping}>
               {chat.stopping ? t.stopping : t.stop}
             </button>
           )}

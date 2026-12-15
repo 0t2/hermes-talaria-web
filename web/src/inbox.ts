@@ -63,13 +63,13 @@ export async function markInbox(entry: Pick<InboxEntry, "sessionId">, read: bool
 }
 
 /** The report a run delivered: its last answer, read from stored history without attaching to it. */
-export async function readReport(sessionId: string): Promise<string | null> {
+export async function readReport(sessionId: string, of?: string): Promise<string | null> {
   const reply = await sdk.fetchJSON<{ messages: MessageRow[] }>(
     `/api/sessions/${encodeURIComponent(sessionId)}/messages?${query({
       limit: 80,
       order: "latest",
       inline_images: "false",
-      profile: selectedProfile(),
+      profile: of ?? selectedProfile(),
     })}`,
   );
   const rows = reply.messages ?? [];

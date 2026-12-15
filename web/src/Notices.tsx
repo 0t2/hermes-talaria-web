@@ -89,6 +89,8 @@ export function NoticePanel({
   const [allUnread, setAllUnread] = useState(false);
   const [allRecent, setAllRecent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(0);
+  const [filter, setFilter] = useState<NoticeKind | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -120,10 +122,11 @@ export function NoticePanel({
   const run = async (work: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
+    setFailed(0);
     try {
       await work();
-    } catch {
-      // The row stays: the next read shows what Hermes holds.
+    } catch (error) {
+      setFailed(error instanceof Error ? Number(error.message) || 1 : 1);
     } finally {
       setBusy(false);
     }
@@ -137,7 +140,13 @@ export function NoticePanel({
     return title || t.untitled;
   };
 
-  const unread = allUnread ? notices.unread : notices.unread.slice(0, SHOWN);
+  const filtered = filter && notices.unread.some(item => item.kind === filter)
+    ? notices.unread.filter(item => item.kind === filter) : notices.unread;
+  const unread = allUnread ? filtered : filtered.slice(0, SHOWN);
+  const counts = new Map<NoticeKind, number>();
+  for (const item of notices.unread) counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
+  const beyond = notices.total - notices.unread.length;
+  if (beyond > 0) counts.set("report", (counts.get("report") ?? 0) + beyond);
   const recent = allRecent ? notices.recent : notices.recent.slice(0, SHOWN);
   const marks = notices.unread.some(notices.canMark);
 
@@ -204,12 +213,18 @@ export function NoticePanel({
           {t.noticesUnread}
           {notices.total > 0 && ` · ${notices.total}`}
         </div>
-        {notices.unread.length === 0 ? (
+        <div className="tl-notice-kinds">
+          {[...counts].map(([kind, count]) => <button key={kind} className="tl-link" aria-pressed={filter === kind}
+            onClick={() => setFilter(filter === kind ? null : kind)}>{kindLabel(kind)} {count}</button>)}
+        </div>
+        {failed > 0 && <div role="alert" className="tl-note tl-error">{t.markFailed} ({failed})</div>}
+        {!!notices.stale.length && <button className="tl-link" onClick={notices.refresh}>{t.retry} · {notices.stale.join(", ")}</button>}
+        {filtered.length === 0 ? (
           <div className="tl-notices-empty">{t.noticesEmpty}</div>
         ) : (
           <>
             <ul className="tl-notices-list">{unread.map(unreadRow)}</ul>
-            {more(unread.length, notices.unread.length, allUnread, setAllUnread)}
+            {more(unread.length, filtered.length, allUnread, setAllUnread)}
           </>
         )}
         {notices.recent.length > 0 && (

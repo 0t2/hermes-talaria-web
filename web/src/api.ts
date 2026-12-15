@@ -71,7 +71,7 @@ export interface MessageRow {
   finish_reason?: string | null;
   display_kind?: string | null;
   display_content?: string | null;
-  display_metadata?: { reactions?: Reaction[] } | null;
+  display_metadata?: { reactions?: Reaction[]; display_text?: string; notification_category?: string } | null;
   tool_call_labels?: Record<string, { text?: string }[]> | null;
 }
 
@@ -98,6 +98,32 @@ const sessionPath = (id: string) => `/api/sessions/${encodeURIComponent(id)}`;
 export interface SessionPage {
   sessions: SessionRow[];
   total: number;
+}
+
+// Hermes Web's two chat sections. A platform can turn up in both (e.g. a new source);
+// the title counts a (profile, id) only once. Reports have their own inbox.
+const MESSAGING = [
+  "telegram", "discord", "slack", "mattermost", "matrix", "signal", "whatsapp", "bluebubbles", "photon",
+  "homeassistant", "email", "sms", "webhook", "api_server", "weixin", "wecom", "qqbot", "yuanbao", "dingtalk", "feishu",
+];
+
+export async function sidebarChats(): Promise<SessionRow[]> {
+  const params = query({
+    recents_profile: "all",
+    recents_limit: 50,
+    recents_exclude: [...HIDDEN_SOURCES, "acp", "subagent", ...MESSAGING].join(","),
+    messaging_limit: 100,
+    messaging_exclude: [...HIDDEN_SOURCES, ...OWN_SOURCES, "subagent"].join(","),
+    cron_limit: 1,
+  });
+  type Slice = { sessions?: SessionRow[] };
+  const reply = await sdk.fetchJSON<{ recents?: Slice; messaging?: Slice; errors?: unknown[] }>(
+    `/api/profiles/sessions/sidebar?${params}`,
+  );
+  if (!Array.isArray(reply.recents?.sessions) || !Array.isArray(reply.messaging?.sessions) || reply.errors?.length) {
+    throw new Error("Incomplete session sidebar");
+  }
+  return [...reply.recents.sessions, ...reply.messaging.sessions];
 }
 
 /** How many chats one read of the list asks for. */
@@ -146,13 +172,13 @@ export async function listSessions(view: ListView, offset = 0, profile?: string)
   return { sessions: reply.sessions, total: reply.total ?? reply.sessions.length };
 }
 
-export async function searchSessions(words: string): Promise<SearchHit[]> {
+export async function searchSessions(words: string, profile = selectedProfile()): Promise<SearchHit[]> {
   const reply = await sdk.fetchJSON<{ results?: SearchHit[]; sessions?: SearchHit[] }>(
     `/api/sessions/search?${query({
       q: words,
       limit: 100,
       exclude_sources: "kanban,oneshot,tool",
-      profile: selectedProfile(),
+      profile,
     })}`,
   );
   return reply.results ?? reply.sessions ?? [];
@@ -168,6 +194,7 @@ export const PAGE_SIZE = 120;
 export async function loadMessages(
   sessionId: string,
   offset = 0,
+  profile = chatProfile(),
 ): Promise<{ sessionId: string; messages: MessageRow[] }> {
   const reply = await sdk.fetchJSON<{ session_id: string; messages: MessageRow[] }>(
     `${sessionPath(sessionId)}/messages?${query({
@@ -176,7 +203,7 @@ export async function loadMessages(
       order: "latest",
       include_compacted: true,
       inline_images: false,
-      profile: chatProfile(),
+      profile,
     })}`,
   );
   return { sessionId: reply.session_id || sessionId, messages: reply.messages };
@@ -229,17 +256,18 @@ export function updateSession(id: string, change: SessionChange, profile?: strin
   );
 }
 
-export function deleteSession(id: string) {
+export function deleteSession(id: string, profile = selectedProfile()) {
   return fenced(id, (snap) =>
     sdk.fetchJSON(
       `${sessionPath(id)}?${query({
         request_id: uuid(),
         expected_revision: snap.runtime_revision,
         expected_generation: snap.runtime_generation ?? 0,
-        profile: selectedProfile(),
+        profile,
       })}`,
       { method: "DELETE" },
     ),
+    profile,
   );
 }
 

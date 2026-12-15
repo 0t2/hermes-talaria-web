@@ -5,7 +5,7 @@ import { ConnectionLost, isShownRequest, RpcError, type GatewayEvent, type Serve
 import { emptyLive, setTodos, type LiveState } from "./live";
 import { reasonOf } from "./rewind";
 import { SignedOutError } from "./sdk";
-import type { Item, ToolItem, UserItem } from "./transcript";
+import { parseUserText, type Item, type ToolItem, type UserItem } from "./transcript";
 import { httpStatus } from "./util";
 
 /** The newest stored row among `items`; 0 when none is stored. */
@@ -34,6 +34,36 @@ export interface Sent extends SentMark {
 }
 
 const isUser = (item: Item): item is UserItem => item.kind === "user";
+
+// While a turn runs, its stored prompt may already be followed by steps and their tool results.
+// An assistant answer at the end belongs to a previous turn, even if the next prompt repeats it.
+function storedPrompt(history: readonly Item[], text: string): boolean {
+  if (history[history.length - 1]?.kind === "assistant") return false;
+  for (let i = history.length - 1; i >= 0; i--) {
+    const item = history[i];
+    if (item.kind === "user") return item.text === text;
+    if (item.kind !== "tool" && item.kind !== "assistant") break;
+  }
+  return false;
+}
+
+/** message.start only names the turn. Its user input arrives in session.info or a running resume. */
+export function withStartedPrompt(prev: LiveState, info: Record<string, unknown>, history: readonly Item[]): LiveState {
+  if (info.running !== true || !Array.isArray(info.pending)) return prev;
+  const row = info.pending.find((input) => input?.status === "started" && !input.steering && !input.automation &&
+    !input.display_kind && (info.execution_generation == null || input.execution_generation === info.execution_generation));
+  if (!row || typeof row.admission_id !== "string" || !row.admission_id || typeof row.text !== "string") return prev;
+  const key = `admitted:${row.admission_id}`;
+  // Local sends already have a bubble, sometimes with a local picture or different display text.
+  const ended = new Set(prev.ended);
+  if (prev.items.some((item) => item.key === key || (isUser(item) && !item.tag && !ended.has(item.key)))) return prev;
+  const parsed = parseUserText(row.text);
+  if ((!parsed.text && !parsed.attachments.length) || storedPrompt(history, parsed.text)) return prev;
+  const items = prev.items.slice();
+  const start = items.findIndex((item) => !ended.has(item.key) && (item.kind === "assistant" || item.kind === "tool"));
+  items.splice(start < 0 ? items.length : start, 0, { kind: "user", key, ...parsed });
+  return { ...prev, items };
+}
 
 /** The bubbles with this text that no stored row shows yet. */
 export function unstoredSame(items: readonly Item[], text: string): number {
@@ -64,7 +94,8 @@ export function settleLive(prev: LiveState, history: readonly Item[], sent: read
       if (item.kind === "subagent" || (item.kind === "assistant" && item.failed === true)) kept.push(item);
       return false;
     }
-    return !(item.kind === "user" && stored.has(item.key));
+    return !(item.kind === "user" && (stored.has(item.key) ||
+      (item.key.startsWith("admitted:") && storedPrompt(history, item.text))));
   });
   if (!items.length) return { live: { ...emptyLive(), todos: prev.todos, todoRevision: prev.todoRevision }, kept };
   return { live: { ...prev, items, ended: [] }, kept };
@@ -144,6 +175,15 @@ export function routeMessage(state: {
   if (queue.pending.some((input) => input.status === "unknown")) return "gateway";
   if (!running) return "now";
   return queue.held === undefined ? "local" : "gateway";
+}
+
+/** A running input is no longer queued, but its submission has already reached Hermes. */
+export function admittedSubmissions(info: Record<string, unknown>): string[] {
+  if (!Array.isArray(info.pending)) return [];
+  return info.pending.flatMap(row =>
+    (row?.status === "started" || row?.status === "queued" || row?.status === "unknown") &&
+    typeof row.admission_id === "string" && row.admission_id &&
+    typeof row.input_id === "string" && row.input_id ? [row.input_id] : []);
 }
 
 export function readServerQueue(queue: ServerQueue, info: Record<string, unknown>): ServerQueue {
@@ -644,4 +684,9 @@ export class Recovery {
       void this.start();
     }, recoveryDelay(this.failures));
   }
+}
+
+/** An authority snapshot can stay lazy until the next prompt. It already accepts session settings. */
+export function resumeSettingsReady(snapshot: { info?: { lazy?: boolean }; authority_epoch?: unknown }): boolean {
+  return !!snapshot.info && (snapshot.info.lazy !== true || typeof snapshot.authority_epoch === "number");
 }

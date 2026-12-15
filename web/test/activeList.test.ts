@@ -75,3 +75,14 @@ test("a fresh read skips the cached reply and a call already on its way", async 
   assert.deepEqual(await readActiveList(gateway, { now }), [{ session_key: "a", status: "idle" }]);
   assert.equal(gateway.calls, 3);
 });
+
+test("a bot's live list is scoped and never shared with another profile or the roster", async () => {
+  const gateway = {
+    async call(_method: string, params: Record<string, unknown>) {
+      return { sessions: [{ session_key: params.profile ?? "launch" }] };
+    },
+  };
+  assert.equal((await readActiveList(gateway, { profile: "alice" }))[0].session_key, "alice");
+  assert.equal((await readActiveList(gateway, { profile: "bob" }))[0].session_key, "bob");
+  assert.equal((await readActiveList(gateway))[0].session_key, "launch");
+});

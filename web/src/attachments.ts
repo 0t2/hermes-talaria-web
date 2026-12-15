@@ -4,18 +4,16 @@
 
 export const MAX_IMAGES = 4;
 export const MAX_FILES = 4;
+export const MAX_HOST_BYTES = 100 * 1024 * 1024;
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_IMAGE_SIDE = 1568;
 export const LONG_PASTE = 3000;
 
-export interface Pending {
-  id: string;
-  kind: "image" | "file";
-  name: string;
-  /** A data URL: JPEG for pictures, the file's own type for files. */
-  dataUrl: string;
-  size: number;
-}
+/** Large files stay as browser handles until Send, never base64 in a socket frame. */
+export type Pending = { id: string; name: string; size: number } & (
+  | { kind: "image" | "file"; dataUrl: string }
+  | { kind: "host"; source: File }
+);
 
 let next = 0;
 
@@ -54,13 +52,14 @@ async function shrinkImage(file: File): Promise<string> {
   }
 }
 
-export type AddResult = { added: Pending[]; refused: string[] };
+export type AddResult = { added: Pending[]; refused: string[]; tooLarge: string[] };
 
 export async function prepare(files: File[], held: Pending[]): Promise<AddResult> {
   const added: Pending[] = [];
   const refused: string[] = [];
+  const tooLarge: string[] = [];
   let images = held.filter((p) => p.kind === "image").length;
-  let others = held.filter((p) => p.kind === "file").length;
+  let others = held.filter((p) => p.kind !== "image").length;
   for (const file of files) {
     const isImage = /^image\/(png|jpe?g|gif|webp|bmp)$/i.test(file.type);
     try {
@@ -70,16 +69,21 @@ export async function prepare(files: File[], held: Pending[]): Promise<AddResult
         added.push({ id: `a${next++}`, kind: "image", name: renameJpeg(file.name), dataUrl, size: file.size });
         images++;
       } else {
-        if (others >= MAX_FILES || file.size > MAX_FILE_BYTES) throw new Error("too large");
-        const dataUrl = await readAsDataUrl(file);
-        added.push({ id: `a${next++}`, kind: "file", name: file.name || "file", dataUrl, size: file.size });
+        if (file.size > MAX_HOST_BYTES) {
+          tooLarge.push(file.name);
+          continue;
+        }
+        if (others >= MAX_FILES) throw new Error("too many");
+        const item = { id: `a${next++}`, name: file.name || "file", size: file.size };
+        if (file.size > MAX_FILE_BYTES) added.push({ ...item, kind: "host", source: file });
+        else added.push({ ...item, kind: "file", dataUrl: await readAsDataUrl(file) });
         others++;
       }
     } catch {
       refused.push(file.name || "file");
     }
   }
-  return { added, refused };
+  return { added, refused, tooLarge };
 }
 
 function renameJpeg(name: string): string {

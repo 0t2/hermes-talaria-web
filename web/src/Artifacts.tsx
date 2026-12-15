@@ -1,10 +1,12 @@
 // "Files in this chat": what one chat produced, worked out from its stored rows.
 // Rules: hermes-talaria docs/features/files-and-artifacts.md, section 8.
 import React, { useEffect, useMemo, useRef, useState } from "./react";
-import { openFileViewer } from "./agentFiles";
+import { isTextPath } from "./pathLinks";
+import { openDocument, openFileViewer, openVisual } from "./agentFiles";
 import { useDialog } from "./dialog";
 import { Icon } from "./Icon";
 import { loadMessages, PAGE_SIZE, type MessageRow } from "./api";
+import { matchesWords } from "./workspace";
 import { mediaKind } from "./media";
 import { downloadFile, probeFile } from "./ops";
 import { chatProfile } from "./sdk";
@@ -22,7 +24,7 @@ export interface Artifact {
   image: boolean;
 }
 
-const IMAGE = /\.(png|jpe?g|gif|webp|bmp|svg)$/i;
+const IMAGE = /\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i;
 const WRITERS = new Set(["write_file", "patch", "image_generate"]);
 const MAX_PAGES = 8;
 
@@ -60,19 +62,37 @@ type Filter = "all" | "images" | "files" | "links";
 
 export function ArtifactsPanel({
   sessionId,
+  summary,
+  running,
   onClose,
   onShowInFolder,
 }: {
   sessionId: string;
+  summary: React.ReactNode;
+  running: boolean;
   onClose: () => void;
   onShowInFolder: (folder: string) => void;
 }) {
+  const [query, setQuery] = useState("");
+  const [wide, setWide] = useState(() => window.matchMedia("(min-width: 1100px)").matches);
+  useEffect(() => {
+    const screen = window.matchMedia("(min-width: 1100px)");
+    const resize = () => setWide(screen.matches);
+    screen.addEventListener("change", resize);
+    return () => screen.removeEventListener("change", resize);
+  }, []);
   const [items, setItems] = useState<Item[] | null>(null);
   const [partial, setPartial] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [facts, setFacts] = useState<Record<string, { exists: boolean | null; size?: number }>>({});
   const profile = chatProfile();
+  const [revision, refresh] = useState(0);
+  const wasRunning = useRef(running);
+  useEffect(() => {
+    if (wasRunning.current && !running) refresh((n) => n + 1);
+    wasRunning.current = running;
+  }, [running]);
 
   useEffect(() => {
     let live = true;
@@ -81,11 +101,13 @@ export function ArtifactsPanel({
         const rows: MessageRow[] = [];
         let page = 0;
         for (; page < MAX_PAGES; page++) {
-          const got = await loadMessages(sessionId, page * PAGE_SIZE);
+          const got = await loadMessages(sessionId, page * PAGE_SIZE, profile);
+          if (!live) return;
           rows.unshift(...got.messages);
           if (got.messages.length < PAGE_SIZE) break;
         }
         if (!live) return;
+        setError(null);
         setPartial(page === MAX_PAGES);
         setItems(buildTranscript(rows));
       } catch (e) {
@@ -95,12 +117,12 @@ export function ArtifactsPanel({
     return () => {
       live = false;
     };
-  }, [sessionId]);
+  }, [sessionId, profile, revision]);
 
   const all = useMemo(() => (items ? artifactsOf(items) : []), [items]);
-  const shown = all.filter((a) =>
-    filter === "all" ? true : filter === "images" ? a.image : filter === "links" ? a.source === "link" : a.source !== "link" && !a.image,
-  );
+  const shown = all.filter((a) => matchesWords(query, a.path, a.name) && (
+    filter === "all" ? true : filter === "images" ? a.image : filter === "links" ? a.source === "link" : a.source !== "link" && !a.image
+  ));
 
   // Whether each file is still there, for the rows on screen. Each path is asked about once per
   // chat, and its answer is kept whichever filter is picked by the time it comes: dropping it
@@ -123,7 +145,7 @@ export function ArtifactsPanel({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown.map((a) => a.path).join("\n"), sessionId]);
-  const dialog = useDialog(onClose);
+
 
   const sourceName: Record<Source, string> = {
     delivered: t.artSent,
@@ -133,15 +155,18 @@ export function ArtifactsPanel({
     link: t.artLink,
   };
 
-  return (
-    <div className="tl-modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={dialog} tabIndex={-1} className="tl-modal tl-artifacts" role="dialog" aria-modal="true" aria-label={t.chatFiles}>
+  const content = (
+    <>
         <div className="tl-mgmt-head">
-          <span className="tl-modal-title">{t.chatFiles}</span>
+          <span className="tl-modal-title">{wide ? t.work_panel : t.chatFiles}</span>
           <button className="tl-mgmt-close" aria-label={t.close} title={t.close} onClick={onClose}>
             <Icon name="x" />
           </button>
         </div>
+        <div className="tl-mgmt-body">
+        {wide && <div className="tl-work-info">{summary}<strong>{t.chatFiles}</strong></div>}
+        <input className="tl-field tl-art-search" type="search" aria-label={t.work_find} placeholder={t.work_find}
+          value={query} onChange={(e) => setQuery(e.target.value)} />
         <div className="tl-chips">
           {(
             [
@@ -156,10 +181,9 @@ export function ArtifactsPanel({
             </button>
           ))}
         </div>
-        <div className="tl-mgmt-body">
           {error && <div className="tl-note tl-error">{error}</div>}
           {!items && !error && <Skeleton />}
-          {items && shown.length === 0 && <div className="tl-note">{t.noChatFiles}</div>}
+          {items && shown.length === 0 && <div className="tl-note">{all.length ? t.noResults : t.noChatFiles}</div>}
           {partial && <div className="tl-mgmt-hint">{t.artPartial}</div>}
           <div className="tl-mgmt-list">
             {shown.map((a) => {
@@ -189,12 +213,19 @@ export function ArtifactsPanel({
                           </a>
                         ) : (
                           <>
+                            {!gone && !kind && (a.image || isTextPath(a.path)) && (
+                              <button className="tl-inline-action" onClick={(e) => a.image
+                                ? openVisual(e.currentTarget, { kind: "image", path: a.path, origin: { sessionId, profile }, size: fact?.size })
+                                : openDocument(e.currentTarget, a.path, sessionId, profile)}>
+                                {t.preview}
+                              </button>
+                            )}
                             {!gone && kind && (
                               <button
                                 className="tl-inline-action"
                                 onClick={(e) => openFileViewer(e.currentTarget, a.path, kind, { sessionId, profile }, fact?.size)}
                               >
-                                {kind === "pdf" ? t.openFull : t.play}
+                                {kind === "pdf" ? t.preview : t.play}
                               </button>
                             )}
                             {!gone && (
@@ -226,6 +257,19 @@ export function ArtifactsPanel({
             })}
           </div>
         </div>
+    </>
+  );
+  return wide
+    ? <aside className="tl-workspace tl-artifacts" aria-label={t.work_panel}>{content}</aside>
+    : <FilesDialog onClose={onClose}>{content}</FilesDialog>;
+}
+
+function FilesDialog({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  const dialog = useDialog(onClose);
+  return (
+    <div className="tl-modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={dialog} tabIndex={-1} className="tl-modal tl-artifacts" role="dialog" aria-modal="true" aria-label={t.chatFiles}>
+        {children}
       </div>
     </div>
   );

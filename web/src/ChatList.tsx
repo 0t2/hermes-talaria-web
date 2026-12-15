@@ -1,3 +1,4 @@
+import { matchesFilter, type ChatFilter } from "./workspace";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { Brand } from "./BrandMark";
@@ -12,6 +13,7 @@ import {
   type SessionRow,
 } from "./api";
 import { readActiveList, RUNNING_STATUSES } from "./activeList";
+import { selectedProfile } from "./sdk";
 import { sameMap } from "./poll";
 import { Skeleton } from "./Skeleton";
 import { MoveChatDialog, ProjectDialog, ProjectGroups, useProjectTree } from "./Projects";
@@ -20,28 +22,45 @@ import { useDismiss } from "./ChatHeader";
 import { t } from "./strings";
 import { gateway } from "./useChat";
 import { message, relativeTime } from "./util";
-import { placeMenu } from "./menuPlace";
+import { RowMenu, rowAnchor, type RowAction } from "./RowMenu";
 import { NewEntries, NewEntry } from "./NewEntry";
 
-export type LiveState = "running" | "waiting";
+export type LiveState = "running" | "waiting" | "approval";
 /** How often to look again while a reply runs, so its mark clears when it ends. */
 const LIVE_RECHECK_MS = 4000;
 /** A list read older than this is taken as stuck: the next refresh starts its own instead of waiting. */
 const STUCK_READ_MS = 8000;
 /** A list read that has not answered by now fails, so the error shows and later reads go ahead. */
 const READ_TIMEOUT_MS = 20_000;
-/** After a failed mark-as-read, wait this long before trying the same chat again. */
-const READ_RETRY_MS = 10_000;
 
 /** Live sessions in the gateway, by session key: replying, or waiting on the user (approval, question). */
 async function readLive(fresh = false): Promise<Map<string, LiveState>> {
   await gateway.connect();
   const live = new Map<string, LiveState>();
-  for (const s of await readActiveList(gateway, { fresh })) {
+  const profile = selectedProfile();
+  const sessions = await readActiveList(gateway, { fresh, profile });
+  for (const s of sessions) {
     if (!s.session_key) continue;
     if (RUNNING_STATUSES.has(String(s.status))) live.set(s.session_key, "running");
     else if (s.status === "waiting") live.set(s.session_key, "waiting");
   }
+  // A question and an approval both wait. Confirm the latter with the runtime
+  // id, leaving the general waiting mark on an unsupported or slow gateway.
+  const waiting = sessions.filter((s) => s.status === "waiting" && s.session_key && s.id);
+  const check = async () => {
+    while (waiting.length) {
+      const session = waiting.shift()!;
+      try {
+        const reply = await gateway.call<{ approvals?: { request_id?: string }[] }>("approval.pending", {
+          session_id: session.id, ...(gateway.sessionAuthority && profile ? { profile } : {}),
+        }, 1800);
+        if (reply?.approvals?.some((a) => a?.request_id)) live.set(session.session_key!, "approval");
+      } catch {
+        // The session can also have closed since the list was read.
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, waiting.length) }, check));
   return live;
 }
 
@@ -98,16 +117,24 @@ export function useChatList() {
   const generation = useRef(0);
   // Activity comes from the gateway, not the stored rows: `sessions.changed` (which calls refresh) moves
   // while a reply is written, and a short recheck clears the mark once nothing runs.
+  const [liveKnown, setLiveKnown] = useState(false);
   const [live, setLive] = useState<Map<string, LiveState>>(new Map());
   const [unreadCount, setUnreadCount] = useState(0);
-  const readFailedAt = useRef(new Map<string, number>());
 
   // `fresh` after something changed (a reply ended, say): a reply cached or asked for before the
   // change could still show the chat running. Timed rechecks share the cache with the roster.
+  const liveRead = useRef(0);
   const refreshLive = useCallback((fresh = false) => {
+    const read = ++liveRead.current;
     readLive(fresh)
-      .then((next) => setLive((prev) => (sameMap(prev, next) ? prev : next)))
+      .then((next) => {
+        if (read !== liveRead.current) return;
+        setLiveKnown(true);
+        setLive((prev) => (sameMap(prev, next) ? prev : next));
+      })
       .catch(() => {
+        if (read !== liveRead.current) return;
+        setLiveKnown(false);
         // Unknown: keep the marks on screen until the next look.
       });
   }, []);
@@ -122,8 +149,8 @@ export function useChatList() {
 
   useEffect(() => {
     if (!shown || ![...live.values()].includes("running")) return;
-    const timer = window.setTimeout(() => refreshLive(), LIVE_RECHECK_MS);
-    return () => window.clearTimeout(timer);
+    const timer = window.setInterval(() => refreshLive(), LIVE_RECHECK_MS);
+    return () => window.clearInterval(timer);
   }, [live, shown, refreshLive]);
 
   // At most one list read on its way and one queued: a burst of calls costs two reads, and the
@@ -198,21 +225,18 @@ export function useChatList() {
     if (view.kind === "own" && rows) setUnreadCount(rows.filter((row) => row.unread).length);
   }, [view, rows]);
 
-  /** Mark a chat read (also starts the server tracking it): on screen at once, then on the server. */
-  const markRead = useCallback((id: string) => {
-    const failed = readFailedAt.current.get(id);
-    if (failed && Date.now() - failed < READ_RETRY_MS) return;
+  /** Keep the badge until the server accepts the write. */
+  const markRead = useCallback(async (id: string) => {
     const now = Date.now() / 1000;
-    setRows((prev) => prev?.map((row) => (row.id === id ? { ...row, unread: false, last_read_at: now } : row)) ?? prev);
-    updateSession(id, { unread: false }).catch(() => {
-      // A busy or gone chat: leave it; the next refresh shows the server's state.
-      readFailedAt.current.set(id, Date.now());
-    });
-  }, []);
+    await updateSession(id, { unread: false });
+    if (reading.current) { generation.current++; void refresh(); }
+    setRows(prev => prev?.map(row => row.id === id && (row.last_active ?? 0) <= now
+      ? { ...row, unread: false, last_read_at: now } : row) ?? prev);
+  }, [refresh]);
 
   return useMemo(
-    () => ({ view, setView, rows, setRows, total, platforms, error, refresh, loadMore, live, unreadCount, markRead, stamp }),
-    [view, rows, total, platforms, error, refresh, loadMore, live, unreadCount, markRead, stamp],
+    () => ({ view, setView, rows, setRows, total, platforms, error, refresh, loadMore, live, liveKnown, unreadCount, markRead, stamp }),
+    [view, rows, total, platforms, error, refresh, loadMore, live, liveKnown, unreadCount, markRead, stamp],
   );
 }
 
@@ -221,16 +245,19 @@ export type ChatListState = ReturnType<typeof useChatList>;
 interface Props {
   list: ChatListState;
   selected: string | null;
+  createProject?: boolean;
+  draftIds: Set<string>;
   onOpen: (id: string) => void;
   onNew: () => void;
   onNewIn: (cwd: string, label: string) => void;
   onDeleted: (id: string) => void;
+  onUnread: (profile: string, id: string, unread: boolean) => void;
   switcher: React.ReactNode;
   footer: React.ReactNode;
 }
 
-export const ChatList = React.memo(function ChatList({ list, selected, onOpen, onNew, onNewIn, onDeleted, switcher, footer }: Props) {
-  const [addingProject, setAddingProject] = useState(false);
+export const ChatList = React.memo(function ChatList({ list, createProject, draftIds, selected, onOpen, onNew, onNewIn, onDeleted, onUnread, switcher, footer }: Props) {
+  const [addingProject, setAddingProject] = useState(!!createProject);
   // Other apps and Archive: other ranges of chats, behind the ⋯ by the search field.
   const [viewsOpen, setViewsOpen] = useState(false);
   const viewsRef = useRef<HTMLDivElement>(null);
@@ -241,7 +268,7 @@ export const ChatList = React.memo(function ChatList({ list, selected, onOpen, o
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[] | null>(null);
   const [searching, setSearching] = useState(false);
-  const [menu, setMenu] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ id: string; anchor: ReturnType<typeof rowAnchor> } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [moving, setMoving] = useState<SessionRow | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -268,19 +295,17 @@ export const ChatList = React.memo(function ChatList({ list, selected, onOpen, o
     };
   }, [query]);
 
-  useEffect(() => {
-    if (!menu) return;
-    const close = (event: MouseEvent) => {
-      if (!(event.target as HTMLElement).closest(".tl-menu, .tl-row-more")) setMenu(null);
-    };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [menu]);
-
-  const act = async (row: SessionRow, action: "pin" | "archive" | "delete") => {
-    setMenu(null);
+  const act = async (row: SessionRow, action: RowAction) => {
     setActionError(null);
     try {
+      if (action === "copy") return await navigator.clipboard.writeText(row.id);
+      if (action === "rename") return setRenaming(row.id);
+      if (action === "move") return setMoving(row);
+      if (action === "unread") {
+        const profile = selectedProfile() ?? "default";
+        await updateSession(row.id, { unread: !row.unread });
+        onUnread(profile, row.id, !row.unread);
+      }
       if (action === "pin") await updateSession(row.id, { pinned: !row.pinned });
       if (action === "archive") await updateSession(row.id, { archived: !row.archived });
       if (action === "delete") {
@@ -309,7 +334,12 @@ export const ChatList = React.memo(function ChatList({ list, selected, onOpen, o
   };
 
   const { view } = list;
-  const rows = list.rows ?? [];
+  const [choice, choose] = useState<ChatFilter | "">("");
+  const filter = view.kind === "own" ? choice : "";
+  const loaded = list.rows ?? [];
+  const rows = filter ? loaded.filter((row) => matchesFilter(
+    filter, liveStateOf(list.live, row), list.liveKnown, !!row.unread, draftIds.has(row.id),
+  )) : loaded;
   const pinned = view.kind === "own" ? rows.filter((row) => row.pinned) : [];
   const others = view.kind === "own" ? rows.filter((row) => !row.pinned) : rows;
 
@@ -318,7 +348,9 @@ export const ChatList = React.memo(function ChatList({ list, selected, onOpen, o
     // A chat moves to a project's folder only through the gateway's session dialect, and not while it runs or waits.
     const canMove = view.kind === "own" && !row.archived && !state && gateway.sessionAuthority && !!projectTree.tree && moveTargets(projectTree.tree, row.id).length > 0;
     return (
-    <div key={row.id} className={`tl-row-wrap ${row.id === selected ? "tl-row-selected" : ""}`}>
+    <div key={row.id} onContextMenu={e => {
+      if (renaming !== row.id) setMenu({ id: row.id, anchor: rowAnchor(e) });
+    }} className={`tl-row-wrap ${row.id === selected ? "tl-row-selected" : ""}`}>
       {renaming === row.id ? (
         <form
           className="tl-rename"
@@ -339,7 +371,7 @@ export const ChatList = React.memo(function ChatList({ list, selected, onOpen, o
       ) : (
         <button className="tl-row" aria-current={row.id === selected ? "true" : undefined} onClick={() => onOpen(row.id)}>
           <span className="tl-row-title">
-            {state === "waiting" ? (
+            {state === "waiting" || state === "approval" ? (
               <span className="tl-dot tl-dot-waiting" role="img" aria-label={t.needsYou} title={t.needsYou} />
             ) : (
               row.unread && state !== "running" && <span className="tl-dot" role="img" aria-label={t.unread} title={t.unread} />
@@ -355,8 +387,8 @@ export const ChatList = React.memo(function ChatList({ list, selected, onOpen, o
                 <span className="tl-spinner" aria-hidden />
                 {t.replying}
               </span>
-            ) : state === "waiting" ? (
-              <span className="tl-waiting">{t.needsYou}</span>
+            ) : state === "waiting" || state === "approval" ? (
+              <span className="tl-waiting">{state === "approval" ? t.needsApproval : t.needsYou}</span>
             ) : (
               relativeTime(row.last_active ?? row.started_at)
             )}
@@ -368,37 +400,13 @@ export const ChatList = React.memo(function ChatList({ list, selected, onOpen, o
         aria-label={`${t.more}: ${row.title || row.preview || t.untitled}`}
         title={t.more}
         aria-haspopup="menu"
-        aria-expanded={menu === row.id}
-        onClick={(e) => {
-          e.stopPropagation();
-          setMenu(menu === row.id ? null : row.id);
-        }}
+        aria-expanded={menu?.id === row.id}
+        onClick={e => setMenu({ id: row.id, anchor: rowAnchor(e) })}
       >
         <Icon name="dots-three" />
       </button>
-      {menu === row.id && (
-        <div className="tl-menu" role="menu" ref={placeMenu}>
-          <button role="menuitem" onClick={() => (setMenu(null), setRenaming(row.id))}>
-            {t.rename}
-          </button>
-          {!row.archived && (
-            <button role="menuitem" onClick={() => act(row, "pin")}>
-              {row.pinned ? t.unpin : t.pin}
-            </button>
-          )}
-          {canMove && (
-            <button role="menuitem" onClick={() => (setMenu(null), setMoving(row))}>
-              {t.moveToProject}
-            </button>
-          )}
-          <button role="menuitem" onClick={() => act(row, "archive")}>
-            {row.archived ? t.unarchive : t.archive}
-          </button>
-          <button role="menuitem" className="tl-danger" onClick={() => act(row, "delete")}>
-            {t.delete}
-          </button>
-        </div>
-      )}
+      {menu?.id === row.id && <RowMenu anchor={menu.anchor} id={row.id} pinned={row.pinned} unread={row.unread}
+        archived={row.archived} canMove={canMove} close={() => setMenu(null)} choose={action => void act(row, action)} />}
     </div>
     );
   };
@@ -464,6 +472,25 @@ export const ChatList = React.memo(function ChatList({ list, selected, onOpen, o
             <Icon name="caret-left" /> {t.viewChats}
           </button>
           <span className="tl-project-name">{view.kind === "archived" ? t.viewArchived : t.viewPlatforms}</span>
+        </div>
+      )}
+      {hits === null && view.kind === "own" && (
+        <div className="tl-chat-filters">
+          {loaded.some((row) => matchesFilter("waiting", liveStateOf(list.live, row), list.liveKnown, false, false)) && (
+            <button className="tl-inline-action tl-waiting" aria-pressed={filter === "waiting"}
+              onClick={() => choose(filter === "waiting" ? "" : "waiting")}>{t.needsYou}</button>
+          )}
+          <select className="tl-field" aria-label={t.work_filter} value={filter}
+            onChange={(e) => choose(e.target.value as ChatFilter | "")}>
+            <option value="">{t.all} · {t.viewChats}</option>
+            <option value="waiting">{t.needsYou}</option>
+            <option value="approval">{t.needsApproval}</option>
+            <option value="running">{t.status_running}</option>
+            <option value="unread">{t.unread}</option>
+            <option value="draft">{t.work_drafts}</option>
+            <option value="idle" disabled={!list.liveKnown}>{t.work_idle}</option>
+          </select>
+          {filter && <button className="tl-head-icon" aria-label={t.close} title={t.close} onClick={() => choose("")}><Icon name="x" /></button>}
         </div>
       )}
       {hits === null && view.kind === "platforms" && list.platforms.length > 1 && (
@@ -539,12 +566,12 @@ export const ChatList = React.memo(function ChatList({ list, selected, onOpen, o
             )}
             {list.error && rows.length === 0 && <div className="tl-note tl-error">{list.error}</div>}
             {list.rows === null && !list.error && <Skeleton />}
-            {list.rows?.length === 0 && (
-              <div className="tl-note">{view.kind === "archived" ? t.noArchived : view.kind === "platforms" ? t.noPlatforms : t.empty}</div>
+            {list.rows && !rows.length && (
+              <div className="tl-note">{filter ? t.noResults : view.kind === "archived" ? t.noArchived : view.kind === "platforms" ? t.noPlatforms : t.empty}</div>
             )}
             {pinned.length > 0 && <div className="tl-group">{t.pinned}</div>}
             {pinned.map(renderRow)}
-            {view.kind === "own" && list.rows !== null && projectTree.tree ? (
+            {!filter && view.kind === "own" && list.rows !== null && projectTree.tree ? (
               <ProjectGroups
                 tree={projectTree.tree}
                 activeId={projectTree.activeId}
@@ -557,14 +584,14 @@ export const ChatList = React.memo(function ChatList({ list, selected, onOpen, o
                   list.refresh();
                 }}
               />
-            ) : view.kind === "own" && list.rows !== null && !projectTree.error ? (
+            ) : !filter && view.kind === "own" && list.rows !== null && !projectTree.error ? (
               <Skeleton />
             ) : (
               // Other apps, Archive, and an older server without projects: the plain list.
               <>
                 {view.kind === "own" && pinned.length > 0 && others.length > 0 && <div className="tl-group">{t.recent}</div>}
                 {others.map(renderRow)}
-                {rows.length > 0 && rows.length < list.total && (
+                {loaded.length > 0 && loaded.length < list.total && (
                   <button className="tl-more" onClick={list.loadMore}>
                     {t.loadMore}
                   </button>

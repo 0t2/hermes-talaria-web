@@ -11,29 +11,32 @@ import { Markdown, RoomMarkdown } from "./MarkdownView";
 import * as m from "./mgmt";
 import { severityLabel, type ConfigIssue } from "./problemText";
 import { ProvidersTab } from "./Providers";
+import { EnvironmentTab } from "./EnvironmentTab";
 import { Skeleton } from "./Skeleton";
 import { t } from "./strings";
 import { errorText, formatTokens, httpStatus } from "./util";
 
-type Tab = "info" | "providers" | "skills" | "hub" | "tools" | "mcp";
+export type BotTab = "info" | "providers" | "environment" | "skills" | "hub" | "tools" | "mcp";
 /** What most people change. The rest waits behind "More". Built when drawn: the labels are in the language picked by then. */
-const tabs = (): [Tab, string][] => [
+const tabs = (): [BotTab, string][] => [
   ["info", t.tabInfo],
   ["providers", t.tabModel],
+  ["environment", t.envTab],
   ["skills", t.tabSkills],
 ];
-const moreTabs = (): [Tab, string][] => [
+const moreTabs = (): [BotTab, string][] => [
   ["hub", t.tabHub],
   ["tools", t.tabTools],
   ["mcp", t.tabMcp],
 ];
-const MORE_KEYS = new Set<Tab>(["hub", "tools", "mcp"]);
+const MORE_KEYS = new Set<BotTab>(["hub", "tools", "mcp"]);
 const MORE_KEY = "talaria:more-tabs";
 
 /** One bot's settings, shown in the Settings window's Bots tab. */
-export function ProfilePanel({ bot, roster, onDeleted }: { bot: Bot; roster: Roster; onDeleted: (name: string) => void }) {
-  const [tab, setTab] = useState<Tab>("info");
+export function ProfilePanel({ bot, roster, initialTab = "info", onDeleted }: { initialTab?: BotTab; bot: Bot; roster: Roster; onDeleted: (name: string) => void }) {
+  const [tab, setTab] = useState<BotTab>(initialTab);
   const [more, setMore] = useState(() => {
+    if (MORE_KEYS.has(initialTab)) return true;
     try {
       return localStorage.getItem(MORE_KEY) === "1";
     } catch {
@@ -67,14 +70,58 @@ export function ProfilePanel({ bot, roster, onDeleted }: { bot: Bot; roster: Ros
       </div>
       <div className="tl-mgmt-body">
         <ConfigIssues profile={profile} />
+        {tab === "info" && <BotSummary bot={live} onPick={(key) => {
+          if (MORE_KEYS.has(key)) setMore(true);
+          setTab(key);
+        }} />}
+        <div className="tl-scope tl-bot-section">
+          {tab === "info" ? t.work_identity : tab === "providers" ? t.work_thinking :
+            tab === "environment" ? t.envTab : t.work_abilities}
+          {tab === "providers" && live.model && <span className="tl-tag">{live.model}</span>}
+        </div>
         {tab === "info" && <InfoTab bot={live} roster={roster} onDeleted={onDeleted} />}
         {tab === "providers" && <ProvidersTab profile={profile} onModelSaved={roster.refresh} />}
+        {tab === "environment" && <EnvironmentTab key={profile} profile={profile} />}
         {tab === "skills" && <SkillsTab profile={profile} />}
         {tab === "hub" && <HubTab profile={profile} />}
         {tab === "tools" && <ToolsTab profile={profile} />}
         {tab === "mcp" && <McpTab profile={profile} />}
       </div>
     </>
+  );
+}
+
+/** These counts are settings, not a promise that the underlying services are reachable. */
+function BotSummary({ bot, onPick }: { bot: Bot; onPick: (tab: BotTab) => void }) {
+  const [counts, setCounts] = useState<Partial<Record<BotTab, string>>>({});
+  useEffect(() => {
+    let live = true;
+    const count = async (key: BotTab, read: Promise<{ enabled: boolean }[]>) => {
+      let label: string;
+      try {
+        const items = await read;
+        label = `${items.filter((item) => item.enabled).length}/${items.length}`;
+      } catch {
+        label = t.unavailable;
+      }
+      if (live) setCounts((known) => ({ ...known, [key]: label }));
+    };
+    void count("skills", m.listSkills(bot.name));
+    void count("tools", m.listToolsets(bot.name));
+    void count("mcp", m.listMcp(bot.name).then((reply) => reply.servers));
+    return () => { live = false; };
+  }, [bot.name]);
+  return (
+    <div className="tl-bot-overview">
+      <button className="tl-jump-row" onClick={() => onPick("providers")}>
+        <span>{t.work_thinking}</span><small>{bot.model || t.tabModel}</small>
+      </button>
+      {([["skills", t.tabSkills], ["tools", t.tabTools], ["mcp", t.tabMcp]] as const).map(([key, label]) => (
+        <button key={key} className="tl-jump-row" onClick={() => onPick(key)}>
+          <span>{label}</span><small>{counts[key] ?? "…"}</small>
+        </button>
+      ))}
+    </div>
   );
 }
 

@@ -1,8 +1,51 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { addNotice, LOG_MAX, LOG_MAX_AGE_MS, parseLog, pruneLog, targetKey, type NoticeEntry } from "../src/noticeLog";
-import { newKeys, orderUnread, recentOf, type NoticeItem } from "../src/noticeList";
+import { browserTitle, unreadChats, newKeys, orderUnread, recentOf, type NoticeItem } from "../src/noticeList";
 import { botKey, roomKey, unseen } from "../src/seenMarks";
+
+test("the tab title distinguishes working from waiting and keeps the unread count independent", () => {
+  const idle = { unread: 0, needsInput: false, working: false };
+  assert.equal(browserTitle(idle), "Talaria");
+  assert.equal(browserTitle({ ...idle, unread: 3, profile: "alice" }), "(3) Talaria");
+  const chat = { ...idle, caption: "  Build\n notes ", profile: "default" };
+  assert.equal(browserTitle(chat), "Build notes · Talaria");
+  const busy = { ...chat, unread: 2, working: true, profile: "work" };
+  assert.equal(browserTitle(busy), "(2) ● Build notes — work · Talaria");
+  assert.equal(browserTitle({ ...busy, needsInput: true }), "(2) ⚠ Build notes — work · Talaria");
+  assert.equal(browserTitle({ ...idle, caption: "Room", needsInput: true }), "⚠ Room · Talaria");
+});
+
+const chat = { id: "same", source: "local", unread: true, last_active: 15 };
+const base = {
+  picked: "default", current: [], others: null, live: new Map(), otherActive: new Map(),
+  open: { profile: "default", id: null },
+};
+
+test("the title counts a chat once per profile, including messaging but excluding four reports", () => {
+  const sidebar = [chat, chat, ...[1, 2, 3, 4].map((id) => ({ ...chat, id: String(id), source: "cron" }))];
+  assert.equal(unreadChats({ ...base, sidebar }), 1);
+  const platform = { ...chat, source: "telegram", profile: "work" };
+  assert.equal(unreadChats({ ...base, sidebar: [...sidebar, platform, platform] }), 2);
+  assert.equal(unreadChats({ ...base, sidebar: [...sidebar, platform], open: { profile: "work", id: "same" } }), 1);
+});
+
+test("archived, working and waiting chats do not add to the title", () => {
+  const sidebar = [
+    { ...chat, id: "old", archived: true }, { ...chat, _lineage_ids: ["runtime"] },
+    { ...chat, profile: "other" }, { ...chat, id: "ask" },
+  ];
+  assert.equal(unreadChats({ ...base, sidebar, live: new Map([["runtime", "running"], ["ask", "approval"]]),
+    otherActive: new Map([["other", [{ session_key: "same", status: "waiting" }]]]) }), 0);
+});
+
+test("use loaded chats on fallback and reconcile a cached sidebar with newer read marks", () => {
+  const read = { ...chat, unread: false, last_read_at: 18 };
+  assert.equal(unreadChats({ ...base, sidebar: null, current: [chat] }), 1);
+  assert.equal(unreadChats({ ...base, sidebar: [chat], current: [read] }), 0);
+  assert.equal(unreadChats({ ...base, sidebar: [{ ...chat, last_active: 20 }], current: [read] }), 1);
+  assert.equal(unreadChats({ ...base, sidebar: [read], current: [chat] }), 0);
+});
 
 const NOW = 1_800_000_000_000;
 const entry = (over: Partial<NoticeEntry> = {}): NoticeEntry => ({ kind: "reply", where: "chat", title: "Trip", at: NOW, profile: "default", id: "c1", ...over });
