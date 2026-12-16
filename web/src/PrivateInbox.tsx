@@ -1,3 +1,4 @@
+import { askConfirm } from "./question";
 import React, { useEffect, useRef, useState } from "./react";
 import { privateInbox } from "./lazy";
 import { validEnvValue } from "./mgmt";
@@ -161,14 +162,14 @@ export function PrivateInbox({ close, insert, pick, setup }: {
                 await navigator.clipboard.writeText(letter.text!);
                 setCopied(true);
               }))}
-              {insert && button(t.privateDraft, () => {
-                if (confirm(t.privateWarn)) { insert(letter.text!); close(); }
+              {insert && button(t.privateDraft, async () => {
+                if (await askConfirm(t.privateWarn)) { insert(letter.text!); close(); }
               })}
             </>
           )}
           {button(t.download, () => box.save(letter))}
-          {!letter.once && button(t.delete, () => {
-            if (confirm(t.privateDelete)) void run(async () => { await box.remove(opened.row); await refresh(); });
+          {!letter.once && button(t.delete, async () => {
+            if (await askConfirm(t.privateDelete)) void run(async () => { await box.remove(opened.row); await refresh(); });
           })}
           {button(t.close, () => run(refresh))}
         </>
@@ -197,8 +198,8 @@ export function PrivateInbox({ close, insert, pick, setup }: {
             </button>
           ))}
           {button(t.refresh, () => run(refresh))}
-          {button(t.disconnect, () => {
-            if (confirm(t.privateForget)) void run(async () => { await box.forget(); await refresh(); });
+          {button(t.disconnect, async () => {
+            if (await askConfirm(t.privateForget)) void run(async () => { await box.forget(); await refresh(); });
           })}
         </>
       )}

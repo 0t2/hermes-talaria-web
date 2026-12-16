@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { button, deferred, noProxyBody, openSite, png, proxyPage } from "./site.mjs";
+import { button, openHistory, deferred, noProxyBody, openSite, png, proxyPage } from "./site.mjs";
 
 // Gate the first matching request so the test can type, change chats or drop the socket
 // at a specific point in a submission. Later requests run normally, including any retry.
@@ -118,7 +118,7 @@ test("switching chats mid-upload cancels the remaining files and the old prompt"
   await pick(notes, documentFile("private.txt", "do not transfer"));
   await send("previous");
   const finish = await paused;
-  await button(page, "Projects and history").click();
+  await openHistory(page);
   await button(page, "New chat").click();
   await page.locator(".tl-turn-user").waitFor({ state: "detached" });
   finish();
@@ -240,4 +240,37 @@ test("streaming text keeps the reader's place even one line above the bottom", a
   await page.locator(".tl-streaming").waitFor({ state: "detached" });
   await page.locator(".tl-assistant").filter({ hasText: "Done." }).waitFor();
   assert.equal(await box.evaluate(el => el.scrollTop), beforeReceipt);
+});
+
+test("a failed turn in a hidden tab announces one terminal result, even with a duplicate end", async (t) => {
+  const { page, send, submitted, state } = await openComposer(t);
+  await send("Check progress");
+  await submitted;
+  await page.evaluate(() => {
+    localStorage.setItem("talaria:notify", "1");
+    window.alerts = [];
+    window.Notification = class {
+      static permission = "granted";
+      constructor(title, options) { window.alerts.push([options.tag, options.body]); }
+    };
+    Object.defineProperty(document, "hidden", { value: true });
+    Object.defineProperty(document, "visibilityState", { value: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  const emit = (type, payload) => state.socket.send(JSON.stringify({ jsonrpc: "2.0", method: "event", params: {
+    type, session_id: "run-1", payload,
+  } }));
+  const approval = { prompt_id: "allow-once", execution_generation: 1, kind: "approval", command: "example" };
+  emit("approval.request", approval);
+  emit("approval.request", approval);
+  emit("approval.settled", { prompt_id: approval.prompt_id });
+  emit("tool.start", { name: "terminal", id: "step" });
+  emit("tool.complete", { id: "step", is_error: true });
+  emit("message.complete", { status: "error", text: "private failure details" });
+  emit("message.complete", { status: "error", text: "private failure details" });
+  await page.waitForFunction(() => window.alerts.length >= 2);
+  await page.waitForLoadState("networkidle");
+  const alerts = await page.evaluate(() => window.alerts);
+  assert.deepEqual(alerts.map(([tag]) => tag), ["talaria-ask-allow-once", "talaria-chat-run-1"]);
+  assert.equal(alerts[1][1], "Failed");
 });

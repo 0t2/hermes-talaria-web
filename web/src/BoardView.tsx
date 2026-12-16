@@ -1,3 +1,4 @@
+import { askText, askConfirm } from "./question";
 import { useConnected, useOnRecovery } from "./connection";
 import React, { useCallback, useEffect, useRef, useState } from "./react";
 import { boardAfterArchive, boardSlug, boardTaskCount, DEFAULT_BOARD, runOutcomeLabel, slugProblem } from "./boardText";
@@ -40,14 +41,14 @@ interface Props {
 const STATUS_LABEL = (status: string) => (t as Record<string, string>)[`status_${status}`] ?? status;
 
 /** What moving a task needs from the user, or null when nothing; undefined when cancelled. */
-function moveExtras(status: string): TaskPatch | null | undefined {
+async function moveExtras(status: string): Promise<TaskPatch | null | undefined> {
   if (status === "done") {
-    const summary = window.prompt(t.doneSummary);
+    const summary = await askText(t.doneSummary);
     if (summary === null) return undefined;
     return summary.trim() ? { summary: summary.trim() } : {};
   }
   if (status === "blocked") {
-    const reason = window.prompt(t.blockReason);
+    const reason = await askText(t.blockReason);
     if (reason === null) return undefined;
     return reason.trim() ? { block_reason: reason.trim() } : {};
   }
@@ -140,7 +141,7 @@ export function BoardView({ head, footer, onDetail }: Props) {
   };
 
   const move = async (task: Task, status: string) => {
-    const extras = moveExtras(status);
+    const extras = await moveExtras(status);
     if (extras === undefined) return;
     // Show the move at once; a refusal puts the card back with the server's reason.
     setData((prev) =>
@@ -165,7 +166,7 @@ export function BoardView({ head, footer, onDetail }: Props) {
   /** Archives the open board after saying what goes with it, then shows the server's current board. */
   const archive = async (b: BoardMeta) => {
     const words = t.archiveBoardConfirm.replace("{name}", b.name || b.slug).replace("{n}", String(boardTaskCount(b)));
-    if (!window.confirm(words)) return;
+    if (!await askConfirm(words)) return;
     try {
       const reply = await archiveBoard(b.slug);
       boardRef.current = boardAfterArchive(b.slug, reply.current);
@@ -492,9 +493,9 @@ function TaskPanel({
                   className="tl-field"
                   value={task.status}
                   disabled={busy}
-                  onChange={(e) => {
+                  onChange={async (e) => {
                     const status = e.target.value;
-                    const extras = moveExtras(status);
+                    const extras = await moveExtras(status);
                     if (extras === undefined) return;
                     act(() => updateTask(board, id, { status, ...(extras ?? {}) }));
                   }}
@@ -553,7 +554,7 @@ function TaskPanel({
                 <button
                   className="tl-inline-action"
                   disabled={busy}
-                  onClick={() => window.confirm(t.stopWorkerConfirm) && act(() => reclaimTask(board, id))}
+                  onClick={async () => await askConfirm(t.stopWorkerConfirm) && act(() => reclaimTask(board, id))}
                 >
                   {t.stop}
                 </button>
@@ -649,8 +650,8 @@ function TaskPanel({
               <button
                 className="tl-button tl-danger-button"
                 disabled={busy}
-                onClick={() => {
-                  if (!window.confirm(t.deleteTaskConfirm.replace("{title}", task.title))) return;
+                onClick={async () => {
+                  if (!await askConfirm(t.deleteTaskConfirm.replace("{title}", task.title))) return;
                   act(async () => {
                     await deleteTask(board, id);
                     onClose();

@@ -69,19 +69,23 @@ test("opening a request leaves it pending and mark all skips it", async (t) => {
 
 test("failed history keeps a reply unread", async (t) => {
   const { page, bell, patches } = await fixtures(t, () => ({ status: 503, json: {} }));
-  await page.locator(".tl-notice-shelf .tl-nitem-open").filter({ hasText: "draft" }).click();
+  await bell.click();
+  await page.locator(".tl-notices .tl-nitem-open").filter({ hasText: "draft" }).click();
   await page.waitForLoadState("networkidle");
   await bell.getByText("2").waitFor();
   assert.deepEqual(patches, []);
 });
 
-test("the shelf separates requests, ignores short or cancelled swipes and dismisses only a reply", async (t) => {
+test("the bell separates requests, ignores short or cancelled swipes and dismisses only a reply", async (t) => {
   const { page, bell, patches } = await fixtures(t);
-  const shelf = page.locator(".tl-notice-shelf");
-  const headings = shelf.locator(".tl-notices-section");
+  assert.equal(await page.locator(".tl-notice-shelf").count(), 0);
+  await bell.click();
+  const panel = page.locator(".tl-notices");
+  await panel.waitFor();
+  const headings = panel.locator(".tl-notices-section:not(.tl-notices-recent)");
   assert.deepEqual(await headings.allTextContents(), ["Waiting for you · 1", "Unread notifications · 1"]);
   const gesture = async (title, fraction, cancel = false) => {
-    const row = shelf.locator(".tl-nitem-open").filter({ hasText: title });
+    const row = panel.locator(".tl-nitem-open").filter({ hasText: title });
     const box = await row.boundingBox();
     const event = { pointerType: "touch", pointerId: 3, isPrimary: true, clientX: box.width * 0.85, clientY: 12 };
     await row.dispatchEvent("pointerdown", event);
@@ -101,7 +105,8 @@ test("the shelf separates requests, ignores short or cancelled swipes and dismis
 
 test("holding a reply reveals an explicit action, without opening it", async (t) => {
   const { page, bell, patches } = await fixtures(t);
-  const row = page.locator(".tl-notice-shelf .tl-nitem-open").filter({ hasText: "draft" });
+  await bell.click();
+  const row = page.locator(".tl-notices .tl-nitem-open").filter({ hasText: "draft" });
   const event = { pointerType: "touch", pointerId: 7, isPrimary: true, clientX: 90, clientY: 15 };
   await row.dispatchEvent("pointerdown", event);
   const action = page.locator(".tl-nitem-held");
@@ -134,7 +139,8 @@ test("a scheduled report is read once after loading, and can be marked unread ag
       }
     },
   });
-  const report = page.locator(".tl-notice-shelf .tl-nitem-open").filter({ hasText: "Daily brief" });
+  await page.locator(".tl-bell:visible").first().click();
+  const report = page.locator(".tl-notices .tl-nitem-open").filter({ hasText: "Daily brief" });
   await report.click();
   await started.promise;
   assert.deepEqual(marks, []);
@@ -170,4 +176,113 @@ test("a failed read write restores the picked chat's unread badge", async (t) =>
   await row.waitFor();
   await bell.getByText("1").waitFor();
   assert.deepEqual(writes, ["/api/sessions/mine"]);
+});
+
+for (const profile of ["default", "writer"]) {
+  test(`${profile}: tool progress stays quiet, questions and final replies keep the list in place`, { timeout: 30000 }, async (t) => {
+    let status = "working", revision = 3, nextRead;
+    const probes = [];
+    const { page, state } = await openSite(t, {
+      intercept(method, path, params) {
+        if (path === "/api/sessions" && (params.get("profile") || "default") === profile) {
+          const row = { id: "task", title: "Check status", source: "gui", unread: true,
+            last_read_at: 1, started_at: 100, message_count: revision, last_active: 200 + revision };
+          return { json: { sessions: [row], total: 1 } };
+        }
+        if (path.endsWith("/mutation-snapshot")) return { json: { runtime_revision: 2, runtime_generation: null } };
+        if (path.endsWith("/messages")) {
+          probes.push([params.get("limit"), params.get("profile") || "default"]);
+          return { json: { messages: [{ role: "assistant", finish_reason: "error", content: "failed" }] } };
+        }
+        if (method === "PATCH") return { json: {} };
+      },
+      rpc(method, params) {
+        if (method === "profiles.list") return { result: { profiles: [{ name: "default", is_default: true }, { name: "writer" }] } };
+        if (method === "session.active_list" && (params.profile || "default") === profile) {
+          nextRead?.resolve();
+          return { result: { sessions: status ? [{ id: "runtime", session_key: "task", status }] : [] } };
+        }
+      },
+    });
+    const bell = page.locator(".tl-bell:visible").first();
+    const row = page.locator(".tl-nested").filter({ hasText: "Check status" });
+    const refresh = async () => {
+      nextRead = deferred();
+      state.socket.send(JSON.stringify({ jsonrpc: "2.0", method: "event", params: { type: "sessions.changed", payload: {} } }));
+      await page.evaluate(() => {
+        window.dispatchEvent(new Event("pagehide"));
+        window.dispatchEvent(new Event("pageshow"));
+      });
+      await nextRead.promise;
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    };
+    await row.locator(".tl-running").waitFor();
+    const top = (await row.boundingBox()).y;
+    const quiet = async () => {
+      assert.equal(await row.locator(".tl-dot").count(), 0);
+      assert.equal(await bell.locator(".tl-bell-count").count(), 0);
+      assert.equal((await row.boundingBox()).y, top);
+    };
+    await quiet();
+    status = "waiting";
+    await refresh();
+    await row.locator(".tl-dot-waiting").waitFor();
+    await bell.getByText("1").waitFor();
+    assert.equal((await row.boundingBox()).y, top);
+    status = "streaming";
+    await refresh();
+    await row.locator(".tl-running").waitFor();
+    await quiet();
+    assert.deepEqual(probes, []);
+    status = "";
+    revision++;
+    await refresh();
+    await bell.getByText("1").waitFor();
+    await row.getByText("Failed").waitFor();
+    assert.deepEqual(probes, [["1", profile]]);
+    assert.equal((await row.boundingBox()).y, top);
+    await bell.click();
+    await page.locator(".tl-notices .tl-nitem-detail").filter({ hasText: "Failed" }).waitFor();
+    await page.locator(".tl-notices-head .tl-link").click();
+    await bell.locator(".tl-bell-count").waitFor({ state: "detached" });
+    await page.keyboard.press("Escape");
+    await refresh();
+    await quiet();
+    revision++;
+    await refresh();
+    await bell.getByText("1").waitFor();
+  });
+}
+
+test("a visible reply stays quiet during a slow read and a stale refresh", async (t) => {
+  const patch = deferred(), release = deferred();
+  const { page, state } = await openSite(t, {
+    intercept(method, path) {
+      if (path === "/api/sessions") return { json: { sessions: [{
+        id: "example", title: "Read here", source: "gui", started_at: 20, last_active: 30, last_read_at: 21, unread: true,
+      }], total: 1 } };
+      if (path.endsWith("/mutation-snapshot")) return { json: { runtime_revision: 2, runtime_generation: null } };
+      if (method === "PATCH") {
+        patch.resolve();
+        return release.promise;
+      }
+    },
+    messages: [{ role: "assistant", content: "Already visible" }],
+    rpc(method) {
+      if (method === "profiles.list") return { result: { profiles: [{ name: "default", is_default: true }] } };
+      if (method === "session.resume") return { result: { session_id: "example", stored_session_id: "example" } };
+    },
+  });
+  const row = page.locator(".tl-nested").filter({ hasText: "Read here" });
+  await row.locator(".tl-dot").waitFor();
+  await row.click();
+  await page.getByText("Already visible").waitFor();
+  await patch.promise;
+  await row.locator(".tl-dot").waitFor({ state: "detached" });
+  assert.equal(await page.locator(".tl-bell-count").count(), 0);
+  release.resolve({ json: {} });
+  state.socket.send(JSON.stringify({ jsonrpc: "2.0", method: "event", params: { type: "sessions.changed", payload: {} } }));
+  await page.waitForLoadState("networkidle");
+  assert.equal(await row.locator(".tl-dot").count(), 0);
+  assert.equal(await page.locator(".tl-bell-count").count(), 0);
 });

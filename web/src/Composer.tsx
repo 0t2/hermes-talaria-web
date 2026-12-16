@@ -1,3 +1,4 @@
+import { QuoteCards, splitQuotes } from "./Quote";
 import { useConnected } from "./connection";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "./react";
 import { Icon } from "./Icon";
@@ -9,6 +10,35 @@ import { t } from "./strings";
 import { formatSize } from "./util";
 import type { Chat } from "./useChat";
 import { DictateButton, DictationStrip, useDictation } from "./VoiceControls";
+
+function QueuedRow({ chat, input }: { chat: Chat; input: Chat["serverQueue"]["pending"][number] }) {
+  const [text, edit] = useState<string>();
+  const disabled = chat.actingOnQueue || chat.connection !== "open";
+  if (input.status === "queued" && input.editable && text !== undefined) return (
+    <div>
+      <textarea className="tl-field" autoFocus aria-label={t.edit} rows={3} value={text}
+        onChange={e => edit(e.currentTarget.value)} onKeyDown={e => {
+          e.stopPropagation();
+          if (e.key === "Escape" && !e.nativeEvent.isComposing) edit(undefined);
+        }} />
+      <div className="tl-queue-item">
+        <span className="tl-note">{t.queueEditTail}</span>
+        <button className="tl-action" disabled={chat.actingOnQueue} onClick={() => edit(undefined)}>{t.cancel}</button>
+        <button className="tl-action" disabled={disabled || !text.trim() || text === input.text}
+          onClick={() => chat.actOnQueue(input, text)}>{t.save}</button>
+      </div>
+    </div>
+  );
+  return (
+    <div className="tl-queue-item">
+      <span className="tl-queue-text">{input.text || t.attachmentsOnly}</span>
+      {input.status === "unknown" ? <span>{t.interrupted}</span> : <>
+        {input.editable && <button className="tl-action" disabled={disabled} onClick={() => edit(input.text)}>{t.edit}</button>}
+        <button className="tl-action" disabled={disabled} onClick={() => chat.actOnQueue(input)}>{t.withdraw}</button>
+      </>}
+    </div>
+  );
+}
 
 /** Adds picked, pasted or dropped files to the message being written. */
 export function useAddFiles(chat: Chat) {
@@ -40,7 +70,8 @@ export function Composer({ chat }: { chat: Chat }) {
   const [adding, setAdding] = useState(false);
   const [editor, setEditor] = useState<{ name: string; profile: string; id: Chat["selected"] } | null>(null);
   const profile = chatProfile() ?? "default";
-  const local = envCommand(draft);
+  const { blocks, body, prefix } = splitQuotes(draft, true);
+  const local = envCommand(body);
   const open = (name: string) => {
     setAdding(false);
     setEditor({ name, profile, id: chat.selected });
@@ -50,7 +81,7 @@ export function Composer({ chat }: { chat: Chat }) {
   }, [editor, profile, chat.selected]);
   const send = (steer = false) => {
     if (local !== null) {
-      setDraft("");
+      setDraft(prefix);
       open(local);
     } else if (steer) chat.steer(draft);
     else chat.send();
@@ -149,12 +180,7 @@ export function Composer({ chat }: { chat: Chat }) {
               </button>
             )}
           </div>
-          {chat.serverQueue.pending.map((input) => (
-            <div key={input.id} className="tl-queue-item">
-              <span className="tl-queue-text">{input.text || t.attachmentsOnly}</span>
-              <span>{input.status === "unknown" ? t.interrupted : t.tag_queued}</span>
-            </div>
-          ))}
+          {chat.serverQueue.pending.map(input => <QueuedRow key={input.id} chat={chat} input={input} />)}
         </div>
       )}
 
@@ -179,11 +205,11 @@ export function Composer({ chat }: { chat: Chat }) {
                   </>
                 )}
               </span>
-              <button className="tl-action" disabled={composerPaused} onClick={() => (chat.editWaiting(item.id), focus())}>
+              <button className="tl-action" disabled={composerPaused} onClick={() => (chat.takeBackWaiting(item.id), focus())}>
                 {t.edit}
               </button>
-              <button className="tl-action" onClick={() => chat.removeWaiting(item.id)}>
-                {t.remove}
+              <button className="tl-action" onClick={() => (chat.takeBackWaiting(item.id), focus())}>
+                {t.withdraw}
               </button>
             </div>
           ))}
@@ -240,6 +266,10 @@ export function Composer({ chat }: { chat: Chat }) {
 
         {chat.uploading && <div className="tl-note" role="status">{t.uploading} {chat.uploading}</div>}
         <DictationStrip dictation={dictation} />
+        {!composerPaused && <QuoteCards blocks={blocks} remove={index => {
+          setDraft(blocks.filter((_, i) => index !== i).map(block => block + "\n\n").join("") + body);
+          focus();
+        }} />}
         <div className="tl-input-row">
           <div className="tl-chat-tools" onBlur={e => {
             if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setAdding(false);
@@ -270,8 +300,8 @@ export function Composer({ chat }: { chat: Chat }) {
             placeholder={hint}
             aria-label={hint}
             disabled={composerPaused}
-            value={composerPaused ? "" : draft}
-            onChange={(e) => setDraft(e.target.value)}
+            value={composerPaused ? "" : body}
+            onChange={(e) => setDraft(prefix + e.target.value)}
             onPaste={(e) => {
               const files = Array.from(e.clipboardData.files);
               if (files.length) {

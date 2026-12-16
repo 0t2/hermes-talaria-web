@@ -1,3 +1,4 @@
+import { askConfirm } from "./question";
 import { watchPageRefresh } from "./pageRefresh";
 import { useConnected, useListRecovery } from "./connection";
 import React, { useCallback, useEffect, useState } from "./react";
@@ -503,8 +504,8 @@ function JobDetail({
         <button
           className="tl-button tl-danger-button"
           disabled={!!busy || triggering}
-          onClick={() => {
-            if (!window.confirm(t.deleteJobConfirm.replace("{name}", job.name))) return;
+          onClick={async () => {
+            if (!await askConfirm(t.deleteJobConfirm.replace("{name}", job.name))) return;
             act(t.delete, async () => {
               await deleteJob(job);
               onDeleted();

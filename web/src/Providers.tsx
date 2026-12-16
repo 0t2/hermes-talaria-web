@@ -1,3 +1,4 @@
+import { askConfirm } from "./question";
 // One profile's model providers: API keys, accounts, custom endpoints and helper models.
 // Rules: hermes-talaria docs/features/capabilities-and-providers.md. A typed key lives only in one
 // uncontrolled password field, is cleared after saving or closing, and is never read back.
@@ -186,7 +187,7 @@ function KeysSection({ profile }: { profile: string }) {
   useEffect(load, [load]);
 
   const remove = async (row: m.KeyProvider) => {
-    if (!window.confirm(t.removeKeyConfirm.replace("{name}", row.label))) return;
+    if (!await askConfirm(t.removeKeyConfirm.replace("{name}", row.label))) return;
     try {
       await m.removeKey(profile, row.variable);
       note(row.variable, t.keyRemovedRestart);
@@ -434,7 +435,7 @@ function AccountsSection({ profile }: { profile: string }) {
   };
 
   const disconnect = async (row: m.Account) => {
-    if (!window.confirm(t.disconnectConfirm.replace("{name}", row.name))) return;
+    if (!await askConfirm(t.disconnectConfirm.replace("{name}", row.name))) return;
     try {
       await m.disconnectAccount(profile, row.id);
       note(row.id, t.disconnected);
@@ -566,7 +567,7 @@ function EndpointsSection({ profile }: { profile: string }) {
     load();
   };
   const remove = async (ep: m.Endpoint) => {
-    if (!window.confirm(t.removeEndpointConfirm.replace("{name}", ep.name || ep.id))) return;
+    if (!await askConfirm(t.removeEndpointConfirm.replace("{name}", ep.name || ep.id))) return;
     try {
       await m.removeEndpoint(profile, ep.id);
     } catch (e) {
@@ -724,7 +725,7 @@ function HelpersSection({ profile }: { profile: string }) {
   }, [profile]);
 
   const resetAll = async () => {
-    if (!window.confirm(t.resetHelpersConfirm)) return;
+    if (!await askConfirm(t.resetHelpersConfirm)) return;
     try {
       await m.resetHelperModels(profile);
       setNote(t.helpersReset);

@@ -5,7 +5,7 @@ export type ChatFilter = "waiting" | "approval" | "running" | "unread" | "draft"
 export function matchesFilter(filter: ChatFilter, live: "waiting" | "approval" | "running" | undefined, known: boolean, unread: boolean, draft: boolean) {
   switch (filter) {
     case "waiting": return live === "waiting" || live === "approval";
-    case "unread": return unread;
+    case "unread": return unread && !live;
     case "draft": return draft;
     case "idle": return known && !live;
     default: return live === filter;

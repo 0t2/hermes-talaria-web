@@ -1,3 +1,4 @@
+import { askConfirm } from "./question";
 import React, { useEffect, useRef, useState } from "./react";
 import { gateway } from "./useChat";
 import { loginParams, websiteLogins } from "./credentials";
@@ -46,8 +47,8 @@ function Vault({ profile }: { profile: string }) {
     {items?.length === 0 && <div>{t.credentialsEmpty}</div>}
     {items?.map(item => <div key={item.id} className="tl-mgmt-row">
       <bdi>{item.origin || item.label}</bdi>
-      <button className="tl-button" disabled={busy} onClick={() => {
-        if (confirm(t.credentialsRemove + "\n" + profile + " · " + item.origin)) void refresh(async () => {
+      <button className="tl-button" disabled={busy} onClick={async () => {
+        if (await askConfirm(t.credentialsRemove + "\n" + profile + " · " + item.origin)) void refresh(async () => {
           const reply = await gateway.call("vault.remove", { profile, id: item.id });
           if (!reply?.removed) throw Error();
         });

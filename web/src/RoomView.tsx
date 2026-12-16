@@ -1,3 +1,4 @@
+import { askConfirm } from "./question";
 import { envCommand } from "./commands";
 import { useConnected } from "./connection";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "./react";
@@ -216,7 +217,7 @@ export function RoomView({
 
   const disband = async () => {
     if (!conn || !room) return;
-    if (!window.confirm(t.disbandConfirm.replace("{name}", room.name))) return;
+    if (!await askConfirm(t.disbandConfirm.replace("{name}", room.name))) return;
     setDisbanding(true);
     setDisbandError(null);
     try {
@@ -456,7 +457,7 @@ export function RoomView({
               {caps?.methods.has("groups.discard") && !action.task_id.startsWith("prepare:") && (
                 <button
                   className="tl-inline-action"
-                  onClick={() => window.confirm(t.roomDiscardConfirm) && conn?.settle(action, "discard")}
+                  onClick={async () => await askConfirm(t.roomDiscardConfirm) && conn?.settle(action, "discard")}
                 >
                   {t.discard}
                 </button>

@@ -8,6 +8,7 @@ export interface Topic {
   bot: Bot;
   name: string;
   row?: SessionRow;
+  project?: string;
   state?: LiveState;
   unread: boolean;
   pinned: boolean;
@@ -31,13 +32,35 @@ export function matchTopic(topic: Topic, filter: FeedFilter, query: string) {
 export const topicTime = ({ bot, row }: Topic) =>
   row ? row.last_active ?? row.started_at : bot.canonical_session?.last_active ?? 0;
 
+// A reply also changes the order of pins in the API response. Break ties with
+// stable identifiers, including when an older roster has no creation time.
+type Pin = { id: string; started_at?: number | null };
+const byId = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
+export const pinOrder = (a: Pin, b: Pin) =>
+  (b.started_at ?? 0) - (a.started_at ?? 0) || byId(a.id, b.id);
+
 export function recentTopics(topics: Topic[]) {
   return topics.filter(item => item.row || item.bot.canonical_session)
-    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || topicTime(b) - topicTime(a));
+    .sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      if (!a.pinned) return topicTime(b) - topicTime(a);
+      return pinOrder(a.row ?? a.bot.canonical_session!, b.row ?? b.bot.canonical_session!) ||
+        byId(a.bot.name, b.bot.name);
+    });
 }
 
 /** Keep the original profile when two bots have a session with the same id. */
 export function topicTarget(topic: Topic) {
   const own = topic.bot.canonical_session;
   return { profile: topic.bot.name, id: topic.row?.id ?? own?.resolved_id ?? own?.id };
+}
+
+export const TOPIC_WINDOW_SECONDS = 3600;
+
+/** Unpinned topics in newest-first order. Never fill a short active list with older rows. */
+export function topicPreviewSize(rows: Topic[], now: number) {
+  const cutoff = now - TOPIC_WINDOW_SECONDS;
+  const firstOlder = rows.findIndex(row => topicTime(row) < cutoff);
+  if (firstOlder < 0) return rows.length;
+  return firstOlder || Math.min(3, rows.length);
 }

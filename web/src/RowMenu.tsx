@@ -65,7 +65,7 @@ export function RowMenu({ anchor, agent, pinned, unread, archived, canMove, id, 
     <button role="menuitem" tabIndex={-1} className={action === "delete" ? "tl-danger" : undefined}
       onClick={() => { close(); choose(action); }}><Icon name={icon} />{label}</button>;
   return <div ref={ref} role="menu" className="tl-menu tl-row-menu" onKeyDown={keys} onContextMenu={e => e.preventDefault()}>
-    {agent ? item("new", "plus", t.newTopic) : item("rename", "pencil-simple", t.rename)}
+    {agent ? item("new", "chat-plus", t.newTopic) : item("rename", "pencil-simple", t.rename)}
     {!archived && item("pin", "push-pin", pinned ? t.unpin : t.pin)}
     {id && !archived && item("unread", unread ? "checks" : "envelope", unread ? t.markRead : t.markUnread)}
     {agent && item("manage", "gear-six", t.manage)}

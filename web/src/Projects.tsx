@@ -1,3 +1,4 @@
+import { askConfirm } from "./question";
 // Projects: Hermes groups chats by the folder they ran in, so a project is a named folder on the host.
 // The chats list is grouped by project: each group shows its latest chats and opens to all of them.
 // Shapes: tui_gateway/methods_config.py (`projects.tree`: per project its previewSessions,
@@ -452,7 +453,7 @@ export function ProjectDialog({
   };
 
   const remove = async () => {
-    if (!project || !window.confirm(t.deleteProjectConfirm.replace("{name}", project.label))) return;
+    if (!project || !await askConfirm(t.deleteProjectConfirm.replace("{name}", project.label))) return;
     setBusy(true);
     try {
       await gateway.call("projects.delete", { id: project.id, ...profileArg() }, 30_000);

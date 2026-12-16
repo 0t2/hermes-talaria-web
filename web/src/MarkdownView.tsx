@@ -1,3 +1,4 @@
+import { showNotice } from "./question";
 import { useDark } from "./theme";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "./react";
 import { highlightCached, Lru, renderMarkdown, renderRoomMarkdown, setHighlighter } from "./markdown";
@@ -309,7 +310,7 @@ export function RoomMarkdown({ text, className }: { text: string; className?: st
             const url = chatLink(link.dataset.href ?? "");
             if (!url) return;
             switch (linkAction(url)) {
-              case "block": window.alert(t.linkPrivate + "\n\n" + url.href); break;
+              case "block": void showNotice(t.linkPrivate + "\n\n" + url.href); break;
               case "open": openChatLink(url); break;
               case "ask": ask(url); break;
             }

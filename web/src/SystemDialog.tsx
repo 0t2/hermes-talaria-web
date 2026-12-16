@@ -1,3 +1,5 @@
+import { askConfirm } from "./question";
+import { useConnected } from "./connection";
 // The host: version, gateway and platforms, disk and memory, restarting the gateway, and usage.
 // Shapes: hermes-talaria docs/api/05-tasks-ops.md (status, gateway restart, analytics).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "./react";
@@ -51,6 +53,7 @@ const settingsTabs = (): [SettingsTab, string][] => [
 
 /** One window for the app, the bots and the host. */
 export function SystemDialog({
+  onNewBot,
   onClose,
   roster,
   initialTab = "general",
@@ -59,6 +62,7 @@ export function SystemDialog({
   credentials,
   onDeleted,
 }: {
+  onNewBot: () => void;
   onClose: () => void;
   roster: Roster;
   initialTab?: SettingsTab;
@@ -100,6 +104,7 @@ export function SystemDialog({
   }, []);
 
   // Escape in a field only leaves the field: the forms here are long, and a slip would lose them.
+  const connected = useConnected();
   const dialog = useDialog(onClose, { guardFields: true });
 
   useEffect(() => {
@@ -115,7 +120,7 @@ export function SystemDialog({
   }, [days, tab]);
 
   const restartGateway = async () => {
-    if (!window.confirm(t.restartConfirm)) return;
+    if (!await askConfirm(t.restartConfirm)) return;
     setRestart({ running: true, lines: [], done: null });
     try {
       const started = await m.restartGateway();
@@ -166,6 +171,8 @@ export function SystemDialog({
                   </option>
                 ))}
               </select>
+              <button className="tl-head-icon" aria-label={t.newBot} title={t.newBot} disabled={!connected}
+                onClick={onNewBot}><Icon name="plus" /></button>
             </div>
             <ProfilePanel
               key={botId}
@@ -384,7 +391,7 @@ function PluginsPanel({ roster }: { roster: Roster }) {
 
   const toggle = async (plugin: m.Plugin, enabled: boolean) => {
     // Enabling runs the plugin's code inside the server at once.
-    if (enabled && !window.confirm(t.enablePluginConfirm.replace("{name}", plugin.name))) return;
+    if (enabled && !await askConfirm(t.enablePluginConfirm.replace("{name}", plugin.name))) return;
     setBusy(plugin.name);
     try {
       await m.setPluginEnabled(plugin.name, enabled);

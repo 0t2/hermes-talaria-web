@@ -1,3 +1,4 @@
+import { askConfirm } from "./question";
 // A terminal on the Hermes host, opened from the Files tab in the folder it shows. The link to the
 // shell is terminalLink.ts; the screen is xterm.js, fetched from site/terminal/ the first time a
 // terminal opens (lazy.ts). Closing the window ends the shell, as on Android; a shell whose window
@@ -30,9 +31,9 @@ const KEYS: { send: string; label: () => string; text: string }[] = [
 ];
 
 /** Asks in the page's language, then opens the link with no opener and no referrer. */
-function openLink(uri: string) {
+async function openLink(uri: string) {
   const link = linkQuestion(uri);
-  if (link && window.confirm(link.question)) window.open(link.url, "_blank", "noopener,noreferrer");
+  if (link && await askConfirm(link.question)) window.open(link.url, "_blank", "noopener,noreferrer");
 }
 
 /**

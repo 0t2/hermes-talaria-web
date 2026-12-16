@@ -8,6 +8,18 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Changed
 
+- Keep pinned chats in creation order, newest first, even when older chats receive replies. Other chats still follow recent activity.
+- Dim a chat and show progress while deleting it. Deleting the open chat immediately starts a fresh draft with the same agent.
+- Replace browser prompts, alerts and confirmations with in-app dialogs.
+- Create a branch through the selected message on current gateways and show when it opens.
+- Preview quotes in collapsible cards above the draft and in sent messages. Removing a quote keeps the reply.
+- Clarify the Traditional Chinese labels and hints for actions during a reply.
+- Edit or withdraw individual queued messages in chat. Withdrawing returns the text to the composer alongside any existing draft. Hermes moves an edited server message to the back of the queue and only offers editing for supported messages.
+- Keep notifications in the bell and show requests in place. Running chats no longer count tool progress as unread replies.
+- See the agent and its profile with a greeting chosen for the local time of day when starting a chat.
+- Start a conversation from the chat icon beside each agent. Find new chats, groups and projects in search.
+- Show every chat active in the last hour under each agent, or the latest three if none were active. Keep project tags and remember collapsed agents.
+- Find projects, chats and actions from search. Create bots from Settings or search.
 - See the current model and provider above the chat controls. Open the model name to search across providers.
 - Put the default model first in bot model settings. After a change in the chat header, show which chat it affects.
 

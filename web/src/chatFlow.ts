@@ -154,7 +154,7 @@ export type PendingInput = {
   id: string;
   inputId?: string;
   text: string;
-} & ({ status: "queued" } | { status: "unknown"; generation: number });
+} & ({ status: "queued"; editable?: boolean } | { status: "unknown"; generation: number });
 
 export interface ServerQueue {
   /** Undefined until this session announces support for holding the queue. */
@@ -197,7 +197,10 @@ export function readServerQueue(queue: ServerQueue, info: Record<string, unknown
           inputId: typeof row.input_id === "string" ? row.input_id : undefined,
           text: typeof row.text === "string" ? row.text : "",
         };
-        if (row.status === "queued") return [{ ...input, status: "queued" }];
+        if (row.status === "queued") {
+          if (row.display_kind === "hidden" || row.automation === true) return [];
+          return [{ ...input, status: "queued", editable: Array.isArray(row.controls) && row.controls.includes("replace") }];
+        }
         if (!Number.isSafeInteger(row.execution_generation)) return [];
         return [{ ...input, status: "unknown", generation: row.execution_generation }];
       })

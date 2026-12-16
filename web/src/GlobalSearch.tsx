@@ -3,36 +3,42 @@ import { searchSessions, type SearchHit } from "./api";
 import { listJobs, type CronJob } from "./ops";
 import { botName, type Bot } from "./bots";
 import { useDialog } from "./dialog";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import { t } from "./strings";
 import { message } from "./util";
-import { matchesWords } from "./workspace";
+import { pickedProfile } from "./noticeFeed";
+import { draftKey, matchesWords } from "./workspace";
 
 export interface Destination {
   group: string;
+  icon?: IconName;
   label: string;
   keywords?: string;
   open: () => void;
 }
 
+type Match = SearchHit & { profile: string; project?: string };
+
 interface Props {
+  initial: string;
   commands: Destination[];
   bots: Bot[] | null;
-  onChat: (id: string) => void;
-  onBot: (name: string) => void;
+  recent: Match[];
+  onChat: (id: string, profile: string) => void;
+  onBot: (bot: Bot) => void;
   onJob: (job: CronJob) => void;
   onClose: () => void;
 }
 
-export function GlobalSearch({ commands, bots, onChat, onBot, onJob, onClose }: Props) {
+export function GlobalSearch({ initial, commands, bots, recent, onChat, onBot, onJob, onClose }: Props) {
   const dialog = useDialog(onClose);
   const input = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initial);
   const [at, setAt] = useState(0);
   const [jobs, setJobs] = useState<CronJob[]>([]);
   const [jobError, setJobError] = useState("");
   const [error, setError] = useState("");
-  const [hits, setHits] = useState<SearchHit[] | null>(null);
+  const [hits, setHits] = useState<Match[] | null>(null);
   const words = query.trim();
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -41,28 +47,65 @@ export function GlobalSearch({ commands, bots, onChat, onBot, onJob, onClose }: 
     listJobs().then((rows) => live && setJobs(rows)).catch((e) => live && setJobError(message(e)));
     return () => { live = false; };
   }, []);
+  const picked = pickedProfile();
+  const profiles = JSON.stringify(bots?.map(bot => bot.name) ?? [picked]);
   useEffect(() => {
     if (words.length < 2) return;
     let live = true;
-    const timer = window.setTimeout(() => {
-      searchSessions(words).then((rows) => live && setHits(rows)).catch((e) => live && setError(message(e)));
+    const work = (JSON.parse(profiles) as string[]).values();
+    const found: Match[] = [];
+    const failed: string[] = [];
+    async function worker() {
+      for (const profile of work) {
+        if (!live) return;
+        try {
+          const rows = await searchSessions(words, profile === picked ? undefined : profile);
+          for (const hit of rows) found.push({ ...hit, profile });
+        } catch (e) { failed.push(profile + " · " + message(e)); }
+      }
+    }
+    const timer = window.setTimeout(async () => {
+      await Promise.all([worker(), worker(), worker()]);
+      if (!live) return;
+      setHits(found);
+      setError(failed.join(", "));
     }, 220);
     return () => { live = false; window.clearTimeout(timer); };
-  }, [words]);
-  const results: Destination[] = [
-    ...commands,
-    ...(bots ?? []).map((bot) => ({
-      group: t.settingsBots, label: botName(bot), keywords: bot.name, open: () => onBot(bot.name),
+  }, [words, picked, profiles]);
+  const names = new Map((bots ?? []).map(bot => [bot.name, botName(bot)]));
+  const results: Destination[] = [];
+  const seen = new Set<string>();
+  const time = (hit: Match) => hit.last_active ?? hit.started_at ?? 0;
+  const addChat = (hit: Match) => {
+    const id = hit.session_id || hit.id;
+    if (!id) return;
+    const key = draftKey(hit.profile, id);
+    if (seen.has(key)) return;
+    seen.add(key);
+    results.push({
+      group: names.get(hit.profile) ?? hit.profile,
+      label: hit.title || hit.preview || hit.snippet || t.untitled,
+      open: () => onChat(id, hit.profile),
+    });
+  };
+  const matches = (d: Destination) => matchesWords(words, d.group, d.label, d.keywords ?? "");
+  const quick = commands.filter(d => d.group === t.work_go);
+  if (!words) {
+    results.push(...quick);
+    recent.slice().sort((a, b) => time(b) - time(a)).slice(0, 5).forEach(addChat);
+  }
+  results.push(...[
+    ...commands.filter(d => words || d.group !== t.work_go),
+    ...(bots ?? []).map(bot => ({
+      group: t.settingsBots, label: botName(bot), keywords: bot.name, open: () => onBot(bot),
     })),
-    ...jobs.map((job) => ({
+    ...jobs.map(job => ({
       group: t.schedules, label: [job.name, job.profile].filter(Boolean).join(" · "), open: () => onJob(job),
     })),
-  ].filter((d: Destination) => matchesWords(words, d.group, d.label, d.keywords ?? ""));
-  const seen = new Set<string>();
-  for (const hit of hits ?? []) {
-    if (seen.has(hit.session_id)) continue;
-    seen.add(hit.session_id);
-    results.push({ group: t.viewChats, label: hit.title || hit.preview || hit.snippet || t.untitled, open: () => onChat(hit.session_id) });
+  ].filter(matches));
+  if (words) {
+    const local = recent.filter(hit => matchesWords(words, hit.title ?? "", hit.preview ?? "", hit.project ?? "", hit.profile, names.get(hit.profile) ?? ""));
+    [...local, ...(hits ?? [])].sort((a, b) => time(b) - time(a)).forEach(addChat);
   }
   const busy = words.length >= 2 && !hits && !error;
   const choose = (d: Destination) => { onClose(); d.open(); };
@@ -95,7 +138,8 @@ export function GlobalSearch({ commands, bots, onChat, onBot, onJob, onClose }: 
             {results.map((d, i) => (
               <button key={i} id={`tl-jump-${i}`} role="option" aria-selected={at === i} tabIndex={-1}
                 className="tl-jump-row" onClick={() => choose(d)}>
-                <span>{d.label}</span><small>{d.group}</small>
+                {d.icon && <Icon name={d.icon} />}<span>{d.label}</span>
+                {d.group !== t.work_go && <small>{d.group}</small>}
               </button>
             ))}
           </div>

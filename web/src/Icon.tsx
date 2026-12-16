@@ -55,7 +55,11 @@ import terminalWindow from "@phosphor-icons/core/assets/regular/terminal-window.
 import microphone from "@phosphor-icons/core/assets/regular/microphone.svg";
 import stop from "@phosphor-icons/core/assets/regular/stop.svg";
 
+// Match the Android new-chat glyph at both toolbar and row sizes.
+const chatPlus = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5H19A2.5 2.5 0 0 1 21.5 6V15A2.5 2.5 0 0 1 19 17.5H9L3 21.5V17A2.5 2.5 0 0 1 2.5 15V6A2.5 2.5 0 0 1 5 3.5ZM12 7V14M8.5 10.5H15.5"/></svg>';
+
 const ICONS = {
+  "chat-plus": chatPlus,
   "search": search,
   "list": list,
   "push-pin": pushPin,

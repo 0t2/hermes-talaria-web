@@ -1,3 +1,5 @@
+import { splitQuotes } from "./Quote";
+import { askConfirm } from "./question";
 import { Outboxes, type Outbox, type Unconfirmed, type Unsent, type Waiting } from "./outboxes";
 export type { Unsent, Waiting } from "./outboxes";
 import { useDrafts } from "./useDrafts";
@@ -19,7 +21,7 @@ import { resumeSettingsReady, afterRelease, afterReplay, interruptParams, mayRel
 import { ownChatOf, readLastChat, saveLastChat } from "./lastChat";
 import { previewPath } from "./fileText";
 import { addLocalUser, applyEvent, applyEvents, BATCHED_EVENTS, emptyLive, type LiveState } from "./live";
-import { recentReply, ReplyPrefixes, restoreReply } from "./replyRecovery";
+import { recentReply, ReplyPrefixes, restoreReply, settlesQueueOnly } from "./replyRecovery";
 import { chatProfile, selectedProfile, session, setChatProfile } from "./sdk";
 import { credentialRequest } from "./credentials";
 import { recordNotice, type NoticeKind } from "./noticeLog";
@@ -76,8 +78,8 @@ function chatCall<T = any>(method: string, params: Record<string, unknown>, time
  * `chatCall` for work of several steps: the profile is read once, when the work starts, so a step
  * that runs after another bot's chat was opened still names the chat it began in.
  */
-function chatCallsFor(profile = chatProfile()): typeof chatCall {
-  return (method, params, timeoutMs) => gateway.call(method, { profile, ...params }, timeoutMs);
+function chatCallsFor(profile = chatProfile(), socket = gateway): typeof chatCall {
+  return (method, params, timeoutMs) => socket.call(method, { profile, ...params }, timeoutMs);
 }
 
 /**
@@ -90,10 +92,11 @@ let resumeSeen: (snapshot: unknown) => void = () => {};
  * A change to a stored chat (its model, a compression). The gateway takes it only for the state the
  * caller last saw: both fences are read from one snapshot, and a conflict goes back to the caller.
  */
-async function mutateSession(id: string, operation: string, payload: Record<string, unknown>, timeoutMs = 60_000) {
-  const call = chatCallsFor();
+async function mutateSession(id: string, operation: string, payload: Record<string, unknown>, timeoutMs = 60_000, socket = gateway, signal?: AbortSignal) {
+  const call = chatCallsFor(chatProfile(), socket);
   const snapshot = await call("session.resume", { session_id: id, omit_messages: true }, 60_000);
-  resumeSeen(snapshot);
+  signal?.throwIfAborted();
+  if (socket === gateway) resumeSeen(snapshot);
   if (!isNumber(snapshot?.revision) || !isNumber(snapshot?.execution_generation)) throw new Error("The gateway did not describe this chat");
   return call(
     "session.mutate",
@@ -196,8 +199,16 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
   const [chatSession] = useState(() => new ChatSession());
   const storedId = useRef<string | null>(null);
   const openToken = useRef(0);
+  const restoreQueuedText = useCallback((text: string) => {
+    if (!text) return;
+    input.setDraft(current => {
+      const a = splitQuotes(current, true);
+      const b = splitQuotes(text);
+      return a.prefix + b.blocks.map(block => block + "\n\n").join("") + [a.body, b.body].filter(Boolean).join("\n");
+    });
+  }, [input]);
   const { admitted, queueRef, serverQueue, applyQueue, resetQueue, lostInput, actingOnQueue, actOnQueue } =
-    useChatQueue(gateway, chatCall, chatSession, openToken, setError);
+    useChatQueue(gateway, chatCall, chatSession, openToken, setError, restoreQueuedText);
   const trackAnswer = useCallback((work: Promise<unknown>) => {
     const token = openToken.current;
     setAnswering((count) => count + 1);
@@ -230,6 +241,19 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     if (own) recordNotice({ kind, where: "bot", title: own, profile: own, id: own });
     else if (storedId.current) recordNotice({ kind, where: "chat", title: titleRef.current ?? "", profile: chatProfile() ?? "default", id: storedId.current });
   };
+  const announced = useRef(new Set<string>());
+  const announceRequest = (request: ServerRequest) => {
+    const seen = announced.current;
+    const key = JSON.stringify([chatProfile(), storedId.current, request.id]);
+    if (seen.has(key)) return;
+    if (seen.size >= 100) seen.delete(seen.values().next().value!);
+    seen.add(key);
+    if (credentialRequest(request.method)) notify(t.credentialsPending, "", "talaria-credential");
+    else {
+      noteOpenChat("ask");
+      notify(t.notifyNeedsApproval, titleRef.current || "", `talaria-ask-${request.id}`);
+    }
+  };
   /** Making or attaching the chat's session, shared by everything that needs one while it is under way. */
   const starting = useRef(new Flight<string>()).current;
   /** The message on its way to the gateway, from its uploads to the gateway taking the prompt. */
@@ -257,6 +281,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
   /** Every message.complete is followed by one session.info {running:false} that may come late. */
   const staleInfo = useRef(0);
   const runningRef = useRef(false);
+  const notifiedEnd = useRef(false);
   const infoWaiters = useRef<(() => void)[]>([]);
   const infoSeen = useRef(false);
   const liveRef = useRef(live);
@@ -264,6 +289,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
   runningRef.current = running;
 
   const markRunning = useCallback((value: boolean) => {
+    if (value) notifiedEnd.current = false;
     runningRef.current = value;
     // A probe of a silent socket waits once more while a reply runs (gateway.ts `wake`).
     gateway.working = value;
@@ -532,8 +558,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
       settleOverlay();
       if (replay) {
         for (const ask of stillAsked(asks, resumeRequests(result))) {
-          noteOpenChat("ask");
-          notify(t.notifyNeedsApproval, titleRef.current || "", `talaria-ask-${ask.id}`);
+          announceRequest(ask);
         }
       }
       decideUncertain();
@@ -654,6 +679,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     setUploading(null);
     setLive(emptyLive());
     setExtras([]);
+    notifiedEnd.current = false;
     markRunning(false);
     setCompressing(false);
     setRequests([]);
@@ -1262,8 +1288,10 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     const files = pending;
     if (applying || uploading || (!text && files.length === 0)) return;
     const large = files.filter((file) => file.kind === "host");
-    if (large.length && !window.confirm(t.hostUploadAsk + "\n\n" +
+    const target = composer.current;
+    if (large.length && !await askConfirm(t.hostUploadAsk + "\n\n" +
       large.map((file) => file.name + " · " + formatSize(file.size)).join("\n"))) return;
+    if (target !== composer.current) return;
     if (isCommand(text) && files.length === 0) {
       setDraft("");
       await runCommand(text);
@@ -1322,16 +1350,15 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     });
   }, [selected, loading, unsent, running, compressing, waitingHeld, connection, waiting, sendNow, serverQueue, lostInput]);
 
-  const removeWaiting = useCallback((id: string) => setWaiting((list) => list.filter((w) => w.id !== id)), []);
-  const editWaiting = useCallback(
+  const takeBackWaiting = useCallback(
     (id: string) => {
-      const item = waiting.find((w) => w.id === id);
+      const item = currentBox().waiting.find(w => w.id === id);
       if (!item) return;
-      setWaiting((list) => list.filter((w) => w.id !== id));
-      setDraft((current) => (current ? `${current}\n${item.text}` : item.text));
-      setPending((current) => [...current, ...item.attachments]);
+      setWaiting(list => list.filter(w => w.id !== id));
+      restoreQueuedText(item.text);
+      if (item.attachments.length) input.setPending(current => [...current, ...item.attachments]);
     },
-    [waiting],
+    [currentBox, setWaiting, restoreQueuedText, input],
   );
   const releaseWaiting = useCallback(() => setWaitingHeld(false), []);
   // ---- Live events --------------------------------------------------------------------------
@@ -1397,7 +1424,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
         return;
       }
       // Already applied: a replay and the frames after it can carry the same event.
-      if (!chatSession.cursor.admit(event)) return;
+      if (!chatSession.cursor.admit(event) || settlesQueueOnly(event)) return;
       if (isNumber(event.execution_generation)) chatSession.generation = Math.max(chatSession.generation, event.execution_generation);
 
       switch (event.type) {
@@ -1415,10 +1442,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
           if (!request) return;
           // A replayed one may have been answered meanwhile: noted only if the resume still has it.
           if (replayed) replayed.asks.push(request);
-          else {
-            noteOpenChat("ask");
-            notify(t.notifyNeedsApproval, titleRef.current || "", `talaria-ask-${request.id}`);
-          }
+          else announceRequest(request);
           setRequests((list) => (list.some((r) => r.id === request.id) ? list : [...list, request]));
           return;
         }
@@ -1437,18 +1461,22 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
           if (!replayed && !runningRef.current) markRunning(true);
           break;
         case "message.complete":
-          staleInfo.current = 1;
-          // A replayed end may be long past and read elsewhere: no notice for it.
+        case "error": {
+          const complete = event.type === "message.complete";
+          if (complete) staleInfo.current = 1;
+          // A replay changes the transcript only. An error and its matching end are one turn.
           if (!replayed) {
+            if (!notifiedEnd.current && (complete || runningRef.current) && p.status !== "interrupted") {
+              notifiedEnd.current = true;
+              if (document.hidden) noteOpenChat("reply");
+              const failed = !complete || p.status === "error";
+              notify(titleRef.current || t.notifyReplyDone, failed ? t.agent_failed : isString(p.text) ? p.text : t.notifyReplyDone, `talaria-chat-${event.session_id}`);
+            }
             markRunning(false);
-            noteOpenChat("reply");
-            notify(titleRef.current || t.notifyReplyDone, isString(p.text) ? p.text : t.notifyReplyDone, `talaria-chat-${event.session_id}`);
           }
-          if (p.usage) setUsage((prev) => mergeUsage(prev, p.usage));
+          if (complete && p.usage) setUsage((prev) => mergeUsage(prev, p.usage));
           break;
-        case "error":
-          if (!replayed) markRunning(false);
-          break;
+        }
         case "session.info": {
           applyInfo(p);
           applyQueue(p);
@@ -1499,12 +1527,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     const offRequest = gateway.onRequest((request) => {
       // Requests for chats open elsewhere are left for the client that owns them.
       if (request.params.session_id !== chatSession.runtimeId) return;
-      if (credentialRequest(request.method)) {
-        notify(t.credentialsPending, "", "talaria-credential");
-      } else {
-        noteOpenChat("ask");
-        notify(t.notifyNeedsApproval, titleRef.current || "", `talaria-ask-${request.id}`);
-      }
+      announceRequest(request);
       setRequests((list) => (list.some((r) => r.id === request.id) ? list : [...list, request]));
     });
     return () => {
@@ -1547,7 +1570,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
         let reply = await change();
         if (token !== openToken.current) return;
         if (reply?.confirm_required) {
-          if (!window.confirm(String(reply.confirm_message ?? t.confirmModel))) return;
+          if (!await askConfirm(String(reply.confirm_message ?? t.confirmModel))) return;
           // The gateway names the consent it wants back.
           reply = await change(isString(reply.confirm) ? reply.confirm : undefined);
           if (token !== openToken.current) return;
@@ -1672,53 +1695,68 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
   );
 
   const quote = useCallback((text: string) => {
-    const quoted = text
+    const quoted = text.trim()
       .split("\n")
       .map((line) => `> ${line}`)
       .join("\n");
-    setDraft((current) => `${current ? `${current}\n\n` : ""}${quoted}\n\n`);
+    setDraft((current) => {
+      const { prefix, body } = splitQuotes(current, true);
+      return prefix + quoted + "\n\n" + body;
+    });
+    requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".tl-composer .tl-input")?.focus());
   }, []);
 
+  const branching = useRef(false);
   /** A new chat holding this one's messages up to `rowId`. Opened when it exists. */
   const branch = useCallback(
     async (rowId: number) => {
       const parent = storedId.current;
-      if (!parent || runningRef.current) return;
+      if (!parent || runningRef.current || branching.current) return;
+      branching.current = true;
       setError(null);
       setNotice(t.branching);
       const extra = new Gateway();
       const signal = historySignal();
       const profile = chatProfile();
       try {
-        const all = await branchRows(parent, rows.current, signal, profile ?? "");
-        if (signal.aborted) return;
-        const seeds = branchSeeds(all, rowId);
-        // session.create attaches its socket to the child, so it gets a socket of its own.
-        const params = {
-          parent_session_id: parent,
-          messages: seeds,
-          cols: 80,
-          idempotency_key: uuid(),
-          source: "desktop",
-          profile,
-        };
-        let reply;
-        try {
-          reply = await extra.call("session.create", params, 60_000);
-        } catch (e) {
-          if (signal.aborted || !(e instanceof RpcError && e.code === 4000)) throw e;
-          const { source: _drop, ...rest } = params;
-          reply = await extra.call("session.create", rest, 60_000);
+        let child: unknown;
+        if (gateway.sessionAuthority) {
+          const reply = await mutateSession(parent, "branch", { through_message_id: rowId }, 60_000, extra, signal);
+          child = reply?.branched_session_id;
+        } else {
+          const all = await branchRows(parent, rows.current, signal, profile ?? "");
+          if (signal.aborted) return;
+          const seeds = branchSeeds(all, rowId);
+          // session.create attaches its socket to the child, so it gets a socket of its own.
+          const params = {
+            parent_session_id: parent,
+            messages: seeds,
+            cols: 80,
+            idempotency_key: uuid(),
+            source: "desktop",
+            profile,
+          };
+          let reply;
+          try {
+            reply = await extra.call("session.create", params, 60_000);
+          } catch (e) {
+            if (signal.aborted || !(e instanceof RpcError && e.code === 4000)) throw e;
+            const { source: _drop, ...rest } = params;
+            reply = await extra.call("session.create", rest, 60_000);
+          }
+          child = reply?.stored_session_id;
         }
         if (signal.aborted) return;
-        setNotice(null);
+        if (!isString(child) || !child || child === parent) throw Error(t.failed);
         listChanged();
-        if (isString(reply?.stored_session_id)) await openChat(reply.stored_session_id, botRef.current ?? undefined);
+        await openChat(child, botRef.current ?? undefined);
+        if (storedId.current === child) setNotice(t.branchCreated);
       } catch (e) {
         if (signal.aborted) return;
         setNotice(null);
         setError(message(e));
       } finally {
+        branching.current = false;
         extra.close();
       }
     },
@@ -1736,8 +1774,8 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
       if (!id || runningRef.current || compressing || rewinding) return false;
       const count = turnsFrom(historyRef.current, rowId);
       const ask = count > 1 ? t.editConfirmMany.replace("{n}", String(count - 1)) : t.editConfirm;
-      if (!window.confirm(ask)) return false;
       const token = openToken.current;
+      if (!await askConfirm(ask) || token !== openToken.current || runningRef.current) return false;
       const call = chatCallsFor();
       setError(null);
       setRewinding(true);
@@ -1855,11 +1893,11 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     lostInput,
     actingOnQueue,
     actOnQueue,
-    removeWaiting,
-    editWaiting,
+    takeBackWaiting,
     releaseWaiting,
     bot,
     ofBot,
+    openKey: openToken.current,
     openChat,
     openBot,
     newTopic,

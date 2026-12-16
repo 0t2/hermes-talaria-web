@@ -28,7 +28,7 @@ export interface Bot {
   has_avatar?: boolean;
   ui_meta?: Record<string, unknown>;
   ui_meta_revisions?: Record<string, number>;
-  canonical_session?: { id: string; resolved_id?: string; preview?: string; last_active?: number | null } | null;
+  canonical_session?: { id: string; resolved_id?: string; preview?: string; started_at?: number | null; last_active?: number | null } | null;
   worker_session?: { id: string; last_active?: number | null } | null;
 }
 

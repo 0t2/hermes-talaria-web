@@ -90,3 +90,21 @@ test("a chat still on its first reply is one of the reader's own, not a platform
   assert.ok(asked[0].get("sources")!.split(",").includes("gui"));
   assert.ok(asked[1].get("exclude_sources")!.split(",").includes("gui"));
 });
+
+test("a full hour of activity reads into the next page of the same agent, ignoring appended pins", async () => {
+  const offsets: number[] = [];
+  const now = Date.now() / 1000;
+  globalThis.fetch = (async (url: string) => {
+    const params = new URL(url, "http://x").searchParams;
+    assert.equal(params.get("profile"), "writer");
+    const offset = Number(params.get("offset"));
+    offsets.push(offset);
+    const sessions = Array.from({ length: 100 }, (_, i) => ({
+      id: String(offset + i), last_active: offset + i < 101 ? now - 10 : now - 9000,
+    }));
+    return Response.json({ sessions: [...sessions, { id: "pin", last_active: 1, pinned: true }], total: 250 });
+  }) as typeof fetch;
+  const page = await listSessionPages({ kind: "own" }, 1, "writer");
+  assert.deepEqual(offsets, [0, 100]);
+  assert.equal(page.sessions.length, 201);
+});

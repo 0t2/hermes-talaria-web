@@ -94,3 +94,8 @@ export function deferred() {
   const promise = new Promise((done) => { resolve = done; });
   return { promise, resolve };
 }
+
+export async function openHistory(page) {
+  await page.locator(".tl-command-search").click();
+  await page.getByRole("option", { name: /Projects and history/ }).click();
+}

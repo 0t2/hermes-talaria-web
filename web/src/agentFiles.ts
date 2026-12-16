@@ -1,3 +1,4 @@
+import { askConfirm } from "./question";
 // Files the agent names in a reply (`::preview{file=…}`, `MEDIA:/path`), drawn into the
 // placeholders markdown.ts leaves. They are read from the agent's host through the gateway's
 // file routes; the server decides what may be read (403 outside a locked root).
@@ -228,7 +229,7 @@ export async function openPathLink(link: HTMLElement, path: string, ctx: PathCon
     } else if (action === "document") {
       openDocument(link, path, ctx.sessionId, profile);
     } else if (action === "download") {
-      if (info.size !== undefined && info.size > MAX_UPLOAD && !window.confirm(t.pathLarge.replace("{size}", formatSize(info.size)))) return;
+      if (info.size !== undefined && info.size > MAX_UPLOAD && !await askConfirm(t.pathLarge.replace("{size}", formatSize(info.size)))) return;
       await downloadFile(path, { profile, sessionId: ctx.sessionId });
     } else {
       // The Files tab lists the Hermes host's disk; `/api/fs/*` answered for the bot's terminal.

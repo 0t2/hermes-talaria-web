@@ -1,3 +1,4 @@
+import { askConfirm } from "./question";
 import React, { useLayoutEffect, useRef, useState } from "./react";
 import { deleteEnvVariable, envNames, normalizeEnvName, saveEnvVariable, validEnvName, validEnvValue } from "./mgmt";
 import { PrivateFill } from "./PrivateInbox";
@@ -91,7 +92,7 @@ export function EnvironmentTab({ profile, quick }: { profile: string; quick?: {
     let cancelled = false;
     try {
       const result = await saveEnvVariable(profile, name, input.value, controller.signal, editing ? "edit" : "add",
-        () => window.confirm(t.envOverwrite.replace("{name}", name).replace("{profile}", profile)));
+        () => askConfirm(t.envOverwrite.replace("{name}", name).replace("{profile}", profile)));
       if (controller.signal.aborted) return;
       cancelled = result === "cancelled";
       if (!cancelled) {
@@ -115,7 +116,7 @@ export function EnvironmentTab({ profile, quick }: { profile: string; quick?: {
   };
 
   const remove = async (key: string) => {
-    if (check.current || !window.confirm(t.envDelete.replace("{name}", key).replace("{profile}", profile))) return;
+    if (check.current || !await askConfirm(t.envDelete.replace("{name}", key).replace("{profile}", profile))) return;
     const controller = new AbortController();
     check.current = controller;
     setBusy(true);

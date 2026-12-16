@@ -6,3 +6,6 @@ import "./browser/credentials.mjs";
 import "./browser/media.mjs";
 import "./browser/submissions.mjs";
 import "./browser/models.mjs";
+import "./browser/agents.mjs";
+import "./browser/queue.mjs";
+import "./browser/replies.mjs";

@@ -1,14 +1,16 @@
 // The gateway queue belongs to the current runtime. Local drafts and waiting
 // messages stay with their chat in useDrafts and Outboxes across switches.
 import { useCallback, useRef, useState } from "./react";
-import { admittedSubmissions, queueAction, readServerQueue, type ServerQueue } from "./chatFlow";
+import { admittedSubmissions, queueAction, readServerQueue, type PendingInput, type ServerQueue } from "./chatFlow";
 import type { Gateway } from "./gateway";
 import type { ChatSession } from "./chatSession";
-import { message } from "./util";
+import { t } from "./strings";
+import { message, uuid } from "./util";
 
 export function useChatQueue(
   gateway: Gateway, chatCall: (method: string, params: Record<string, unknown>) => Promise<unknown>,
   chatSession: ChatSession, openToken: { current: number }, setError: (error: string | null) => void,
+  restoreText: (text: string) => void,
 ) {
   const admitted = useRef(new Set<string>());
   const [serverQueue, setServerQueue] = useState<ServerQueue>({ pending: [] });
@@ -26,26 +28,53 @@ export function useChatQueue(
 
   const resetQueue = useCallback(() => {
     admitted.current.clear();
+    replacement.current = null;
     queueRef.current = { pending: [] };
     setServerQueue(queueRef.current);
     setActingOnQueue(false);
   }, []);
 
-  const actOnQueue = useCallback(async (input?: typeof lostInput) => {
+  const replacement = useRef<{ id: string; text: string; submission_id: string } | null>(null);
+  const actOnQueue = useCallback(async (input?: PendingInput, text?: string) => {
     const id = chatSession.runtimeId;
-    if (!id || gateway.state !== "open") return;
+    if (!id || gateway.state !== "open" || actingOnQueue) return;
     const token = openToken.current;
-    const { method, params } = queueAction(id, input);
     setActingOnQueue(true);
     setError(null);
     try {
-      await chatCall(method, params);
+      if (input?.status !== "queued") {
+        const { method, params } = queueAction(id, input);
+        await chatCall(method, params);
+        return;
+      }
+      const target = { session_id: id, admission_id: input.id };
+      const current = () => openToken.current === token && chatSession.runtimeId === id &&
+        queueRef.current.pending.some(row => row.id === input.id && row.status === "queued");
+      if (!current()) throw Error(t.historyChanged);
+      if (text === undefined) {
+        // prompt.cancel would interrupt a started admission. Never send it for a stale row.
+        const receipt = await chatCall("prompt.receipt", target) as { status?: string };
+        if (receipt.status !== "queued" || !current()) throw Error(t.historyChanged);
+        await chatCall("prompt.cancel", target);
+        // The queue update can arrive before this acknowledgement. Restore to the
+        // draft bound at click time, even if the user has switched conversations.
+        restoreText(input.text);
+      } else {
+        if (!input.editable || !text.trim() || text === input.text) return;
+        const previous = replacement.current;
+        const submission_id = previous?.id === input.id && previous.text === text ? previous.submission_id : uuid();
+        replacement.current = { id: input.id, text, submission_id };
+        await chatCall("prompt.replace_queued", { ...target, text, submission_id });
+        if (token === openToken.current) replacement.current = null;
+      }
+      // The gateway publishes the entire pending list, including the replacement's new id.
+
     } catch (e) {
       if (token === openToken.current) setError(message(e));
     } finally {
       if (token === openToken.current) setActingOnQueue(false);
     }
-  }, [chatCall, chatSession, gateway, openToken, setError]);
+  }, [actingOnQueue, chatCall, chatSession, gateway, openToken, setError, restoreText]);
 
   return { admitted, queueRef, serverQueue, applyQueue, resetQueue, lostInput, actingOnQueue, actOnQueue };
 }

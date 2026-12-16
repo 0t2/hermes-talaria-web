@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { menuPosition } from "../src/menuPlace";
-import { topicTarget, sideChats, matchTopic, recentTopics, type Topic } from "../src/feed";
+import { topicPreviewSize, topicTarget, sideChats, matchTopic, recentTopics, type Topic } from "../src/feed";
 import type { SessionRow } from "../src/api";
 
 const bot = { name: "alice", canonical_session: { id: "a", resolved_id: "b", last_active: 10 } };
@@ -26,6 +26,21 @@ test("recent chats include agent conversations and preserve same ids in separate
   assert.deepEqual(recentTopics([a, pinned]), [pinned, a]);
 });
 
+test("pins use creation time across profiles, even when replies reverse the server order", () => {
+  const old = { ...fixed, pinned: true, row: { ...row("a"), started_at: 1, last_active: 9 } };
+  const newer = { ...fixed, pinned: true, row: { ...row("b"), started_at: 2, last_active: 6 } };
+  const plain = { ...fixed, row: { ...row("c"), started_at: 3, last_active: 10 } };
+  const other = { ...fixed, row: { ...row("d"), started_at: 4, last_active: 8 } };
+  const expected = [newer, old, plain, other];
+  assert.deepEqual(recentTopics([plain, old, other, newer]), expected);
+  assert.deepEqual(recentTopics([newer, old, other, plain]), expected);
+  const sameTime = { ...newer, row: { ...newer.row, started_at: 1 } };
+  const sameId = { ...old, bot: { name: "bob" } };
+  assert.deepEqual(recentTopics([sameId, sameTime, old]), [old, sameId, sameTime]);
+  const botPin = { ...fixed, pinned: true, bot: { ...bot, canonical_session: { ...bot.canonical_session, started_at: 3 } } };
+  assert.deepEqual(recentTopics([old, botPin, newer]), [botPin, newer, old]);
+});
+
 test("row actions stay on the exact profile and use the resolved fixed chat", () => {
   assert.deepEqual(topicTarget(fixed), { profile: "alice", id: "b" });
   assert.deepEqual(topicTarget({ ...fixed, row: row("x") }), { profile: "alice", id: "x" });
@@ -36,4 +51,19 @@ test("a context menu stays at the pointer unless it would be clipped", () => {
   assert.deepEqual(menuPosition(100, 110, 200, 260, 500, 600), { left: 100, top: 110 });
   assert.deepEqual(menuPosition(490, 590, 200, 260, 500, 600), { left: 292, top: 332 });
   assert.deepEqual(menuPosition(0, 0, 200, 260, 190, 200), { left: 8, top: 8 });
+});
+
+test("agent previews include the last hour, falling back to at most three when empty", () => {
+  const rows = [4100, 3900, 3500, 1000, 800].map(started_at => ({
+    ...fixed, row: { ...row(String(started_at)), last_active: null, started_at },
+  }));
+  assert.equal(topicPreviewSize(rows, 4600), 4);
+  assert.equal(topicPreviewSize(rows, 7200), 2);
+  assert.equal(topicPreviewSize(rows, 7600), 1);
+  assert.equal(topicPreviewSize(rows, 7800), 3);
+  assert.equal(topicPreviewSize(rows.slice(0, 2), 7800), 2);
+  assert.equal(topicPreviewSize([], 7800), 0);
+  const updated = { ...fixed, row: { ...row("old"), last_active: 7799, started_at: 5 } };
+  assert.equal(topicPreviewSize([updated, ...rows], 7800), 1);
+  assert.equal(topicPreviewSize(rows, 4200), rows.length);
 });

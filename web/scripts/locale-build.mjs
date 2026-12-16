@@ -25,9 +25,18 @@ export const localeBuild = {
       const [keys, rows] = await Promise.all([english, path].map(async p => messages(await readFile(p, "utf8"))));
       const values = [...keys.keys()].map(key => rows.get(key));
       if (rows.size !== keys.size || values.includes(undefined)) throw Error("Locale keys differ from English: " + path);
+      // Reuse identical English strings (model names, shortcuts, etc.). Keep a
+      // literal empty translation distinct by skipping this optimization for that table.
+      const reuse = !values.includes("");
+      if (reuse) [...keys.values()].forEach((value, i) => {
+        if (values[i] === value) values[i] = "";
+      });
+      // A single separator costs one byte per translation instead of a quoted array entry.
+      const sep = ["|", "~", "^", "§"].find(c => values.every(value => !value.includes(c)));
+      const packed = sep ? JSON.stringify(values.join(sep)) + ".split(" + JSON.stringify(sep) + ")" : JSON.stringify(values);
       return {
-        contents: 'import en from "./en";const values=' + JSON.stringify(values) +
-          ';export default Object.fromEntries(Object.keys(en).map((key,i)=>[key,values[i]]))',
+        contents: 'import en from "./en";const values=' + packed +
+          `;export default Object.fromEntries(Object.keys(en).map((key,i)=>[key,values[i]${reuse ? "||en[key]" : ""}]))`,
         watchFiles: [english],
       };
     });

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { button, openSite, png } from "./site.mjs";
+import { button, openHistory, openSite, png } from "./site.mjs";
 
 const rows = (count, content) => Array.from({ length: count }, (_, i) => ({
   id: i + 1, role: "assistant", content: content(i), timestamp: 1_720_000_000 + i,
@@ -165,7 +165,7 @@ test("switching between chats isolates images by session and reads a rewritten p
     },
   });
   const thread = page.locator(".tl-thread");
-  await button(page, "Projects and history").click();
+  await openHistory(page);
   for (const id of ["first", "second", "first", "second"]) {
     const next = revision + 1;
     await page.locator(".tl-list").getByText(id, { exact: true }).click();
@@ -206,7 +206,7 @@ test("a burst starts two image decodes and scrolling away cancels both before th
       return gate;
     };
   });
-  await button(page, "Projects and history").click();
+  await openHistory(page);
   await page.getByText("Image burst", { exact: true }).click();
   await page.waitForFunction(() => window.started.length >= 2);
   await page.locator(".tl-scroll").evaluate((node) => { node.scrollTop = 0; });
@@ -242,7 +242,7 @@ test("an edited preview survives blur and scrolling, but leaving the chat releas
   assert.equal(await note.inputValue(), "keep this local");
   assert.equal(reads, 1);
   assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes("keep this local")), false);
-  await button(page, "Projects and history").click();
+  await openHistory(page);
   await button(page, "New chat").click();
   await sheet.waitFor({ state: "detached" });
   assert.equal(await page.locator("iframe.tl-preview-frame").count(), 0);
@@ -370,7 +370,7 @@ test("switching chats closes the HTML pane and reads the next chat's own copy", 
       if (method === "session.resume") return { result: { session_id: params.session_id } };
     },
   });
-  await button(page, "Projects and history").click();
+  await openHistory(page);
   const panel = page.locator(".tl-html-pane");
   for (const id of ["first", "second"]) {
     await page.locator(".tl-list").getByText(id, { exact: true }).click();

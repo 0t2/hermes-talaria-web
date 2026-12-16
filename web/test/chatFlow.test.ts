@@ -235,6 +235,16 @@ test("an unknown input still routes new messages to the gateway even without a q
   assert.equal(routeMessage({ ...idle, compressing: true, queue }), "local");
 });
 
+test("only a visible gateway prompt with the replace control can be edited", () => {
+  const input = { admission_id: "a", status: "queued", controls: ["replace"], text: "original" };
+  const { pending } = readServerQueue({ pending: [] }, { pending: [
+    input, { ...input, admission_id: "b", controls: [] }, { ...input, admission_id: "c", controls: "replace" },
+    { ...input, display_kind: "hidden" }, { ...input, automation: true }, { ...input, status: "started" },
+  ] });
+  assert.deepEqual(pending.map(row => [row.id, row.status === "queued" && row.editable]),
+    [["a", true], ["b", false], ["c", false]]);
+});
+
 test("the gateway reports held inputs and the original generation of an unknown execution", () => {
   const queue = readServerQueue({ pending: [] }, {
     queue_held: true,

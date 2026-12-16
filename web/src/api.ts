@@ -2,6 +2,7 @@
 // Shapes: hermes-talaria docs/api/03-sessions-files.md.
 import { chatProfile, HttpError, sdk, selectedProfile } from "./sdk";
 import { uuid } from "./util";
+import { TOPIC_WINDOW_SECONDS } from "./feed";
 
 export interface SessionRow {
   id: string;
@@ -139,15 +140,20 @@ export function joinPages<T extends { id: string }>(pages: T[][]): T[] {
  * The first `pages` pages of a view, as one list. A list that was scrolled further down is read
  * again as far as it had got, so that a refresh does not cut it back to its first page.
  */
-export async function listSessionPages(view: ListView, pages: number): Promise<SessionPage> {
+export async function listSessionPages(view: ListView, pages: number, profile?: string): Promise<SessionPage> {
   const read: SessionRow[][] = [];
   let total = 0;
-  for (let index = 0; index < Math.max(1, pages); index++) {
-    const page = await listSessions(view, index * LIST_PAGE);
+  let requested = Math.max(1, pages);
+  const cutoff = Date.now() / 1000 - TOPIC_WINDOW_SECONDS;
+  for (let index = 0; index < requested; index++) {
+    const page = await listSessions(view, index * LIST_PAGE, profile);
     read.push(page.sessions);
     total = page.total;
-    // A page that is not full is the last one.
-    if (page.sessions.length < LIST_PAGE) break;
+    // Hermes can append pins past the page. Only the last regular slot tells
+    // us whether the next page might still have chats from the last hour.
+    const edge = page.sessions[LIST_PAGE - 1];
+    if (!edge || (index + 1) * LIST_PAGE >= total) break;
+    if (index + 1 === requested && view.kind === "own" && (edge.last_active ?? edge.started_at) >= cutoff) requested++;
   }
   return { sessions: joinPages(read), total };
 }
@@ -198,10 +204,11 @@ export async function loadMessages(
   offset = 0,
   signal?: AbortSignal,
   profile = chatProfile(),
+  limit = PAGE_SIZE,
 ): Promise<{ sessionId: string; messages: MessageRow[] }> {
   const reply = await sdk.fetchJSON<{ session_id: string; messages: MessageRow[] }>(
     `${sessionPath(sessionId)}/messages?${query({
-      limit: PAGE_SIZE,
+      limit,
       offset,
       order: "latest",
       include_compacted: true,

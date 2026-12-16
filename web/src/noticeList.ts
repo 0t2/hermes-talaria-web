@@ -62,6 +62,7 @@ export function browserTitle({ caption, profile, unread, needsInput, working }: 
 export interface NoticeItem {
   kind: NoticeKind;
   credential?: boolean;
+  failed?: boolean;
   where: NoticeWhere;
   title: string;
   /** A line of what it says. Shown, never stored. */

@@ -1,0 +1,147 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { openSite } from "./site.mjs";
+
+const long = "One\n\n**Two**\n" + "More ".repeat(60) + "Last";
+const messages = [
+  { id: 1, role: "user", content: "Before" },
+  { id: 2, role: "assistant", content: long },
+  { id: 3, role: "user", content: "After" },
+];
+const resume = id => ({ result: { session_id: id, stored_session_id: id, revision: 5, execution_generation: 12 } });
+const button = (node, name) => node.getByRole("button", { name, exact: true });
+
+test("a quote keeps the draft editable and sends the full text, then folds again", async t => {
+  const sent = [];
+  const { page } = await openSite(t, { lastChat: true, messages, rpc(method, params) {
+    if (method === "session.resume") return resume("example");
+    if (method === "prompt.submit") { sent.push(params.text); return { result: { status: "started" } }; }
+  } });
+  await page.setViewportSize({ width: 380, height: 750 });
+  const input = page.locator(".tl-input");
+  await input.fill("My reply");
+  const quote = button(page.locator(".tl-turn-assistant"), "Quote");
+  await quote.click();
+  const card = page.locator(".tl-composer .tl-quote-body");
+  await card.waitFor();
+  assert.equal(await input.inputValue(), "My reply");
+  assert.ok(!(await card.textContent()).includes("**"));
+  const height = (await card.boundingBox()).height;
+  await card.click();
+  assert.equal(await card.getAttribute("aria-expanded"), "true");
+  assert.ok((await card.boundingBox()).height > height);
+  await button(page, "Remove · Quote").click();
+  assert.equal(await input.inputValue(), "My reply");
+  await quote.click();
+  await input.fill("Next");
+  await input.press("Enter");
+  const saved = page.locator(".tl-user .tl-quote-body");
+  await saved.waitFor();
+  assert.equal(await saved.getAttribute("aria-expanded"), "false");
+  await saved.click();
+  assert.equal(await saved.locator(":scope > span").textContent(), long);
+  assert.deepEqual(sent, [long.split("\n").map(line => "> " + line).join("\n") + "\n\nNext"]);
+});
+
+test("branch follows the selected row on a separate gateway and opens the new chat", async t => {
+  const calls = [];
+  const { page } = await openSite(t, { lastChat: true, profile: "writer", messages,
+    intercept(method, path) {
+      if (path === "/api/sessions/child/messages") return { json: { messages: messages.slice(0, 2) } };
+    },
+    rpc(method, params) {
+      if (method === "profiles.list") return { result: { profiles: [{ name: "writer" }] } };
+      if (method === "session.resume") return resume(params.session_id);
+      if (method === "session.mutate") {
+        calls.push(params);
+        return { result: { branched_session_id: "child" } };
+      }
+    },
+  });
+  await button(page.locator(".tl-turn-assistant"), "Branch").click();
+  await page.locator(".tl-toast").filter({ hasText: "Branch created" }).waitFor();
+  assert.equal(calls.length, 1);
+  const [branch] = calls;
+  assert.ok(branch.request_id);
+  assert.deepEqual(branch, { request_id: branch.request_id, operation: "branch", session_id: "example",
+    profile: "writer", payload: { through_message_id: 2 }, expected_revision: 5, expected_generation: 12 });
+  assert.deepEqual(await page.locator(".tl-user").allTextContents(), ["Before"]);
+});
+
+test("the agent menu renames inside Talaria, Escape cancels, Enter saves once", async t => {
+  const updates = [];
+  const { page } = await openSite(t, {
+    locale: "zh-TW",
+    intercept(method, path) {
+      if (path === "/api/sessions") return { json: { sessions: [
+        { id: "example", title: "Draft title", source: "gui", last_active: Date.now() / 1000, message_count: 1 },
+      ], total: 1 } };
+      if (path.endsWith("/mutation-snapshot")) return { json: { runtime_revision: 1, runtime_generation: 1 } };
+      if (path.startsWith("/api/sessions/example") && method !== "GET") {
+        updates.push(method); return { json: {} };
+      }
+    },
+    rpc(method) {
+      if (method === "profiles.list") return { result: { profiles: [{ name: "default", is_default: true }] } };
+    },
+  });
+  const row = page.locator(".tl-nested").filter({ hasText: "Draft title" });
+  const dialog = page.getByRole("dialog", { name: "重新命名" });
+  for (const key of ["Escape", "Enter"]) {
+    await row.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "重新命名" }).click();
+    const input = dialog.getByRole("textbox");
+    assert.equal(await input.inputValue(), "Draft title");
+    assert.equal(await input.evaluate(el => el.selectionEnd - el.selectionStart), 11);
+    await input.fill("Updated");
+    const saved = key === "Enter" && page.waitForResponse(r => r.request().method() === "PATCH");
+    await input.press(key);
+    if (saved) await saved;
+    await dialog.waitFor({ state: "detached" });
+    await page.waitForLoadState("networkidle");
+    assert.equal(updates.length, key === "Enter" ? 1 : 0);
+  }
+});
+
+test("a blocked notification link stays inside a dismissible notice", async t => {
+  const { page } = await openSite(t, {
+    lastChat: true, messages: [{ id: 4, role: "user", display_kind: "internal_notification", content: "[Local link](http://localhost/fixture)" }],
+    rpc(method) { if (method === "session.resume") return resume("example"); },
+  });
+  await page.getByText("Local link", { exact: true }).click();
+  const notice = page.getByRole("dialog", { name: /private address/ });
+  await button(notice, "Close").click();
+  await notice.waitFor({ state: "detached" });
+  assert.equal(page.context().pages().length, 1);
+});
+
+test("Escape cancels only the nested overwrite question and keeps the private form", async t => {
+  const writes = [];
+  const { page } = await openSite(t, {
+    lastChat: true, profile: "writer",
+    intercept(method, path) {
+      if (path !== "/api/env") return;
+      if (method !== "GET") writes.push(method);
+      return { json: method === "GET" ? { FIXTURE_KEY: { is_set: true } } : { ok: true, key: "FIXTURE_KEY" } };
+    },
+    rpc(method) { if (method === "session.resume") return resume("example"); },
+  });
+  const input = page.locator(".tl-input");
+  await input.fill("/env FIXTURE_KEY");
+  await input.press("Enter");
+  const form = page.locator(".tl-env-dialog");
+  await form.locator("#tl-env-value").fill("fixture-value");
+  await button(form, "Save").click();
+  const dialog = page.locator(".tl-question-dialog");
+  await dialog.waitFor();
+  assert.doesNotMatch(await dialog.innerText(), /fixture-value/);
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
+  assert.deepEqual(writes, []);
+  assert.equal(await form.locator("#tl-env-value").inputValue(), "fixture-value");
+  await button(form, "Save").click();
+  const sent = page.waitForResponse(r => r.request().method() === "PUT");
+  await button(dialog, "Confirm").click();
+  await sent;
+  assert.deepEqual(writes, ["PUT"]);
+});

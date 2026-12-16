@@ -1,3 +1,4 @@
+import { QuoteCards, splitQuotes } from "./Quote";
 import { ChatEnvironment } from "./ChatEnvironment";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./react";
 import { Icon } from "./Icon";
@@ -24,7 +25,7 @@ import { ReadAloudButton, useReadAloud } from "./VoiceControls";
 const REACTIONS = ["👍", "👎", "❤️", "😂", "🎉", "🤔"];
 
 /** `onOpenFolder` opens a folder of the Hermes host in the Files tab (a folder path a reply named). */
-export function Conversation({ chat, onOpenFolder }: { chat: Chat; onOpenFolder?: (folder: string) => void }) {
+export function Conversation({ chat, welcome, onOpenFolder }: { chat: Chat; welcome: React.ReactNode; onOpenFolder?: (folder: string) => void }) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const thread = useRef<HTMLDivElement | null>(null);
   const olderAnchor = useRef<{ row: Element; top: number } | null>(null);
@@ -150,7 +151,7 @@ export function Conversation({ chat, onOpenFolder }: { chat: Chat; onOpenFolder?
             </button>
           )}
           {chat.loading && <Skeleton kind="chat" />}
-          {!chat.loading && !chat.selected && chat.itemCount === 0 && <div className="tl-hint">{t.startHint}</div>}
+          {!chat.loading && !chat.selected && chat.itemCount === 0 && welcome}
           <MessageRows rows={stored.rows} followed={!!tail.length} {...actions} />
           <MessageRows rows={live.rows} followed={false} {...actions} />
           {!chat.composerPaused && chat.running && (chat.status || (!stored.active && !live.active)) && (
@@ -321,6 +322,7 @@ function CopyButton({ text }: { text: string }) {
 }
 
 function UserView({ item, cls, running, branch, sessionId, canEdit, edit }: { item: UserItem; cls: string } & RowActions) {
+  const { blocks, body } = splitQuotes(item.text);
   return (
     <div className={`tl-turn tl-turn-user ${item.tag ? `tl-tag-${item.tag}` : ""}${cls}`}>
       {item.attachments.length > 0 && (
@@ -332,7 +334,7 @@ function UserView({ item, cls, running, branch, sessionId, canEdit, edit }: { it
       )}
       {item.text && (
         <div className="tl-bubble tl-user" title={item.time ? fullTime(item.time) : undefined}>
-          {item.text}
+          <QuoteCards blocks={blocks} />{body && <span>{body}</span>}
         </div>
       )}
       {item.tag && <div className="tl-tag">{t[`tag_${item.tag}`]}</div>}

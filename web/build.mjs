@@ -63,8 +63,9 @@ const options = async (licenceList, stamps) => ({
   charset: "utf8",
   loader: { ".svg": "text" },
   jsx: "transform",
-  jsxFactory: "React.createElement",
-  jsxFragment: "React.Fragment",
+  inject: ["src/jsx.ts"],
+  // Keep the classic transform, with a shared local name instead of repeating React.createElement.
+  tsconfigRaw: { compilerOptions: { jsxFactory: "__tlElement", jsxFragmentFactory: "React.Fragment" } },
   define: {
     __TALARIA_VERSION__: JSON.stringify(version),
     "process.env.NODE_ENV": JSON.stringify(watch ? "development" : "production"),

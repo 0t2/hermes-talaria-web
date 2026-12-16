@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { button, deferred, noProxyBody, openSite, origin, proxyPage } from "./site.mjs";
+import { button, openHistory, deferred, noProxyBody, openSite, origin, proxyPage } from "./site.mjs";
 
 const tab = (page, name) => page.getByRole("tab", { name, exact: true }).click();
 
@@ -17,16 +17,24 @@ test("a static server's HTML 404 gives one recovery action on every tab without 
   assert.match(await banner.innerText(), /Not connected to Hermes/);
   assert.match(await banner.locator("a").getAttribute("href"), /README\.md#hermes-connection$/);
   for (const [name, action] of [
-    ["Chats", "New chat"], ["More", "New bot"], ["Files", "Upload"], ["Routines", "New job"], ["Boards", "New task"],
+    ["Chats", null], ["Files", "Upload"], ["Routines", "New job"], ["Boards", "New task"],
   ]) {
     await tab(page, name);
-    await button(page, action).waitFor();
-    assert.equal(await button(page, action).isDisabled(), true, name);
+    if (action) {
+      await button(page, action).waitFor();
+      assert.equal(await button(page, action).isDisabled(), true, name);
+    } else {
+      assert.equal(await page.locator(".tl-feed-view").getByRole("button", { name: "New chat" }).count(), 0);
+    }
     assert.equal(await page.locator(".tl-new-entry:enabled").count(), 0, name);
     assert.equal(await page.getByRole("alert").count(), 1, name);
     assert.equal(await page.locator(".tl-note.tl-error:visible").count(), 0, name);
     await noProxyBody(page);
   }
+  await button(page, "Settings").click();
+  await tab(page, "Bots");
+  assert.equal(await button(page, "New bot").isDisabled(), true);
+  await page.keyboard.press("Escape");
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("talaria:last-chat:"))?.id), "example");
   await page.setViewportSize({ width: 375, height: 750 });
   assert.ok(await banner.evaluate((node) => node.scrollWidth <= node.clientWidth && node.offsetHeight < 180));
@@ -111,7 +119,8 @@ test("failed template and bot requests show their operation and status without t
   await button(page, "From a template").click();
   await page.locator(".tl-error").filter({ hasText: /GET \/api\/cron\/blueprints.*404/ }).waitFor();
   await noProxyBody(page);
-  await tab(page, "More");
+  await button(page, "Settings").click();
+  await tab(page, "Bots");
   await button(page, "New bot").click();
   const form = page.getByRole("dialog", { name: "New bot" });
   await form.getByPlaceholder("Research Bot").fill("Research Bot");
@@ -185,7 +194,7 @@ test("a late RPC error after switching chats leaves both replay attempts availab
   const gap = (id) => state.socket.send(JSON.stringify({ jsonrpc: "2.0", method: "event", params: {
     type: "session.replay_gap", session_id: id, payload: {},
   } }));
-  await button(page, "Projects and history").click();
+  await openHistory(page);
   await page.getByText("first", { exact: true }).click();
   await opened.promise;
   gap("first");

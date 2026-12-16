@@ -1,12 +1,13 @@
-import { setThemeChoice, themeLabel, useTheme } from "./theme";
+import { useChatDeletion } from "./ChatDeletion";
+import { useTheme } from "./theme";
 import { fontStyle, useFontChoice } from "./fontChoice";
 import { textSizeStyle, useTextSize } from "./textSize";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { Brand, setBrandHome, setSideCollapse } from "./BrandMark";
-import { BotAvatar, BotList } from "./BotList";
+import { BotAvatar, BotList, useProjectTags } from "./BotList";
 import { FILES_OPEN } from "./ops";
-import { botName, useRoster } from "./bots";
+import { botName, useRoster, type Roster } from "./bots";
 import { ChatList, liveStateOf, useChatList } from "./ChatList";
 import { useRooms } from "./groups";
 import { readLastChat, saveLastChat } from "./lastChat";
@@ -14,6 +15,7 @@ import { canCreateRoom, NewRoomDialog, RoomsSection } from "./RoomsList";
 import { ModelMenu, UsageMenu } from "./ChatHeader";
 import { Composer, useAddFiles } from "./Composer";
 import { Conversation } from "./Conversation";
+import { sideChats } from "./feed";
 import { GlobalSearch } from "./GlobalSearch";
 import type { BotTab } from "./ProfileDialog";
 import type { JobJump } from "./JobsView";
@@ -23,6 +25,7 @@ import { Connection, connectionState, installLink, useConnected, useOnRecovery }
 import { currentLanguage } from "./languages";
 import { availability, sdk, selectedProfile, session, setChatProfile } from "./sdk";
 import { t } from "./strings";
+import { nextGreeting } from "./greetings";
 import { credentialRequest } from "./credentials";
 import { gateway, useChat } from "./useChat";
 import { readReport } from "./inbox";
@@ -51,7 +54,7 @@ const RoomView = lazyScreen(() => import("./RoomView").then((m) => m.RoomView));
 const NewBotDialog = lazyScreen(() => import("./BotAdmin").then((m) => m.NewBotDialog));
 const FolderPicker = lazyScreen(() => import("./Projects").then((m) => m.FolderPicker));
 
-const MODES = ["chats", "files", "jobs", "boards", "more"] as const;
+const MODES = ["chats", "files", "jobs", "boards"] as const;
 type Mode = (typeof MODES)[number] | "history";
 const TOOLS: Mode[] = ["files", "jobs", "boards"];
 
@@ -144,6 +147,25 @@ function ConnectionBanner() {
   );
 }
 
+function ChatWelcome({ profile, roster }: { profile?: string; roster: Roster }) {
+  const bot = profile
+    ? roster.bots?.find(b => b.name === profile) ?? { name: profile }
+    : roster.bots?.find(b => b.is_default) ?? roster.bots?.find(b => b.name === "default");
+  const name = bot && botName(bot);
+  const [greeting] = useState(() => nextGreeting(new Date().getHours()));
+  return (
+    <div className="tl-welcome">
+      {bot && <>
+        <BotAvatar bot={bot} avatars={roster.avatars} size={48} />
+        <div className="tl-welcome-profile">
+          <bdi>{name}</bdi>{name !== bot.name && <span> · <bdi>@{bot.name}</bdi></span>}
+        </div>
+      </>}
+      <h2>{greeting}</h2>
+    </div>
+  );
+}
+
 type Settings = { tab: SettingsTab; credentials?: boolean; section?: BotTab; bot?: string | null };
 
 /** How often the sign-in is checked over HTTP while the tab is shown. */
@@ -186,8 +208,14 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   // The monospace preset is a third wider than the others; style.css gives its tab labels room.
   const fontClass = font.face === "mono" ? "tl-font-mono" : "";
   const connected = useConnected();
-  const list = useChatList();
-  const chat = useChat(list.refresh);
+  const stored = useChatList();
+  const chat = useChat(stored.refresh);
+  // Live events can precede the next active_list poll. Never announce that gap as a reply.
+  const activeOwner = chat.ofBot ?? pickedProfile();
+  const list = useMemo(() => {
+    if (!chat.selected || !chat.running || activeOwner !== pickedProfile() || stored.live.has(chat.selected)) return stored;
+    return { ...stored, live: new Map(stored.live).set(chat.selected, "running" as const) };
+  }, [stored, chat.selected, chat.running, activeOwner]);
   useDefaultProject(chat.setDefaultStart);
   const addFiles = useAddFiles(chat);
   const [dragging, setDragging] = useState(false);
@@ -196,6 +224,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     return (MODES as readonly string[]).includes(saved ?? "") ? (saved as Mode) : "chats";
   });
   const [createProject, setCreateProject] = useState(false);
+  const [browsingHistory, setBrowsingHistory] = useState(false);
   const [toolDetail, setToolDetail] = useState(false);
   // A new chat asked for from the list: on a phone, where one pane shows at a time, this is what
   // brings the empty conversation and its composer forward before anything is selected.
@@ -209,7 +238,8 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   const setManaging = (bot: string | null) => setSettings(bot ? { tab: "bot", bot } : null);
   const [creatingBot, setCreatingBot] = useState(false);
   const [pickingFolder, setPickingFolder] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState<string | null>(null);
+  const searchOpen = searchQuery !== null;
   const [jobJump, setJobJump] = useState<JobJump | null>(null);
   const [showingFiles, setShowingFiles] = useState(false);
   const focus = useFocusMode();
@@ -221,11 +251,11 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   const [sidePeek, onPeekOver] = useSidePeek(sideCollapsed);
   const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(readFocusTarget);
   const [noticesOpen, setNoticesOpen] = useState(false);
-  const roster = useRoster(gateway, noticesOpen || focus || mode === "chats" || mode === "more" || !!chat.ofBot || !!roomId || !!settings || searchOpen);
+  const roster = useRoster(gateway, noticesOpen || focus || mode === "chats" || !!chat.ofBot || !!roomId || !!settings || searchOpen);
   // Read on every screen: the notification bell counts the group chats that moved.
   const rooms = useRooms(true);
   useOnRecovery(() => {
-    if (!document.hidden && (noticesOpen || focus || mode === "chats" || mode === "more" || chat.ofBot || roomId || settings || searchOpen)) void roster.refresh();
+    if (!document.hidden && (noticesOpen || focus || mode === "chats" || chat.ofBot || roomId || settings || searchOpen)) void roster.refresh();
   });
   // Who can be seated in a group follows the bots: a new one can join, a deleted one cannot.
   const knownBots = useRef(roster.names);
@@ -284,7 +314,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
 
   const changeMode = useCallback((next: Mode) => {
     setMode(next);
-    if (next !== "history") setCreateProject(false);
+    if (next !== "history") { setCreateProject(false); setBrowsingHistory(false); }
     setToolDetail(false);
     try {
       window.localStorage.setItem("talaria:mode", next);
@@ -308,6 +338,15 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     [focus, changeMode],
   );
 
+  const newFromList = useCallback(() => {
+    setBrowsingHistory(false);
+    setHeld(null);
+    setRoomId(null);
+    setComposing(true);
+    chat.newChat();
+    window.requestAnimationFrame(() => root.current?.querySelector<HTMLTextAreaElement>(".tl-composer textarea")?.focus());
+  }, [chat.newChat]);
+
   // Keyboard shortcuts. Ctrl on Windows and Linux, ⌘ on a Mac.
   //   ⌘⇧O new chat · ⌘K search · Alt+1…5 switch tabs · Esc leaves the search field.
   const keys = useRef({ newChat: () => {}, changeMode });
@@ -316,15 +355,13 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
       if (!connected) return;
       if (focus) setAway("chats");
       changeMode("chats");
-      setRoomId(null);
-      chat.newChat();
-      window.setTimeout(() => root.current?.querySelector<HTMLTextAreaElement>(".tl-composer textarea")?.focus(), 50);
+      newFromList();
     },
     changeMode: (next: Mode) => (focus ? setAway(next) : changeMode(next)),
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (document.querySelector(".tl-modal-back, .tl-files-expanded")) return;
+      if (document.querySelector(".tl-modal-back, .tl-files-expanded, .tl-question-dialog")) return;
       const mod = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
       if (mod && e.shiftKey && !e.altKey && key === "o") {
@@ -333,10 +370,11 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
       } else if (mod && !e.shiftKey && !e.altKey && key === "k") {
         e.preventDefault();
         e.stopPropagation();
-        setSearchOpen(true);
+        setSearchQuery(e.target instanceof HTMLInputElement && e.target.closest(".tl-search") ? e.target.value : "");
       } else if (e.altKey && !mod && !e.shiftKey && /^Digit[1-5]$/.test(e.code)) {
         e.preventDefault();
-        keys.current.changeMode(MODES[Number(e.code.slice(5)) - 1] as Mode);
+        if (e.code === "Digit5") setSettings({ tab: "general" });
+        else keys.current.changeMode(MODES[Number(e.code.slice(5)) - 1] as Mode);
       } else if (key === "escape" && (e.target as HTMLElement)?.closest?.(".tl-search")) {
         (e.target as HTMLElement).blur();
       }
@@ -352,14 +390,15 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     return () => window.clearTimeout(timer);
   }, [chat.notice, chat.setNotice]);
 
-  const owner = chat.ofBot ?? pickedProfile();
+  const owner = activeOwner;
   // A manual unread mark lasts until the user opens the chat again, even while it stays visible.
   const [held, setHeld] = useState<{ profile: string; id: string } | null>(null);
   const keepUnread = !!held && held.profile === owner && held.id === chat.selected && !roomId;
   useEffect(() => { if (!keepUnread) setHeld(null); }, [keepUnread, held]);
   const onUnread = useCallback((profile: string, id: string, unread: boolean) => {
+    stored.reads.forget(profile, id);
     if (profile === owner && id === chat.selected) setHeld(unread ? { profile, id } : null);
-  }, [owner, chat.selected]);
+  }, [stored.reads, owner, chat.selected]);
 
   const row = !chat.ofBot || chat.ofBot === pickedProfile() ? list.rows?.find((r) => r.id === chat.selected) : undefined;
 
@@ -370,7 +409,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   const [readStamp, setReadStamp] = useState<{ key: string; at: number } | null>(null);
   const [retryRead, setRetryRead] = useState(0);
   const key = JSON.stringify([owner, chat.selected]);
-  const visibleChat = !showTool && !roomId && !foreignReport && !keepUnread && pageVisible &&
+  const visibleChat = !(shown === "history" && browsingHistory && window.matchMedia("(max-width: 720px)").matches) && !showTool && !roomId && !foreignReport && !keepUnread && pageVisible &&
     chat.historyReady && !chat.loading && chat.itemCount > 0;
 
   // Scheduled reports: read for the whole app, so one arriving on any screen is counted and announced.
@@ -390,6 +429,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     list,
     roster,
     rooms,
+    runningOther: chat.running && chat.ofBot ? chat.selected : null,
     openChat: onScreen && owner === pickedProfile() ? chat.selected : null,
     // Only a bot's own chat counts as that bot being on screen: another chat of its is `openOther`.
     openBot: onScreen && !roomId ? chat.bot : null,
@@ -398,8 +438,9 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     openRoom: !showTool && pageVisible ? roomId : null,
     pageVisible,
   });
+  const projects = useProjectTags(connected && (shown === "chats" || searchOpen), roster.bots ?? [], list, notices);
   useEffect(() => {
-    if ((shown === "chats" || shown === "more") && list.view.kind !== "own") list.setView({ kind: "own" });
+    if (shown === "chats" && list.view.kind !== "own") list.setView({ kind: "own" });
   }, [shown, list.view.kind, list.setView]);
   setBellToggle(() => setNoticesOpen((open) => !open));
   const hasRequests = notices.unread.some((item) => item.kind === "ask");
@@ -416,9 +457,12 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   const currentRow = row ?? otherRow;
   const waiting = chat.requests.length > 0 || (owner === pickedProfile()
     ? !!row && ["waiting", "approval"].includes(liveStateOf(list.live, row) ?? "")
-    : notices.otherActive.get(owner)?.some(active => active.session_key === chat.selected && active.status === "waiting"));
-  const needsRead = !waiting && (!currentRow || !!currentRow.unread || currentRow.last_read_at == null);
-  const lastActive = currentRow?.last_active;
+    : notices.otherActive.get(owner)?.some(active => active.session_key === chat.selected && (active.status === "waiting" || active.status === "approval")));
+  const running = chat.running || (owner === pickedProfile()
+    ? !!row && liveStateOf(list.live, row) === "running"
+    : notices.otherActive.get(owner)?.some(s => s.session_key === chat.selected && RUNNING_STATUSES.has(s.status ?? "")));
+  const needsRead = !waiting && (!currentRow || currentRow.last_read_at == null || (!running && !!currentRow.unread));
+  const lastActive = running ? undefined : currentRow?.last_active;
   const mark = useRef(notices.markRead);
   mark.current = notices.markRead;
   useEffect(() => {
@@ -484,15 +528,6 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     chat.openChat(target.id, mine ? undefined : target.profile);
   };
 
-  // Keep the memoized chat list independent of streaming deltas. Actions use the latest render.
-  const actions = useRef({ openNotice, notices });
-  actions.current = { openNotice, notices };
-  const shelf = useMemo(() => (
-    <NoticePanel shelf notices={{ ...notices, markRead: (item) => actions.current.notices.markRead(item) }}
-      roster={roster} onOpen={(target) => actions.current.openNotice(target)} onClose={() => setNoticesOpen(true)} />
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [notices.unread, roster.bots]);
-
   const caption = showTool ? null : roomId ? rooms.rooms?.find((room) => room.room_id === roomId)?.name
     : chat.bot ? t.feed_fixed : chat.selected ? chat.title || row?.title || otherRow?.title : null;
   const tabTitle = useMemo(() => {
@@ -534,20 +569,20 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
           ["files", t.viewFiles, "folder", t.viewFiles],
           ["jobs", t.feed_routines, "clock", t.feed_routines],
           ["boards", t.viewBoards, "kanban", t.viewBoards],
-          ["more", t.feed_more, "dots-three", t.feed_more],
+          ["settings", t.system, "gear-six", t.system],
         ] as const
       ).map(([kind, label, icon, name]) => {
         // A tab says only that something in it is unread: the number is the bell's (style.css, "What waits for the reader").
-        const unread = (kind === "chats" && list.unreadCount > 0) || (kind === "jobs" && inboxUnread > 0);
+        const unread = (kind === "chats" && notices.tabUnread > 0) || (kind === "jobs" && inboxUnread > 0);
         return (
           <button
             key={kind}
-            role="tab"
-            aria-selected={activeTab === kind}
+            role={kind === "settings" ? "button" : "tab"}
+            aria-selected={kind === "settings" ? undefined : activeTab === kind}
             aria-label={unread ? t.tabHasUnread.replace("{tab}", name) : name}
             className={activeTab === kind ? "tl-mode-on" : ""}
             title={name}
-            onClick={() => (focus ? setAway(kind) : changeMode(kind))}
+            onClick={() => kind === "settings" ? setSettings({ tab: "general" }) : focus ? setAway(kind) : changeMode(kind)}
           >
             <span className="tl-tab-icon">
               <Icon name={icon} />
@@ -559,48 +594,46 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
       })}
     </div>
     </>
-  ), [focus, away, activeTab, list.unreadCount, inboxUnread, changeMode]);
+  ), [focus, away, activeTab, notices.tabUnread, inboxUnread, changeMode]);
   const footer = useMemo(() => (
     <div className="tl-foot-links">
       <ProfileSwitch roster={roster} dashboardHref={dashboardHref()} onFallback={() => onRestart(settings ? { tab: settings.tab } : null)} />
       <span className="tl-foot-actions">
-        <button className="tl-link tl-theme-toggle" title={t.work_search} aria-label={t.work_search}
-          aria-keyshortcuts="Control+k Meta+k" onClick={() => setSearchOpen(true)}>
-          <Icon name="search" />
-        </button>
-        <button
-          className="tl-link tl-theme-toggle"
-          title={`${t.appearance}: ${themeLabel(theme.choice)}`}
-          aria-label={`${t.appearance}: ${themeLabel(theme.choice)}`}
-          onClick={() => setThemeChoice(theme.choice === "system" ? (theme.dark ? "light" : "dark") : theme.choice === "dark" ? "light" : "dark")}
-        >
-          <Icon name={theme.dark ? "moon" : "sun"} />
-        </button>
-        <button className="tl-link" onClick={() => setSettings({ tab: "general" })}>
-          {t.system}
-        </button>
+        {shown !== "chats" && <button className="tl-link tl-theme-toggle" title={t.work_search} aria-label={t.work_search}
+          aria-keyshortcuts="Control+k Meta+k" onClick={() => setSearchQuery("")}>
+          <Icon name="search" /></button>}
       </span>
     </div>
-  ), [roster, onRestart, settings, theme.choice, theme.dark]);
+  ), [roster, onRestart, settings, shown]);
 
   const openFromList = useCallback((id: string) => {
+    setBrowsingHistory(false);
     setHeld(null);
     setRoomId(null);
     void chat.openChat(id);
   }, [chat.openChat]);
-  const newFromList = useCallback(() => {
-    setRoomId(null);
-    setComposing(true);
-    chat.newChat();
-  }, [chat.newChat]);
   const newInProject = useCallback((cwd: string, label: string) => {
+    setBrowsingHistory(false);
     setRoomId(null);
     setComposing(true);
     chat.newChat({ cwd, label });
   }, [chat.newChat]);
-  const deletedFromList = useCallback((id: string) => {
-    if (id === chat.selected) chat.newChat();
-  }, [chat.selected, chat.newChat]);
+  const deletion = useChatDeletion((profile, id) => {
+    if (roomId || owner !== profile || chat.selected !== id) return;
+    setBrowsingHistory(false);
+    setHeld(null);
+    setComposing(true);
+    if (profile === pickedProfile()) chat.newChat();
+    else {
+      chat.newTopic(profile);
+      saveLastChat(null);
+    }
+    requestAnimationFrame(() => root.current?.querySelector<HTMLTextAreaElement>(".tl-composer textarea")?.focus());
+  }, (profile, id) => {
+    if (profile === pickedProfile()) stored.removeRow(id);
+    notices.removeChat(profile, id);
+    notices.refresh();
+  });
 
   const jumpTo = (next: Mode) => {
     setSideOpen(false);
@@ -611,26 +644,52 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     setJobJump(target);
     jumpTo("jobs");
   };
+  const history = (create = false, kind: "own" | "platforms" | "archived" = "own") => {
+    setCreateProject(create);
+    list.setView({ kind });
+    jumpTo("history");
+    setBrowsingHistory(true);
+    if (sideCollapsed) setSideCollapsed(false);
+  };
   const dialogs = (
     <>
       {documentView.viewer}
       {searchOpen && (
-        <GlobalSearch
+        <GlobalSearch initial={searchQuery}
           bots={roster.bots}
-          onClose={() => setSearchOpen(false)}
-          onChat={(id) => { jumpTo("chats"); openFromList(id); }}
+          onClose={() => setSearchQuery(null)}
+          recent={(roster.bots ?? []).flatMap(bot => {
+            const rows = bot.name === pickedProfile() && list.view.kind === "own" ? list.rows : notices.otherChats?.get(bot.name);
+            return sideChats(bot, rows ?? []).map(row => ({ ...row, profile: bot.name, session_id: row.id, project: projects.tags.get(bot.name)?.get(row.id) }));
+          })}
+          onChat={(id, profile) => {
+            jumpTo("chats");
+            setHeld(null);
+            setRoomId(null);
+            setComposing(false);
+            void chat.openChat(id, profile === pickedProfile() ? undefined : profile);
+          }}
           onJob={(job) => jumpJob({ kind: "job", id: job.id, profile: job.profile })}
-          onBot={setManaging}
+          onBot={bot => { jumpTo("chats"); setHeld(null); setRoomId(null); chat.openBot(bot); }}
           commands={[
-            { group: t.work_go, label: t.newChat, open: () => { jumpTo("chats"); newFromList(); } },
-            { group: t.work_go, label: t.viewChats, open: () => jumpTo("chats") },
-            { group: t.work_go, label: t.feed_manage, keywords: "bots profiles agents", open: () => jumpTo("more") },
-            { group: t.work_go, label: t.newBot, open: () => setCreatingBot(true) },
-            { group: t.work_go, label: t.viewFiles, open: () => jumpTo("files") },
-            { group: t.work_go, label: t.viewBoards, open: () => jumpTo("boards") },
+            { group: t.work_go, icon: "folder-open" as const, label: t.feed_history, keywords: "projects history folder " + t.projectFolderTitle, open: () => history() },
+            { group: t.work_go, icon: "chat-plus" as const, label: t.newChat, keywords: t.add, open: () => { jumpTo("chats"); newFromList(); } },
+            { group: t.work_go, icon: "folder-plus" as const, label: t.newProject, keywords: t.add, open: () => history(true) },
+            { group: t.work_go, icon: "robot" as const, label: t.newBot, keywords: "new bot agent " + t.add, open: () => setCreatingBot(true) },
+            ...(canCreateRoom(rooms) ? [{ group: t.work_go, icon: "users-three" as const, label: t.newRoom, keywords: t.add, open: () => { jumpTo("chats"); setCreatingRoom(true); } }] : []),
+            { group: t.work_go, icon: "clock" as const, label: t.newJob, keywords: t.add, open: () => jumpJob({ kind: "new" }) },
+            { group: t.work_go, icon: "plus" as const, label: t.envAdd, keywords: ".env api key " + t.add, open: () => setSettings({ tab: "bot", section: "environment" }) },
+            { group: t.work_go, icon: "gear-six" as const, label: t.feed_manage, keywords: "bots profiles agents", open: () => setSettings({ tab: "bot" }) },
+            { group: t.work_go, icon: "chats" as const, label: t.viewChats, open: () => jumpTo("chats") },
+            { group: t.viewChats, label: t.viewArchived, open: () => history(false, "archived") },
+            { group: t.viewChats, label: t.viewPlatforms, open: () => history(false, "platforms") },
+            ...(rooms.rooms ?? []).filter(room => !room.disbanded_at).map(room => ({
+              group: t.groupChats, label: room.name, open: () => { jumpTo("chats"); openRoom(room.room_id); },
+            })),
+            { group: t.work_go, icon: "files" as const, label: t.viewFiles, open: () => jumpTo("files") },
+            { group: t.work_go, icon: "kanban" as const, label: t.viewBoards, open: () => jumpTo("boards") },
             { group: t.viewJobs, label: t.schedules, keywords: "schedules cron routines", open: () => jumpJob({ kind: "jobs" }) },
             { group: t.viewJobs, label: t.inbox, keywords: "inbox", open: () => jumpJob({ kind: "inbox" }) },
-            { group: t.viewJobs, label: t.newJob, open: () => jumpJob({ kind: "new" }) },
             { group: t.system, label: t.settingsGeneral, keywords: [t.appearance, t.language, t.notifications].join(" "), open: () => setSettings({ tab: "general" }) },
             { group: t.system, label: t.settingsStats, keywords: t.usage, open: () => setSettings({ tab: "usage" }) },
             { group: t.system, label: t.advanced, keywords: [t.plugins, t.shortcuts, t.gateway].join(" "), open: () => setSettings({ tab: "advanced" }) },
@@ -666,6 +725,8 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
           onClose={() => setCreatingBot(false)}
           onCreated={(id) => {
             setCreatingBot(false);
+            jumpTo("chats");
+            setHeld(null);
             roster.refresh();
             setRoomId(null);
             chat.openBot({ name: id });
@@ -678,6 +739,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
         <ScreenBoundary>
         <React.Suspense fallback={null}>
         <SystemDialog
+          onNewBot={() => { setSettings(null); setCreatingBot(true); }}
           roster={roster}
           initialTab={settings.tab}
           initialBot={settings.bot}
@@ -851,7 +913,8 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
         ) : (
           // One message that cannot be drawn must not take the whole tab down with it.
           <ScreenBoundary resetKey={chat.selected} note={t.chatShowFailed}>
-            <Conversation chat={chat} onOpenFolder={showFolder} />
+            <Conversation chat={chat} onOpenFolder={showFolder}
+              welcome={<ChatWelcome key={chat.openKey} profile={chat.ofBot ?? selectedProfile()} roster={roster} />} />
           </ScreenBoundary>
         )}
         {!lead && !chat.selected && !chat.bot && chat.itemCount === 0 && (
@@ -942,37 +1005,39 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
       ref={root}
       onMouseOver={onPeekOver}
       style={textStyle}
-      className={`tl-root ${folded} ${theme.dark ? "tl-dark" : ""} ${fontClass} ${shown !== "more" && (roomId || chat.selected || chat.bot || chat.itemCount || composing) ? "tl-has-chat" : ""}`}
+      className={`tl-root ${folded} ${theme.dark ? "tl-dark" : ""} ${fontClass} ${!(shown === "history" && browsingHistory) && (roomId || chat.selected || chat.bot || chat.itemCount || composing) ? "tl-has-chat" : ""}`}
     >
       {sideExpand}
       {shown === "history" ? (
         <ChatList
-          createProject={createProject}
+          addingProject={createProject}
+          setAddingProject={setCreateProject}
           draftIds={chat.draftIds}
-          shelf={shelf}
           list={list}
-          selected={chat.bot ? null : chat.selected}
+          selected={chat.bot || owner !== pickedProfile() ? null : chat.selected}
+          onScreen={onScreen}
           onOpen={openFromList}
           onNew={newFromList}
           onNewIn={newInProject}
-          onDeleted={deletedFromList}
+          deletion={deletion}
           onUnread={onUnread}
           switcher={<>{switcher}<button className="tl-history-return" onClick={() => jumpTo("chats")}><Icon name="caret-left" />{t.viewChats}</button></>}
           footer={footer}
         />
       ) : (
         <BotList
-          shelf={shelf}
+          projects={projects}
+          onSearch={setSearchQuery}
           key={shown}
           roster={roster}
           list={list}
           notices={notices}
           readStamp={readStamp}
           pendingCounts={chat.pendingCounts}
-          manageOnly={shown === "more"}
           owner={owner}
           selected={roomId ? null : chat.selected}
-          onDeleted={deletedFromList}
+          onScreen={onScreen}
+          deletion={deletion}
           onUnread={onUnread}
           onTopic={(bot, row) => {
             setHeld(null);
@@ -984,12 +1049,6 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
               void chat.openChat(row.id, mine ? undefined : bot.name);
             }
           }}
-          onHistory={(create) => {
-            setCreateProject(create);
-            list.setView({ kind: "own" });
-            jumpTo("history");
-          }}
-          onSettings={() => setSettings({ tab: "general" })}
           selectedBot={roomId ? null : chat.bot}
           onOpenBot={(bot) => (setHeld(null), setRoomId(null), chat.openBot(bot))}
           onManage={(bot) => setManaging(bot.name)}
@@ -1002,8 +1061,6 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
               onOpen={(room) => openRoom(room.room_id)}
             />
           )}
-          onNew={() => setCreatingBot(true)}
-          onNewRoom={canCreateRoom(rooms) ? () => setCreatingRoom(true) : undefined}
           head={
             <>
               <div className="tl-list-head">

@@ -1,3 +1,4 @@
+import { askConfirm } from "./question";
 // Focus mode's chrome: the title switcher (bots and group chats, never single chats), the side
 // panel and the conversation menu. App.tsx decides what conversation is on screen.
 // Android: docs/fork-ui.md "Minimal mode".
@@ -188,9 +189,9 @@ export function FocusMore({ onNewTopic, onStop }: { onNewTopic?: () => void; onS
       {open && (
         <div className="tl-menu" role="menu">
           {onStop && (
-            <button className="tl-menu-item" role="menuitem" onClick={() => {
+            <button className="tl-menu-item" role="menuitem" onClick={async () => {
               setOpen(false);
-              if (window.confirm(t.promptStopConfirm)) onStop();
+              if (await askConfirm(t.promptStopConfirm)) onStop();
             }}>{t.stop}</button>
           )}
           {onNewTopic && <button

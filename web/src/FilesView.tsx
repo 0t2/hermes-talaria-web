@@ -1,3 +1,4 @@
+import { askConfirm, askText } from "./question";
 import { useConnected, useOnRecovery } from "./connection";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "./react";
 import { HostTerminalDialog } from "./HostTerminal";
@@ -176,7 +177,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
         try {
           await uploadFile(folder.path, file);
         } catch (e) {
-          if (httpStatus(e) === 409 && window.confirm(t.overwriteConfirm.replace("{name}", file.name))) {
+          if (httpStatus(e) === 409 && await askConfirm(t.overwriteConfirm.replace("{name}", file.name))) {
             await uploadFile(folder.path, file, true);
           } else if (httpStatus(e) !== 409) {
             throw e;
@@ -187,15 +188,15 @@ export function FilesView({ head, footer, onDetail }: Props) {
     });
   };
 
-  const newFolder = () => {
-    const name = window.prompt(t.newFolderName)?.trim();
+  const newFolder = async () => {
+    const name = (await askText(t.newFolderName))?.trim();
     if (!name || !folder) return;
     if (name.includes("/")) return setError(t.badName);
     run(t.newFolder, () => makeFolder(`${folder.path}/${name}`));
   };
 
-  const newFile = () => {
-    const name = window.prompt(t.newFileName)?.trim();
+  const newFile = async () => {
+    const name = (await askText(t.newFileName))?.trim();
     if (!name || !folder) return;
     if (name.includes("/")) return setError(t.badName);
     const path = `${folder.path}/${name}`;
@@ -221,7 +222,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
   const byRoute = renameByRoute(renaming, renameRouteMissing());
 
   /** Renames a file, a folder or a link in place through Hermes; a file is carried where it cannot. */
-  const rename = (entry: FileEntry) => {
+  const rename = async (entry: FileEntry) => {
     if (!folder) return;
     const link = linkTarget(folder.path, entry) !== null;
     const plan = renamePlan(entry, link, byRoute);
@@ -232,7 +233,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
     // A file is carried; a link is refused there, with what it points to.
     if (plan !== "route") return transfer(entry, "rename");
     setMenu(null);
-    const name = window.prompt(t.renameTo, entry.name)?.trim();
+    const name = (await askText(t.renameTo, entry.name))?.trim();
     if (!name || name === entry.name) return;
     if (name.includes("/")) return setError(t.badName);
     const folderPath = folder.path.replace(/\/$/, "") || "/";
@@ -257,7 +258,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
   };
 
   /** Copy, rename or move one file through this browser; refuses to overwrite. */
-  const transfer = (entry: FileEntry, how: "copy" | "rename" | "move") => {
+  const transfer = async (entry: FileEntry, how: "copy" | "rename" | "move") => {
     // A copy only reads through the link; a rename or a move would delete what it points at.
     if (how !== "copy" && refusedForLink(entry)) return;
     setMenu(null);
@@ -267,7 +268,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
     const folderPath = folder.path.replace(/\/$/, "") || "/";
     let to: string | null = null;
     if (how === "rename") {
-      const name = window.prompt(t.renameTo, entry.name)?.trim();
+      const name = (await askText(t.renameTo, entry.name))?.trim();
       if (!name || name === entry.name) return;
       if (name.includes("/")) return setError(t.badName);
       to = `${folderPath === "/" ? "" : folderPath}/${name}`;
@@ -277,7 +278,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
         how === "copy"
           ? `${folderPath === "/" ? "" : folderPath}/${dot > 0 ? `${entry.name.slice(0, dot)} copy${entry.name.slice(dot)}` : `${entry.name} copy`}`
           : entry.path;
-      to = window.prompt(how === "copy" ? t.copyTo : t.moveTo, suggestion)?.trim() ?? null;
+      to = (await askText(how === "copy" ? t.copyTo : t.moveTo, suggestion))?.trim() ?? null;
       if (!to || to === entry.path) return;
       if (!to.startsWith("/")) return setError(t.absolutePath);
     }
@@ -285,11 +286,11 @@ export function FilesView({ head, footer, onDetail }: Props) {
     run(how === "copy" ? t.copyFile : how === "rename" ? t.rename : t.moveFile, () => carry(entry, target, how));
   };
 
-  const remove = (entry: FileEntry) => {
+  const remove = async (entry: FileEntry) => {
     if (refusedForLink(entry)) return;
     setMenu(null);
     const words = entry.is_directory ? t.deleteFolderConfirm : t.deleteFileConfirm;
-    if (!window.confirm(words.replace("{name}", entry.name))) return;
+    if (!await askConfirm(words.replace("{name}", entry.name))) return;
     run(t.delete, async () => {
       await deletePath(entry.path, entry.is_directory);
       if (selected?.path === entry.path) select(null);
@@ -519,7 +520,7 @@ function FilePreview({ entry, onSaved }: { entry: FileEntry; onSaved: () => void
     try {
       // The server overwrites without asking: check that nobody changed the file meanwhile.
       const current = await readText(entry.path);
-      if ((current.truncated || !sameBytes(current.bytes, text.bytes)) && !window.confirm(t.changedOnDisk)) return;
+      if ((current.truncated || !sameBytes(current.bytes, text.bytes)) && !await askConfirm(t.changedOnDisk)) return;
       await writeText(entry.path, fromEditor(draft, text.text));
       const fresh = await readText(entry.path);
       setText(fresh);

@@ -1,12 +1,14 @@
+import { pinOrder } from "./feed";
+import { Deleting, type ChatDeletion } from "./ChatDeletion";
 import { matchesFilter, type ChatFilter } from "./workspace";
 import { useConnected } from "./connection";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { Brand } from "./BrandMark";
 import {
-  deleteSession,
   listSessions,
   listSessionPages,
+  LIST_PAGE,
   searchSessions,
   updateSession,
   type ListView,
@@ -43,7 +45,7 @@ async function readLive(fresh = false): Promise<Map<string, LiveState>> {
   for (const s of sessions) {
     if (!s.session_key) continue;
     if (RUNNING_STATUSES.has(String(s.status))) live.set(s.session_key, "running");
-    else if (s.status === "waiting") live.set(s.session_key, "waiting");
+    else if (s.status === "waiting" || s.status === "approval") live.set(s.session_key, s.status);
   }
   // A question and an approval both wait. Confirm the latter with the runtime
   // id, leaving the general waiting mark on an unsupported or slow gateway.
@@ -106,6 +108,27 @@ export const sourceName = (source: string) =>
   SOURCE_NAMES[source] ?? (source ? source.charAt(0).toUpperCase() + source.slice(1) : "");
 
 export function useChatList() {
+  // A late list response can still carry the unread bit we just cleared. Match only
+  // the exact revision acknowledged here. A subsequent reply or a manual change wins.
+  const reads = useMemo(() => {
+    const seen = new Map<string, string>();
+    const key = (profile: string, id: string) => JSON.stringify([profile, id]);
+    const revision = (r: SessionRow) => JSON.stringify([r.last_active, r.message_count, r.last_read_at]);
+    return {
+      remember(profile: string, row: SessionRow) {
+        if (seen.size >= 256) seen.delete(seen.keys().next().value!);
+        seen.set(key(profile, row.id), revision(row));
+      },
+      forget(profile: string, id: string) { seen.delete(key(profile, id)); },
+      apply(profile: string, rows: SessionRow[]) {
+        return rows.map(r => {
+          const k = key(profile, r.id);
+          if (!r.unread) seen.delete(k);
+          return r.unread && seen.get(k) === revision(r) ? { ...r, unread: false, last_read_at: r.last_active ?? 0 } : r;
+        });
+      },
+    };
+  }, []);
   const [view, setView] = useState<ListView>({ kind: "own" });
   const [rows, setRows] = useState<SessionRow[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -120,24 +143,12 @@ export function useChatList() {
   // while a reply is written, and a short recheck clears the mark once nothing runs.
   const [liveKnown, setLiveKnown] = useState(false);
   const [live, setLive] = useState<Map<string, LiveState>>(new Map());
-  const [unreadCount, setUnreadCount] = useState(0);
 
   // `fresh` after something changed (a reply ended, say): a reply cached or asked for before the
   // change could still show the chat running. Timed rechecks share the cache with the roster.
-  const liveRead = useRef(0);
-  const refreshLive = useCallback((fresh = false) => {
-    const read = ++liveRead.current;
-    readLive(fresh)
-      .then((next) => {
-        if (read !== liveRead.current) return;
-        setLiveKnown(true);
-        setLive((prev) => (sameMap(prev, next) ? prev : next));
-      })
-      .catch(() => {
-        if (read !== liveRead.current) return;
-        setLiveKnown(false);
-        // Unknown: keep the marks on screen until the next look.
-      });
+  const publishLive = useCallback((next: Map<string, LiveState> | null) => {
+    setLiveKnown(next !== null);
+    if (next) setLive(prev => sameMap(prev, next) ? prev : next);
   }, []);
 
   // A hidden tab does not look; it looks again when shown.
@@ -147,12 +158,6 @@ export function useChatList() {
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
   }, []);
-
-  useEffect(() => {
-    if (!shown || ![...live.values()].includes("running")) return;
-    const timer = window.setInterval(() => refreshLive(), LIVE_RECHECK_MS);
-    return () => window.clearInterval(timer);
-  }, [live, shown, refreshLive]);
 
   // At most one list read on its way and one queued: a burst of calls costs two reads, and the
   // queued one still sees everything the burst changed. Another view does not wait: its read starts
@@ -172,15 +177,18 @@ export function useChatList() {
       return busy.next;
     }
     const run = ++generation.current;
-    refreshLive(true);
+    const activity = readLive(true).catch(() => null);
     const entry: ListRead = { view: current, at: Date.now(), done: Promise.resolve(), next: null };
     reading.current = entry;
     entry.done = (async () => {
       try {
         // As far as "load more" had got: reading only the first page would drop the rows below it.
         const page = await withTimeout(listSessionPages(current, pages.current), READ_TIMEOUT_MS);
+        // Publish a finished turn together with its latest stored revision.
+        const next = await activity;
         if (run !== generation.current) return;
-        setRows(page.sessions);
+        publishLive(next);
+        setRows(reads.apply(selectedProfile() ?? "default", page.sessions));
         setTotal(page.total);
         setError(null);
         setStamp((n) => n + 1);
@@ -197,13 +205,28 @@ export function useChatList() {
     return entry.done;
   }, []);
 
+  useEffect(() => {
+    if (!shown || !live.size) return;
+    let stopped = false;
+    const timer = window.setInterval(async () => {
+      if (reading.current) return;
+      const run = generation.current;
+      const next = await readLive().catch(() => null);
+      if (stopped || run !== generation.current) return;
+      // A poll may be the only end signal. Fetch the final rows before releasing their dots.
+      if (next && [...live.keys()].some(id => !next.has(id))) void refresh();
+      else publishLive(next);
+    }, LIVE_RECHECK_MS);
+    return () => { stopped = true; window.clearInterval(timer); };
+  }, [shown, live, publishLive, refresh]);
+
   const loadMore = useCallback(async () => {
     if (!rows) return;
     const run = generation.current;
     try {
       const page = await listSessions(viewRef.current, rows.length);
       if (run !== generation.current) return;
-      if (page.sessions.length > 0) pages.current++;
+      if (page.sessions.length > 0) pages.current = Math.max(pages.current, Math.floor(rows.length / LIST_PAGE)) + 1;
       setRows((prev) => {
         const list = prev ?? [];
         const seen = new Set(list.map((row) => row.id));
@@ -221,11 +244,6 @@ export function useChatList() {
     refresh();
   }, [view, refresh]);
 
-  // The count covers the chats list (not archived or other apps); other views keep the last count.
-  useEffect(() => {
-    if (view.kind === "own" && rows) setUnreadCount(rows.filter((row) => row.unread).length);
-  }, [view, rows]);
-
   /** Keep the badge until the server accepts the write. */
   const markRead = useCallback(async (id: string) => {
     const now = Date.now() / 1000;
@@ -235,31 +253,37 @@ export function useChatList() {
       ? { ...row, unread: false, last_read_at: now } : row) ?? prev);
   }, [refresh]);
 
+  const removeRow = useCallback((id: string) => {
+    generation.current++;
+    setRows(prev => prev?.filter(row => row.id !== id) ?? null);
+    void refresh();
+  }, [refresh]);
+
   return useMemo(
-    () => ({ view, setView, rows, setRows, total, platforms, error, refresh, loadMore, live, liveKnown, unreadCount, markRead, stamp }),
-    [view, rows, total, platforms, error, refresh, loadMore, live, liveKnown, unreadCount, markRead, stamp],
+    () => ({ reads, view, setView, rows, setRows, total, platforms, error, refresh, loadMore, live, liveKnown, markRead, removeRow, stamp }),
+    [reads, view, rows, total, platforms, error, refresh, loadMore, live, liveKnown, markRead, removeRow, stamp],
   );
 }
 
 export type ChatListState = ReturnType<typeof useChatList>;
 
 interface Props {
-  shelf: React.ReactNode;
   list: ChatListState;
   selected: string | null;
-  createProject?: boolean;
+  onScreen: boolean;
+  addingProject: boolean;
+  setAddingProject: (open: boolean) => void;
   draftIds: Set<string>;
   onOpen: (id: string) => void;
   onNew: () => void;
   onNewIn: (cwd: string, label: string) => void;
-  onDeleted: (id: string) => void;
+  deletion: ChatDeletion;
   onUnread: (profile: string, id: string, unread: boolean) => void;
   switcher: React.ReactNode;
   footer: React.ReactNode;
 }
 
-export const ChatList = React.memo(function ChatList({ list, shelf, createProject, draftIds, selected, onOpen, onNew, onNewIn, onDeleted, onUnread, switcher, footer }: Props) {
-  const [addingProject, setAddingProject] = useState(!!createProject);
+export const ChatList = React.memo(function ChatList({ list, addingProject, setAddingProject, draftIds, selected, onScreen, onOpen, onNew, onNewIn, deletion, onUnread, switcher, footer }: Props) {
   const connected = useConnected();
   // Other apps and Archive: other ranges of chats, behind the ⋯ by the search field.
   const [viewsOpen, setViewsOpen] = useState(false);
@@ -312,9 +336,8 @@ export const ChatList = React.memo(function ChatList({ list, shelf, createProjec
       if (action === "pin") await updateSession(row.id, { pinned: !row.pinned });
       if (action === "archive") await updateSession(row.id, { archived: !row.archived });
       if (action === "delete") {
-        if (!window.confirm(t.deleteConfirm.replace("{title}", row.title || row.preview || t.untitled))) return;
-        await deleteSession(row.id);
-        onDeleted(row.id);
+        await deletion.remove(row);
+        return;
       }
       list.refresh();
     } catch (e) {
@@ -343,15 +366,17 @@ export const ChatList = React.memo(function ChatList({ list, shelf, createProjec
   const rows = filter ? loaded.filter((row) => matchesFilter(
     filter, liveStateOf(list.live, row), list.liveKnown, !!row.unread, draftIds.has(row.id),
   )) : loaded;
-  const pinned = view.kind === "own" ? rows.filter((row) => row.pinned) : [];
+  const pinned = view.kind === "own" ? rows.filter((row) => row.pinned).sort(pinOrder) : [];
   const others = view.kind === "own" ? rows.filter((row) => !row.pinned) : rows;
 
   const renderRow = (row: SessionRow) => {
+    const deleting = deletion.busy(row.id);
     const state = liveStateOf(list.live, row);
     // A chat moves to a project's folder only through the gateway's session dialect, and not while it runs or waits.
     const canMove = view.kind === "own" && !row.archived && !state && gateway.sessionAuthority && !!projectTree.tree && moveTargets(projectTree.tree, row.id).length > 0;
     return (
     <div key={row.id} onContextMenu={e => {
+      if (deleting) return e.preventDefault();
       if (renaming !== row.id) setMenu({ id: row.id, anchor: rowAnchor(e) });
     }} className={`tl-row-wrap ${row.id === selected ? "tl-row-selected" : ""}`}>
       {renaming === row.id ? (
@@ -372,16 +397,16 @@ export const ChatList = React.memo(function ChatList({ list, shelf, createProjec
           />
         </form>
       ) : (
-        <button className="tl-row" aria-current={row.id === selected ? "true" : undefined} onClick={() => onOpen(row.id)}>
+        <button className="tl-row" disabled={deleting} aria-busy={deleting || undefined} aria-current={row.id === selected ? "true" : undefined} onClick={() => onOpen(row.id)}>
           <span className="tl-row-title">
             {state === "waiting" || state === "approval" ? (
               <span className="tl-dot tl-dot-waiting" role="img" aria-label={t.needsYou} title={t.needsYou} />
             ) : (
-              row.unread && state !== "running" && <span className="tl-dot" role="img" aria-label={t.unread} title={t.unread} />
+              row.unread && !(onScreen && row.id === selected) && state !== "running" && <span className="tl-dot" role="img" aria-label={t.unread} title={t.unread} />
             )}
             {row.title || row.preview || t.untitled}
           </span>
-          <span className="tl-row-meta">
+          {deleting ? <Deleting /> : <span className="tl-row-meta">
             {view.kind !== "own" && row.source && !["tui", "gui", "desktop", "cli", "local"].includes(row.source) && (
               <span className="tl-source">{sourceName(row.source)}</span>
             )}
@@ -395,10 +420,11 @@ export const ChatList = React.memo(function ChatList({ list, shelf, createProjec
             ) : (
               relativeTime(row.last_active ?? row.started_at)
             )}
-          </span>
+          </span>}
         </button>
       )}
       <button
+        disabled={deleting}
         className="tl-row-more"
         aria-label={`${t.more}: ${row.title || row.preview || t.untitled}`}
         title={t.more}
@@ -525,6 +551,7 @@ export const ChatList = React.memo(function ChatList({ list, shelf, createProjec
             {hits.map((hit) => (
               <button
                 key={hit.session_id}
+                disabled={deletion.busy(hit.session_id)}
                 className={`tl-row tl-hit ${hit.session_id === selected ? "tl-row-selected" : ""}`}
                 aria-current={hit.session_id === selected ? "true" : undefined}
                 onClick={() => onOpen(hit.session_id)}
@@ -567,7 +594,6 @@ export const ChatList = React.memo(function ChatList({ list, shelf, createProjec
                 }}
               />
             )}
-            {view.kind === "own" && shelf}
             {connected && list.error && rows.length === 0 && <div className="tl-note tl-error">{list.error}</div>}
             {list.rows === null && !list.error && <Skeleton />}
             {list.rows && !rows.length && (

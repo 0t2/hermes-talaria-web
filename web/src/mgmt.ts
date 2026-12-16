@@ -500,14 +500,14 @@ export async function envNames(profile: string, signal: AbortSignal): Promise<st
  * Hermes has no atomic create-only option. Never re-create a disappeared row from Edit. */
 export async function saveEnvVariable(
   profile: string, key: string, value: string, signal: AbortSignal,
-  mode: "add" | "edit", confirmOverwrite: () => boolean,
+  mode: "add" | "edit", confirmOverwrite: () => boolean | Promise<boolean>,
 ) {
   if (!(mode === "edit" ? existingEnvName.test(key) : validEnvName(key)) || !validEnvValue(value)) {
     throw new SecretRefused();
   }
   const exists = (await envNames(profile, signal)).includes(key);
   if (signal.aborted || (mode === "edit" && !exists)) throw new SecretRefused();
-  if (exists && !confirmOverwrite()) return "cancelled";
+  if (exists && !await confirmOverwrite()) return "cancelled";
   if (signal.aborted) throw new SecretRefused();
   await changeEnvVariable(profile, key, value);
   return "saved";

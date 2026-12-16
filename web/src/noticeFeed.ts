@@ -8,10 +8,12 @@
 // Android: ui/notifications/.
 import { withCredential } from "./noticeList";
 import { useCallback, useEffect, useMemo, useRef, useState } from "./react";
-import { listSessions, sidebarChats, updateSession, type SessionRow } from "./api";
+import { failedReply } from "./transcript";
+import { t } from "./strings";
+import { loadMessages, listSessionPages, sidebarChats, updateSession, type SessionRow } from "./api";
 import { botName, type Bot, type Roster } from "./bots";
 import { liveStateOf, type ChatListState } from "./ChatList";
-import type { ActiveSession } from "./activeList";
+import { RUNNING_STATUSES, type ActiveSession } from "./activeList";
 import { RpcError } from "./gateway";
 import type { RoomsState } from "./groups";
 import { listInbox, markInbox, type InboxPage } from "./inbox";
@@ -54,6 +56,7 @@ export interface Notices {
   canMark: (item: NoticeItem) => boolean;
   markRead: (item: NoticeItem) => Promise<void>;
   markAll: () => Promise<void>;
+  removeChat: (profile: string, id: string) => void;
   /** Reads again what is not pushed: the bots and the other bots' inboxes. */
   refresh: () => void;
 }
@@ -67,6 +70,7 @@ interface Input {
   openChat: string | null;
   openBot: string | null;
   /** The chat on screen when it lives in another bot's profile: its own chat (`openBot` then names the bot) or any other chat of its. */
+  runningOther: string | null;
   openOther: string | null;
   otherProfile?: string | null;
   openRoom: string | null;
@@ -75,7 +79,7 @@ interface Input {
 
 const firstLine = (text: string | null | undefined) => text?.split("\n").find((line) => line.trim())?.trim().slice(0, 160) || undefined;
 
-export function useNotices({ credential, list, roster, rooms, openChat, openBot, openOther, otherProfile, openRoom, pageVisible }: Input): Notices {
+export function useNotices({ credential, list, roster, rooms, openChat, openBot, openOther, runningOther, otherProfile, openRoom, pageVisible }: Input): Notices {
   const picked = pickedProfile();
   const inbox = useInbox();
   const [others, setOthers] = useState<Map<string, InboxPage>>(new Map());
@@ -85,7 +89,13 @@ export function useNotices({ credential, list, roster, rooms, openChat, openBot,
   // The other bots' live chats where the agent waits for the user. Taken as the gateway lists
   // them: a chat in its first turn is not yet among the bot's chats.
   const [totals, setTotals] = useState(new Map<string, number>());
-  const [otherActive, setOtherActive] = useState<Map<string, ActiveSession[]>>(new Map());
+  const [polled, setOtherActive] = useState<Map<string, ActiveSession[]>>(new Map());
+  const otherActive = useMemo(() => {
+    if (!otherProfile || !runningOther) return polled;
+    const sessions = polled.get(otherProfile) ?? [];
+    if (sessions.some(s => s.session_key === runningOther && s.status !== "idle")) return polled;
+    return new Map(polled).set(otherProfile, [...sessions, { session_key: runningOther, status: "working" }]);
+  }, [polled, otherProfile, runningOther]);
   const [log, setLog] = useState<NoticeEntry[]>(readNotices);
   const [marks, setMarks] = useState(readMarks);
   useEffect(() => onNotices(setLog), []);
@@ -133,8 +143,8 @@ export function useNotices({ credential, list, roster, rooms, openChat, openBot,
         }).catch(() => { /* Keep the last complete read, or use the loaded lists. */ });
         const readAgent = async (name: string) => {
             try {
-              const page = await listSessions({ kind: "own" }, 0, name);
-              chats.set(name, page.sessions);
+              const page = await listSessionPages({ kind: "own" }, 1, name);
+              chats.set(name, list.reads.apply(name, page.sessions));
               sizes.set(name, page.total);
             } catch {
               missed.add(name);
@@ -187,6 +197,14 @@ export function useNotices({ credential, list, roster, rooms, openChat, openBot,
       reading.current = false;
     }
   }, []);
+
+  // Other profiles may not send a final sessions.changed event.
+  useEffect(() => {
+    if (!pageVisible || ![...polled.values()].some(rows => rows.some(s =>
+      s.status === "waiting" || s.status === "approval" || RUNNING_STATUSES.has(s.status ?? "")))) return;
+    const timer = window.setTimeout(() => void readOthers(false), 6000);
+    return () => window.clearTimeout(timer);
+  }, [pageVisible, polled, readOthers]);
 
   // Nothing tells of another bot's chat moving: read when the bots change and when the page is looked at again.
   useEffect(() => {
@@ -266,12 +284,17 @@ export function useNotices({ credential, list, roster, rooms, openChat, openBot,
   }), [sidebar, picked, list.view.kind, rows, list.rows, otherChats, list.live, otherActive, otherProfile, openOther, openChat]);
 
   const { unread: serverUnread, sources } = useMemo(() => {
+    const canonical = roster.bots?.find(bot => bot.name === picked)?.canonical_session;
     const asks: NoticeItem[] = [];
     const replies: NoticeItem[] = [];
     for (const row of rows ?? []) {
       const title = row.title || row.preview || "";
-      if (liveStateOf(list.live, row) === "waiting") asks.push({ kind: "ask", where: "chat", title, at: row.last_active, profile: picked, id: row.id });
-      else if (row.unread) replies.push({ kind: "reply", where: "chat", title, detail: row.title ? firstLine(row.preview) : undefined, at: row.last_active, profile: picked, id: row.id });
+      const state = liveStateOf(list.live, row);
+      if (state === "running" || row.archived) continue;
+      if (canonical && (row.id === canonical.id || row.id === canonical.resolved_id) &&
+          (roster.approvals.has(picked) || (!state && roster.running.has(picked)))) continue;
+      if (state === "waiting" || state === "approval") asks.push({ kind: "ask", where: "chat", title, at: row.last_active, profile: picked, id: row.id });
+      else if (row.unread && row.id !== openChat) replies.push({ kind: "reply", where: "chat", title, detail: row.title ? firstLine(row.preview) : undefined, at: row.last_active, profile: picked, id: row.id });
     }
     const byName = new Map<string, Bot>((roster.bots ?? []).map((bot) => [bot.name, bot]));
     const botItem = (kind: "ask" | "reply", bot: Bot): NoticeItem => ({
@@ -298,13 +321,15 @@ export function useNotices({ credential, list, roster, rooms, openChat, openBot,
       if (!bot || name === picked) continue;
       const own = bot.canonical_session;
       const asking = new Set<string>();
+      const running = new Set<string>();
       for (const live of otherActive.get(name) ?? []) {
-        if (live.status !== "waiting") continue;
         const id = live.session_key!;
+        if (RUNNING_STATUSES.has(live.status ?? "")) running.add(id);
+        if (live.status !== "waiting" && live.status !== "approval") continue;
         asking.add(id);
         if (own && (id === own.id || id === own.resolved_id)) {
-          if (name !== openBot) botAsks.push(botItem("ask", bot));
-        } else if (name !== otherProfile || id !== openOther) {
+          if (!roster.approvals.has(name)) botAsks.push(botItem("ask", bot));
+        } else {
           const row = chats.find((chat) => chat.id === id);
           otherAsks.push({ kind: "ask", where: "chat", title: row?.title || live.title || row?.preview || "", detail: botName(bot), at: live.last_active, profile: name, id });
         }
@@ -312,7 +337,8 @@ export function useNotices({ credential, list, roster, rooms, openChat, openBot,
       for (const row of chats) {
         const isOwn = !!own && (row.id === own.id || row.id === own.resolved_id);
         if (isOwn) marked.add(name);
-        if (asking.has(row.id) || !row.unread) continue;
+        if (row.archived || !row.unread || asking.has(row.id) || running.has(row.id) ||
+            row._lineage_ids?.some(id => asking.has(id) || running.has(id))) continue;
         if (isOwn) {
           if (name !== openBot && !roster.running.has(name) && !roster.approvals.has(name)) botReplies.push(botItem("reply", bot));
         } else if (name !== otherProfile || row.id !== openOther) {
@@ -330,9 +356,14 @@ export function useNotices({ credential, list, roster, rooms, openChat, openBot,
     }
     for (const key of botNews?.fresh ?? []) {
       const bot = byName.get(key.slice("bot:".length));
-      if (bot && marked.has(bot.name)) continue;
+      if (!bot || bot.name === openBot || marked.has(bot.name)) continue;
+      const own = bot.canonical_session;
+      if (own && (bot.name === picked
+        ? rows?.some(r => r.id === own.id || r.id === own.resolved_id) || list.live.has(own.resolved_id ?? own.id)
+        : otherActive.get(bot.name)?.some(s => (s.session_key === own.id || s.session_key === own.resolved_id) &&
+          (s.status === "waiting" || s.status === "approval" || RUNNING_STATUSES.has(s.status ?? ""))))) continue;
       // A reply still being written is not one to read yet, and a chat that asks is listed as that.
-      if (bot && !roster.running.has(bot.name) && !roster.approvals.has(bot.name)) botReplies.push(botItem("reply", bot));
+      if (!roster.running.has(bot.name) && !roster.approvals.has(bot.name)) botReplies.push(botItem("reply", bot));
     }
     const reports: NoticeItem[] = [];
     const addReports = (profile: string, page: InboxPage | null | undefined) => {
@@ -372,6 +403,10 @@ export function useNotices({ credential, list, roster, rooms, openChat, openBot,
 
   // What turns up in a source after its first read happened while the tab was open: noted in the
   // log. (Reports are noted where their inbox is read; the open chat notes its own.)
+  // The session list has no failure flag. Inspect only the last message of new
+  // replies, never the entire backlog or intermediate tool results.
+  const [failures, setFailures] = useState(new Set<string>());
+  const revision = (item: NoticeItem) => JSON.stringify([targetKey(item), item.at]);
   const known = useRef<Record<string, Set<string> | null>>({ chats: null, bots: null, others: null, rooms: null });
   useEffect(() => {
     for (const [source, items] of Object.entries(sources)) {
@@ -384,6 +419,12 @@ export function useNotices({ credential, list, roster, rooms, openChat, openBot,
         // A live chat of another bot carries a title only once Hermes named it.
         const liveTitle = item.profile === picked ? undefined : otherActive.get(item.profile)?.find((live) => live.session_key === item.id)?.title;
         const title = item.where === "chat" ? named?.find((row) => row.id === item.id)?.title ?? liveTitle ?? "" : item.title;
+        if (item.kind === "reply") {
+          const id = item.where === "chat" ? item.id : roster.bots?.find(b => b.name === item.profile)?.canonical_session?.id;
+          if (id) void loadMessages(id, 0, undefined, item.profile, 1).then(({ messages }) => {
+            if (failedReply(messages.at(-1))) setFailures(prev => new Set([...prev].slice(-99)).add(revision(item)));
+          }).catch(() => { /* Optional label. Keep the unread reply. */ });
+        }
         recordNotice({ kind: item.kind, where: item.where, title, profile: item.profile, id: item.id });
       }
       known.current[source] = new Set(keys);
@@ -391,7 +432,9 @@ export function useNotices({ credential, list, roster, rooms, openChat, openBot,
   }, [sources, rows, otherChats, otherActive, picked]);
 
   // Reports beyond the ones an inbox page listed are counted, not shown.
-  const unread = useMemo(() => withCredential(serverUnread, credential), [serverUnread, credential]);
+  const unread = useMemo(() => withCredential(serverUnread.map(item =>
+    item.kind === "reply" && failures.has(revision(item)) ? { ...item, failed: true, detail: t.agent_failed } : item
+  ), credential), [serverUnread, credential, failures]);
   const listedReports = unread.filter((item) => item.kind === "report").length;
   let countedReports = inboxUnread(inbox.page);
   for (const [name, page] of others) if (name !== picked && roster.bots?.some((bot) => bot.name === name)) countedReports += inboxUnread(page);
@@ -403,6 +446,8 @@ export function useNotices({ credential, list, roster, rooms, openChat, openBot,
     const at = Date.now() / 1000;
     if (name === picked) await list.markRead(id);
     else await updateSession(id, { unread: false }, name);
+    const read = (name === picked ? rows : otherChats?.get(name))?.find(r => r.id === id);
+    if (read?.unread) list.reads.remember(name, read);
     sidebarRead.current++;
     const mark = (row: SessionRow) => row.id === id && (row.last_active ?? 0) <= at
       ? { ...row, unread: false, last_read_at: at } : row;
@@ -449,6 +494,13 @@ export function useNotices({ credential, list, roster, rooms, openChat, openBot,
       afterReports(items);
     }
   };
+  const removeChat = (profile: string, id: string) => {
+    sidebarRead.current++;
+    list.reads.forget(profile, id);
+    setSidebar(now => now?.filter(row => (row.profile || "default") !== profile || row.id !== id) ?? null);
+    setOtherChats(now => now?.has(profile)
+      ? new Map(now).set(profile, now.get(profile)!.filter(row => row.id !== id)) : now);
+  };
   const refresh = () => {
     roster.refresh();
     rooms.refresh();
@@ -456,5 +508,5 @@ export function useNotices({ credential, list, roster, rooms, openChat, openBot,
     void readOthers();
   };
 
-  return { stale, tabUnread, otherChats, otherActive, totals, unread, recent: useMemo(() => recentOf(log, unread), [log, unread]), total, canMark, markRead, markAll, refresh };
+  return { stale, tabUnread, otherChats, otherActive, totals, unread, recent: useMemo(() => recentOf(log, unread), [log, unread]), total, canMark, markRead, markAll, removeChat, refresh };
 }

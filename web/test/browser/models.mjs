@@ -64,9 +64,8 @@ test("a cancelled model switch shows no success and a queued switch keeps the wa
   };
   const beta = page.locator(".tl-model-menu").getByText("Beta", { exact: true });
   await open();
-  const cancelled = new Promise(resolve => page.once("dialog", async dialog => { await dialog.dismiss(); resolve(); }));
   await beta.click();
-  await cancelled;
+  await page.locator(".tl-question-dialog").getByRole("button", { name: "Cancel" }).click();
   assert.equal(await page.locator(".tl-toast").count(), 0);
   await open();
   await beta.click();

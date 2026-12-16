@@ -166,6 +166,8 @@ function backgroundNotice(kind: string, text: string): NoticeItem["background"] 
 
 const FAILED_KINDS = new Set(["failed_turn", "content_refused"]);
 const FAILED_FINISH = new Set(["error", "agent_error", "content_filter"]);
+export const failedReply = (row?: MessageRow) => row?.role === "assistant" &&
+  (FAILED_KINDS.has(row.display_kind ?? "") || FAILED_FINISH.has(row.finish_reason ?? ""));
 
 const ATTACHMENT_LINE =
   /^(?:@image:\s*(.+)|@file:\s*(.+)|\[Image attached at:\s*(.+)\]|(\[image\]|\[screenshot\]|\[audio\]))$/i;
@@ -283,9 +285,7 @@ export function buildTranscript(rows: MessageRow[]): Item[] {
           items.push({ kind: "assistant", key: `m${row.id}c${index}`, text: comment.trim(), rowId: row.id, time });
         }
       });
-      const failed =
-        (row.display_kind ? FAILED_KINDS.has(row.display_kind) : false) ||
-        (row.finish_reason ? FAILED_FINISH.has(row.finish_reason) : false);
+      const failed = failedReply(row);
       const reasoning = reasoningOf(row);
       if (text.trim() || reasoning || failed) {
         items.push({

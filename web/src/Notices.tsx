@@ -7,7 +7,7 @@ import { botName, type Roster } from "./bots";
 import { PrivateInbox } from "./PrivateInbox";
 import type { NoticeItem } from "./noticeList";
 import { clearNotices, targetKey, type NoticeEntry, type NoticeKind, type NoticeWhere } from "./noticeLog";
-import { pickedProfile, type Notices } from "./noticeFeed";
+import type { Notices } from "./noticeFeed";
 import { t } from "./strings";
 import { relativeTime } from "./util";
 
@@ -78,7 +78,6 @@ const kindLabel = (kind: NoticeKind) =>
 export function NoticePanel({
   insert,
   setup,
-  shelf = false,
   notices,
   roster,
   onOpen,
@@ -86,7 +85,6 @@ export function NoticePanel({
 }: {
   insert?: (text: string) => void;
   setup?: (profile: string, text: string) => boolean;
-  shelf?: boolean;
   notices: Notices;
   roster: Roster;
   onOpen: (target: NoticeTarget) => void;
@@ -104,7 +102,6 @@ export function NoticePanel({
 
   // Opened by keyboard or pointer, the panel takes focus; Escape gives it back to the bell.
   useEffect(() => {
-    if (shelf) return;
     panel.current?.focus();
     notices.refresh();
     const onDown = (e: MouseEvent) => {
@@ -126,7 +123,7 @@ export function NoticePanel({
       document.removeEventListener("keydown", onKey, true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shelf]);
+  }, []);
 
   const run = async (work: () => Promise<void>) => {
     if (busy) return;
@@ -155,9 +152,7 @@ export function NoticePanel({
   for (const item of notices.unread) counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
   const beyond = notices.total - notices.unread.length;
   if (beyond > 0) counts.set("report", (counts.get("report") ?? 0) + beyond);
-  const items = shelf ? notices.unread.filter((item) => item.credential || item.where === "report" ||
-    item.where === "room" || item.profile !== pickedProfile()) : filtered;
-  const limit = shelf ? 3 : SHOWN;
+  const items = filtered;
   const groups = [true, false].map((ask) => items.filter((item) => (item.kind === "ask") === ask)).filter((group) => group.length);
   const recent = allRecent ? notices.recent : notices.recent.slice(0, SHOWN);
   const marks = notices.unread.some(notices.canMark);
@@ -186,7 +181,7 @@ export function NoticePanel({
 
   const sections = groups.map((group) => {
     const ask = group[0].kind === "ask";
-    const shown = allUnread && !shelf ? group : group.slice(0, limit);
+    const shown = allUnread ? group : group.slice(0, SHOWN);
     return (
       <section key={ask ? "requests" : "unread"}>
         <div className="tl-notices-section">{ask ? t.noticesWaiting : t.noticesUnread} · {group.length}</div>
@@ -194,14 +189,7 @@ export function NoticePanel({
       </section>
     );
   });
-  const hidden = groups.reduce((n, group) => n + Math.max(0, group.length - limit), 0);
-  if (shelf) return items.length ? (
-    <div className="tl-notice-shelf">
-      {sections}
-      {hidden > 0 && <button type="button" className="tl-link tl-notices-more" onClick={onClose}>{t.noticesMore.replace("{count}", String(hidden))}</button>}
-    </div>
-  ) : null;
-
+  const hidden = groups.reduce((n, group) => n + Math.max(0, group.length - SHOWN), 0);
   return (
     <div ref={panel} className="tl-notices" role="dialog" aria-label={t.noticesTitle} tabIndex={-1}>
       <div className="tl-notices-head">

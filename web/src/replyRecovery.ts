@@ -1,6 +1,13 @@
 import type { GatewayEvent } from "./gateway";
 import { applyEvents, type LiveState, type ReplyPrefix } from "./live";
 
+// A cancelled or steered queue entry has its own completion, without a turn generation.
+export function settlesQueueOnly(event: GatewayEvent) {
+  const p = event.payload;
+  return event.type === "message.complete" && event.execution_generation == null &&
+    p?.admission_id && (p.outcome === "cancelled" || p.outcome === "steered");
+}
+
 interface Position {
   epoch: string;
   seq: number;
@@ -65,6 +72,7 @@ export async function recentReply(
       if (!event || (event.session_id && event.session_id !== runtime) ||
           (event.replay_epoch && event.replay_epoch !== at.epoch) ||
           !Number.isSafeInteger(event.seq) || event.seq! <= after || event.seq! > at.seq) continue;
+      if (settlesQueueOnly(event)) continue;
       switch (event.type) {
         case "message.start": case "message.interim": case "message.complete": case "error":
         case "tool.start": case "tool.complete": case "reasoning.delta":

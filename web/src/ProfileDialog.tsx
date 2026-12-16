@@ -1,3 +1,4 @@
+import { askConfirm } from "./question";
 // One bot's (profile's) settings: its look and personality, skills, the skill hub, toolsets and
 // MCP servers. Every call names `profile`, fixed when the window opens.
 // Rules: hermes-talaria docs/features/capabilities-and-providers.md. Stored secrets are never read
@@ -529,8 +530,8 @@ function SkillsTab({ profile }: { profile: string }) {
     if (viewing.current === name) setContent(text);
   };
 
-  const uninstall = (skill: m.Skill) => {
-    if (!window.confirm(t.uninstallConfirm.replace("{name}", skill.name))) return;
+  const uninstall = async (skill: m.Skill) => {
+    if (!await askConfirm(t.uninstallConfirm.replace("{name}", skill.name))) return;
     action.start(async () => (await m.hubUninstall(profile, skill.name)).name);
   };
 
@@ -817,7 +818,7 @@ function HubDetail({
   };
 
   const uninstall = async () => {
-    if (!installedName || !window.confirm(t.uninstallConfirm.replace("{name}", installedName))) return;
+    if (!installedName || !await askConfirm(t.uninstallConfirm.replace("{name}", installedName))) return;
     if (await action.start(async () => (await m.hubUninstall(profile, installedName)).name)) setOutcome("removed");
   };
 
@@ -1021,7 +1022,7 @@ function McpTab({ profile }: { profile: string }) {
   };
 
   const remove = async (server: m.McpServer) => {
-    if (!window.confirm(t.removeMcpConfirm.replace("{name}", server.name))) return;
+    if (!await askConfirm(t.removeMcpConfirm.replace("{name}", server.name))) return;
     try {
       await m.removeMcp(profile, server.name);
     } catch (e) {

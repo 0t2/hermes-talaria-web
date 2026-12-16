@@ -1,0 +1,176 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { openSite, deferred } from "./site.mjs";
+
+const original = { admission_id: "first", status: "queued", text: "same", controls: ["replace"] };
+const other = { ...original, admission_id: "second", controls: [] };
+const held = deferred();
+
+async function openQueue(t, receipt = { status: "queued" }, cancel) {
+  const calls = [];
+  const { page, state } = await openSite(t, {
+    profile: "writer", lastChat: true,
+    messages: [{ role: "user", content: "Current prompt" }],
+    rpc(method, params, respond) {
+      if (method === "profiles.list") return { result: { profiles: [{ name: "writer" }] } };
+      if (method === "session.resume") return { result: {
+        session_id: "runtime", stored_session_id: "example", running: true,
+        queue_held: false, pending: [original, other, { ...original, display_kind: "hidden", text: "private" }],
+      } };
+      if (method.startsWith("prompt.") || method === "session.interrupt") calls.push([method, params]);
+      if (method === "prompt.cancel" && cancel) { cancel.resolve(respond); return null; }
+      if (method === "prompt.receipt") {
+        if (receipt === held) { held.resolve(respond); return null; }
+        return { result: receipt };
+      }
+      if (method === "prompt.replace_queued") {
+        if (calls.length === 1) return { error: { code: 4090, message: "Retry edit" } };
+        return { result: { status: "queued", admission_id: "edited" } };
+      }
+    },
+  });
+  const rows = page.locator(".tl-queue-item");
+  await rows.nth(1).waitFor();
+  const emit = (type, payload) => state.socket.send(JSON.stringify({
+    jsonrpc: "2.0", method: "event", params: { type, session_id: "runtime", payload },
+  }));
+  const publish = pending => {
+    emit("session.info", { running: true, pending, queue_held: false });
+    emit("message.complete", { admission_id: pending.length === 1 ? "edited" : "first", text: "", content: "", outcome: "cancelled" });
+  };
+  return { page, rows, publish, calls };
+}
+const action = (root, name) => root.getByRole("button", { name, exact: true });
+
+test("an edit retries with its original id and follows the new admission at the tail", async t => {
+  const { page, rows, publish, calls } = await openQueue(t);
+  assert.equal(await rows.count(), 2);
+  assert.equal(await action(rows.nth(1), "Edit").count(), 0);
+  assert.equal(await page.getByText("private").count(), 0);
+  const draft = page.locator(".tl-composer textarea");
+  await draft.fill("Separate draft");
+  await action(rows.first(), "Edit").click();
+  const field = page.locator(".tl-queue textarea");
+  assert.equal(await field.inputValue(), "same");
+  assert.ok(await action(rows.first(), "Save").isDisabled());
+  await field.fill("   ");
+  assert.ok(await action(rows.first(), "Save").isDisabled());
+  await field.press("Escape");
+  assert.deepEqual(calls, []);
+  await action(rows.first(), "Edit").click();
+  await field.fill("updated");
+  await action(rows.first(), "Save").click();
+  await page.locator(".tl-note.tl-error").first().waitFor();
+  assert.equal(await field.inputValue(), "updated");
+  await action(rows.first(), "Save").click();
+  await page.waitForLoadState("networkidle");
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0][0], "prompt.replace_queued");
+  const edit = calls[0][1];
+  assert.ok(edit.submission_id);
+  assert.deepEqual(edit, { session_id: "runtime", admission_id: "first", text: "updated", submission_id: edit.submission_id, profile: "writer" });
+  assert.deepEqual(calls[1], calls[0]);
+  publish([other, { ...original, admission_id: "edited", text: "updated" }]);
+  await rows.nth(1).getByText("updated").waitFor();
+  await action(rows.nth(1), "Withdraw").click();
+  await page.waitForLoadState("networkidle");
+  const target = { profile: "writer", session_id: "runtime", admission_id: "edited" };
+  assert.deepEqual(calls.slice(2), [["prompt.receipt", target], ["prompt.cancel", target]]);
+  publish([other]);
+  await rows.nth(1).waitFor({ state: "detached" });
+  assert.equal(await draft.inputValue(), "Separate draft\nupdated");
+  assert.ok(await action(page.locator(".tl-composer"), "Stop").isVisible());
+});
+
+test("withdraw waits for confirmation and preserves text typed while cancelling", async t => {
+  const cancel = deferred();
+  const { page, rows, publish } = await openQueue(t, undefined, cancel);
+  const draft = page.locator(".tl-composer textarea");
+  await action(rows.nth(1), "Withdraw").click();
+  const acknowledge = await cancel.promise;
+  publish([original]);
+  await rows.nth(1).waitFor({ state: "detached" });
+  assert.equal(await draft.inputValue(), "");
+  await draft.fill("new draft");
+  acknowledge({ result: { status: "cancelled" } });
+  await page.waitForFunction(() => document.querySelector(".tl-composer textarea").value === "new draft\nsame");
+});
+
+test("a failed withdrawal leaves the draft alone", async t => {
+  const cancel = deferred();
+  const { page, rows } = await openQueue(t, undefined, cancel);
+  const draft = page.locator(".tl-composer textarea");
+  await draft.fill("keep");
+  await action(rows.first(), "Withdraw").click();
+  (await cancel.promise)({ error: { code: 4090, message: "Withdrawal failed" } });
+  await page.locator(".tl-note.tl-error").first().waitFor();
+  assert.equal(await draft.inputValue(), "keep");
+});
+
+test("a claimed admission cannot be withdrawn from a stale list", async t => {
+  const { page, rows, calls } = await openQueue(t, { status: "started" });
+  await action(rows.first(), "Withdraw").click();
+  await page.getByText(/chat changed meanwhile/).waitFor();
+  assert.deepEqual(calls.map(([method]) => method), ["prompt.receipt"]);
+  assert.equal(await page.locator(".tl-composer textarea").inputValue(), "");
+});
+
+test("an old queued receipt cannot authorize a withdrawn row after a live update", async t => {
+  const { page, rows, publish, calls } = await openQueue(t, held);
+  await action(rows.first(), "Withdraw").click();
+  const resume = await held.promise;
+  publish([other]);
+  await rows.nth(1).waitFor({ state: "detached" });
+  resume({ result: { status: "queued" } });
+  await page.getByText(/chat changed meanwhile/).waitFor();
+  assert.deepEqual(calls.map(([method]) => method), ["prompt.receipt"]);
+  assert.equal(await page.locator(".tl-composer textarea").inputValue(), "");
+});
+
+test("local queue edits restore text to the composer and withdraw sends no RPC", async t => {
+  const calls = [];
+  const { page } = await openSite(t, { lastChat: true,
+    rpc(method) {
+      if (method === "session.resume") return { result: { session_id: "runtime", stored_session_id: "example", running: true } };
+      if (method.startsWith("prompt.") || method === "session.interrupt") calls.push(method);
+    },
+  });
+  const composer = page.locator(".tl-composer");
+  const draft = composer.locator("textarea");
+  await action(composer, "Stop").waitFor();
+  await draft.fill("local");
+  await action(composer, "Queue").click();
+  const row = page.locator(".tl-queue-item");
+  await action(row, "Edit").click();
+  assert.equal(await draft.inputValue(), "local");
+  await draft.fill("updated");
+  await action(composer, "Queue").click();
+  await row.getByText("updated").waitFor();
+  await action(row, "Withdraw").click();
+  await row.waitFor({ state: "detached" });
+  assert.equal(await draft.inputValue(), "updated");
+  assert.deepEqual(calls, []);
+});
+
+test("Traditional Chinese reply controls and sent labels distinguish steer from redirect", async t => {
+  const calls = [];
+  const { page } = await openSite(t, {
+    lastChat: true, locale: "zh-TW",
+    rpc(method, params) {
+      if (method === "session.resume") return { result: { session_id: "runtime", stored_session_id: "example", running: true } };
+      if (method === "session.steer" || method === "session.redirect") {
+        calls.push([method, params.text]);
+        return { result: { status: method === "session.steer" ? "queued" : "redirected" } };
+      }
+    },
+  });
+  const composer = page.locator(".tl-composer");
+  await action(composer, "停止").waitFor();
+  for (const [label, text] of [["補充", "Add details"], ["改做", "Change tasks"]]) {
+    await composer.locator("textarea").fill(text);
+    await action(composer, "排隊").waitFor();
+    await action(composer, label).click();
+    await page.getByText("已" + label, { exact: true }).waitFor();
+  }
+  assert.deepEqual(calls, [["session.steer", "Add details"], ["session.redirect", "Change tasks"]]);
+});

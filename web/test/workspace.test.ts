@@ -11,7 +11,7 @@ test("idle requires a successful live read and excludes questions and working ch
   assert.equal(matchesFilter("running", "running", true, true, true), true);
   assert.equal(matchesFilter("waiting", "approval", true, false, false), true);
   assert.equal(matchesFilter("approval", "waiting", true, true, false), false);
-  assert.equal(matchesFilter("unread", "running", true, true, false), true);
+  assert.equal(matchesFilter("unread", "running", true, true, false), false);
   assert.equal(matchesFilter("draft", "waiting", true, false, true), true);
 });
 
