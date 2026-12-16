@@ -5,8 +5,13 @@ import { draftKey, draftsFor, hasTopicDraft, editDraft, emptyDraft, type Drafts 
 
 type Change<T> = T | ((current: T) => T);
 
-export function useDrafts() {
-  const [drafts, update] = useState<Drafts>(() => new Map());
+// The map is owned by the tab, above the screens keyed by the default agent.
+// Only the active composer and selection reset when a different agent is picked.
+export function useTabDrafts() {
+  return useState<Drafts>(() => new Map());
+}
+
+export function useDrafts([drafts, update]: ReturnType<typeof useTabDrafts>) {
   const [selected, select] = useState<string | null>(null);
   // Async file preparation and dictation can outlive a switch. Bind them to the
   // original composer, even when its first send gives it a stored session id.

@@ -34,7 +34,6 @@ import { errorText, relativeTime, shortDateTime } from "./util";
 
 interface Props {
   head: React.ReactNode;
-  footer: React.ReactNode;
   onDetail: (open: boolean) => void;
 }
 
@@ -55,7 +54,7 @@ async function moveExtras(status: string): Promise<TaskPatch | null | undefined>
   return null;
 }
 
-export function BoardView({ head, footer, onDetail }: Props) {
+export function BoardView({ head, onDetail }: Props) {
   const [boards, setBoards] = useState<BoardMeta[] | null>(null);
   const [board, setBoard] = useState<string>(() => {
     try {
@@ -233,7 +232,6 @@ export function BoardView({ head, footer, onDetail }: Props) {
             </label>
           </div>
         </div>
-        <div className="tl-list-foot">{footer}</div>
       </aside>
       <section className="tl-chat tl-board-pane">
         <div className="tl-chat-head">

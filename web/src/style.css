@@ -249,11 +249,6 @@
   color: var(--tl-faint);
   font-variant-numeric: tabular-nums;
 }
-.tl-list-foot {
-  flex: none;
-  padding: 10px 16px 14px;
-  border-top: 1px solid var(--tl-border);
-}
 .tl-link {
   font-size: var(--tl-text-13);
   color: var(--tl-muted);
@@ -2464,7 +2459,12 @@
   gap: 4px;
 }
 .tl-queue textarea { width: 100%; resize: vertical; }
-.tl-queue-item .tl-action { flex: none; }
+.tl-queue-item .tl-action { flex: none; min-height: var(--tl-target, 32px); }
+@media (max-width: 480px) {
+  .tl-queue-item { flex-wrap: wrap; justify-content: end; }
+  .tl-queue-item .tl-queue-text { flex: 1 0 100%; }
+  .tl-queue-item .tl-action { padding-inline: 6px; }
+}
 .tl-queue-text {
   flex: 1;
   min-width: 0;
@@ -3620,68 +3620,16 @@
 }
 
 /* ---- Management: profile window, system window ---------------------------------------------- */
-.tl-foot-links {
+.tl-profile-picker {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-}
-/* Bot (profile) switcher, at the list's foot */
-.tl-profile-switch {
-  position: relative;
-  flex: 1;
   min-width: 0;
-}
-.tl-profile-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  max-width: 100%;
-  margin-left: -6px;
-  padding: 4px 6px;
-  border: 0;
-  border-radius: var(--tl-radius-sm);
-  background: transparent;
-  color: var(--tl-fg) !important;
-  font-size: var(--tl-text-13) !important;
-  cursor: pointer;
-}
-.tl-profile-button:hover {
-  background: var(--tl-hover);
-}
-.tl-profile-button .tl-icon {
-  flex: none;
+  font-size: var(--tl-text-13);
   color: var(--tl-muted);
-  font-size: var(--tl-text-12);
 }
-.tl-profile-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tl-profile-menu {
-  top: auto;
-  bottom: calc(100% + 6px);
-  left: -6px;
-  right: auto;
-  min-width: 220px;
-  max-height: min(420px, 70vh);
-  overflow-y: auto;
-}
-.tl-profile-menu button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.tl-profile-menu button .tl-profile-name {
-  flex: 1;
-}
-.tl-menu-sep {
-  height: 1px;
-  margin: 4px 2px;
-  background: var(--tl-border);
-}
+.tl-list > .tl-profile-picker { margin: 4px 12px 8px; }
+.tl-profile-picker select { flex: 1; min-width: 0; text-overflow: ellipsis; }
 .tl-profile-dashboard {
   display: flex;
   align-items: center;
@@ -3695,16 +3643,6 @@
 .tl-profile-dashboard:hover {
   background: var(--tl-hover);
   color: var(--tl-fg);
-}
-.tl-focus-side-foot {
-  margin-top: auto;
-  padding: 8px 8px 0;
-}
-.tl-foot-actions {
-  display: flex;
-  align-items: center;
-  /* The theme button is a 32px box around its icon, so the icon still stands 12px from the word. */
-  gap: 4px;
 }
 button.tl-link {
   border: 0;
@@ -4695,11 +4633,6 @@ button.tl-file-chip-link:hover {
   font-family: inherit;
   font-size: var(--tl-text-12);
 }
-button.tl-theme-toggle {
-  font-size: var(--tl-text-15);
-  line-height: 1;
-  text-decoration: none;
-}
 .tl-popover-hint {
   padding: 0 12px 8px;
   font-size: var(--tl-text-12);
@@ -5314,7 +5247,6 @@ button.tl-theme-toggle {
   display: inline-flex;
   font-size: var(--tl-text-18);
 }
-.tl-theme-toggle .tl-icon,
 .tl-link .tl-icon {
   font-size: var(--tl-text-15);
 }
@@ -5958,9 +5890,7 @@ button.tl-brand:focus-visible {
   min-height: var(--tl-target, 32px);
   transform: translate(-50%, -50%);
 }
-/* The folder path's steps and the footer's theme button are drawn at the size itself. */
-.tl-crumb,
-.tl-theme-toggle {
+.tl-crumb {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -5968,7 +5898,6 @@ button.tl-brand:focus-visible {
   min-height: var(--tl-target, 32px);
 }
 .tl-brand,
-.tl-profile-button,
 .tl-project-group-toggle {
   min-height: var(--tl-target, 32px);
 }
@@ -6013,9 +5942,8 @@ button.tl-brand:focus-visible {
     min-width: 44px;
   }
   /* Word-sized controls a finger still has to hit: Back (also the notification page's close), the
-     footer's theme and Settings links, and the actions under a message. */
+     actions under a message. */
   .tl-back,
-  .tl-foot-actions .tl-link,
   .tl-actions[aria-hidden="true"],
   .tl-actions button {
     min-width: 44px;
@@ -6382,7 +6310,6 @@ button.tl-brand:focus-visible {
     border-radius: 0;
   }
   .tl-list .tl-mode button { flex: 1 1 0; min-height: 48px; gap: 4px; }
-  .tl-list .tl-list-foot { padding-bottom: 6px; }
 }
 
 .tl-reader {

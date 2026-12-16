@@ -25,7 +25,7 @@ function QueuedRow({ chat, input }: { chat: Chat; input: Chat["serverQueue"]["pe
         <span className="tl-note">{t.queueEditTail}</span>
         <button className="tl-action" disabled={chat.actingOnQueue} onClick={() => edit(undefined)}>{t.cancel}</button>
         <button className="tl-action" disabled={disabled || !text.trim() || text === input.text}
-          onClick={() => chat.actOnQueue(input, text)}>{t.save}</button>
+          onClick={() => chat.actOnQueue(input, { text })}>{t.save}</button>
       </div>
     </div>
   );
@@ -33,6 +33,9 @@ function QueuedRow({ chat, input }: { chat: Chat; input: Chat["serverQueue"]["pe
     <div className="tl-queue-item">
       <span className="tl-queue-text">{input.text || t.attachmentsOnly}</span>
       {input.status === "unknown" ? <span>{t.interrupted}</span> : <>
+        {chat.running && input.steerable && !chat.serverQueue.held && !chat.lostInput &&
+          <button className="tl-action" disabled={disabled || chat.composerPaused} title={t.steerQueuedHint}
+            onClick={() => chat.steerQueued(input)}>{t.steerQueued}</button>}
         {input.editable && <button className="tl-action" disabled={disabled} onClick={() => edit(input.text)}>{t.edit}</button>}
         <button className="tl-action" disabled={disabled} onClick={() => chat.actOnQueue(input)}>{t.withdraw}</button>
       </>}
@@ -189,7 +192,7 @@ export function Composer({ chat }: { chat: Chat }) {
           <div className="tl-queue-head">
             <span>{chat.waitingHeld ? t.waitingHeld : t.waitingNext}</span>
             {chat.waitingHeld && !running && (
-              <button className="tl-inline-action" onClick={chat.releaseWaiting}>
+              <button className="tl-inline-action" disabled={!!chat.steering} onClick={chat.releaseWaiting}>
                 {t.sendNow}
               </button>
             )}
@@ -205,10 +208,13 @@ export function Composer({ chat }: { chat: Chat }) {
                   </>
                 )}
               </span>
-              <button className="tl-action" disabled={composerPaused} onClick={() => (chat.takeBackWaiting(item.id), focus())}>
+              {running && chat.canSteerWaiting && !item.attachments.length && !!item.text.trim() &&
+                <button className="tl-action" disabled={composerPaused || !connected || !!chat.steering} title={t.steerQueuedHint}
+                  onClick={() => chat.steerWaiting(item.id)}>{t.steerQueued}</button>}
+              <button className="tl-action" disabled={composerPaused || !!chat.steering} onClick={() => (chat.takeBackWaiting(item.id), focus())}>
                 {t.edit}
               </button>
-              <button className="tl-action" onClick={() => (chat.takeBackWaiting(item.id), focus())}>
+              <button className="tl-action" disabled={!!chat.steering} onClick={() => (chat.takeBackWaiting(item.id), focus())}>
                 {t.withdraw}
               </button>
             </div>

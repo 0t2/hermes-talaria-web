@@ -8,6 +8,7 @@ import { setTrusted, trustedDomains } from "./trustedLinks";
 import * as m from "./mgmt";
 import { notifyPermission, requestNotify, notifyEnabled, setNotifyEnabled } from "./notify";
 import { ProfilePanel, Switch, type BotTab } from "./ProfileDialog";
+import { ProfileSwitch } from "./ProfileSwitch";
 import { BotAvatar } from "./BotList";
 import { botName, type Bot, type Roster } from "./bots";
 import { dashboardProfile, selectedProfile } from "./sdk";
@@ -53,6 +54,7 @@ const settingsTabs = (): [SettingsTab, string][] => [
 
 /** One window for the app, the bots and the host. */
 export function SystemDialog({
+  onDefault, dashboardHref,
   onNewBot,
   onClose,
   roster,
@@ -62,6 +64,8 @@ export function SystemDialog({
   credentials,
   onDeleted,
 }: {
+  onDefault: (name: string) => void;
+  dashboardHref: string;
   onNewBot: () => void;
   onClose: () => void;
   roster: Roster;
@@ -195,6 +199,10 @@ export function SystemDialog({
                 ) : (
                   <>
                     <div className="tl-scope">{t.work_browser}</div>
+                    <section className="tl-panel">
+                      <ProfileSwitch roster={roster} profile={selectedProfile() ?? "default"} label={t.defaultAgent} onPick={onDefault} />
+                      <a className="tl-profile-dashboard" href={dashboardHref}><Icon name="arrow-left" /> {t.dashboard}</a>
+                    </section>
                     <AppearancePanel />
                     <InterfacePanel />
                     <NotificationsPanel />

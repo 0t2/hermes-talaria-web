@@ -4,7 +4,7 @@
 // app does not need). The titles, labels and help come from Hermes, in English.
 import { deliverLabel, type DeliverWords } from "./jobText";
 import type { CronJob } from "./ops";
-import { sdk, selectedProfile } from "./sdk";
+import { sdk } from "./sdk";
 import type { Strings } from "./strings";
 
 export interface BlueprintField {
@@ -33,16 +33,14 @@ export interface Blueprint {
  * `default` when no profile is named, not the gateway's own, so it is always sent; the list is
  * asked for the same one, since a profile's plugins add templates of their own.
  */
-const owner = () => selectedProfile() ?? "default";
-
-export const listBlueprints = () =>
+export const listBlueprints = (profile: string) =>
   sdk
-    .fetchJSON<{ blueprints?: Blueprint[] }>(`/api/cron/blueprints?profile=${encodeURIComponent(owner())}`)
+    .fetchJSON<{ blueprints?: Blueprint[] }>(`/api/cron/blueprints?profile=${encodeURIComponent(profile)}`)
     .then((r) => r.blueprints ?? []);
 
 /** The created job. A field Hermes refuses is a 422 whose detail names it. */
-export const instantiateBlueprint = (blueprint: Blueprint, values: Record<string, string>) =>
-  sdk.fetchJSON<CronJob>(`/api/cron/blueprints/instantiate?profile=${encodeURIComponent(owner())}`, {
+export const instantiateBlueprint = (blueprint: Blueprint, values: Record<string, string>, profile: string) =>
+  sdk.fetchJSON<CronJob>(`/api/cron/blueprints/instantiate?profile=${encodeURIComponent(profile)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ blueprint: blueprint.key, values: blueprintValues(blueprint, values) }),

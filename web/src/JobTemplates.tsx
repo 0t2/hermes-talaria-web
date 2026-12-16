@@ -9,7 +9,7 @@ import { Skeleton } from "./Skeleton";
 import { t } from "./strings";
 import { errorText, language } from "./util";
 
-export function JobTemplates({ onCancel, onCreated }: { onCancel: () => void; onCreated: (job: CronJob) => void }) {
+export function JobTemplates({ profile, onCancel, onCreated }: { profile: string; onCancel: () => void; onCreated: (job: CronJob) => void }) {
   const [templates, setTemplates] = useState<Blueprint[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -19,15 +19,15 @@ export function JobTemplates({ onCancel, onCreated }: { onCancel: () => void; on
   useEffect(() => {
     let live = true;
     setError(null);
-    listBlueprints()
+    listBlueprints(profile)
       .then((list) => live && setTemplates(list))
       .catch((e) => live && setError(errorText(e)));
     return () => {
       live = false;
     };
-  }, [attempt]);
+  }, [attempt, profile]);
 
-  if (picked) return <TemplateForm key={picked.key} template={picked} onBack={() => setPicked(null)} onCreated={onCreated} />;
+  if (picked) return <TemplateForm profile={profile} key={picked.key} template={picked} onBack={() => setPicked(null)} onCreated={onCreated} />;
   return (
     <div className="tl-detail tl-mgmt-stack">
       {error && (
@@ -59,7 +59,7 @@ export function JobTemplates({ onCancel, onCreated }: { onCancel: () => void; on
   );
 }
 
-function TemplateForm({ template, onBack, onCreated }: { template: Blueprint; onBack: () => void; onCreated: (job: CronJob) => void }) {
+function TemplateForm({ profile, template, onBack, onCreated }: { profile: string; template: Blueprint; onBack: () => void; onCreated: (job: CronJob) => void }) {
   const [values, setValues] = useState(() => blueprintInitial(template));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +70,7 @@ function TemplateForm({ template, onBack, onCreated }: { template: Blueprint; on
     setSaving(true);
     setError(null);
     try {
-      onCreated(await instantiateBlueprint(template, values));
+      onCreated(await instantiateBlueprint(template, values, profile));
     } catch (e) {
       setError(errorText(e));
       setSaving(false);

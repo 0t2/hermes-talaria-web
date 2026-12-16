@@ -2,7 +2,7 @@ import { splitQuotes } from "./Quote";
 import { askConfirm } from "./question";
 import { Outboxes, type Outbox, type Unconfirmed, type Unsent, type Waiting } from "./outboxes";
 export type { Unsent, Waiting } from "./outboxes";
-import { useDrafts } from "./useDrafts";
+import { useDrafts, useTabDrafts } from "./useDrafts";
 // Everything about the open chat: history, the live reply, sending, prompts from the server,
 // model and usage. Protocol: hermes-talaria docs/api/02-chat-streaming.md and
 // docs/features/chat-controls.md.
@@ -130,8 +130,14 @@ export function speedWord(raw: string | null | undefined): string {
 
 const settingScope = (label: string) => label + " · " + t.chatSettingScope;
 
-export function useChat(onListChanged: () => void) {
-  const { hasNewDraft, current: composer, selected, setSelected: selectDraft, draft, pending, setDraft, setPending, input, draftIds } = useDrafts();
+export function useTabMessages() {
+  const drafts = useTabDrafts();
+  const [boxes, setBoxes] = useState(() => new Outboxes());
+  return { drafts, boxes, clear: () => { drafts[1](new Map()); setBoxes(new Outboxes()); } };
+}
+
+export function useChat(onListChanged: () => void, { drafts, boxes }: ReturnType<typeof useTabMessages>) {
+  const { hasNewDraft, current: composer, selected, setSelected: selectDraft, draft, pending, setDraft, setPending, input, draftIds } = useDrafts(drafts);
   const [preview, setPreview] = useState<{ path: string; sessionId: string; profile: string } | null>(null);
   const [live, setLive] = useState<LiveState>(emptyLive);
   const [extras, setExtras] = useState<Extra[]>([]);
@@ -157,7 +163,6 @@ export function useChat(onListChanged: () => void) {
   const [usage, setUsage] = useState<Usage | null>(null);
 const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(gateway, onListChanged);
   // Tab-local only. The composer key includes the agent and follows session.create.
-  const [boxes] = useState(() => new Outboxes());
   const [, repaint] = useState(0);
   const currentBox = useCallback(() => boxes.at(composer.current.key), [boxes]);
   const changed = useCallback(() => repaint(n => n + 1), []);
@@ -167,7 +172,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     boxes.select(old, composer.current.key, created);
     changed();
   }, [selectDraft, boxes, changed]);
-  const { waiting, held: waitingHeld, unsent: undelivered } = currentBox();
+  const { waiting, steering, held: waitingHeld, unsent: undelivered } = currentBox();
   const unsent = undelivered[0];
   const setUnsentItem = useCallback((item: Unsent | null) => {
     const box = currentBox();
@@ -185,6 +190,11 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     changed();
   }, [currentBox, changed]);
   const pendingCounts = boxes.counts();
+  const leaveComposer = () => {
+    const box = currentBox();
+    if (box.waiting.length) box.held = true;
+    if (uncertain.current) box.unsure.push(uncertain.current);
+  };
   const [title, setTitle] = useState<string | null>(null);
   const titleRef = useRef<string | null>(null);
   const pendingModel = useRef<{ reasoning?: string; speed?: string }>({});
@@ -1337,7 +1347,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
 
   // Waiting messages go one at a time once nothing is running.
   useEffect(() => {
-    if (loading || (selected && !chatSession.runtimeId) || currentBox().unsure.length || uncertain.current || unsent || waiting !== currentBox().waiting) return;
+    if (currentBox().steering || loading || (selected && !chatSession.runtimeId) || currentBox().unsure.length || uncertain.current || unsent || waiting !== currentBox().waiting) return;
     if (!mayRelease({ running, compressing, held: waitingHeld || serverQueue.held === true || !!lostInput || serverQueue.pending.length > 0, open: connection === "open", count: waiting.length })) return;
     const [head, ...rest] = waiting;
     setWaiting(rest);
@@ -1348,10 +1358,38 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
       if (requeue) setWaiting((list) => [head, ...list]);
       if (hold) setWaitingHeld(true);
     });
-  }, [selected, loading, unsent, running, compressing, waitingHeld, connection, waiting, sendNow, serverQueue, lostInput]);
+  }, [steering, selected, loading, unsent, running, compressing, waitingHeld, connection, waiting, sendNow, serverQueue, lostInput]);
+
+  // A local row stays in place until acknowledged. Block automatic release if the
+  // current turn ends while the RPC is in flight, including across chat switches.
+  const steerWaiting = useCallback(async (id: string) => {
+    const box = currentBox();
+    const item = box.waiting.find(row => row.id === id);
+    const session_id = chatSession.runtimeId;
+    if (!session_id || box.held || !item?.text.trim() || item.attachments.length || box.steering ||
+        !runningRef.current || gateway.state !== "open") return;
+    box.steering = id;
+    changed();
+    setError(null);
+    try {
+      const reply = await chatCall("session.steer", { session_id, text: item.text, execution_generation: chatSession.generation });
+      if (reply?.status === "queued") {
+        box.waiting = box.waiting.filter(row => row !== item);
+        if (!box.waiting.length) box.held = false;
+        if (box === currentBox()) showUser(item.text, [], "steered");
+      } else if (box === currentBox()) setNotice(t.historyChanged);
+    } catch (e) {
+      if (!(e instanceof RpcError)) box.held = true;
+      if (box === currentBox()) setError(e instanceof RpcError ? message(e) : t.steerUnsure);
+    } finally {
+      delete box.steering;
+      changed();
+    }
+  }, [changed, chatSession, currentBox, showUser]);
 
   const takeBackWaiting = useCallback(
     (id: string) => {
+      if (currentBox().steering) return;
       const item = currentBox().waiting.find(w => w.id === id);
       if (!item) return;
       setWaiting(list => list.filter(w => w.id !== id));
@@ -1886,6 +1924,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     pending,
     draftIds,
     pendingCounts,
+    leaveComposer,
     ...input,
     waiting,
     waitingHeld,
@@ -1893,6 +1932,12 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     lostInput,
     actingOnQueue,
     actOnQueue,
+    steerQueued: async (input: typeof serverQueue.pending[number]) => {
+      if (await actOnQueue(input, "steer")) showUser(input.text, [], "steered");
+    },
+    steerWaiting,
+    steering,
+    canSteerWaiting: !!chatSession.runtimeId && !waitingHeld && !stopping && !compressing,
     takeBackWaiting,
     releaseWaiting,
     bot,

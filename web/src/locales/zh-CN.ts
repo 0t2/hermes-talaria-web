@@ -59,6 +59,7 @@ const strings: Strings = {
   replying: "回复中",
   needsYou: "需要你处理",
   dashboard: "Hermes Webapp",
+  defaultAgent: "默认 Agent",
   switchBot: "切换 Bot",
   now: "刚刚",
 
@@ -199,6 +200,9 @@ const strings: Strings = {
   waitingNext: "回复结束后发送",
   waitingHeld: "等待中，不会自动发送",
   withdraw: "撤销",
+  steerQueued: "插队",
+  steerQueuedHint: "将这条消息补充到当前回复",
+  steerUnsure: "无法确认是否已送达。已暂停队列，避免重复发送。",
   queueEditTail: "保存后，这条消息会移到队尾。",
   queuePaused: "停止后已暂停队列",
   unknownTurn: "一条中断的消息阻塞了队列",

@@ -14,7 +14,7 @@ export interface Unsent {
 }
 
 export type Unconfirmed = Unsent & SentMark & { submissionId?: string; key?: string };
-export type Outbox = { waiting: Waiting[]; held: boolean; unsure: Unconfirmed[]; unsent: Unsent[] };
+export type Outbox = { steering?: string; waiting: Waiting[]; held: boolean; unsure: Unconfirmed[]; unsent: Unsent[] };
 const emptyOutbox = (): Outbox => ({ waiting: [], held: false, unsure: [], unsent: [] });
 
 /** One map per signed-in tab. A captured box remains the destination for late upload results. */

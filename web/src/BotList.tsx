@@ -87,7 +87,6 @@ interface Props {
   onManage: (bot: Bot) => void;
   onSearch: (query: string) => void;
   head: React.ReactNode;
-  footer: React.ReactNode;
   rooms?: (query: string) => React.ReactNode;
 }
 
@@ -101,7 +100,7 @@ const statusLabel = (state?: LiveState) => state === "approval" ? t.needsApprova
   state === "waiting" ? t.needsYou : state === "running" ? t.running : "";
 
 export function BotList({ projects, roster, list, notices, readStamp, pendingCounts, selectedBot, selected, onScreen, owner, onOpenBot, onTopic,
-  deletion, onUnread, onManage, onSearch, head, footer, rooms }: Props) {
+  deletion, onUnread, onManage, onSearch, head, rooms }: Props) {
   const connected = useConnected();
   const [recent, setRecent] = useState(() => preference("recent"));
   const [hint, setHint] = useState(() => !preference("feedHintSeen"));
@@ -378,7 +377,6 @@ export function BotList({ projects, roster, list, notices, readStamp, pendingCou
             onClick={() => load(a.bot, a.cursor ?? 0)}>{t.loadMore} · {a.fixed.name}</button>)}
         {roster.bots && !(recent ? ordered.length : matches.length) && <div className="tl-note">{searching ? t.noResults : t.empty}</div>}
       </div>
-      <div className="tl-list-foot">{footer}</div>
     </aside>
   );
 }

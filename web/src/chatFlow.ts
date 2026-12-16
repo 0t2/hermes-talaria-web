@@ -41,6 +41,9 @@ function storedPrompt(history: readonly Item[], text: string): boolean {
   if (history[history.length - 1]?.kind === "assistant") return false;
   for (let i = history.length - 1; i >= 0; i--) {
     const item = history[i];
+    // A steer is stored as a user row between tool rounds of the same turn.
+    // Keep it in the transcript, but look past it for the turn's original prompt.
+    if (item.kind === "user" && item.tag === "steered") continue;
     if (item.kind === "user") return item.text === text;
     if (item.kind !== "tool" && item.kind !== "assistant") break;
   }
@@ -63,6 +66,11 @@ export function withStartedPrompt(prev: LiveState, info: Record<string, unknown>
   const start = items.findIndex((item) => !ended.has(item.key) && (item.kind === "assistant" || item.kind === "tool"));
   items.splice(start < 0 ? items.length : start, 0, { kind: "user", key, ...parsed });
   return { ...prev, items };
+}
+
+function storedBubble(item: Item, sent: ReadonlySet<string>, history: readonly Item[]): boolean {
+  return item.kind === "user" && (sent.has(item.key) ||
+    (item.key.startsWith("admitted:") && storedPrompt(history, item.text)));
 }
 
 /** The bubbles with this text that no stored row shows yet. */
@@ -94,8 +102,7 @@ export function settleLive(prev: LiveState, history: readonly Item[], sent: read
       if (item.kind === "subagent" || (item.kind === "assistant" && item.failed === true)) kept.push(item);
       return false;
     }
-    return !(item.kind === "user" && (stored.has(item.key) ||
-      (item.key.startsWith("admitted:") && storedPrompt(history, item.text))));
+    return !storedBubble(item, stored, history);
   });
   if (!items.length) return { live: { ...emptyLive(), todos: prev.todos, todoRevision: prev.todoRevision }, kept };
   return { live: { ...prev, items, ended: [] }, kept };
@@ -154,7 +161,7 @@ export type PendingInput = {
   id: string;
   inputId?: string;
   text: string;
-} & ({ status: "queued"; editable?: boolean } | { status: "unknown"; generation: number });
+} & ({ status: "queued"; editable?: boolean; steerable?: boolean } | { status: "unknown"; generation: number });
 
 export interface ServerQueue {
   /** Undefined until this session announces support for holding the queue. */
@@ -199,7 +206,9 @@ export function readServerQueue(queue: ServerQueue, info: Record<string, unknown
         };
         if (row.status === "queued") {
           if (row.display_kind === "hidden" || row.automation === true) return [];
-          return [{ ...input, status: "queued", editable: Array.isArray(row.controls) && row.controls.includes("replace") }];
+          const controls = Array.isArray(row.controls) ? row.controls : [];
+          return [{ ...input, status: "queued", editable: controls.includes("replace"),
+            steerable: controls.includes("steer") && !!input.text.trim() }];
         }
         if (!Number.isSafeInteger(row.execution_generation)) return [];
         return [{ ...input, status: "unknown", generation: row.execution_generation }];
@@ -601,8 +610,8 @@ export function stillAsked(asks: readonly ServerRequest[], open: readonly Server
  */
 export function afterReplay(prev: LiveState, history: readonly Item[], sent: readonly Sent[]): LiveState {
   const stored = new Set(sent.filter((s) => storedSince(history, s)).map((s) => s.key));
-  if (!prev.items.some((item) => item.kind === "user" && stored.has(item.key))) return prev;
-  return { ...prev, items: prev.items.filter((item) => !(item.kind === "user" && stored.has(item.key))) };
+  const items = prev.items.filter(item => !storedBubble(item, stored, history));
+  return items.length === prev.items.length ? prev : { ...prev, items };
 }
 
 // ---- Recovering a chat that could not be read -------------------------------------------------

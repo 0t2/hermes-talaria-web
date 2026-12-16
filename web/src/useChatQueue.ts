@@ -35,7 +35,7 @@ export function useChatQueue(
   }, []);
 
   const replacement = useRef<{ id: string; text: string; submission_id: string } | null>(null);
-  const actOnQueue = useCallback(async (input?: PendingInput, text?: string) => {
+  const actOnQueue = useCallback(async (input?: PendingInput, change?: { text: string } | "steer") => {
     const id = chatSession.runtimeId;
     if (!id || gateway.state !== "open" || actingOnQueue) return;
     const token = openToken.current;
@@ -51,7 +51,14 @@ export function useChatQueue(
       const current = () => openToken.current === token && chatSession.runtimeId === id &&
         queueRef.current.pending.some(row => row.id === input.id && row.status === "queued");
       if (!current()) throw Error(t.historyChanged);
-      if (text === undefined) {
+      if (change === "steer") {
+        if (!input.steerable || queueRef.current.held) return;
+        // Only the gateway can atomically move an admission into the running turn.
+        const receipt = await chatCall("prompt.steer_queued", target) as { status?: string; admission_id?: string };
+        if (token !== openToken.current || chatSession.runtimeId !== id) return;
+        if (receipt?.status !== "started" || receipt.admission_id !== input.id) throw Error(t.historyChanged);
+        return true;
+      } else if (!change) {
         // prompt.cancel would interrupt a started admission. Never send it for a stale row.
         const receipt = await chatCall("prompt.receipt", target) as { status?: string };
         if (receipt.status !== "queued" || !current()) throw Error(t.historyChanged);
@@ -60,6 +67,7 @@ export function useChatQueue(
         // draft bound at click time, even if the user has switched conversations.
         restoreText(input.text);
       } else {
+        const { text } = change;
         if (!input.editable || !text.trim() || text === input.text) return;
         const previous = replacement.current;
         const submission_id = previous?.id === input.id && previous.text === text ? previous.submission_id : uuid();

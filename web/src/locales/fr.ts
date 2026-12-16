@@ -59,6 +59,7 @@ const strings: Strings = {
   replying: "Répond",
   needsYou: "En attente de vous",
   dashboard: "Hermes Webapp",
+  defaultAgent: "Agent par défaut",
   switchBot: "Changer de bot",
   now: "à l’instant",
 
@@ -199,6 +200,9 @@ const strings: Strings = {
   waitingNext: "Envoyé à la fin de la réponse",
   waitingHeld: "En attente, non envoyé automatiquement",
   withdraw: "Retirer",
+  steerQueued: "Insérer",
+  steerQueuedHint: "Ajouter ce message à la réponse en cours",
+  steerUnsure: "Envoi incertain. File suspendue pour éviter un doublon.",
   queueEditTail: "Enregistrer place ce message en fin de file.",
   queuePaused: "File d’attente en pause après l’arrêt",
   unknownTurn: "Un message interrompu bloque la file d’attente",

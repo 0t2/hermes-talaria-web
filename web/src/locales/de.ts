@@ -59,6 +59,7 @@ const strings: Strings = {
   replying: "Antwortet",
   needsYou: "Wartet auf Sie",
   dashboard: "Hermes Webapp",
+  defaultAgent: "Standardagent",
   switchBot: "Bot wechseln",
   now: "jetzt",
 
@@ -199,6 +200,9 @@ const strings: Strings = {
   waitingNext: "Wird nach der Antwort gesendet",
   waitingHeld: "Wartet – wird nicht automatisch gesendet",
   withdraw: "Zurückziehen",
+  steerQueued: "Jetzt einfügen",
+  steerQueuedHint: "Diese Nachricht zur laufenden Antwort hinzufügen",
+  steerUnsure: "Zustellung unklar. Warteschlange pausiert, um Duplikate zu vermeiden.",
   queueEditTail: "Beim Speichern rückt die Nachricht ans Ende der Warteschlange.",
   queuePaused: "Warteschlange nach dem Stopp pausiert",
   unknownTurn: "Eine unterbrochene Nachricht blockiert die Warteschlange",

@@ -279,11 +279,11 @@ interface Props {
   onNewIn: (cwd: string, label: string) => void;
   deletion: ChatDeletion;
   onUnread: (profile: string, id: string, unread: boolean) => void;
+  searchButton: React.ReactNode;
   switcher: React.ReactNode;
-  footer: React.ReactNode;
 }
 
-export const ChatList = React.memo(function ChatList({ list, addingProject, setAddingProject, draftIds, selected, onScreen, onOpen, onNew, onNewIn, deletion, onUnread, switcher, footer }: Props) {
+export const ChatList = React.memo(function ChatList({ list, addingProject, setAddingProject, draftIds, selected, onScreen, onOpen, onNew, onNewIn, deletion, onUnread, searchButton, switcher }: Props) {
   const connected = useConnected();
   // Other apps and Archive: other ranges of chats, behind the ⋯ by the search field.
   const [viewsOpen, setViewsOpen] = useState(false);
@@ -444,6 +444,7 @@ export const ChatList = React.memo(function ChatList({ list, addingProject, setA
     <aside className="tl-list">
       <div className="tl-list-head">
         <Brand />
+        {searchButton}
       </div>
       {switcher}
       <div className="tl-search tl-search-row">
@@ -631,7 +632,6 @@ export const ChatList = React.memo(function ChatList({ list, addingProject, setA
           </>
         )}
       </div>
-      <div className="tl-list-foot">{footer}</div>
     </aside>
   );
 });

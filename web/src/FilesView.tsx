@@ -32,7 +32,6 @@ import {
   type RenameSupport,
   type TextFile,
 } from "./ops";
-import { selectedProfile } from "./sdk";
 import { Skeleton } from "./Skeleton";
 import { t } from "./strings";
 import { errorText, formatSize, httpStatus, relativeTime, language } from "./util";
@@ -45,15 +44,16 @@ import { drawMedia } from "./mediaView";
 const IMAGE = /\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i;
 
 interface Props {
+  profile: string;
   head: React.ReactNode;
-  footer: React.ReactNode;
   onDetail: (open: boolean) => void;
 }
 
 /** The last folder shown, with the default folder it was reached from. */
 const FILES_PLACE = "talaria:files-place";
 
-export function FilesView({ head, footer, onDetail }: Props) {
+export function FilesView({ profile, head, onDetail }: Props) {
+  const place = profile === "default" ? FILES_PLACE : FILES_PLACE + ":" + profile;
   const [folder, setFolder] = useState<Folder | null>(null);
   const [error, setError] = useState<string | null>(null);
   const preview = usePreviewWindow();
@@ -82,7 +82,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
       setError(null);
       setFilter("");
       try {
-        window.localStorage.setItem(FILES_PLACE, JSON.stringify({ path: next.path, home: home.current }));
+        window.localStorage.setItem(place, JSON.stringify({ path: next.path, home: home.current }));
       } catch {
         // not remembered
       }
@@ -91,11 +91,11 @@ export function FilesView({ head, footer, onDetail }: Props) {
       setError(errorText(e));
       if (path && httpStatus(e) === 404) open();
     }
-  }, []);
+  }, [place]);
 
   useOnRecovery(() => {
     if (!folder || error) void open(shown.current ?? home.current ?? undefined);
-    if (!renaming) void renameSupport(selectedProfile()).then(setRenaming);
+    if (!renaming) void renameSupport(profile).then(setRenaming);
   });
 
   // Reopen the last folder, unless the default folder moved since (a changed terminal.cwd): then start there.
@@ -103,20 +103,20 @@ export function FilesView({ head, footer, onDetail }: Props) {
     let saved: { path?: string; home?: string } | null = null;
     let asked: string | null = null;
     try {
-      saved = JSON.parse(window.localStorage.getItem(FILES_PLACE) ?? "null");
+      saved = JSON.parse(window.localStorage.getItem(place) ?? "null");
       asked = window.localStorage.getItem(FILES_OPEN);
       window.localStorage.removeItem(FILES_OPEN);
     } catch {
       saved = null;
     }
-    defaultFolder(selectedProfile())
+    defaultFolder(profile)
       .then((cwd) => {
         home.current = cwd;
         open(asked ?? (saved?.path && saved.home === cwd ? saved.path : cwd));
       })
       .catch(() => open(asked ?? saved?.path));
-    renameSupport(selectedProfile()).then(setRenaming);
-  }, [open]);
+    renameSupport(profile).then(setRenaming);
+  }, [open, place, profile]);
 
   useEffect(() => {
     if (!menu) return;
@@ -241,7 +241,6 @@ export function FilesView({ head, footer, onDetail }: Props) {
     // The entry's own path: a link's entry carries the path it leads to.
     const source = `${base}/${entry.name}`;
     run(t.rename, async () => {
-      const profile = selectedProfile();
       const local = await terminalIsLocal(profile);
       const answer = local === true ? await renameInPlace(source, name, profile) : null;
       if (answer?.kind === "done") {
@@ -346,7 +345,7 @@ export function FilesView({ head, footer, onDetail }: Props) {
               label={t.terminalOpen}
               icon="terminal-window"
               title={t.terminalOpenHint}
-              onClick={() => folder && setTerminal({ cwd: folder.path, profile: selectedProfile() })}
+              onClick={() => folder && setTerminal({ cwd: folder.path, profile })}
               disabled={!folder}
             />
             <input
@@ -436,7 +435,6 @@ export function FilesView({ head, footer, onDetail }: Props) {
             );
           })}
         </div>
-        <div className="tl-list-foot">{footer}</div>
       </aside>
       <section className={`tl-chat${preview.expanded ? " tl-files-expanded" : ""}`} ref={preview.dialog}
         role={preview.expanded ? "dialog" : undefined} aria-modal={preview.expanded || undefined}

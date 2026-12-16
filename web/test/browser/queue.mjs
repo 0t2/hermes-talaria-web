@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openSite, deferred } from "./site.mjs";
 
-const original = { admission_id: "first", status: "queued", text: "same", controls: ["replace"] };
+const original = { admission_id: "first", status: "queued", text: "same", controls: ["replace", "steer"] };
 const other = { ...original, admission_id: "second", controls: [] };
 const held = deferred();
 
@@ -18,6 +18,7 @@ async function openQueue(t, receipt = { status: "queued" }, cancel) {
         queue_held: false, pending: [original, other, { ...original, display_kind: "hidden", text: "private" }],
       } };
       if (method.startsWith("prompt.") || method === "session.interrupt") calls.push([method, params]);
+      if (method === "prompt.steer_queued") return { result: { status: "started", admission_id: params.admission_id } };
       if (method === "prompt.cancel" && cancel) { cancel.resolve(respond); return null; }
       if (method === "prompt.receipt") {
         if (receipt === held) { held.resolve(respond); return null; }
@@ -173,4 +174,99 @@ test("Traditional Chinese reply controls and sent labels distinguish steer from 
     await page.getByText("已" + label, { exact: true }).waitFor();
   }
   assert.deepEqual(calls, [["session.steer", "Add details"], ["session.redirect", "Change tasks"]]);
+});
+
+test("steering targets one supported admission without cancel or submit", async t => {
+  const { page, rows, calls, publish } = await openQueue(t);
+  const draft = page.locator(".tl-composer textarea");
+  await draft.fill("Draft");
+  assert.equal(await action(rows.nth(1), "Steer now").count(), 0);
+  await action(rows.first(), "Steer now").click();
+  await page.locator(".tl-user").filter({ hasText: "same" }).waitFor();
+  assert.deepEqual(calls, [["prompt.steer_queued", { session_id: "runtime", admission_id: "first", profile: "writer" }]]);
+  publish([other]);
+  await rows.nth(1).waitFor({ state: "detached" });
+  assert.equal(await draft.inputValue(), "Draft");
+});
+
+test("steering a local item preserves the draft and waits for acceptance before removal", async t => {
+  const calls = [], ack = deferred();
+  const { page } = await openSite(t, { lastChat: true,
+    rpc(method, params, respond) {
+      if (method === "session.resume") return { result: { session_id: "runtime", stored_session_id: "example", running: true } };
+      if (method.startsWith("prompt.") || method === "session.interrupt") calls.push(method);
+      if (method === "session.steer") {
+        calls.push(params.text);
+        if (calls.length === 1) return { result: { status: "rejected" } };
+        ack.resolve(respond);
+        return null;
+      }
+    },
+  });
+  const composer = page.locator(".tl-composer"), draft = composer.locator("textarea");
+  await action(composer, "Stop").waitFor();
+  await draft.fill("Queued text");
+  await action(composer, "Queue").click();
+  const row = page.locator(".tl-queue-item");
+  await draft.fill("Other draft");
+  await action(row, "Steer now").click();
+  await page.locator(".tl-toast").waitFor();
+  await action(row, "Steer now").click();
+  const accept = await ack.promise;
+  assert.ok(await action(row, "Withdraw").isDisabled());
+  accept({ result: { status: "queued" } });
+  await row.waitFor({ state: "detached" });
+  assert.equal(await draft.inputValue(), "Other draft");
+  assert.deepEqual(calls, ["Queued text", "Queued text"]);
+});
+
+test("resuming after a steer and more tools never repeats the first prompt", async t => {
+  const messages = [
+    { role: "user", content: "Add it" },
+    { role: "assistant", content: "Starting", tool_calls: [{ id: "a", type: "function", function: { name: "terminal", arguments: "{}" } }] },
+    { role: "tool", content: "First result", tool_call_id: "a" },
+    { role: "user", content: "Use the test workflow", display_kind: "steer" },
+    { role: "assistant", content: "Testing", tool_calls: [{ id: "b", type: "function", function: { name: "terminal", arguments: "{}" } }] },
+    { role: "tool", content: "Next result", tool_call_id: "b" },
+  ].map((row, i) => ({ ...row, id: i + 1, timestamp: 1_700_000_000 + i }));
+  const { page } = await openSite(t, { lastChat: true, messages,
+    rpc(method) {
+      if (method === "session.resume") return { result: {
+        session_id: "runtime", stored_session_id: "example", running: true, execution_generation: 3,
+        pending: [{ admission_id: "original", status: "started", text: "Add it", execution_generation: 3 }],
+      } };
+    },
+  });
+  await action(page.locator(".tl-composer"), "Stop").waitFor();
+  const prompts = page.locator(".tl-user");
+  await prompts.filter({ hasText: "Use the test workflow" }).waitFor();
+  assert.equal(await prompts.filter({ hasText: "Add it" }).count(), 1);
+  assert.equal(await prompts.count(), 2);
+});
+
+test("changing the default agent holds the old chat's local queue and restores its draft on return", async t => {
+  const submits = [];
+  const { page } = await openSite(t, { profile: "default", lastChat: true,
+    rpc(method, params) {
+      if (method === "profiles.list") return { result: { profiles: [{ name: "default", is_default: true }, { name: "writer" }] } };
+      if (method === "session.resume") return { result: { session_id: "runtime", stored_session_id: "example", running: true } };
+      if (method === "prompt.submit") submits.push(params.profile);
+    },
+  });
+  const composer = page.locator(".tl-composer"), draft = composer.locator("textarea");
+  await action(composer, "Stop").waitFor();
+  await draft.fill("Pending");
+  await action(composer, "Queue").click();
+  await draft.fill("Later");
+  await page.locator('.tl-mode button[title="Settings"]').click();
+  const agent = page.getByRole("combobox", { name: "Default agent" });
+  await agent.selectOption("writer");
+  assert.equal(await page.locator(".tl-queue").count(), 0);
+  assert.equal(await draft.inputValue(), "");
+  await agent.selectOption("default");
+  await page.locator(".tl-mgmt-close").click();
+  await page.locator(".tl-queue-head").getByText("Waiting — not sent automatically").waitFor();
+  await page.locator(".tl-queue-item").getByText("Pending", { exact: true }).waitFor();
+  assert.equal(await draft.inputValue(), "Later");
+  assert.deepEqual(submits, []);
 });

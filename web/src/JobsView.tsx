@@ -24,15 +24,15 @@ import {
   type JobFields,
 } from "./ops";
 import { Skeleton } from "./Skeleton";
-import { INBOX_MAX, markInbox, readReport, type InboxEntry } from "./inbox";
+import { INBOX_MAX, listInbox, markInbox, readReport, type InboxEntry, type InboxPage } from "./inbox";
 import { INBOX_PAGE, inboxUnread, refreshInbox, useInbox } from "./inboxWatch";
 import { Markdown } from "./MarkdownView";
 import { t } from "./strings";
 import { errorText, relativeTime, shortDateTime, toSeconds, language } from "./util";
 
 interface Props {
+  profile: string;
   head: React.ReactNode;
-  footer: React.ReactNode;
   onDetail: (open: boolean) => void;
   /** Opens an agent run as a chat. */
   onOpenRun: (sessionId: string, profile?: string) => void;
@@ -68,14 +68,29 @@ function readPane(): Pane {
   }
 }
 
-export function JobsView({ head, footer, onDetail, onOpenRun, jump, onJumped, openReport, onReportOpened }: Props) {
+export function JobsView({ profile, head, onDetail, onOpenRun, jump, onJumped, openReport, onReportOpened }: Props) {
   const [jobs, setJobs] = useState<CronJob[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selection, setSelection] = useState<Selection>(null);
   const [pane, setPaneState] = useState<Pane>(readPane);
   const [limit, setLimit] = useState(INBOX_PAGE);
-  // The app keeps the inbox for the tab's unread count and for notifications: the same list is shown here.
-  const { page: inbox, error: readError } = useInbox(limit);
+  // Reuse the notification feed for the default agent. Browsing another inbox must not
+  // redirect background notifications or share read state between identically named runs.
+  const shared = profile === (selectedProfile() ?? "default");
+  const feed = useInbox(shared ? limit : INBOX_PAGE);
+  const [other, setOther] = useState<{ page: InboxPage | null; error: string | null }>({ page: null, error: null });
+  const { page: inbox, error: readError } = shared ? feed : other;
+  const request = React.useRef(0);
+  const reloadInbox = useCallback(async () => {
+    if (shared) return refreshInbox();
+    const id = ++request.current;
+    try {
+      const page = await listInbox(limit, profile);
+      if (request.current === id) setOther({ page, error: null });
+    } catch (e) {
+      if (request.current === id) setOther(old => ({ ...old, error: errorText(e) }));
+    }
+  }, [shared, limit, profile]);
   const [markError, setMarkError] = useState<string | null>(null);
   const inboxError = markError ?? readError;
   const [marking, setMarking] = useState(false);
@@ -93,10 +108,16 @@ export function JobsView({ head, footer, onDetail, onOpenRun, jump, onJumped, op
   useEffect(() => {
     // The app reads the inbox when Hermes says the jobs changed; this timer covers a missed push
     // while the screen is being looked at.
-    refreshInbox();
-    const timer = window.setInterval(() => document.visibilityState === "visible" && refreshInbox(), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
+    const inbox = watchPageRefresh(reloadInbox);
+    inbox.now();
+    const off = shared ? undefined : gateway.onEvent(e => e.type === "cron.changed" && inbox.soon(1000));
+    const timer = window.setInterval(() => document.visibilityState === "visible" && inbox.now(), 30_000);
+    return () => {
+      off?.();
+      inbox.stop();
+      window.clearInterval(timer);
+    };
+  }, [reloadInbox, shared]);
 
   useEffect(() => {
     if (!openReport) return;
@@ -111,8 +132,8 @@ export function JobsView({ head, footer, onDetail, onOpenRun, jump, onJumped, op
     setMarking(true);
     setMarkError(null);
     try {
-      await markInbox(entry, read);
-      await refreshInbox();
+      await markInbox(entry, read, profile);
+      await reloadInbox();
     } catch (e) {
       setMarkError(errorText(e));
     } finally {
@@ -123,12 +144,12 @@ export function JobsView({ head, footer, onDetail, onOpenRun, jump, onJumped, op
   const connected = useConnected();
   const refresh = useCallback(async () => {
     try {
-      setJobs(await listJobs());
+      setJobs(await listJobs(profile));
       setError(null);
     } catch (e) {
       setError(errorText(e));
     }
-  }, []);
+  }, [profile]);
 
   const recovery = useListRecovery();
   useEffect(() => {
@@ -167,9 +188,9 @@ export function JobsView({ head, footer, onDetail, onOpenRun, jump, onJumped, op
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jump]);
 
-  const job = selection?.kind === "job" ? jobs?.find((j) => j.id === selection.id && j.profile === selection.profile) : undefined;
+  const job = selection?.kind === "job" ? jobs?.find((j) => j.id === selection.id && j.profile === (selection.profile ?? profile)) : undefined;
   const report = selection?.kind === "report" ? inbox?.items.find((i) => i.sessionId === selection.id) : undefined;
-  const related = reportJob(jobs ?? [], report?.jobId, selectedProfile());
+  const related = reportJob(jobs ?? [], report?.jobId, profile);
   const unread = inboxUnread(inbox);
   // What each delivered run reported, for the run list of a job: the inbox is already held here.
   const reports = new Map((inbox?.items ?? []).filter((entry) => entry.preview).map((entry) => [entry.sessionId, entry.preview ?? ""] as const));
@@ -271,7 +292,6 @@ export function JobsView({ head, footer, onDetail, onOpenRun, jump, onJumped, op
           ))}
         </div>
         )}
-        <div className="tl-list-foot">{footer}</div>
       </aside>
       <section className="tl-chat">
         <div className="tl-chat-head">
@@ -284,7 +304,7 @@ export function JobsView({ head, footer, onDetail, onOpenRun, jump, onJumped, op
         </div>
         <div className="tl-scroll">
           {selection?.kind === "new" ? (
-            <JobEditor
+            <JobEditor profile={profile}
               onCancel={() => select(null)}
               onSaved={(saved, note) => {
                 refresh();
@@ -292,7 +312,7 @@ export function JobsView({ head, footer, onDetail, onOpenRun, jump, onJumped, op
               }}
             />
           ) : selection?.kind === "template" ? (
-            <JobTemplates
+            <JobTemplates profile={profile}
               onCancel={() => select(null)}
               onCreated={(saved) => {
                 refresh();
@@ -300,7 +320,7 @@ export function JobsView({ head, footer, onDetail, onOpenRun, jump, onJumped, op
               }}
             />
           ) : report ? (
-            <ReportDetail
+            <ReportDetail profile={profile}
               key={report.sessionId}
               entry={report}
               busy={marking}
@@ -309,7 +329,7 @@ export function JobsView({ head, footer, onDetail, onOpenRun, jump, onJumped, op
                 setPane("jobs");
                 select({ kind: "job", id: related.id, profile: related.profile });
               })}
-              onOpen={() => onOpenRun(report.sessionId)}
+              onOpen={() => onOpenRun(report.sessionId, profile)}
             />
           ) : pane === "inbox" ? (
             <div className="tl-hint">{t.pickReport}</div>
@@ -332,7 +352,7 @@ export function JobsView({ head, footer, onDetail, onOpenRun, jump, onJumped, op
   );
 }
 
-function ReportDetail({ entry, busy, onMark, onOpen, onJob }: { onJob?: () => void; entry: InboxEntry; busy: boolean; onMark: (read: boolean) => void; onOpen: () => void }) {
+function ReportDetail({ profile, entry, busy, onMark, onOpen, onJob }: { profile: string; onJob?: () => void; entry: InboxEntry; busy: boolean; onMark: (read: boolean) => void; onOpen: () => void }) {
   const [body, setBody] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -340,13 +360,13 @@ function ReportDetail({ entry, busy, onMark, onOpen, onJob }: { onJob?: () => vo
   useEffect(() => {
     let live = true;
     setError(null);
-    readReport(entry.sessionId)
+    readReport(entry.sessionId, profile)
       .then((text) => live && setBody(text))
       .catch((e) => live && setError(errorText(e)));
     return () => {
       live = false;
     };
-  }, [entry.sessionId, entry.deliveredAt, entry.running, attempt]);
+  }, [profile, entry.sessionId, entry.deliveredAt, entry.running, attempt]);
 
   const shown = body ?? (body === null ? entry.preview : null);
   // Only the first successful display consumes the notification. The reader can mark it unread again.
@@ -455,7 +475,7 @@ function JobDetail({
     } catch (e) {
       // A long run can outlast the request (a proxy's limit, a dropped connection): that is no
       // failure while the job is still running.
-      const now = await listJobs()
+      const now = await listJobs(job.profile)
         .then((list) => list.find((j) => j.id === job.id && j.profile === job.profile))
         .catch(() => undefined);
       if (!now || !jobIsRunning(now)) setError(errorText(e));
@@ -468,7 +488,7 @@ function JobDetail({
   };
 
   if (editing) {
-    return <JobEditor job={job} onCancel={() => setEditing(false)} onSaved={() => (setEditing(false), onChanged())} />;
+    return <JobEditor profile={job.profile ?? "default"} job={job} onCancel={() => setEditing(false)} onSaved={() => (setEditing(false), onChanged())} />;
   }
 
   const lastRun = toSeconds(job.last_run_at);
@@ -624,10 +644,11 @@ function JobDetail({
 }
 
 function JobEditor({
-  job,
+  profile, job,
   onCancel,
   onSaved,
 }: {
+  profile: string;
   job?: CronJob;
   onCancel: () => void;
   /** A note says the job was saved but something after it failed. */
@@ -646,20 +667,19 @@ function JobEditor({
   const [model, setModel] = useState(job?.model ?? "");
   const [effort, setEffort] = useState(job?.reasoning_effort ?? "");
   const [choices, setChoices] = useState<ProviderModels[]>([]);
-  const pinProfile = job?.profile ?? selectedProfile() ?? "default";
   useEffect(() => {
-    modelChoices(pinProfile)
+    modelChoices(profile)
       .then((r) => setChoices(r.providers ?? []))
       .catch(() => {});
-  }, [pinProfile]);
+  }, [profile]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    deliveryTargets()
+    deliveryTargets(profile)
       .then((reply) => setTargets(reply.targets))
       .catch(() => {});
-  }, []);
+  }, [profile]);
 
   const set = (key: keyof JobFields) => (e: { target: { value: string } }) => setFields({ ...fields, [key]: e.target.value });
 
@@ -682,7 +702,7 @@ function JobEditor({
         const all = { ...updates, ...pin };
         onSaved(Object.keys(all).length ? await updateJob(job, all) : job);
       } else {
-        const created = await createJob(fields);
+        const created = await createJob(fields, profile);
         // A new job takes its model and thinking level in a second step: create does not accept them all.
         const pin: Record<string, unknown> = {};
         if (model.trim()) Object.assign(pin, { model: model.trim(), provider, base_url: "" });
@@ -692,7 +712,7 @@ function JobEditor({
         let note: string | undefined;
         if (Object.keys(pin).length) {
           try {
-            pinned = await updateJob(created, pin);
+            pinned = await updateJob({ ...created, profile }, pin);
           } catch (e) {
             note = `${t.jobPinFailed} ${errorText(e)}`;
           }

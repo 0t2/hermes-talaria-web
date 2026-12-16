@@ -8,6 +8,8 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Changed
 
+- Send a queued text message into the running reply directly from its row when available, without disturbing the draft.
+- Remove the chat sidebar’s profile menu. Choose a default agent in General settings, select agents independently in Files and Automations, and return to Hermes Webapp from Settings or command search.
 - Keep pinned chats in creation order, newest first, even when older chats receive replies. Other chats still follow recent activity.
 - Dim a chat and show progress while deleting it. Deleting the open chat immediately starts a fresh draft with the same agent.
 - Replace browser prompts, alerts and confirmations with in-app dialogs.
@@ -25,6 +27,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Fixed
 
+- Keep the first prompt from appearing again when returning to a running reply after a steer.
 - Hide Fast and Ultrafast when switching to a model that does not offer them.
 - Preview interactive HTML files beside the chat on wide screens, or full screen on a phone. Switch to source at any time. A live Hermes preview request can open the file in the side panel.
 

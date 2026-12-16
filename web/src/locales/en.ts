@@ -58,6 +58,7 @@ const en = {
   replying: "Replying",
   needsYou: "Waiting for you",
   dashboard: "Hermes Webapp",
+  defaultAgent: "Default agent",
   switchBot: "Switch bot",
   now: "now",
 
@@ -198,6 +199,9 @@ const en = {
   waitingNext: "Sent when the reply ends",
   waitingHeld: "Waiting — not sent automatically",
   withdraw: "Withdraw",
+  steerQueued: "Steer now",
+  steerQueuedHint: "Add this message to the running reply",
+  steerUnsure: "Delivery is uncertain. Queue paused to prevent a duplicate.",
   queueEditTail: "Saving moves this message to the end of the queue.",
   queuePaused: "Queue paused after Stop",
   unknownTurn: "An interrupted message is blocking the queue",

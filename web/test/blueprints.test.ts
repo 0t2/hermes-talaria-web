@@ -76,19 +76,19 @@ test("options get words where Hermes's values are codes, and stay as written oth
   assert.equal(optionLabel(day, "monday", de, platform, "de"), "Montag");
 });
 
-test("the list and the new job name the picked bot, and the default one when none is picked", async () => {
+test("the list and the new job target the routines profile even when another agent is the default", async () => {
   const seen: { url: string; method: string; body?: string }[] = [];
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
     seen.push({ url, method: init?.method ?? "GET", body: init?.body as string | undefined });
     return Response.json(url.includes("instantiate") ? { id: "job1", name: "Morning briefing", profile: "kai" } : { blueprints: [brief] });
   }) as typeof fetch;
-  assert.deepEqual(await listBlueprints(), [brief]);
-  setSelectedProfile("kai");
-  const job = await instantiateBlueprint(brief, { ...blueprintInitial(brief), time: "07:00" });
+  setSelectedProfile("writer");
+  assert.deepEqual(await listBlueprints("kai"), [brief]);
+  const job = await instantiateBlueprint(brief, { ...blueprintInitial(brief), time: "07:00" }, "kai");
   assert.equal(job.id, "job1");
   assert.deepEqual(seen, [
     // Instantiate falls back to "default", not the gateway's own profile, so the name is always sent.
-    { url: "/api/cron/blueprints?profile=default", method: "GET", body: undefined },
+    { url: "/api/cron/blueprints?profile=kai", method: "GET", body: undefined },
     {
       url: "/api/cron/blueprints/instantiate?profile=kai",
       method: "POST",
@@ -99,5 +99,5 @@ test("the list and the new job name the picked bot, and the default one when non
 
 test("a field Hermes refuses never comes back in the error", async () => {
   globalThis.fetch = (async () => Response.json({ detail: "invalid time '7' — use HH:MM (24h)" }, { status: 422 })) as typeof fetch;
-  await assert.rejects(instantiateBlueprint(brief, { time: "7" }), { message: "HTTP 422 POST /api/cron/blueprints/instantiate" });
+  await assert.rejects(instantiateBlueprint(brief, { time: "7" }, "default"), { message: "HTTP 422 POST /api/cron/blueprints/instantiate" });
 });

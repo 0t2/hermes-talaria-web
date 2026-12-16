@@ -23,11 +23,11 @@ import { ArtifactsPanel } from "./Artifacts";
 import type { SettingsTab } from "./SystemDialog";
 import { Connection, connectionState, installLink, useConnected, useOnRecovery } from "./connection";
 import { currentLanguage } from "./languages";
-import { availability, sdk, selectedProfile, session, setChatProfile } from "./sdk";
+import { availability, sdk, selectedProfile, setSelectedProfile, session, setChatProfile } from "./sdk";
 import { t } from "./strings";
 import { nextGreeting } from "./greetings";
 import { credentialRequest } from "./credentials";
-import { gateway, useChat } from "./useChat";
+import { gateway, useChat, useTabMessages } from "./useChat";
 import { readReport } from "./inbox";
 import { Markdown } from "./MarkdownView";
 import { useDocumentViewer } from "./DocumentViewer";
@@ -179,11 +179,13 @@ export function App() {
   const socket = React.useSyncExternalStore(subscribeSocket, () => gateway.state);
   const offline = React.useSyncExternalStore(subscribeApi, () => availability.offline);
   const signedOut = React.useSyncExternalStore(subscribeSession, () => session.signedOut);
+  const messages = useTabMessages();
   const [run, setRun] = useState<{ key: number; settings: Settings | null }>({ key: 0, settings: null });
   return (
     <Connection.Provider value={connectionState(socket, offline, signedOut)}>
       <Screens
         key={run.key}
+        messages={messages}
         initialSettings={run.settings}
         onRestart={(settings) => {
           setChatProfile(null);
@@ -198,7 +200,11 @@ const subscribeSocket = (notify: () => void) => gateway.onState(notify);
 const subscribeApi = (notify: () => void) => availability.onChange(notify);
 const subscribeSession = (notify: () => void) => session.onChange(notify);
 
-function Screens({ initialSettings, onRestart }: { initialSettings: Settings | null; onRestart: (settings: Settings | null) => void }) {
+function Screens({ messages, initialSettings, onRestart }: {
+  messages: ReturnType<typeof useTabMessages>;
+  initialSettings: Settings | null;
+  onRestart: (settings: Settings | null) => void;
+}) {
   const root = useRef<HTMLDivElement | null>(null);
   const theme = useTheme();
   // How large the text is and which font it is set in: two properties on the root that style.css
@@ -209,7 +215,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   const fontClass = font.face === "mono" ? "tl-font-mono" : "";
   const connected = useConnected();
   const stored = useChatList();
-  const chat = useChat(stored.refresh);
+  const chat = useChat(stored.refresh, messages);
   // Live events can precede the next active_list poll. Never announce that gap as a reply.
   const activeOwner = chat.ofBot ?? pickedProfile();
   const list = useMemo(() => {
@@ -251,11 +257,27 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   const [sidePeek, onPeekOver] = useSidePeek(sideCollapsed);
   const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(readFocusTarget);
   const [noticesOpen, setNoticesOpen] = useState(false);
-  const roster = useRoster(gateway, noticesOpen || focus || mode === "chats" || !!chat.ofBot || !!roomId || !!settings || searchOpen);
+  const roster = useRoster(gateway, true);
+  const [filesProfile, setFilesProfile] = useState(pickedProfile);
+  const [jobsProfile, setJobsProfile] = useState(pickedProfile);
+  // A hidden profile remains valid. A deleted one must no longer scope any requests.
+  useEffect(() => {
+    const names = roster.names;
+    const fallback = roster.bots?.find(bot => bot.is_default)?.name;
+    if (!names || !fallback) return;
+    if (selectedProfile() && !names.has(pickedProfile())) {
+      messages.clear();
+      setSelectedProfile(fallback);
+      onRestart(settings ? { tab: settings.tab } : null);
+      return;
+    }
+    if (!names.has(filesProfile)) setFilesProfile(pickedProfile());
+    if (!names.has(jobsProfile)) setJobsProfile(pickedProfile());
+  }, [roster.names, roster.bots, filesProfile, jobsProfile, onRestart, settings]);
   // Read on every screen: the notification bell counts the group chats that moved.
   const rooms = useRooms(true);
   useOnRecovery(() => {
-    if (!document.hidden && (noticesOpen || focus || mode === "chats" || chat.ofBot || roomId || settings || searchOpen)) void roster.refresh();
+    if (!document.hidden) void roster.refresh();
   });
   // Who can be seated in a group follows the bots: a new one can join, a deleted one cannot.
   const knownBots = useRef(roster.names);
@@ -446,6 +468,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
   const hasRequests = notices.unread.some((item) => item.kind === "ask");
   useEffect(() => setBell(notices.total, noticesOpen, hasRequests), [notices.total, noticesOpen, hasRequests]);
   const showReport = (sessionId: string) => {
+    setJobsProfile(pickedProfile());
     setOpenReport(sessionId);
     // A terminal window stays open: leaving Files would close it and leave its shell running out
     // of reach. The report opens when Jobs is next shown.
@@ -595,17 +618,6 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     </div>
     </>
   ), [focus, away, activeTab, notices.tabUnread, inboxUnread, changeMode]);
-  const footer = useMemo(() => (
-    <div className="tl-foot-links">
-      <ProfileSwitch roster={roster} dashboardHref={dashboardHref()} onFallback={() => onRestart(settings ? { tab: settings.tab } : null)} />
-      <span className="tl-foot-actions">
-        {shown !== "chats" && <button className="tl-link tl-theme-toggle" title={t.work_search} aria-label={t.work_search}
-          aria-keyshortcuts="Control+k Meta+k" onClick={() => setSearchQuery("")}>
-          <Icon name="search" /></button>}
-      </span>
-    </div>
-  ), [roster, onRestart, settings, shown]);
-
   const openFromList = useCallback((id: string) => {
     setBrowsingHistory(false);
     setHeld(null);
@@ -641,6 +653,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     else changeMode(next);
   };
   const jumpJob = (target: JobJump) => {
+    if (target.kind === "job") setJobsProfile(target.profile ?? pickedProfile());
     setJobJump(target);
     jumpTo("jobs");
   };
@@ -690,7 +703,8 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
             { group: t.work_go, icon: "kanban" as const, label: t.viewBoards, open: () => jumpTo("boards") },
             { group: t.viewJobs, label: t.schedules, keywords: "schedules cron routines", open: () => jumpJob({ kind: "jobs" }) },
             { group: t.viewJobs, label: t.inbox, keywords: "inbox", open: () => jumpJob({ kind: "inbox" }) },
-            { group: t.system, label: t.settingsGeneral, keywords: [t.appearance, t.language, t.notifications].join(" "), open: () => setSettings({ tab: "general" }) },
+            { group: t.system, icon: "arrow-left" as const, label: t.dashboard, keywords: "Hermes dashboard", open: () => window.location.assign(dashboardHref()) },
+            { group: t.system, label: t.settingsGeneral, keywords: [t.appearance, t.language, t.notifications, t.defaultAgent].join(" "), open: () => setSettings({ tab: "general" }) },
             { group: t.system, label: t.settingsStats, keywords: t.usage, open: () => setSettings({ tab: "usage" }) },
             { group: t.system, label: t.advanced, keywords: [t.plugins, t.shortcuts, t.gateway].join(" "), open: () => setSettings({ tab: "advanced" }) },
             ...([[ "info", t.tabInfo ], [ "providers", t.tabModel ], [ "environment", t.envTab ], [ "skills", t.tabSkills ], [ "hub", t.tabHub ], [ "tools", t.tabTools ], [ "mcp", t.tabMcp ]] as const)
@@ -741,6 +755,12 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
         <SystemDialog
           onNewBot={() => { setSettings(null); setCreatingBot(true); }}
           roster={roster}
+          dashboardHref={dashboardHref()}
+          onDefault={name => {
+            chat.leaveComposer();
+            setSelectedProfile(name);
+            onRestart({ tab: "general" });
+          }}
           initialTab={settings.tab}
           initialBot={settings.bot}
           initialSection={settings.section}
@@ -809,12 +829,25 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
     </button>
   );
   const folded = sideCollapsed ? `tl-side-collapsed ${sidePeek ? "tl-side-peek" : ""}` : "";
+  const searchButton = (
+    <button className="tl-head-icon" title={t.work_search} aria-label={t.work_search}
+      aria-keyshortcuts="Control+k Meta+k" onClick={() => setSearchQuery("")}><Icon name="search" /></button>
+  );
   const toolHead = (
     <>
       <div className="tl-list-head">
         <Brand />
+        {searchButton}
       </div>
       {switcher}
+      {(shown === "files" || shown === "jobs") && (
+        <ProfileSwitch roster={roster} profile={shown === "files" ? filesProfile : jobsProfile}
+          onPick={name => {
+            setToolDetail(false);
+            if (shown === "files") setFilesProfile(name);
+            else setJobsProfile(name);
+          }} />
+      )}
     </>
   );
 
@@ -960,7 +993,6 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
           onChats={() => setAway("chats")}
           onBoards={() => setAway("boards")}
           onSettings={() => setSettings({ tab: "general" })}
-          bottom={<ProfileSwitch roster={roster} dashboardHref={dashboardHref()} onFallback={() => onRestart(settings ? { tab: settings.tab } : null)} />}
         />
         {conversation(lead)}
         {dialogs}
@@ -973,12 +1005,11 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
       <div ref={root} onMouseOver={onPeekOver} style={textStyle} className={`tl-root ${folded} ${theme.dark ? "tl-dark" : ""} ${fontClass} tl-tool-${shown} ${toolDetail ? "tl-has-chat" : ""}`}>
         {sideExpand}
         <ScreenBoundary resetKey={shown}>
-        <React.Suspense fallback={<ToolLoading head={toolHead} footer={footer} />}>
-        {shown === "files" && <FilesView head={toolHead} footer={footer} onDetail={setToolDetail} />}
+        <React.Suspense fallback={<ToolLoading head={toolHead} />}>
+        {shown === "files" && <FilesView key={filesProfile} profile={filesProfile} head={toolHead} onDetail={setToolDetail} />}
         {shown === "jobs" && (
-          <JobsView
+          <JobsView key={jobsProfile} profile={jobsProfile}
             head={toolHead}
-            footer={footer}
             onDetail={setToolDetail}
             jump={jobJump}
             onJumped={() => setJobJump(null)}
@@ -992,7 +1023,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
             }}
           />
         )}
-        {shown === "boards" && <BoardView head={toolHead} footer={footer} onDetail={setToolDetail} />}
+        {shown === "boards" && <BoardView head={toolHead} onDetail={setToolDetail} />}
         </React.Suspense>
         </ScreenBoundary>
         {dialogs}
@@ -1021,8 +1052,8 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
           onNewIn={newInProject}
           deletion={deletion}
           onUnread={onUnread}
+          searchButton={searchButton}
           switcher={<>{switcher}<button className="tl-history-return" onClick={() => jumpTo("chats")}><Icon name="caret-left" />{t.viewChats}</button></>}
-          footer={footer}
         />
       ) : (
         <BotList
@@ -1069,7 +1100,6 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
               {switcher}
             </>
           }
-          footer={footer}
         />
       )}
 
@@ -1092,7 +1122,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
 }
 
 /** A tool screen's list column while its code loads. */
-function ToolLoading({ head, footer }: { head: React.ReactNode; footer: React.ReactNode }) {
+function ToolLoading({ head }: { head: React.ReactNode }) {
   return (
     <>
       <aside className="tl-list">
@@ -1100,7 +1130,6 @@ function ToolLoading({ head, footer }: { head: React.ReactNode; footer: React.Re
         <div className="tl-list-body">
           <Skeleton />
         </div>
-        <div className="tl-list-foot">{footer}</div>
       </aside>
       <section className="tl-chat" />
     </>

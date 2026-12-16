@@ -284,12 +284,15 @@ export interface CronRun {
 const job = (id: string) => `/api/cron/jobs/${encodeURIComponent(id)}`;
 const hint = (j?: { profile?: string }) => query({ profile: j?.profile ?? selectedProfile() });
 
-export const listJobs = () => sdk.fetchJSON<CronJob[]>(`/api/cron/jobs${query({ profile: selectedProfile() ?? "all" })}`);
+export const listJobs = async (profile = "all") => {
+  const jobs = await sdk.fetchJSON<CronJob[]>(`/api/cron/jobs${query({ profile })}`);
+  return profile === "all" ? jobs : jobs.map(job => job.profile ? job : { ...job, profile });
+};
 export const jobRuns = (j: CronJob) =>
   sdk.fetchJSON<{ runs: CronRun[] }>(`${job(j.id)}/runs${query({ profile: j.profile ?? selectedProfile(), limit: 30 })}`);
-export const deliveryTargets = () =>
+export const deliveryTargets = (profile: string) =>
   sdk.fetchJSON<{ targets: { id: string; name: string; home_target_set: boolean }[] }>(
-    `/api/cron/delivery-targets${query({ profile: selectedProfile() })}`,
+    `/api/cron/delivery-targets${query({ profile })}`,
   );
 
 export interface JobFields {
@@ -300,9 +303,9 @@ export interface JobFields {
   repeat: string;
 }
 
-export const createJob = (fields: JobFields) =>
+export const createJob = (fields: JobFields, profile: string) =>
   sdk.fetchJSON<CronJob>(
-    `/api/cron/jobs${query({ profile: selectedProfile() })}`,
+    `/api/cron/jobs${query({ profile })}`,
     json("POST", { ...fields, repeat: fields.repeat || null }),
   );
 export const updateJob = (j: CronJob, updates: Partial<JobFields> & Record<string, unknown>) =>

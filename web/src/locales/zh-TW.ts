@@ -58,6 +58,7 @@ const strings: Strings = {
   replying: "回覆中",
   needsYou: "等你回應",
   dashboard: "Hermes Webapp",
+  defaultAgent: "預設 Agent",
   switchBot: "切換 Bot",
   now: "剛剛",
 
@@ -195,6 +196,9 @@ const strings: Strings = {
   waitingNext: "回覆結束後送出",
   waitingHeld: "等待中，不會自動送出",
   withdraw: "撤銷",
+  steerQueued: "插隊",
+  steerQueuedHint: "把這則訊息補充到目前的回覆",
+  steerUnsure: "無法確認是否已送達。已暫停排隊訊息，避免重複送出。",
   queueEditTail: "儲存後，這則訊息會移到隊尾。",
   queuePaused: "停止後已暫停佇列",
   unknownTurn: "有一則中斷的訊息阻擋了佇列",

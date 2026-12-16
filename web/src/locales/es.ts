@@ -59,6 +59,7 @@ const strings: Strings = {
   replying: "Respondiendo",
   needsYou: "Esperándote",
   dashboard: "Hermes Webapp",
+  defaultAgent: "Agente predeterminado",
   switchBot: "Cambiar de bot",
   now: "ahora",
 
@@ -199,6 +200,9 @@ const strings: Strings = {
   waitingNext: "Se enviará cuando termine la respuesta",
   waitingHeld: "En espera: no se envía automáticamente",
   withdraw: "Retirar",
+  steerQueued: "Adelantar",
+  steerQueuedHint: "Añadir este mensaje a la respuesta en curso",
+  steerUnsure: "Entrega sin confirmar. Cola en pausa para evitar duplicados.",
   queueEditTail: "Al guardar, el mensaje pasará al final de la cola.",
   queuePaused: "Cola en pausa tras detener la respuesta",
   unknownTurn: "Un mensaje interrumpido bloquea la cola",

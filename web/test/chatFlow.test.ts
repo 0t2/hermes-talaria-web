@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resumeSettingsReady, admittedSubmissions, afterRelease, interruptParams, mayRelease, newestRow, queueAction, readServerQueue, redirectOutcome, placeKept, routeMessage, settleLive, storedSince, unstoredSame, withStartedPrompt, type ServerQueue } from "../src/chatFlow";
+import { afterReplay, resumeSettingsReady, admittedSubmissions, afterRelease, interruptParams, mayRelease, newestRow, queueAction, readServerQueue, redirectOutcome, placeKept, routeMessage, settleLive, storedSince, unstoredSame, withStartedPrompt, type ServerQueue } from "../src/chatFlow";
 import { ownChatOf } from "../src/lastChat";
 import { addLocalUser, applyEvent, emptyLive, type LiveState } from "../src/live";
 import type { Item } from "../src/transcript";
@@ -42,6 +42,22 @@ test("the input from a running resume never duplicates a stored or local prompt"
   assert.equal(withStartedPrompt(local, info, []), local);
   const previous = { ...local, ended: ["u1"] };
   assert.equal(withStartedPrompt(previous, info, []).items.length, 2);
+});
+
+test("steers do not hide the original prompt on resume, settle or replay", () => {
+  const tool = { kind: "tool", key: "t1", callId: "1", name: "search" } as const;
+  const steer: Item = { kind: "user", key: "m4", rowId: 4, tag: "steered", attachments: [], text: "more detail" };
+  const state = emptyLive();
+  const admitted = withStartedPrompt(state, info, []);
+  const history: Item[] = [stored(1, "OK"), answer(2, "work"), tool, steer, { ...steer, key: "m5", rowId: 5 }];
+  for (const rows of [history, [...history, { ...tool, key: "t2" }]]) {
+    assert.equal(withStartedPrompt(state, info, rows), state);
+    assert.deepEqual(settleLive(admitted, rows, []).live.items, []);
+    assert.deepEqual(afterReplay(admitted, rows, []).items, []);
+  }
+  // An actual next turn can repeat the same words. A steer alone cannot stand in for a prompt.
+  assert.deepEqual(withStartedPrompt(state, info, [...history, answer(6, "done")]).items, admitted.items);
+  assert.deepEqual(withStartedPrompt(state, info, [stored(1, "different"), { ...steer, text: "OK" }]).items, admitted.items);
 });
 
 test("only the running turn's visible user input belongs in the transcript", () => {

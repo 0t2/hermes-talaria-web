@@ -267,3 +267,51 @@ test("pins stay in creation order in Agents, Recent and history after an older p
   await history.nth(1).waitFor();
   assert.deepEqual((await history.allTextContents()).slice(0, 2), expected.slice(0, 2));
 });
+
+test("chat has no footer and tool pickers leave the default and draft alone", async t => {
+  const files = deferred(), jobs = deferred(), inbox = deferred();
+  const { page } = await openSite(t, {
+    rpc(method, params) {
+      if (method === "profiles.list") return { result: { profiles: [{ name: "default", is_default: true }, { name: "writer" }] } };
+      if (method === "inbox.list" && params.profile === "writer") inbox.resolve();
+    },
+    intercept(method, path, params) {
+      if (path === "/api/fs/default-cwd") {
+        if (params.get("profile") === "writer") files.resolve();
+        return { json: { cwd: "/tmp" } };
+      }
+      if (path === "/api/cron/jobs" && params.get("profile") === "writer") jobs.resolve();
+    },
+  });
+  const tab = title => page.locator('.tl-mode button[title="' + title + '"]').click();
+  const picker = page.locator(".tl-list > .tl-profile-picker select:visible");
+  const draft = page.locator(".tl-composer textarea");
+  assert.equal(await page.locator(".tl-list-foot, .tl-profile-button").count(), 0);
+  await draft.fill("My draft");
+  await tab("Files");
+  await picker.selectOption("writer");
+  await files.promise;
+  await tab("Routines");
+  await page.locator(".tl-tool-jobs").waitFor();
+  assert.equal(await picker.inputValue(), "default");
+  await picker.selectOption("writer");
+  await Promise.all([inbox.promise, jobs.promise]);
+  await tab("Files");
+  await page.locator(".tl-tool-files").waitFor();
+  assert.equal(await picker.inputValue(), "writer");
+  await tab("Chats");
+  assert.equal(await draft.inputValue(), "My draft");
+  await tab("Settings");
+  const agent = page.getByRole("combobox", { name: "Default agent" });
+  assert.equal(await agent.inputValue(), "default");
+  assert.equal(await page.getByRole("link", { name: "Hermes Webapp" }).getAttribute("href"), "/");
+  await agent.selectOption("writer");
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("talaria:profile"))?.name === "writer");
+  assert.equal(await draft.inputValue(), "");
+  await agent.selectOption("default");
+  await page.waitForFunction(() => document.querySelector(".tl-composer textarea")?.value === "My draft");
+  await page.locator(".tl-mgmt-close").click();
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox").fill("Hermes Webapp");
+  await page.getByRole("option", { name: /Hermes Webapp/ }).waitFor();
+});

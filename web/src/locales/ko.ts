@@ -59,6 +59,7 @@ const strings: Strings = {
   replying: "답변 중",
   needsYou: "내 응답 대기 중",
   dashboard: "Hermes Webapp",
+  defaultAgent: "기본 에이전트",
   switchBot: "봇 전환",
   now: "방금",
 
@@ -199,6 +200,9 @@ const strings: Strings = {
   waitingNext: "답변이 끝나면 전송됩니다",
   waitingHeld: "대기 중 — 자동으로 전송되지 않습니다",
   withdraw: "철회",
+  steerQueued: "끼어들기",
+  steerQueuedHint: "현재 답변에 이 메시지 추가",
+  steerUnsure: "전송 여부를 확인할 수 없어 중복 방지를 위해 대기열을 일시 중지했습니다.",
   queueEditTail: "저장하면 메시지가 대기열 끝으로 이동합니다.",
   queuePaused: "중지 후 대기열이 일시 정지됨",
   unknownTurn: "중단된 메시지로 인해 대기열이 멈췄습니다",

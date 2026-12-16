@@ -59,6 +59,7 @@ const strings: Strings = {
   replying: "返信中",
   needsYou: "対応が必要",
   dashboard: "Hermes Webapp",
+  defaultAgent: "既定のエージェント",
   switchBot: "ボットを切り替え",
   now: "たった今",
 
@@ -199,6 +200,9 @@ const strings: Strings = {
   waitingNext: "返信が終わると送信",
   waitingHeld: "待機中：自動では送信されません",
   withdraw: "取り消す",
+  steerQueued: "割り込む",
+  steerQueuedHint: "現在の応答にこのメッセージを追加",
+  steerUnsure: "送信を確認できません。重複を防ぐためキューを一時停止しました。",
   queueEditTail: "保存するとキューの末尾に移動します。",
   queuePaused: "停止後にキューを一時停止しました",
   unknownTurn: "中断されたメッセージがキューをブロックしています",
