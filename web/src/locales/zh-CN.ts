@@ -485,6 +485,8 @@ const strings: Strings = {
   capTools: "工具",
   capVision: "图片",
   capReasoning: "思考",
+  zoomIn: "放大",
+  zoomOut: "缩小",
   preview: "预览",
   soulHint: "机器人的个性和长期指示。",
   searchSkills: "搜索技能",

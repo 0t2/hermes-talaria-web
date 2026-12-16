@@ -484,6 +484,8 @@ const en = {
   capTools: "Tools",
   capVision: "Vision",
   capReasoning: "Reasoning",
+  zoomIn: "Zoom in",
+  zoomOut: "Zoom out",
   preview: "Preview",
   soulHint: "The bot's personality and standing instructions.",
   searchSkills: "Search skills",

@@ -485,6 +485,8 @@ const strings: Strings = {
   capTools: "Herramientas",
   capVision: "Visión",
   capReasoning: "Razonamiento",
+  zoomIn: "Acercar",
+  zoomOut: "Alejar",
   preview: "Vista previa",
   soulHint: "La personalidad del bot y sus instrucciones permanentes.",
   searchSkills: "Buscar habilidades",

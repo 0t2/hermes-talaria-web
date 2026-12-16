@@ -8,6 +8,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Changed
 
+- Preview draft photos before sending. Swipe or use arrow keys to browse, and pinch or double-tap to zoom. Sent photos share a grid sized for the album.
 - Send a queued text message into the running reply directly from its row when available, without disturbing the draft.
 - Remove the chat sidebar’s profile menu. Choose a default agent in General settings, select agents independently in Files and Automations, and return to Hermes Webapp from Settings or command search.
 - Keep pinned chats in creation order, newest first, even when older chats receive replies. Other chats still follow recent activity.

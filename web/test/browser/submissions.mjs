@@ -274,3 +274,49 @@ test("a failed turn in a hidden tab announces one terminal result, even with a d
   assert.deepEqual(alerts.map(([tag]) => tag), ["talaria-ask-allow-once", "talaria-chat-run-1"]);
   assert.equal(alerts[1][1], "Failed");
 });
+
+test("draft photo gallery browses and zooms without uploading, removing or changing the draft", async (t) => {
+  const { page, pick, box, images, uploads, prompts } = await openComposer(t);
+  const photo = name => ({ name, mimeType: "image/png", buffer: Buffer.from(png.split(",")[1], "base64") });
+  await box.fill("Keep this draft");
+  await pick(photo("one.png"), notes, photo("two.png"));
+  const thumbs = page.locator(".tl-pending-item img");
+  await thumbs.last().click();
+  const gallery = page.locator(".tl-draft-gallery");
+  const picture = gallery.locator("img");
+  await gallery.waitFor();
+  assert.equal(await picture.getAttribute("alt"), "two.jpg");
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await picture.getAttribute("alt"), "one.jpg");
+  await picture.dblclick();
+  assert.match(await picture.getAttribute("style"), /scale\(2\)/);
+  await page.locator(".tl-draft-next").click();
+  assert.match(await picture.getAttribute("style"), /scale\(1\)/);
+  await page.keyboard.press("Escape");
+  await gallery.waitFor({ state: "hidden" });
+  assert.equal(await box.inputValue(), "Keep this draft");
+  assert.equal(await thumbs.count(), 2);
+  await page.locator(".tl-pending-remove").first().click();
+  assert.equal(await thumbs.count(), 1);
+  assert.equal(await gallery.count(), 0);
+  assert.deepEqual([images, uploads, prompts], [[], [], []]);
+});
+
+test("sent photo tiles adapt to the number of images", async t => {
+  const messages = [1, 2, 3, 4].map((count, i) => ({
+    id: i + 1, timestamp: 1720000000 + i, role: "user", content: Array.from({ length: count }, (_, n) => "@image: /upload-" + i + "-" + n + ".png").join("\n"),
+  }));
+  const { page } = await openSite(t, { messages, lastChat: true,
+    intercept: (_, path) => path === "/api/fs/read-data-url" ? { json: { dataUrl: png } } : undefined });
+  const groups = page.locator(".tl-turn-user .tl-attachments");
+  await groups.nth(3).waitFor();
+  for (let i = 0; i < 4; i++) {
+    const tiles = groups.nth(i).locator(".tl-thumb-slot");
+    assert.equal(await tiles.count(), i + 1);
+    if (i === 0) continue;
+    const boxes = await tiles.evaluateAll(elements => elements.map(e => e.getBoundingClientRect().toJSON()));
+    assert.ok(boxes[0].right <= boxes[1].left);
+    if (i === 2) assert.ok(boxes[0].height > boxes[1].height && boxes[1].bottom <= boxes[2].top);
+    if (i === 3) assert.ok(boxes[1].bottom <= boxes[3].top);
+  }
+});

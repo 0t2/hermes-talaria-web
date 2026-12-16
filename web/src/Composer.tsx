@@ -1,3 +1,4 @@
+import { DraftGallery } from "./DraftGallery";
 import { QuoteCards, splitQuotes } from "./Quote";
 import { useConnected } from "./connection";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "./react";
@@ -63,6 +64,9 @@ export function useAddFiles(chat: Chat) {
 export function Composer({ chat }: { chat: Chat }) {
   const input = useRef<HTMLTextAreaElement | null>(null);
   const picker = useRef<HTMLInputElement | null>(null);
+  const [preview, setPreview] = useState<string>();
+  const photos = chat.pending.filter(file => file.kind === "image");
+  const index = photos.findIndex(file => file.id === preview);
   const [menuIndex, setMenuIndex] = useState(0);
   const [menuClosed, setMenuClosed] = useState(false);
   const [todosOpen, setTodosOpen] = useState(false);
@@ -245,12 +249,17 @@ export function Composer({ chat }: { chat: Chat }) {
           </div>
         )}
 
-        {!composerPaused && chat.pending.length > 0 && (
+        {!composerPaused && index >= 0 &&
+        <DraftGallery photos={photos} index={index} select={setPreview} close={() => setPreview(undefined)} />}
+      {!composerPaused && chat.pending.length > 0 && (
           <div className="tl-pending">
             {chat.pending.map((file) => (
               <div key={file.id} className="tl-pending-item">
                 {file.kind === "image" ? (
-                  <img src={file.dataUrl} alt={file.name} />
+                  <button type="button" className="tl-image-button" aria-label={t.preview + " " + file.name}
+                    onClick={() => setPreview(file.id)}>
+                    <img src={file.dataUrl} alt={file.name} />
+                  </button>
                 ) : (
                   <span className="tl-file-chip">
                     {file.kind === "host" && <Icon name="upload-simple" />}

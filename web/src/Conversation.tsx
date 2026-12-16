@@ -326,7 +326,8 @@ function UserView({ item, cls, running, branch, sessionId, canEdit, edit }: { it
   return (
     <div className={`tl-turn tl-turn-user ${item.tag ? `tl-tag-${item.tag}` : ""}${cls}`}>
       {item.attachments.length > 0 && (
-        <div className="tl-attachments">
+        <div className={"tl-attachments" + (item.attachments.length > 1 && item.attachments.every(a => a.kind === "image")
+          ? " tl-album tl-album-" + item.attachments.length : "")}>
           {item.attachments.map((attachment, index) => (
             <AttachmentView key={index} attachment={attachment} sessionId={sessionId} />
           ))}

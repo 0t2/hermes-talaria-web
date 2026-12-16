@@ -485,6 +485,8 @@ const strings: Strings = {
   capTools: "도구",
   capVision: "비전",
   capReasoning: "추론",
+  zoomIn: "확대",
+  zoomOut: "축소",
   preview: "미리 보기",
   soulHint: "봇의 성격과 상시 지침.",
   searchSkills: "스킬 검색",

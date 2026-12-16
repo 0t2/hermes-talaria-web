@@ -476,6 +476,8 @@ const strings: Strings = {
   capTools: "工具",
   capVision: "視覺",
   capReasoning: "推理",
+  zoomIn: "放大",
+  zoomOut: "縮小",
   preview: "預覽",
   soulHint: "Bot 的個性與長期指示。",
   searchSkills: "搜尋技能",

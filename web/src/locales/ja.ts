@@ -485,6 +485,8 @@ const strings: Strings = {
   capTools: "ツール",
   capVision: "画像認識",
   capReasoning: "推論",
+  zoomIn: "拡大",
+  zoomOut: "縮小",
   preview: "プレビュー",
   soulHint: "ボットのパーソナリティと常に従う指示。",
   searchSkills: "スキルを検索",
