@@ -67,6 +67,9 @@ test("the chat shortcut fixes the profile and a refused key never renders the va
   });
   await page.locator(".tl-head-controls .tl-chip:visible").last().click();
   await page.locator(".tl-model-menu").getByText(/Keys and website logins · alice/).click();
+  const first = page.locator(".tl-mgmt-body > .tl-mgmt-stack > :first-child");
+  await first.getByText("Default model", { exact: true }).waitFor();
+  await first.getByText("Thinking for new chats", { exact: true }).waitFor();
   await page.getByRole("button",{name:/Keys and website logins · alice/}).click();
   await page.getByText("No saved website logins").waitFor();
   assert.deepEqual(calls, ["alice"]);

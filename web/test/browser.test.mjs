@@ -5,3 +5,4 @@ import "./browser/private.mjs";
 import "./browser/credentials.mjs";
 import "./browser/media.mjs";
 import "./browser/submissions.mjs";
+import "./browser/models.mjs";

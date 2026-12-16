@@ -125,6 +125,8 @@ export function speedWord(raw: string | null | undefined): string {
   return value;
 }
 
+const settingScope = (label: string) => label + " · " + t.chatSettingScope;
+
 export function useChat(onListChanged: () => void) {
   const { hasNewDraft, current: composer, selected, setSelected: selectDraft, draft, pending, setDraft, setPending, input, draftIds } = useDrafts();
   const [preview, setPreview] = useState<{ path: string; sessionId: string; profile: string } | null>(null);
@@ -1531,6 +1533,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     async (provider: string, model: string) => {
       setError(null);
       setSettingError(null);
+      setNotice(null);
       setApplying("model");
       const token = openToken.current;
       try {
@@ -1549,9 +1552,10 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
           reply = await change(isString(reply.confirm) ? reply.confirm : undefined);
           if (token !== openToken.current) return;
         }
+        if (reply?.confirm_required) return;
         setInfo((prev) => ({ ...prev, model, provider }));
-        if (reply?.deferred) setNotice(t.modelNextTurn);
-        if (isString(reply?.warning) && reply.warning) setNotice(reply.warning);
+        const scope = reply?.deferred ? t.modelNextTurn : settingScope(t.model);
+        setNotice(isString(reply?.warning) && reply.warning ? scope + " " + reply.warning : scope);
       } catch (e) {
         if (token === openToken.current) {
           setError(message(e));
@@ -1568,10 +1572,12 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     async (level: string) => {
       setError(null);
       setSettingError(null);
+      setNotice(null);
       // A chat with no messages yet takes it when it is made; no empty chat is created for it.
       if (!chatSession.runtimeId && !storedId.current) {
         pendingModel.current.reasoning = level;
         setInfo((prev) => ({ ...prev, reasoning_effort: level }));
+        setNotice(settingScope(t.thinkingLevel));
         return;
       }
       setApplying("reasoning");
@@ -1588,6 +1594,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
         }
         if (token !== openToken.current) return;
         setInfo((prev) => ({ ...prev, reasoning_effort: isString(reply?.value) ? reply.value : level }));
+        setNotice(settingScope(t.thinkingLevel));
       } catch (e) {
         if (token === openToken.current) {
           setError(message(e));
@@ -1600,14 +1607,16 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     [configSet],
   );
 
-  /** How fast this chat's replies are served. New chats start with the same speed. */
+  /** Reply speed for this chat only. */
   const setSpeed = useCallback(
     async (speed: string) => {
       setError(null);
       setSettingError(null);
+      setNotice(null);
       if (!chatSession.runtimeId && !storedId.current) {
         pendingModel.current.speed = speed;
         setInfo((prev) => ({ ...prev, service_tier: speed }));
+        setNotice(settingScope(t.replySpeed));
         return;
       }
       setApplying("speed");
@@ -1616,6 +1625,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
         const reply = await configSet("fast", speed);
         if (token !== openToken.current) return;
         setInfo((prev) => ({ ...prev, service_tier: isString(reply?.value) ? reply.value : speed }));
+        setNotice(settingScope(t.replySpeed));
       } catch (e) {
         if (token === openToken.current) {
           setError(message(e));

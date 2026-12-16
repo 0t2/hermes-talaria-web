@@ -24,9 +24,9 @@ export function ProvidersTab({ profile, onModelSaved }: { profile: string; onMod
   const [advanced, setAdvanced] = useState(false);
   return (
     <div className="tl-mgmt-stack">
+      <DefaultModel profile={profile} onSaved={onModelSaved} />
       <WebsiteLogins key={profile} profile={profile} />
       <KeysSection profile={profile} />
-      <DefaultModel profile={profile} onSaved={onModelSaved} />
       <AccountsSection profile={profile} />
       <button className="tl-disclosure tl-disclosure-bare" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>
         <span className="tl-panel-title">{t.advanced}</span>
@@ -101,7 +101,9 @@ function DefaultModel({ profile, onSaved }: { profile: string; onSaved: () => vo
   };
 
   // Fast is a tier of some routes only; a model without it refuses a chat that asks for it.
-  const fastOffered = !!current && choices?.find((p) => p.slug === current.provider)?.capabilities?.[current.model]?.fast === true;
+  const [provider, model] = pick.split("\u0000");
+  const route = choices?.find((p) => p.slug === provider) ?? choices?.find((p) => p.slug === provider.replace(/^custom:/, ""));
+  const fastOffered = route?.capabilities?.[model]?.fast === true;
   const unchanged = !pick || (current !== null && pick === `${current.provider}\u0000${current.model}`);
   return (
     <section className="tl-panel">
@@ -144,7 +146,7 @@ function DefaultModel({ profile, onSaved }: { profile: string; onSaved: () => vo
           </button>
         ))}
       </div>
-      {(fastOffered || speedWord(defaults?.speed) !== "normal") && (
+      {fastOffered && (
       <>
       <label className="tl-popover-label">{t.defaultSpeed}</label>
       <div className="tl-segments">
@@ -159,7 +161,6 @@ function DefaultModel({ profile, onSaved }: { profile: string; onSaved: () => vo
           </button>
         ))}
       </div>
-      {!fastOffered && <div className="tl-mgmt-hint">{t.noFastTier}</div>}
       </>
       )}
       <div className="tl-mgmt-hint">{defaultsNote ?? t.defaultsHint}</div>

@@ -192,7 +192,8 @@ const strings: Strings = {
   level_max: "Máximo",
   refresh: "Atualizar",
   confirmModel: "Este modelo custa mais. Trocar mesmo assim?",
-  modelNextTurn: "O novo modelo vale a partir da próxima resposta.",
+  chatSettingScope: "Só esta conversa muda. Os padrões do bot continuam iguais.",
+  modelNextTurn: "O novo modelo será usado só nesta conversa a partir da próxima resposta.",
   usage: "Uso",
   contextUsed: "Contexto usado",
   unknownYet: "Ainda não informado",
@@ -745,7 +746,8 @@ const strings: Strings = {
   speedNormal: "Normal",
   speedFast: "Rápida",
   speedUltrafast: "Ultrarrápida",
-  modelPrefsHint: "Vale só para este chat. Os padrões para novos chats ficam em Configurações → Bots → Modelo.",
+  modelPrefsHint: "Só esta conversa",
+  findModel: "Buscar modelo ou provedor",
 
   // Simpler settings
   tabModel: "Modelo",
@@ -794,7 +796,6 @@ const strings: Strings = {
   settingsStats: "Estatísticas",
 
   // Fast tier
-  noFastTier: "Este modelo não tem nível rápido. Volte a velocidade para Normal, ou os chats dele serão recusados.",
 
   // Phase 6: focus mode, scheduled report inbox, open-source licences
   interfaceMode: "Interface",

@@ -191,7 +191,8 @@ const en = {
   level_max: "Max",
   refresh: "Refresh",
   confirmModel: "This model costs more. Switch anyway?",
-  modelNextTurn: "The new model applies from the next reply.",
+  chatSettingScope: "Only this chat changes. Bot defaults stay the same.",
+  modelNextTurn: "The new model applies only to this chat, starting with the next reply.",
   usage: "Usage",
   contextUsed: "Context used",
   unknownYet: "Not reported yet",
@@ -744,7 +745,8 @@ const en = {
   speedNormal: "Normal",
   speedFast: "Fast",
   speedUltrafast: "Ultra fast",
-  modelPrefsHint: "Applies to this chat only. Defaults for new chats are in Settings → Bots → Model.",
+  modelPrefsHint: "This chat only",
+  findModel: "Search models or providers",
 
   // Simpler settings
   tabModel: "Model",
@@ -793,7 +795,6 @@ const en = {
   settingsStats: "Stats",
 
   // Fast tier
-  noFastTier: "This model has no fast tier. Set speed back to Normal, or its chats will be refused.",
 
   // Phase 6: focus mode, scheduled report inbox, open-source licences
   interfaceMode: "Interface",

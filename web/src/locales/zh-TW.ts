@@ -187,7 +187,8 @@ const strings: Strings = {
   level_max: "最高",
   refresh: "重新整理",
   confirmModel: "這個模型比較貴，仍要切換嗎？",
-  modelNextTurn: "新模型從下一則回覆開始使用。",
+  chatSettingScope: "只套用到這個對話，其他對話和 Bot 預設值不變。",
+  modelNextTurn: "新模型從下一則回覆生效，只套用到這個對話。",
   usage: "用量",
   contextUsed: "已用的上下文",
   unknownYet: "還沒有回報",
@@ -736,7 +737,8 @@ const strings: Strings = {
   speedNormal: "一般",
   speedFast: "快速",
   speedUltrafast: "超快",
-  modelPrefsHint: "只套用到這個對話。新對話的預設在 設定 → Bot → 模型。",
+  modelPrefsHint: "僅限此對話",
+  findModel: "搜尋模型或供應商",
 
   // Simpler settings
   tabModel: "模型",
@@ -785,7 +787,6 @@ const strings: Strings = {
   settingsStats: "統計",
 
   // Fast tier
-  noFastTier: "這個模型沒有快速模式，請改回「一般」，否則它的對話會被拒絕。",
 
   // Phase 6: focus mode, scheduled report inbox, open-source licences
   interfaceMode: "介面",

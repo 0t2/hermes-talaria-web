@@ -192,7 +192,8 @@ const strings: Strings = {
   level_max: "최대",
   refresh: "새로고침",
   confirmModel: "이 모델은 비용이 더 듭니다. 그래도 전환할까요?",
-  modelNextTurn: "새 모델은 다음 답변부터 적용됩니다.",
+  chatSettingScope: "이 대화에만 적용됩니다. 봇 기본값은 바뀌지 않습니다.",
+  modelNextTurn: "새 모델은 다음 답변부터 이 대화에만 적용됩니다.",
   usage: "사용량",
   contextUsed: "사용한 컨텍스트",
   unknownYet: "아직 보고되지 않음",
@@ -745,7 +746,8 @@ const strings: Strings = {
   speedNormal: "보통",
   speedFast: "빠르게",
   speedUltrafast: "초고속",
-  modelPrefsHint: "이 채팅에만 적용됩니다. 새 채팅의 기본값은 설정 → 봇 → 모델에서 바꿀 수 있습니다.",
+  modelPrefsHint: "이 대화에만 적용",
+  findModel: "모델 또는 제공업체 검색",
 
   // Simpler settings
   tabModel: "모델",
@@ -794,7 +796,6 @@ const strings: Strings = {
   settingsStats: "통계",
 
   // Fast tier
-  noFastTier: "이 모델에는 빠른 등급이 없습니다. 속도를 보통으로 되돌리지 않으면 채팅이 거부됩니다.",
 
   // Phase 6: focus mode, scheduled report inbox, open-source licences
   interfaceMode: "인터페이스",

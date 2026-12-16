@@ -6,8 +6,14 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ## [Unreleased]
 
+### Changed
+
+- See the current model and provider above the chat controls. Open the model name to search across providers.
+- Put the default model first in bot model settings. After a change in the chat header, show which chat it affects.
+
 ### Fixed
 
+- Hide Fast and Ultrafast when switching to a model that does not offer them.
 - Preview interactive HTML files beside the chat on wide screens, or full screen on a phone. Switch to source at any time. A live Hermes preview request can open the file in the side panel.
 
 ## [0.3.0] - 2026-12-15

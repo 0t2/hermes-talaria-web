@@ -192,7 +192,8 @@ const strings: Strings = {
   level_max: "最大",
   refresh: "更新",
   confirmModel: "このモデルはコストが高くなります。切り替えますか？",
-  modelNextTurn: "新しいモデルは次の返信から適用されます。",
+  chatSettingScope: "この会話にのみ適用されます。Bot の既定値は変わりません。",
+  modelNextTurn: "次の返信から、この会話にのみ新しいモデルが適用されます。",
   usage: "使用量",
   contextUsed: "コンテキスト使用量",
   unknownYet: "まだ報告されていません",
@@ -745,7 +746,8 @@ const strings: Strings = {
   speedNormal: "標準",
   speedFast: "高速",
   speedUltrafast: "超高速",
-  modelPrefsHint: "このチャットにのみ適用されます。新しいチャットのデフォルトは「設定 → ボット → モデル」にあります。",
+  modelPrefsHint: "この会話のみ",
+  findModel: "モデルまたはプロバイダーを検索",
 
   // Simpler settings
   tabModel: "モデル",
@@ -794,7 +796,6 @@ const strings: Strings = {
   settingsStats: "統計",
 
   // Fast tier
-  noFastTier: "このモデルには高速ティアがありません。速度を「標準」に戻さないと、チャットが拒否されます。",
 
   // Phase 6: focus mode, scheduled report inbox, open-source licences
   interfaceMode: "インターフェース",

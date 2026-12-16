@@ -192,7 +192,8 @@ const strings: Strings = {
   level_max: "最高",
   refresh: "刷新",
   confirmModel: "这个模型费用较高，仍要切换吗？",
-  modelNextTurn: "新模型从下一条回复开始使用。",
+  chatSettingScope: "仅应用于当前对话，其他对话和 Bot 默认设置不变。",
+  modelNextTurn: "新模型从下次回复起生效，仅应用于当前对话。",
   usage: "用量",
   contextUsed: "已用上下文",
   unknownYet: "尚未报告",
@@ -745,7 +746,8 @@ const strings: Strings = {
   speedNormal: "标准",
   speedFast: "快速",
   speedUltrafast: "极速",
-  modelPrefsHint: "仅应用于这个对话。新对话的默认值在“设置 → 机器人 → 模型”中。",
+  modelPrefsHint: "仅限当前对话",
+  findModel: "搜索模型或提供商",
 
   // Simpler settings
   tabModel: "模型",
@@ -794,7 +796,6 @@ const strings: Strings = {
   settingsStats: "统计",
 
   // Fast tier
-  noFastTier: "这个模型没有快速档。请把速度改回“标准”，否则它的对话会被拒绝。",
 
   // Phase 6: focus mode, scheduled report inbox, open-source licences
   interfaceMode: "界面",

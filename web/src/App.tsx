@@ -834,7 +834,7 @@ function Screens({ initialSettings, onRestart }: { initialSettings: Settings | n
           <button className="tl-link" onClick={() => { setFailedRead(null); setRetryRead(n => n + 1); }}>{t.retry}</button>
         </div>}
         {chat.notice && (
-          <div className="tl-toast" onClick={() => chat.setNotice(null)}>
+          <div className="tl-toast" role="status" onClick={() => chat.setNotice(null)}>
             {chat.notice}
           </div>
         )}

@@ -19,8 +19,8 @@ before(async () => {
 
 after(async () => browser?.close());
 
-export async function openSite(t, { down = false, proxyStatus = 404, locale = "en-US", lastChat = false, profile, messages = [], intercept, rpc } = {}) {
-  const page = await browser.newPage({ locale, serviceWorkers: "block" });
+export async function openSite(t, { down = false, proxyStatus = 404, locale = "en-US", hasTouch = false, lastChat = false, profile, messages = [], intercept, rpc } = {}) {
+  const page = await browser.newPage({ locale, hasTouch, serviceWorkers: "block" });
   page.setDefaultTimeout(8_000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
