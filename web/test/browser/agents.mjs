@@ -92,6 +92,9 @@ test("on a narrow screen search opens history over a chat and can open the new p
 test("Search and agent shortcuts greet the correct profile without sending a message", async t => {
   const calls = [];
   const { page } = await openSite(t, {
+    // The initial render can draw a greeting before the saved chat opens.
+    // Start outside the dawn period so 07:00 always begins a fresh round.
+    initialHour: 14,
     lastChat: true, profile: "writer",
     rpc(method) {
       calls.push(method);

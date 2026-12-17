@@ -19,7 +19,7 @@ before(async () => {
 
 after(async () => browser?.close());
 
-export async function openSite(t, { down = false, proxyStatus = 404, locale = "en-US", hasTouch = false, lastChat = false, profile, messages = [], intercept, rpc } = {}) {
+export async function openSite(t, { down = false, proxyStatus = 404, locale = "en-US", hasTouch = false, lastChat = false, profile, messages = [], intercept, rpc, initialHour } = {}) {
   const page = await browser.newPage({ locale, hasTouch, serviceWorkers: "block" });
   page.setDefaultTimeout(8_000);
   const errors = [];
@@ -73,6 +73,9 @@ export async function openSite(t, { down = false, proxyStatus = 404, locale = "e
       if (profile) localStorage.setItem("talaria:profile", JSON.stringify({ name: profile, url: "" }));
       if (lastChat) localStorage.setItem("talaria:last-chat:" + (profile ?? ""), JSON.stringify({ id: "example" }));
     }, { profile, lastChat });
+  }
+  if (initialHour !== undefined) {
+    await page.clock.setFixedTime(new Date(await page.evaluate(hour => new Date().setHours(hour, 0, 0, 0), initialHour)));
   }
   await page.goto(origin + "/talaria/");
   const banner = page.locator(".tl-disconnected");
