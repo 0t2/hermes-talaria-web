@@ -6,26 +6,25 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ## [Unreleased]
 
-### Changed
+## [0.4.0] - 2026-12-17
 
-- Keep earlier messages reachable during long tool runs. When reopening a running chat, show its prompt before the steps and replace it with the saved message as history loads.
+### Added
 
 - Choose Branch after reply on a saved message while Hermes is working. The new chat opens at that message once the original chat is idle. Cancel the request or leave the chat to stop waiting.
-
-- Hide Steer now when Hermes rules it out for a queued message. If permissions are missing, check the same message again before steering.
-
-- Click outside a photo to close its preview. Open photos in local and server queues from the tab that queued them, and return those photos to the draft on withdrawal.
-
 - Preview draft photos before sending. Swipe or use arrow keys to browse, and pinch or double-tap to zoom. Sent photos share a grid sized for the album.
 - Send a queued text message into the running reply directly from its row when available, without disturbing the draft.
+- Preview quotes in collapsible cards above the draft and in sent messages. Removing a quote keeps the reply.
+- Edit or withdraw individual queued messages in chat. Withdrawing returns the text to the composer alongside any existing draft. Hermes moves an edited server message to the back of the queue and only offers editing for supported messages.
+- Preview interactive HTML files beside the chat on wide screens, or full screen on a phone. Switch to source at any time. A live Hermes preview request can open the file in the side panel.
+
+### Changed
+
+- Click outside a photo to close its preview. Open photos in local and server queues from the tab that queued them, and return those photos to the draft on withdrawal.
 - Remove the chat sidebar’s profile menu. Choose a default agent in General settings, select agents independently in Files and Automations, and return to Hermes Webapp from Settings or command search.
 - Keep pinned chats in creation order, newest first, even when older chats receive replies. Other chats still follow recent activity.
 - Dim a chat and show progress while deleting it. Deleting the open chat immediately starts a fresh draft with the same agent.
 - Replace browser prompts, alerts and confirmations with in-app dialogs.
-- Create a branch through the selected message on current gateways and show when it opens.
-- Preview quotes in collapsible cards above the draft and in sent messages. Removing a quote keeps the reply.
 - Clarify the Traditional Chinese labels and hints for actions during a reply.
-- Edit or withdraw individual queued messages in chat. Withdrawing returns the text to the composer alongside any existing draft. Hermes moves an edited server message to the back of the queue and only offers editing for supported messages.
 - Keep notifications in the bell and show requests in place. Running chats no longer count tool progress as unread replies.
 - See the agent and its profile with a greeting chosen for the local time of day when starting a chat.
 - Start a conversation from the chat icon beside each agent. Find new chats, groups and projects in search.
@@ -36,11 +35,12 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Fixed
 
+- Keep earlier messages reachable during long tool runs. When reopening a running chat, show its prompt before the steps and replace it with the saved message as history loads.
+- Hide Steer now when Hermes rules it out for a queued message. If permissions are missing, check the same message again before steering.
+- Create a branch through the selected message on current gateways and show when it opens.
 - Keep every attachment when withdrawing a message into a full draft. If the combined draft exceeds the limit, show what to remove before sending.
-
 - Keep the first prompt from appearing again when returning to a running reply after a steer.
 - Hide Fast and Ultrafast when switching to a model that does not offer them.
-- Preview interactive HTML files beside the chat on wide screens, or full screen on a phone. Switch to source at any time. A live Hermes preview request can open the file in the side panel.
 
 ## [0.3.0] - 2026-12-15
 
@@ -256,7 +256,8 @@ The first public release: a Talaria tab for the Hermes dashboard.
 - Light and dark themes that meet WCAG AA contrast, browser notifications and keyboard shortcuts.
 - Ten languages, the same as the Android app, picked from the browser's languages or in Settings.
 
-[Unreleased]: https://github.com/0t2/hermes-talaria-web/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/0t2/hermes-talaria-web/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/0t2/hermes-talaria-web/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/0t2/hermes-talaria-web/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/0t2/hermes-talaria-web/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/0t2/hermes-talaria-web/releases/tag/v0.1.0
