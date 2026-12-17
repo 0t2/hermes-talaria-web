@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openSite, deferred } from "./site.mjs";
+import { openSite, deferred, png } from "./site.mjs";
 
 const original = { admission_id: "first", status: "queued", text: "same", controls: ["replace", "steer"] };
 const other = { ...original, admission_id: "second", controls: [] };
@@ -180,7 +180,7 @@ test("steering targets one supported admission without cancel or submit", async 
   const { page, rows, calls, publish } = await openQueue(t);
   const draft = page.locator(".tl-composer textarea");
   await draft.fill("Draft");
-  assert.equal(await action(rows.nth(1), "Steer now").count(), 0);
+  assert.ok(await action(rows.nth(1), "Steer now").isVisible());
   await action(rows.first(), "Steer now").click();
   await page.locator(".tl-user").filter({ hasText: "same" }).waitFor();
   assert.deepEqual(calls, [["prompt.steer_queued", { session_id: "runtime", admission_id: "first", profile: "writer" }]]);
@@ -269,4 +269,93 @@ test("changing the default agent holds the old chat's local queue and restores i
   await page.locator(".tl-queue-item").getByText("Pending", { exact: true }).waitFor();
   assert.equal(await draft.inputValue(), "Later");
   assert.deepEqual(submits, []);
+});
+
+for (const server of [true, false]) test((server ? "server" : "local") + " queue previews match the exact submission and leave the draft alone", async t => {
+  const submissions = [], ready = [deferred(), deferred()];
+  const { page, state } = await openSite(t, { lastChat: true, rpc(method, params) {
+    if (method === "session.resume") return { result: { session_id: "runtime", stored_session_id: "example",
+      running: true, ...(server && { queue_held: false, pending: [] }) } };
+    if (method === "prompt.receipt") return { result: { status: "queued" } };
+    if (method === "prompt.cancel") return { result: { status: "cancelled" } };
+    if (method === "image.attach_bytes") return { result: { path: "/pictures/" + params.filename } };
+    if (method === "prompt.submit") {
+      submissions.push({ ...other, admission_id: params.submission_id, input_id: params.submission_id });
+      ready[submissions.length - 1].resolve();
+      return { result: { status: "queued", admission_id: params.submission_id } };
+    }
+  } });
+  const composer = page.locator(".tl-composer"), draft = composer.locator("textarea");
+  await action(composer, "Stop").waitFor();
+  const rows = page.locator(".tl-queue-item");
+  for (const [index, name] of ["first", "second"].entries()) {
+    await composer.locator("input[type=file]").setInputFiles({ name: name + ".png", mimeType: "image/png",
+      buffer: Buffer.from(png.split(",")[1], "base64") });
+    await composer.locator(".tl-pending-item img").waitFor();
+    await draft.fill("same");
+    await action(composer, "Queue").click();
+    if (server) {
+      await ready[index].promise;
+      state.socket.send(JSON.stringify({ jsonrpc: "2.0", method: "event", params: {
+        type: "session.info", session_id: "runtime", payload: { running: true, queue_held: false, pending: [...submissions].reverse() },
+      } }));
+    }
+    await rows.nth(index).waitFor();
+  }
+  await draft.fill("other draft");
+  const target = rows.nth(server ? 0 : 1);
+  await target.locator("img").click();
+  const gallery = page.locator(".tl-draft-gallery");
+  await gallery.waitFor();
+  assert.equal(await gallery.locator("img").getAttribute("alt"), "second.jpg");
+  await page.mouse.click(30, 150);
+  await gallery.waitFor({ state: "hidden" });
+  assert.equal(await draft.inputValue(), "other draft");
+  assert.equal(await rows.count(), 2);
+  assert.equal(submissions.length, server ? 2 : 0);
+  await action(target, "Withdraw").click();
+  await composer.locator('.tl-pending-item img[alt="second.jpg"]').waitFor();
+  assert.equal(await draft.inputValue(), "other draft\nsame");
+});
+
+for (const mode of ["allowed", "unavailable", "started"]) test("recheck steering for queued text with missing controls: " + mode, async t => {
+  let resumes = 0;
+  const check = deferred(), calls = [];
+  const row = { admission_id: "target", status: "queued", text: "還有其他類似可以提交的搜尋引擎嗎" };
+  const session = { session_id: "runtime", stored_session_id: "example", running: true, queue_held: false, execution_generation: 3 };
+  const { page, state } = await openSite(t, { lastChat: true, locale: "zh-TW",
+    rpc(method, params, respond) {
+      if (method === "session.resume") {
+        if (++resumes === 1) return { result: { ...session, pending: [row] } };
+        check.resolve({ respond, params });
+        return null;
+      }
+      if (method.startsWith("prompt.") || method === "session.steer") calls.push([method, params.admission_id]);
+      if (method === "prompt.steer_queued") return { result: { status: "started", admission_id: params.admission_id } };
+    },
+  });
+  const item = page.locator(".tl-queue-item");
+  const draft = page.locator(".tl-composer textarea");
+  await action(item, "插隊").waitFor();
+  await draft.fill("保留草稿");
+  await action(item, "插隊").click();
+  const { respond, params } = await check.promise;
+  assert.equal(params.session_id, "example");
+  assert.equal(params.omit_messages, true);
+  assert.ok(await action(item, "撤銷").isDisabled());
+  if (mode === "started") {
+    state.socket.send(JSON.stringify({ jsonrpc: "2.0", method: "event", params: { type: "session.info",
+      session_id: "runtime", payload: { running: true, pending: [{ ...row, status: "started" }] } } }));
+    await item.waitFor({ state: "detached" });
+  }
+  respond({ result: { ...session, pending: [{ ...row, controls: mode === "unavailable" ? [] : ["steer"] }] } });
+  if (mode === "allowed") {
+    await page.getByText("已補充", { exact: true }).waitFor();
+    assert.deepEqual(calls, [["prompt.steer_queued", "target"]]);
+  } else {
+    await page.getByText(mode === "unavailable" ? /仍在排隊/ : /對話在這期間有了變化/).waitFor();
+    if (mode === "unavailable") assert.ok(await action(item, "撤銷").isEnabled());
+    assert.deepEqual(calls, []);
+  }
+  assert.equal(await draft.inputValue(), "保留草稿");
 });

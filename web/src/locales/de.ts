@@ -202,6 +202,7 @@ const strings: Strings = {
   withdraw: "Zurückziehen",
   steerQueued: "Jetzt einfügen",
   steerQueuedHint: "Diese Nachricht zur laufenden Antwort hinzufügen",
+  steerUnavailable: "Hermes kann diese Nachricht nicht in die aktuelle Antwort einbeziehen. Sie bleibt in der Warteschlange.",
   steerUnsure: "Zustellung unklar. Warteschlange pausiert, um Duplikate zu vermeiden.",
   queueEditTail: "Beim Speichern rückt die Nachricht ans Ende der Warteschlange.",
   queuePaused: "Warteschlange nach dem Stopp pausiert",

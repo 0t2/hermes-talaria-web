@@ -320,3 +320,33 @@ test("sent photo tiles adapt to the number of images", async t => {
     if (i === 3) assert.ok(boxes[1].bottom <= boxes[3].top);
   }
 });
+
+test("draft and expanded chat images close on the backdrop but stay open on the photo", async t => {
+  const { page, pick } = await openComposer(t);
+  await pick({ name: "one.png", mimeType: "image/png", buffer: Buffer.from(png.split(",")[1], "base64") });
+  await page.locator(".tl-pending-item img").click();
+  const gallery = page.locator(".tl-draft-gallery");
+  await gallery.locator("img").click();
+  assert.ok(await gallery.isVisible());
+  await page.mouse.move(20, 155);
+  await page.mouse.down();
+  await page.mouse.move(20, 235);
+  await page.mouse.move(20, 155);
+  await page.mouse.up();
+  assert.ok(await gallery.isVisible());
+  await page.mouse.click(20, 155);
+  await gallery.waitFor({ state: "hidden" });
+  assert.equal(await page.locator(".tl-pending-item img").count(), 1);
+
+  const { page: chat } = await openSite(t, { lastChat: true,
+    messages: [{ role: "user", content: "@image: /sample.png" }],
+    intercept: (_, path) => path === "/api/fs/read-data-url" ? { json: { dataUrl: png } } : undefined });
+  await chat.setViewportSize({ width: 1200, height: 600 });
+  await chat.locator(".tl-thumb-slot img").click();
+  const modal = chat.locator(".tl-visual-image");
+  await modal.locator("img").click();
+  await chat.locator(".tl-visual-expanded").waitFor();
+  const box = await modal.locator("img").boundingBox();
+  await chat.mouse.click(box.x + 18, box.y + box.height / 2);
+  await modal.waitFor({ state: "hidden" });
+});

@@ -202,6 +202,7 @@ const strings: Strings = {
   withdraw: "Retirar",
   steerQueued: "Adiantar",
   steerQueuedHint: "Adicionar esta mensagem à resposta em andamento",
+  steerUnavailable: "O Hermes não pode incluir esta mensagem na resposta atual. Ela continua na fila.",
   steerUnsure: "Envio não confirmado. Fila pausada para evitar duplicatas.",
   queueEditTail: "Ao salvar, a mensagem vai para o fim da fila.",
   queuePaused: "Fila pausada após a interrupção",

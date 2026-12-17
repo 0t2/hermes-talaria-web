@@ -1,3 +1,4 @@
+import { onPhoto } from "./photoBounds";
 import React, { useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { useDialog } from "./dialog";
@@ -10,10 +11,11 @@ const fit = { scale: 1, x: 0, y: 0 };
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** Each slide owns its gestures. Changing the image resets both pan and zoom. */
-function Slide({ photo, move }: { photo: Photo; move: (step: number) => void }) {
+function Slide({ photo, move, close }: { photo: Photo; close: () => void; move: (step: number) => void }) {
   const [view, set] = useState(fit);
   const pointers = useRef(new Map<number, Point>()).current;
   const start = useRef<Point | null>(null);
+  const dragged = useRef(false);
   const tap = useRef({ time: 0, x: 0, y: 0 });
   const image = useRef<HTMLImageElement>(null);
 
@@ -33,6 +35,7 @@ function Slide({ photo, move }: { photo: Photo; move: (step: number) => void }) 
       e.currentTarget.setPointerCapture(e.pointerId);
       const point = { x: e.clientX, y: e.clientY };
       pointers.set(e.pointerId, point);
+      dragged.current = false;
       start.current = pointers.size === 1 ? point : null;
       if (!start.current) tap.current.time = 0;
     }}
@@ -41,6 +44,7 @@ function Slide({ photo, move }: { photo: Photo; move: (step: number) => void }) 
       if (!was) return;
       const now = { x: e.clientX, y: e.clientY };
       pointers.set(e.pointerId, now);
+      if (start.current && distance(start.current, now) >= 10) dragged.current = true;
       const other = [...pointers].find(([id]) => id !== e.pointerId)?.[1];
       if (other) zoom(view.scale * distance(other, now) / Math.max(1, distance(other, was)));
       else if (view.scale > 1) zoom(view.scale, view.x + now.x - was.x, view.y + now.y - was.y);
@@ -49,10 +53,12 @@ function Slide({ photo, move }: { photo: Photo; move: (step: number) => void }) 
     onPointerUp={e => {
       if (!pointers.delete(e.pointerId) || !start.current) return;
       const here = { x: e.clientX, y: e.clientY };
-      const dx = here.x - start.current.x, dy = here.y - start.current.y;
+      const down = start.current;
+      const dx = here.x - down.x, dy = here.y - down.y;
       start.current = null;
       if (view.scale === 1 && Math.abs(dx) > Math.max(45, Math.abs(dy))) move(dx < 0 ? 1 : -1);
-      else if (Math.hypot(dx, dy) < 10) {
+      else if (!dragged.current && Math.hypot(dx, dy) < 10) {
+        if (!onPhoto(image.current!, down) && !onPhoto(image.current!, here)) return close();
         if (tap.current.time && e.timeStamp - tap.current.time < 350 && distance(tap.current, here) < 32) {
           zoom(view.scale === 1 ? 2 : 1);
           tap.current.time = 0;
@@ -86,7 +92,7 @@ export function DraftGallery({ photos, index, select, close }: {
       }
       if (e.key !== "Escape" && e.key !== "Tab") e.stopPropagation();
     }}>
-    <Slide key={photo.id} photo={photo} move={move} />
+    <Slide key={photo.id} photo={photo} move={move} close={close} />
     <header>
       <span aria-live="polite">{index + 1} / {photos.length}　{photo.name}</span>
       <button type="button" onClick={close} aria-label={t.close}><Icon name="x" /></button>

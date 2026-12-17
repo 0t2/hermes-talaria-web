@@ -14,8 +14,11 @@ export interface Unsent {
 }
 
 export type Unconfirmed = Unsent & SentMark & { submissionId?: string; key?: string };
-export type Outbox = { steering?: string; waiting: Waiting[]; held: boolean; unsure: Unconfirmed[]; unsent: Unsent[] };
-const emptyOutbox = (): Outbox => ({ waiting: [], held: false, unsure: [], unsent: [] });
+// Hermes echoes the submission id but omits pictures from pending rows. Keep only
+// this tab's own previews, keyed within the original profile and conversation.
+export type QueuedPhotos = { images: Extract<Pending, { kind: "image" }>[]; submitted: boolean };
+export type Outbox = { photos: Map<string, QueuedPhotos>; steering?: string; waiting: Waiting[]; held: boolean; unsure: Unconfirmed[]; unsent: Unsent[] };
+const emptyOutbox = (): Outbox => ({ photos: new Map(), waiting: [], held: false, unsure: [], unsent: [] });
 
 /** One map per signed-in tab. A captured box remains the destination for late upload results. */
 export class Outboxes {

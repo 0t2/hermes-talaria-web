@@ -8,6 +8,10 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Changed
 
+- Keep Steer now visible for queued text during a reply. If the gateway did not offer steering, check the same message again on click and explain when it must stay queued.
+
+- Click outside a photo to close its preview. Open photos in local and server queues from the tab that queued them, and return those photos to the draft on withdrawal.
+
 - Preview draft photos before sending. Swipe or use arrow keys to browse, and pinch or double-tap to zoom. Sent photos share a grid sized for the album.
 - Send a queued text message into the running reply directly from its row when available, without disturbing the draft.
 - Remove the chat sidebar’s profile menu. Choose a default agent in General settings, select agents independently in Files and Automations, and return to Hermes Webapp from Settings or command search.

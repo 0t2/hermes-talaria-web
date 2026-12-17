@@ -201,6 +201,7 @@ const en = {
   withdraw: "Withdraw",
   steerQueued: "Steer now",
   steerQueuedHint: "Add this message to the running reply",
+  steerUnavailable: "Hermes cannot add this message to the current reply. It is still queued.",
   steerUnsure: "Delivery is uncertain. Queue paused to prevent a duplicate.",
   queueEditTail: "Saving moves this message to the end of the queue.",
   queuePaused: "Queue paused after Stop",

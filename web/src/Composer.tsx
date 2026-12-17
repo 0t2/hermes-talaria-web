@@ -3,7 +3,7 @@ import { QuoteCards, splitQuotes } from "./Quote";
 import { useConnected } from "./connection";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "./react";
 import { Icon } from "./Icon";
-import { LONG_PASTE, pasteAsFile, prepare } from "./attachments";
+import { type Pending, LONG_PASTE, pasteAsFile, prepare } from "./attachments";
 import { ChatEnvironment } from "./ChatEnvironment";
 import { chatProfile } from "./sdk";
 import { envCommand, matchCommands } from "./commands";
@@ -12,8 +12,25 @@ import { formatSize } from "./util";
 import type { Chat } from "./useChat";
 import { DictateButton, DictationStrip, useDictation } from "./VoiceControls";
 
+function QueuePhotos({ files }: { files: Pending[] }) {
+  const [selected, select] = useState<string>();
+  const photos = files.filter(file => file.kind === "image");
+  const index = photos.findIndex(photo => photo.id === selected);
+  if (!photos.length) return null;
+  return <>
+    <span className="tl-queue-photos">
+      {photos.map(photo => <button key={photo.id} type="button" className="tl-image-button"
+        title={t.preview + " " + photo.name} aria-label={t.preview + " " + photo.name} onClick={() => select(photo.id)}>
+        <img src={photo.dataUrl} alt={photo.name} />
+      </button>)}
+    </span>
+    {index >= 0 && <DraftGallery photos={photos} index={index} select={select} close={() => select(undefined)} />}
+  </>;
+}
+
 function QueuedRow({ chat, input }: { chat: Chat; input: Chat["serverQueue"]["pending"][number] }) {
   const [text, edit] = useState<string>();
+  const images = input.inputId && chat.queuedPhotos.get(input.inputId)?.images;
   const disabled = chat.actingOnQueue || chat.connection !== "open";
   if (input.status === "queued" && input.editable && text !== undefined) return (
     <div>
@@ -32,9 +49,10 @@ function QueuedRow({ chat, input }: { chat: Chat; input: Chat["serverQueue"]["pe
   );
   return (
     <div className="tl-queue-item">
-      <span className="tl-queue-text">{input.text || t.attachmentsOnly}</span>
+      {images && <QueuePhotos files={images} />}
+      <span className="tl-queue-text">{input.text || (images ? "" : t.attachmentsOnly)}</span>
       {input.status === "unknown" ? <span>{t.interrupted}</span> : <>
-        {chat.running && input.steerable && !chat.serverQueue.held && !chat.lostInput &&
+        {chat.running && !!input.text.trim() && !images && !chat.serverQueue.held && !chat.lostInput &&
           <button className="tl-action" disabled={disabled || chat.composerPaused} title={t.steerQueuedHint}
             onClick={() => chat.steerQueued(input)}>{t.steerQueued}</button>}
         {input.editable && <button className="tl-action" disabled={disabled} onClick={() => edit(input.text)}>{t.edit}</button>}
@@ -203,12 +221,13 @@ export function Composer({ chat }: { chat: Chat }) {
           </div>
           {chat.waiting.map((item) => (
             <div key={item.id} className="tl-queue-item">
+              <QueuePhotos files={item.attachments} />
               <span className="tl-queue-text">
-                {item.text || t.attachmentsOnly}
-                {item.attachments.length > 0 && (
+                {item.text || (item.attachments.some(file => file.kind === "image") ? "" : t.attachmentsOnly)}
+                {item.attachments.some(file => file.kind !== "image") && (
                   <>
                     {" · "}
-                    {item.attachments.length} <Icon name="paperclip" />
+                    {item.attachments.filter(file => file.kind !== "image").length} <Icon name="paperclip" />
                   </>
                 )}
               </span>

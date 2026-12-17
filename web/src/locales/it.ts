@@ -202,6 +202,7 @@ const strings: Strings = {
   withdraw: "Ritira",
   steerQueued: "Anticipa",
   steerQueuedHint: "Aggiungi questo messaggio alla risposta in corso",
+  steerUnavailable: "Hermes non può aggiungere questo messaggio alla risposta in corso. Rimane in coda.",
   steerUnsure: "Invio non confermato. Coda in pausa per evitare duplicati.",
   queueEditTail: "Il salvataggio sposta il messaggio in fondo alla coda.",
   queuePaused: "Coda in pausa dopo l’interruzione",

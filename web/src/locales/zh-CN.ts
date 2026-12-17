@@ -202,6 +202,7 @@ const strings: Strings = {
   withdraw: "撤销",
   steerQueued: "插队",
   steerQueuedHint: "将这条消息补充到当前回复",
+  steerUnavailable: "Hermes 目前不允许这条消息插队，消息仍在排队。",
   steerUnsure: "无法确认是否已送达。已暂停队列，避免重复发送。",
   queueEditTail: "保存后，这条消息会移到队尾。",
   queuePaused: "停止后已暂停队列",

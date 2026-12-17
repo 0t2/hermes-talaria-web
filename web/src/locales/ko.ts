@@ -202,6 +202,7 @@ const strings: Strings = {
   withdraw: "철회",
   steerQueued: "끼어들기",
   steerQueuedHint: "현재 답변에 이 메시지 추가",
+  steerUnavailable: "Hermes에서 이 메시지를 현재 답변에 추가할 수 없어 대기열에 그대로 둡니다.",
   steerUnsure: "전송 여부를 확인할 수 없어 중복 방지를 위해 대기열을 일시 중지했습니다.",
   queueEditTail: "저장하면 메시지가 대기열 끝으로 이동합니다.",
   queuePaused: "중지 후 대기열이 일시 정지됨",

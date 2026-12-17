@@ -209,7 +209,8 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
   const [chatSession] = useState(() => new ChatSession());
   const storedId = useRef<string | null>(null);
   const openToken = useRef(0);
-  const restoreQueuedText = useCallback((text: string) => {
+  const restoreQueued = useCallback((text: string, attachments?: Pending[]) => {
+    if (attachments?.length) input.setPending(current => [...current, ...attachments]);
     if (!text) return;
     input.setDraft(current => {
       const a = splitQuotes(current, true);
@@ -218,7 +219,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     });
   }, [input]);
   const { admitted, queueRef, serverQueue, applyQueue, resetQueue, lostInput, actingOnQueue, actOnQueue } =
-    useChatQueue(gateway, chatCall, chatSession, openToken, setError, restoreQueuedText);
+    useChatQueue(gateway, chatCall, chatSession, storedId, openToken, setError, restoreQueued, currentBox);
   const trackAnswer = useCallback((work: Promise<unknown>) => {
     const token = openToken.current;
     setAnswering((count) => count + 1);
@@ -1324,9 +1325,16 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
       const box = currentBox();
       const mark = { text, afterRow: newestRow(historyRef.current), ahead: queueRef.current.pending.filter((input) => input.text === text).length };
       setError(null);
+      const images = files.filter(f => f.kind === "image");
+      const entry = { images, submitted: false };
+      if (images.length) box.photos.set(progress.id, entry);
       try {
-        await submit(text, files, true, progress);
+        const reply = await submit(text, files, true, progress);
+        entry.submitted = true;
+        if (reply?.status && reply.status !== "queued") box.photos.delete(progress.id);
       } catch (e) {
+        entry.submitted = true;
+        if (!(e instanceof ConnectionLost && progress.submitted)) box.photos.delete(progress.id);
         if (token !== openToken.current) {
           recoverMoved(box, { ...mark, attachments: files, submissionId: progress.id }, e instanceof ConnectionLost && progress.submitted);
           return;
@@ -1393,10 +1401,9 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
       const item = currentBox().waiting.find(w => w.id === id);
       if (!item) return;
       setWaiting(list => list.filter(w => w.id !== id));
-      restoreQueuedText(item.text);
-      if (item.attachments.length) input.setPending(current => [...current, ...item.attachments]);
+      restoreQueued(item.text, item.attachments);
     },
-    [currentBox, setWaiting, restoreQueuedText, input],
+    [currentBox, setWaiting, restoreQueued],
   );
   const releaseWaiting = useCallback(() => setWaitingHeld(false), []);
   // ---- Live events --------------------------------------------------------------------------
@@ -1928,6 +1935,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     ...input,
     waiting,
     waitingHeld,
+    queuedPhotos: currentBox().photos,
     serverQueue,
     lostInput,
     actingOnQueue,

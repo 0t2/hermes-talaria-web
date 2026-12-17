@@ -1,3 +1,4 @@
+import { onPhoto } from "./photoBounds";
 import React, { useEffect, useRef, useState } from "./react";
 import { readImageDataUrl, type VisualTarget } from "./agentFiles";
 import { PreviewBar, usePreviewWindow } from "./PreviewControls";
@@ -17,6 +18,7 @@ export function VisualViewer({ target, close }: { target: VisualTarget; close: (
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const press = useRef<{ x: number; y: number } | null>(null);
   const zoomLabel = expanded ? t.exitFullscreen : t.enterFullscreen;
 
   useEffect(() => {
@@ -61,9 +63,29 @@ export function VisualViewer({ target, close }: { target: VisualTarget; close: (
         ref={dialog} role="dialog" tabIndex={-1} aria-modal="true" aria-label={name}>
         <PreviewBar name={name} path={path} saving={saving} download={download} close={close} expanded={expanded} toggle={toggle} />
         {saveFailed && <div role="alert" className="tl-note tl-error">{t.fileUnavailable}</div>}
-        <div ref={box} className="tl-viewer-content">
+        <div ref={box} className="tl-viewer-content" onClick={e => {
+          if (kind === "image" && e.target === e.currentTarget) close();
+        }}>
           {kind === "image" && (error ? <div className="tl-note" role="alert">{error}</div>
-            : image ? <button className="tl-image-button" onClick={toggle} aria-label={zoomLabel}>
+            : image ? <button className="tl-image-button" aria-label={zoomLabel}
+              onPointerDown={e => { press.current = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; }}
+              onPointerCancel={() => { press.current = null; }}
+              onPointerMove={e => {
+                const start = press.current;
+                if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) >= 10) press.current = null;
+              }}
+              onClick={e => {
+                if (!e.detail) return toggle(); // Keyboard activation.
+                const start = press.current;
+                press.current = null;
+                if (!start) return;
+                const img = e.currentTarget.querySelector("img")!;
+                const end = { x: e.clientX, y: e.clientY };
+                const hit = onPhoto(img, end);
+                if (onPhoto(img, start) !== hit) return;
+                if (hit) toggle();
+                else close();
+              }}>
               <img className="tl-viewer-image" src={image} alt={name}
                 onError={() => setError(t.fileUnavailable)} />
             </button>

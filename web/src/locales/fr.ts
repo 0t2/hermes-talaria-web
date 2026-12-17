@@ -202,6 +202,7 @@ const strings: Strings = {
   withdraw: "Retirer",
   steerQueued: "Insérer",
   steerQueuedHint: "Ajouter ce message à la réponse en cours",
+  steerUnavailable: "Hermes ne peut pas ajouter ce message à la réponse en cours. Il reste dans la file.",
   steerUnsure: "Envoi incertain. File suspendue pour éviter un doublon.",
   queueEditTail: "Enregistrer place ce message en fin de file.",
   queuePaused: "File d’attente en pause après l’arrêt",

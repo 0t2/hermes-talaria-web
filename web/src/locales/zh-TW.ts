@@ -198,6 +198,7 @@ const strings: Strings = {
   withdraw: "撤銷",
   steerQueued: "插隊",
   steerQueuedHint: "把這則訊息補充到目前的回覆",
+  steerUnavailable: "Hermes 目前不允許這則訊息插隊，訊息仍在排隊。",
   steerUnsure: "無法確認是否已送達。已暫停排隊訊息，避免重複送出。",
   queueEditTail: "儲存後，這則訊息會移到隊尾。",
   queuePaused: "停止後已暫停佇列",

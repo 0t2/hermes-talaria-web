@@ -2458,11 +2458,22 @@
   align-items: center;
   gap: 4px;
 }
+.tl-queue-photos {
+  display: flex;
+  gap: 4px;
+  max-width: 48%;
+  overflow-x: auto;
+  padding: 3px;
+}
+.tl-queue-photos button { flex: none; }
+.tl-queue-photos img { width: 48px; height: 48px; border-radius: var(--tl-radius-sm); object-fit: cover; }
 .tl-queue textarea { width: 100%; resize: vertical; }
 .tl-queue-item .tl-action { flex: none; min-height: var(--tl-target, 32px); }
 @media (max-width: 480px) {
   .tl-queue-item { flex-wrap: wrap; justify-content: end; }
   .tl-queue-item .tl-queue-text { flex: 1 0 100%; }
+  .tl-queue-photos { max-width: 100%; margin-right: auto; }
+  .tl-queue-photos ~ .tl-queue-text { flex: 1 0 100px; }
   .tl-queue-item .tl-action { padding-inline: 6px; }
 }
 .tl-queue-text {

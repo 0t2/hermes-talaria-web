@@ -202,6 +202,7 @@ const strings: Strings = {
   withdraw: "取り消す",
   steerQueued: "割り込む",
   steerQueuedHint: "現在の応答にこのメッセージを追加",
+  steerUnavailable: "このメッセージは現在の返信に追加できないため、キューに残っています。",
   steerUnsure: "送信を確認できません。重複を防ぐためキューを一時停止しました。",
   queueEditTail: "保存するとキューの末尾に移動します。",
   queuePaused: "停止後にキューを一時停止しました",
