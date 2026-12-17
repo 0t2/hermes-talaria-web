@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PAGE_SIZE, type MessageRow } from "../src/api";
-import { branchRows, mergeNewest, mergeOlder } from "../src/useChatHistory";
+import { branchRows, earlierPage, mergeNewest, mergeOlder } from "../src/useChatHistory";
 
 const row = (id: number, content = "hello"): MessageRow => ({ id, role: "user", content, timestamp: id });
 const page = Array.from({ length: PAGE_SIZE }, (_, i) => row(i + 1));
@@ -45,4 +45,16 @@ test("a switched chat cannot continue a branch even if a cancelled fetch returns
   });
   await assert.rejects(branchRows("parent", new Map(), controller.signal, "alice"), { name: "AbortError" });
   assert.equal(fetch.mock.callCount(), 1);
+});
+
+test("a repeated full page advances past overlap but a server ignoring offsets stops", async t => {
+  const offsets: number[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    offsets.push(Number(new URL(url, "https://example.test").searchParams.get("offset")));
+    return Response.json({ messages: page });
+  });
+  const result = await earlierPage("parent", PAGE_SIZE, 1, new AbortController().signal, "alice");
+  assert.deepEqual(offsets, [PAGE_SIZE, 2 * PAGE_SIZE]);
+  assert.equal(result.more, false);
+  assert.deepEqual(result.rows, []);
 });

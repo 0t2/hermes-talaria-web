@@ -198,3 +198,65 @@ for (const outcome of ["cancel", "switch", "open"]) {
     assert.deepEqual(await page.locator(".tl-user").allTextContents(), ["Before"]);
   });
 }
+
+test("reopening mid-turn keeps the prompt above its tools when the first page contains only steps", async t => {
+  const question = "Is it stuck?";
+  const rows = [{ id: 1, role: "user", content: question }];
+  for (let id = 2; id <= 122; id += 2) {
+    rows.push({ id, role: "assistant", content: "Working " + id,
+      tool_calls: [{ id: "c" + id, function: { name: "terminal", arguments: "{}" } }] });
+    if (id < 122) rows.push({ id: id + 1, role: "tool", tool_call_id: "c" + id, content: "done" });
+  }
+  const { page } = await openSite(t, { lastChat: true,
+    rpc(method) {
+      if (method === "session.resume") return { result: { ...resume("example").result, running: true,
+        pending: [{ status: "started", admission_id: "active", execution_generation: 12, text: question }] } };
+    },
+    intercept(method, path, params) {
+      if (path !== "/api/sessions/example/messages") return;
+      const end = rows.length - Number(params.get("offset"));
+      return { json: { messages: rows.slice(Math.max(0, end - 120), end) } };
+    },
+  });
+  await page.getByText("Working 122", { exact: true }).waitFor();
+  await page.waitForLoadState("networkidle");
+  const thread = page.locator(".tl-thread");
+  assert.deepEqual(await thread.locator(".tl-user").allTextContents(), [question]);
+  assert.ok(await thread.locator(".tl-turn").first().evaluate(el => el.classList.contains("tl-turn-user")));
+  await page.locator(".tl-scroll").evaluate(el => { el.scrollTop = 0; });
+  await page.getByText("Working 2", { exact: true }).waitFor();
+  assert.deepEqual(await thread.locator(".tl-user").allTextContents(), [question]);
+  assert.ok(await thread.locator(".tl-turn").first().evaluate(el => el.classList.contains("tl-turn-user")));
+});
+
+for (const added of [30, 120, 125]) {
+  test("older history remains reachable after " + added + " rows arrive", async t => {
+    let count = 360;
+    const calls = [];
+    const { page } = await openSite(t, { lastChat: true,
+      rpc(method) {
+        if (method === "session.resume") return { result: { ...resume("example").result, running: true } };
+      },
+      intercept(method, path, params) {
+        if (path !== "/api/sessions/example/messages") return;
+        const offset = Number(params.get("offset"));
+        calls.push(offset);
+        const end = Math.max(0, count - offset);
+        const messages = Array.from({ length: Math.min(120, end) }, (_, i) => {
+          const id = end - i;
+          return { id, role: "user", content: "row " + id };
+        }).reverse();
+        return { json: { messages } };
+      },
+    });
+    await page.locator(".tl-thread > .tl-more").waitFor();
+    await page.waitForLoadState("networkidle");
+    count += added;
+    for (const id of [240, 120, 1]) {
+      await page.locator(".tl-scroll").evaluate(el => { el.scrollTop = 0; });
+      await page.getByText("row " + id, { exact: true }).waitFor({ timeout: 2000 });
+    }
+    assert.deepEqual(await page.locator(".tl-user").allTextContents(), Array.from({ length: 360 }, (_, i) => "row " + (i + 1)));
+    assert.ok(calls.length <= 8);
+  });
+}

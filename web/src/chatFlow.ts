@@ -348,12 +348,20 @@ export function overlayLive(history: readonly Item[], live: readonly Item[], run
     }
   }
   const shown = changed.size ? history.map((item, index) => changed.get(index) ?? item) : (history as Item[]);
-  if (lastStored < 0) return { history: shown, tail: live as Item[] };
+  // A running resume can name the prompt even when the latest page starts
+  // halfway through its tool calls. Put it before those steps until paging
+  // brings back the original row. Never move a local send or a queued bubble.
+  const prompt = running && live.find((item): item is UserItem => isUser(item) && item.key.startsWith("admitted:"));
+  const clipped = prompt && history[history.length - 1]?.kind === "tool" &&
+    !history.some(item => isUser(item) && item.tag !== "steered");
+  const hidePrompt = prompt && (clipped || storedPrompt(history, prompt.text));
+  if (lastStored < 0 && !hidePrompt) return { history: shown, tail: live as Item[] };
   const tail = live.filter((item, index) => {
+    if (hidePrompt && item === prompt) return false;
     if (item.kind === "tool" && stored.has(item.key)) return false;
     return !(index < lastStored && item.kind === "assistant" && item.failed !== true);
   });
-  return { history: shown, tail };
+  return { history: clipped && prompt ? [prompt, ...shown] : shown, tail };
 }
 
 // ---- Replaying what was missed ------------------------------------------------------------------
