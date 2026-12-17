@@ -195,6 +195,7 @@ const strings: Strings = {
   attach: "附加文件",
   hostUploadAsk: "将大文件上传到 Hermes 主机的 talaria-uploads 文件夹，并把路径发给 Agent 吗？文件会保留到你手动删除。",
   hostUploadUnavailable: "此 Agent 没有可写入的主机共享文件夹。",
+  draftOverLimit: "每条消息最多 4 张图片和 4 个文件。请先移除多出的附件再发送。",
   attachRefused: "无法添加 {names}。请检查文件是否可读，最多 4 张图片和 4 个文件。",
   attachmentsOnly: "附件",
   dropHere: "松开即可附加文件",

@@ -195,6 +195,7 @@ const strings: Strings = {
   attach: "Dateien anhängen",
   hostUploadAsk: "Große Dateien auf dem Hermes-Host in talaria-uploads speichern und die Pfade an den Agenten senden? Die Dateien bleiben dort, bis du sie löschst.",
   hostUploadUnavailable: "Dieser Agent hat keinen beschreibbaren gemeinsamen Ordner auf dem Host.",
+  draftOverLimit: "Entferne vor dem Senden überzählige Anhänge. Pro Nachricht sind bis zu 4 Bilder und 4 Dateien möglich.",
   attachRefused: "Anhang fehlgeschlagen ({names}). Prüfe die Lesbarkeit. Maximal 4 Bilder und 4 Dateien.",
   attachmentsOnly: "Anhänge",
   dropHere: "Dateien zum Anhängen hier ablegen",

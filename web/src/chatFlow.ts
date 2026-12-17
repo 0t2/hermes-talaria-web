@@ -208,7 +208,7 @@ export function readServerQueue(queue: ServerQueue, info: Record<string, unknown
           if (row.display_kind === "hidden" || row.automation === true) return [];
           const controls = Array.isArray(row.controls) ? row.controls : [];
           return [{ ...input, status: "queued", editable: controls.includes("replace"),
-            steerable: controls.includes("steer") && !!input.text.trim() }];
+            steerable: row.controls === undefined ? undefined : controls.includes("steer") && !!input.text.trim() }];
         }
         if (!Number.isSafeInteger(row.execution_generation)) return [];
         return [{ ...input, status: "unknown", generation: row.execution_generation }];

@@ -153,6 +153,36 @@ test("local queue edits restore text to the composer and withdraw sends no RPC",
   assert.deepEqual(calls, []);
 });
 
+test("withdrawing into a full draft preserves all photos but cannot queue an oversized batch", async t => {
+  const { page } = await openSite(t, { lastChat: true, rpc(method) {
+    if (method === "session.resume") return { result: { session_id: "runtime", stored_session_id: "example", running: true } };
+  } });
+  const composer = page.locator(".tl-composer");
+  const pick = composer.locator("input[type=file]");
+  const photo = name => ({ name: name + ".png", mimeType: "image/png", buffer: Buffer.from(png.split(",")[1], "base64") });
+  const draft = composer.locator(".tl-pending-item");
+  const row = page.locator(".tl-queue-item");
+  await action(composer, "Stop").waitFor();
+  await pick.setInputFiles(photo("original"));
+  await draft.first().waitFor();
+  await action(composer, "Queue").click();
+  await row.waitFor();
+  await pick.setInputFiles(["a", "b", "c", "d"].map(photo));
+  await draft.nth(3).waitFor();
+  await action(row, "Withdraw").click();
+  await draft.nth(4).waitFor();
+  assert.ok(await action(composer, "Queue").isDisabled());
+  await composer.getByText(/Remove extra attachments/).waitFor();
+  await composer.locator("textarea").press("Enter");
+  assert.equal(await draft.count(), 5);
+  assert.equal(await row.count(), 0);
+  await draft.first().locator(".tl-pending-remove").click();
+  assert.ok(await action(composer, "Queue").isEnabled());
+  await action(composer, "Queue").click();
+  await row.waitFor();
+  assert.equal(await draft.count(), 0);
+});
+
 test("Traditional Chinese reply controls and sent labels distinguish steer from redirect", async t => {
   const calls = [];
   const { page } = await openSite(t, {
@@ -180,7 +210,8 @@ test("steering targets one supported admission without cancel or submit", async 
   const { page, rows, calls, publish } = await openQueue(t);
   const draft = page.locator(".tl-composer textarea");
   await draft.fill("Draft");
-  assert.ok(await action(rows.nth(1), "Steer now").isVisible());
+  assert.equal(await action(rows.nth(1), "Steer now").count(), 0);
+  assert.ok(await action(rows.nth(1), "Withdraw").isEnabled());
   await action(rows.first(), "Steer now").click();
   await page.locator(".tl-user").filter({ hasText: "same" }).waitFor();
   assert.deepEqual(calls, [["prompt.steer_queued", { session_id: "runtime", admission_id: "first", profile: "writer" }]]);
@@ -354,7 +385,10 @@ for (const mode of ["allowed", "unavailable", "started"]) test("recheck steering
     assert.deepEqual(calls, [["prompt.steer_queued", "target"]]);
   } else {
     await page.getByText(mode === "unavailable" ? /仍在排隊/ : /對話在這期間有了變化/).waitFor();
-    if (mode === "unavailable") assert.ok(await action(item, "撤銷").isEnabled());
+    if (mode === "unavailable") {
+      assert.ok(await action(item, "撤銷").isEnabled());
+      assert.equal(await action(item, "插隊").count(), 0);
+    }
     assert.deepEqual(calls, []);
   }
   assert.equal(await draft.inputValue(), "保留草稿");

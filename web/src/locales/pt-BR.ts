@@ -195,6 +195,7 @@ const strings: Strings = {
   attach: "Anexar arquivos",
   hostUploadAsk: "Enviar os arquivos grandes para talaria-uploads no servidor Hermes e compartilhar os caminhos com o agente? Os arquivos ficarão lá até serem excluídos.",
   hostUploadUnavailable: "Este agente não tem uma pasta compartilhada com permissão de gravação no servidor.",
+  draftOverLimit: "Remova os anexos em excesso antes de enviar. Cada mensagem pode ter até 4 imagens e 4 arquivos.",
   attachRefused: "Não foi possível anexar {names}. Verifique se os arquivos podem ser lidos. Máximo de 4 imagens e 4 arquivos.",
   attachmentsOnly: "Anexos",
   dropHere: "Solte arquivos para anexar",

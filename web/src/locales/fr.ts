@@ -195,6 +195,7 @@ const strings: Strings = {
   attach: "Joindre des fichiers",
   hostUploadAsk: "Envoyer les gros fichiers dans talaria-uploads sur le serveur Hermes et transmettre leurs chemins à l’agent ? Les fichiers y resteront jusqu’à leur suppression.",
   hostUploadUnavailable: "Cet agent ne dispose pas de dossier partagé accessible en écriture sur le serveur.",
+  draftOverLimit: "Retirez les pièces jointes en trop avant l’envoi. Chaque message peut contenir jusqu’à 4 images et 4 fichiers.",
   attachRefused: "Impossible de joindre {names}. Vérifiez la lisibilité des fichiers. Maximum 4 images et 4 fichiers.",
   attachmentsOnly: "Pièces jointes",
   dropHere: "Déposez des fichiers pour les joindre",

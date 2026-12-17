@@ -81,6 +81,12 @@ export function useChatQueue(
           const refreshed = queue.pending.find(row => row.id === input.id);
           if (queue.held || queue.pending.some(row => row.status === "unknown") || refreshed?.status !== "queued" ||
               refreshed.text !== input.text) throw Error(t.historyChanged);
+          if (queueRef.current === before && refreshed.steerable === false) {
+            // Keep other admissions intact. Only this row was checked for identity and text.
+            queueRef.current = { ...before, pending: before.pending.map(row =>
+              row === input ? { ...input, steerable: false } : row) };
+            setServerQueue(queueRef.current);
+          }
           const latest = queueRef.current.pending.find(row => row.id === input.id);
           if (!refreshed.steerable || (queueRef.current !== before && (latest?.status !== "queued" || !latest.steerable)))
             throw Error(t.steerUnavailable);

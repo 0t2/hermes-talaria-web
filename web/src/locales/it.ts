@@ -195,6 +195,7 @@ const strings: Strings = {
   attach: "Allega file",
   hostUploadAsk: "Caricare i file grandi in talaria-uploads sul server Hermes e inviare i percorsi all’agente? Rimarranno lì fino alla loro eliminazione.",
   hostUploadUnavailable: "Questo agente non dispone di una cartella condivisa scrivibile sul server.",
+  draftOverLimit: "Rimuovi gli allegati in eccesso prima di inviare. Ogni messaggio può contenere fino a 4 immagini e 4 file.",
   attachRefused: "Impossibile allegare {names}. Verifica che i file siano leggibili. Massimo 4 immagini e 4 file.",
   attachmentsOnly: "Allegati",
   dropHere: "Trascina qui i file da allegare",

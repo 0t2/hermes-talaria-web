@@ -195,6 +195,7 @@ const strings: Strings = {
   attach: "파일 첨부",
   hostUploadAsk: "큰 파일을 Hermes 호스트의 talaria-uploads에 업로드하고 에이전트에게 경로를 보낼까요? 파일은 직접 삭제할 때까지 남습니다.",
   hostUploadUnavailable: "이 에이전트에는 쓰기 가능한 호스트 공유 폴더가 없습니다.",
+  draftOverLimit: "한 메시지에 이미지 4장과 파일 4개까지 첨부할 수 있습니다. 초과한 첨부 항목을 삭제한 후 보내세요.",
   attachRefused: "{names} 첨부 실패. 파일을 읽을 수 있는지 확인하세요. 이미지와 파일은 각각 최대 4개입니다.",
   attachmentsOnly: "첨부 파일",
   dropHere: "첨부할 파일을 여기에 놓으세요",

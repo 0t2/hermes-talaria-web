@@ -195,6 +195,7 @@ const strings: Strings = {
   attach: "ファイルを添付",
   hostUploadAsk: "大きなファイルを Hermes ホストの talaria-uploads にアップロードし、パスをエージェントに送信しますか？ファイルは削除するまで残ります。",
   hostUploadUnavailable: "このエージェントには書き込み可能なホストの共有フォルダーがありません。",
+  draftOverLimit: "1 件のメッセージに添付できるのは画像 4 枚とファイル 4 個までです。余分な添付を削除してから送信してください。",
   attachRefused: "{names} を添付できません。読み取り可能か確認してください。画像とファイルはそれぞれ 4 件までです。",
   attachmentsOnly: "添付ファイル",
   dropHere: "ドロップして添付",

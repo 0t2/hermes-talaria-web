@@ -12,7 +12,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 - Choose Branch after reply on a saved message while Hermes is working. The new chat opens at that message once the original chat is idle. Cancel the request or leave the chat to stop waiting.
 
-- Keep Steer now visible for queued text during a reply. If the gateway did not offer steering, check the same message again on click and explain when it must stay queued.
+- Hide Steer now when Hermes rules it out for a queued message. If permissions are missing, check the same message again before steering.
 
 - Click outside a photo to close its preview. Open photos in local and server queues from the tab that queued them, and return those photos to the draft on withdrawal.
 
@@ -35,6 +35,8 @@ Every change a user would notice is listed here, newest first. The format follow
 - Put the default model first in bot model settings. After a change in the chat header, show which chat it affects.
 
 ### Fixed
+
+- Keep every attachment when withdrawing a message into a full draft. If the combined draft exceeds the limit, show what to remove before sending.
 
 - Keep the first prompt from appearing again when returning to a running reply after a steer.
 - Hide Fast and Ultrafast when switching to a model that does not offer them.

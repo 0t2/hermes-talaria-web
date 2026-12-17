@@ -3,7 +3,7 @@ import { QuoteCards, splitQuotes } from "./Quote";
 import { useConnected } from "./connection";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "./react";
 import { Icon } from "./Icon";
-import { type Pending, LONG_PASTE, pasteAsFile, prepare } from "./attachments";
+import { type Pending, LONG_PASTE, MAX_FILES, MAX_IMAGES, pasteAsFile, prepare } from "./attachments";
 import { ChatEnvironment } from "./ChatEnvironment";
 import { chatProfile } from "./sdk";
 import { envCommand, matchCommands } from "./commands";
@@ -52,7 +52,7 @@ function QueuedRow({ chat, input }: { chat: Chat; input: Chat["serverQueue"]["pe
       {images && <QueuePhotos files={images} />}
       <span className="tl-queue-text">{input.text || (images ? "" : t.attachmentsOnly)}</span>
       {input.status === "unknown" ? <span>{t.interrupted}</span> : <>
-        {chat.running && !!input.text.trim() && !images && !chat.serverQueue.held && !chat.lostInput &&
+        {chat.running && input.steerable !== false && !!input.text.trim() && !images && !chat.serverQueue.held && !chat.lostInput &&
           <button className="tl-action" disabled={disabled || chat.composerPaused} title={t.steerQueuedHint}
             onClick={() => chat.steerQueued(input)}>{t.steerQueued}</button>}
         {input.editable && <button className="tl-action" disabled={disabled} onClick={() => edit(input.text)}>{t.edit}</button>}
@@ -84,6 +84,9 @@ export function Composer({ chat }: { chat: Chat }) {
   const picker = useRef<HTMLInputElement | null>(null);
   const [preview, setPreview] = useState<string>();
   const photos = chat.pending.filter(file => file.kind === "image");
+  // Withdrawing a message can merge two valid batches. Keep every attachment
+  // available for review, but check the combined draft for both Enter and click.
+  const overLimit = photos.length > MAX_IMAGES || chat.pending.length - photos.length > MAX_FILES;
   const index = photos.findIndex(file => file.id === preview);
   const [menuIndex, setMenuIndex] = useState(0);
   const [menuClosed, setMenuClosed] = useState(false);
@@ -109,7 +112,7 @@ export function Composer({ chat }: { chat: Chat }) {
       setDraft(prefix);
       open(local);
     } else if (steer) chat.steer(draft);
-    else chat.send();
+    else if (!overLimit) chat.send();
   };
   const matches = composerPaused || menuClosed ? [] : matchCommands(chat.catalog, draft).filter(m => m.name.toLowerCase() !== "/env");
   if (!composerPaused && !menuClosed && draft.startsWith("/") && "/env".startsWith(draft.toLowerCase())) {
@@ -304,6 +307,7 @@ export function Composer({ chat }: { chat: Chat }) {
           </div>
         )}
 
+        {!composerPaused && overLimit && <div className="tl-note" role="status">{t.draftOverLimit}</div>}
         {chat.uploading && <div className="tl-note" role="status">{t.uploading} {chat.uploading}</div>}
         <DictationStrip dictation={dictation} />
         {!composerPaused && <QuoteCards blocks={blocks} remove={index => {
@@ -404,7 +408,7 @@ export function Composer({ chat }: { chat: Chat }) {
             <button
               className="tl-button tl-primary"
               onClick={() => send()}
-              disabled={!connected || !hasContent || !!chat.uploading || !!chat.applying}
+              disabled={!connected || !hasContent || !!chat.uploading || !!chat.applying || (overLimit && local === null)}
               title={running ? t.queueHint : undefined}
             >
               {local !== null ? t.openFull : running ? t.queue : t.send}

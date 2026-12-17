@@ -194,6 +194,7 @@ const en = {
   attach: "Attach files",
   hostUploadAsk: "Upload large files to talaria-uploads on the Hermes host and send their paths to the agent? Copies stay there until you delete them.",
   hostUploadUnavailable: "This agent has no writable shared folder on the host.",
+  draftOverLimit: "Remove extra attachments before sending. Each message can have up to 4 images and 4 files.",
   attachRefused: "Could not attach {names}. Check that the files are readable. Limit of 4 images and 4 files.",
   attachmentsOnly: "Attachments",
   dropHere: "Drop files to attach",
