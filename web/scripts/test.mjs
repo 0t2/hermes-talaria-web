@@ -42,7 +42,9 @@ await esbuild.build({
   logLevel: "warning",
   banner: { js: stub },
   define: { __TALARIA_VERSION__: '"test"' },
-  alias: { react: "./test/react-stub.ts" },
+  // Even with external packages, SVG imports must pass through the text loader.
+  // Node cannot load an external .svg when a test reaches the shared icons.
+  alias: { react: "./test/react-stub.ts", "@phosphor-icons/core": "./node_modules/@phosphor-icons/core" },
   loader: { ".svg": "text" },
   jsx: "transform",
   jsxFactory: "React.createElement",
