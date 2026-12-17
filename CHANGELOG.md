@@ -8,6 +8,8 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Changed
 
+- Choose Branch after reply on a saved message while Hermes is working. The new chat opens at that message once the original chat is idle. Cancel the request or leave the chat to stop waiting.
+
 - Keep Steer now visible for queued text during a reply. If the gateway did not offer steering, check the same message again on click and explain when it must stay queued.
 
 - Click outside a photo to close its preview. Open photos in local and server queues from the tab that queued them, and return those photos to the draft on withdrawal.

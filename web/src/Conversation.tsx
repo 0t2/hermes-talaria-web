@@ -122,7 +122,7 @@ export function Conversation({ chat, welcome, onOpenFolder }: { chat: Chat; welc
   const read = useReadAloud(setNotice);
 
   const { running, branch, quote, react, canEdit, editMessage: edit } = chat;
-  const actions = { stickToBottom: following, scroller, running, branch, quote, react, canEdit, edit, sessionId, onPath, read };
+  const actions = { stickToBottom: following, scroller, running, branch: chat.branchPending ? null : branch, quote, react, canEdit, edit, sessionId, onPath, read };
   const today = dayKey(Date.now() / 1000);
   const stored = useMemo(() => groupRows(storedItems, "", running), [storedItems, today, running]);
   const live = useMemo(() => groupRows(tail, stored.lastDay, running), [tail, stored.lastDay, today, running]);
@@ -228,7 +228,7 @@ interface RowActions {
   stickToBottom: { current: boolean };
   scroller: { current: HTMLDivElement | null };
   running: boolean;
-  branch: Chat["branch"];
+  branch: Chat["branch"] | null;
   quote: Chat["quote"];
   react: Chat["react"];
   /** The stored chat on screen: where the files a row names are looked up. */
@@ -346,9 +346,9 @@ function UserView({ item, cls, running, branch, sessionId, canEdit, edit }: { it
             {t.edit}
           </button>
         )}
-        {item.rowId !== undefined && !running && (
+        {item.rowId !== undefined && branch && (
           <button className="tl-action" onClick={() => branch(item.rowId!)}>
-            {t.branch}
+            {running ? t.branchAfter : t.branch}
           </button>
         )}
         {item.time && <span className="tl-time">{clockTime(item.time)}</span>}
@@ -452,9 +452,9 @@ function AssistantView({ item, cls, running, branch, quote, react, sessionId, on
                   </span>
                 )}
               </span>
-              {!running && (
+              {branch && (
                 <button className="tl-action" onClick={() => branch(item.rowId!)}>
-                  {t.branch}
+                  {running ? t.branchAfter : t.branch}
                 </button>
               )}
             </>

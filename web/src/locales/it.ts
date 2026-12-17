@@ -133,6 +133,8 @@ const strings: Strings = {
   quote: "Cita",
   react: "Reagisci",
   branch: "Crea una chat da qui",
+  branchAfter: "Crea una chat dopo la risposta",
+  branchWaiting: "La nuova chat si aprirà al termine delle operazioni.",
   confirmAction: "Conferma",
   branchCreated: "Ramo creato",
   branching: "Creazione della nuova chat…",

@@ -145,3 +145,56 @@ test("Escape cancels only the nested overwrite question and keeps the private fo
   await sent;
   assert.deepEqual(writes, ["PUT"]);
 });
+
+for (const outcome of ["cancel", "switch", "open"]) {
+  test("branch while a reply runs: " + outcome, async t => {
+    let running = true;
+    const mutations = [];
+    const { page, state } = await openSite(t, {
+      lastChat: true, messages,
+      intercept(method, path) {
+        if (path === "/api/sessions") return { json: { sessions: [
+          { id: "other", title: "Other topic", source: "gui", last_active: Date.now() / 1000, message_count: 2 },
+        ], total: 1 } };
+        if (path === "/api/sessions/other/messages") return { json: { messages: [{ id: 4, role: "user", content: "Other message" }] } };
+        if (path === "/api/sessions/child/messages") return { json: { messages: messages.slice(0, 2) } };
+      },
+      rpc(method, params) {
+        if (method === "profiles.list") return { result: { profiles: [{ name: "default", is_default: true }] } };
+        if (method === "session.resume") return { result: { ...resume(params.session_id).result, running: params.session_id === "example" && running } };
+        if (method === "session.mutate") {
+          mutations.push(params);
+          return mutations.length === 1 ? { error: { code: 4001, message: "session_busy" } } : { result: { branched_session_id: "child" } };
+        }
+      },
+    });
+    const emit = (type, payload) => state.socket.send(JSON.stringify({ jsonrpc: "2.0", method: "event",
+      params: { type, session_id: "example", payload } }));
+    const actions = button(page.locator(".tl-turn-assistant"), "Branch after reply");
+    await actions.waitFor();
+    emit("message.start", { turn_id: "turn" });
+    emit("message.delta", { turn_id: "turn", text: "Still writing", segment: 0, offset: 0 });
+    await page.getByText("Still writing").waitFor();
+    assert.equal(await actions.count(), 1);
+    await actions.click();
+    const waiting = page.getByText("The branch will open when this chat is idle.");
+    await waiting.waitFor();
+    assert.equal(mutations.length, 0);
+    if (outcome === "cancel") await button(page.locator(".tl-composer-wrap"), "Cancel").click();
+    if (outcome === "switch") {
+      await page.locator(".tl-nested").filter({ hasText: "Other topic" }).click();
+      await page.getByText("Other message").waitFor();
+    }
+    running = false;
+    emit("message.complete", { turn_id: "turn", status: "complete", text: "Done" });
+    await waiting.waitFor({ state: "hidden" });
+    if (outcome !== "open") {
+      await page.waitForTimeout(600);
+      assert.equal(mutations.length, 0);
+      return;
+    }
+    await page.locator(".tl-toast").filter({ hasText: "Branch created" }).waitFor();
+    assert.deepEqual(mutations.map(m => [m.session_id, m.payload.through_message_id]), [["example", 2], ["example", 2]]);
+    assert.deepEqual(await page.locator(".tl-user").allTextContents(), ["Before"]);
+  });
+}

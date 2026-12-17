@@ -133,6 +133,8 @@ const strings: Strings = {
   quote: "Citar",
   react: "Reagir",
   branch: "Ramificar",
+  branchAfter: "Ramificar após a resposta",
+  branchWaiting: "A ramificação será aberta quando a conversa estiver livre.",
   confirmAction: "Confirmar",
   branchCreated: "Ramificação criada",
   branching: "Criando uma ramificação…",

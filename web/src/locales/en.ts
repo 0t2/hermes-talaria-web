@@ -132,6 +132,8 @@ const en = {
   quote: "Quote",
   react: "React",
   branch: "Branch",
+  branchAfter: "Branch after reply",
+  branchWaiting: "The branch will open when this chat is idle.",
   confirmAction: "Confirm",
   branchCreated: "Branch created",
   branching: "Making a branch…",

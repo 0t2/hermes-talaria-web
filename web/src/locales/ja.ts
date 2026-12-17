@@ -133,6 +133,8 @@ const strings: Strings = {
   quote: "引用",
   react: "リアクション",
   branch: "分岐",
+  branchAfter: "返信後に分岐",
+  branchWaiting: "処理が終わると分岐先が開きます。",
   confirmAction: "確認",
   branchCreated: "会話を分岐しました",
   branching: "分岐を作成中…",

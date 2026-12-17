@@ -146,6 +146,7 @@ export function useChat(onListChanged: () => void, { drafts, boxes }: ReturnType
   const [scrollRequest, requestLatest] = useState(0);
   const [loading, setLoading] = useState(false);
   const [running, setRunning] = useState(false);
+  const [pendingBranch, setPendingBranch] = useState<{ parent: string; rowId: number; retries: number } | null>(null);
   const [stopping, setStopping] = useState(false);
   const [compressing, setCompressing] = useState(false);
   /** A message is being taken back (edit): nothing else may change the chat meanwhile. */
@@ -669,6 +670,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
         applyEvents(liveRef.current, deltaQueue.current));
     }
     endChat();
+    setPendingBranch(null);
     setPreview(null);
     setAnswering(0);
     setSettling(false);
@@ -1753,10 +1755,10 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
 
   const branching = useRef(false);
   /** A new chat holding this one's messages up to `rowId`. Opened when it exists. */
-  const branch = useCallback(
-    async (rowId: number) => {
-      const parent = storedId.current;
-      if (!parent || runningRef.current || branching.current) return;
+  const createBranch = useCallback(
+    async (parent: string, rowId: number, retries: number) => {
+      if (parent !== storedId.current || runningRef.current || branching.current) return;
+      setPendingBranch(null);
       branching.current = true;
       setError(null);
       setNotice(t.branching);
@@ -1799,7 +1801,11 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
       } catch (e) {
         if (signal.aborted) return;
         setNotice(null);
-        setError(message(e));
+        // The gateway may still be settling the turn, or have started a queued one.
+        // Only retry an explicit refusal, never a lost response to a creation request.
+        if (e instanceof RpcError && e.code === 4001 && e.message === "session_busy" && retries < 3) {
+          setPendingBranch({ parent, rowId, retries: retries + 1 });
+        } else setError(message(e));
       } finally {
         branching.current = false;
         extra.close();
@@ -1807,6 +1813,21 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     },
     [historySignal, listChanged, openChat],
   );
+
+  const branch = useCallback((rowId: number) => {
+    const parent = storedId.current;
+    if (!parent || branching.current || pendingBranch) return;
+    if (runningRef.current) setPendingBranch({ parent, rowId, retries: 0 });
+    else void createBranch(parent, rowId, 0);
+  }, [createBranch, pendingBranch]);
+
+  // Wait across back-to-back turns. Changing chats drops the request in resetChat.
+  useEffect(() => {
+    if (!pendingBranch || running || connection !== "open" || loading || compressing || composerPaused) return;
+    const { parent, rowId, retries } = pendingBranch;
+    const timer = window.setTimeout(() => void createBranch(parent, rowId, retries), 350 * 2 ** retries);
+    return () => window.clearTimeout(timer);
+  }, [pendingBranch, running, connection, loading, compressing, composerPaused, createBranch]);
 
   /**
    * Edits an earlier message: Hermes takes back that message and everything after it, and its words
@@ -1976,6 +1997,8 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     react,
     quote,
     branch,
+    branchPending: !!pendingBranch,
+    cancelBranch: () => setPendingBranch(null),
     editMessage,
     canEdit,
     openModelPicker,

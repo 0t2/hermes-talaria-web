@@ -186,6 +186,12 @@ export function Composer({ chat }: { chat: Chat }) {
         </div>
       )}
 
+      {chat.branchPending && (
+        <div className="tl-queue-head">
+          <span role="status">{t.branchWaiting}</span>
+          <button className="tl-action" onClick={chat.cancelBranch}>{t.cancel}</button>
+        </div>
+      )}
       {running && !chat.composerPaused && !chat.lostInput && !chat.serverQueue.held &&
         (chat.serverQueue.pending.length > 0 || (!chat.waitingHeld && chat.waiting.length > 0)) &&
         <div className="tl-note">{t.stopNext}</div>}

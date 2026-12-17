@@ -133,6 +133,8 @@ const strings: Strings = {
   quote: "Zitieren",
   react: "Reagieren",
   branch: "Verzweigen",
+  branchAfter: "Nach der Antwort verzweigen",
+  branchWaiting: "Der Zweig öffnet sich, sobald der Chat bereit ist.",
   confirmAction: "Bestätigen",
   branchCreated: "Zweig erstellt",
   branching: "Zweig wird erstellt…",

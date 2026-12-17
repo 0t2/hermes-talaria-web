@@ -131,6 +131,8 @@ const strings: Strings = {
   quote: "引用",
   react: "回應",
   branch: "分支",
+  branchAfter: "回覆後分支",
+  branchWaiting: "對話空閒後會自動開啟分支。",
   confirmAction: "確認",
   branchCreated: "已建立對話分支",
   branching: "正在建立分支…",

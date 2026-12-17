@@ -133,6 +133,8 @@ const strings: Strings = {
   quote: "인용",
   react: "반응",
   branch: "분기",
+  branchAfter: "답변 후 분기",
+  branchWaiting: "대화 처리가 끝나면 분기가 열립니다.",
   confirmAction: "확인",
   branchCreated: "대화가 분기되었습니다",
   branching: "분기를 만드는 중…",

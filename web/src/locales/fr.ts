@@ -133,6 +133,8 @@ const strings: Strings = {
   quote: "Citer",
   react: "Réagir",
   branch: "Bifurquer",
+  branchAfter: "Créer une branche après la réponse",
+  branchWaiting: "La branche s’ouvrira à la fin du traitement.",
   confirmAction: "Confirmer",
   branchCreated: "Branche créée",
   branching: "Création de la bifurcation…",
