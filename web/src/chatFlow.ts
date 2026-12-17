@@ -6,6 +6,7 @@ import { emptyLive, setTodos, type LiveState } from "./live";
 import { reasonOf } from "./rewind";
 import { SignedOutError } from "./sdk";
 import { parseUserText, type Item, type ToolItem, type UserItem } from "./transcript";
+import type { LocalSteers } from "./outboxes";
 import { httpStatus } from "./util";
 
 /** The newest stored row among `items`; 0 when none is stored. */
@@ -66,6 +67,61 @@ export function withStartedPrompt(prev: LiveState, info: Record<string, unknown>
   const start = items.findIndex((item) => !ended.has(item.key) && (item.kind === "assistant" || item.kind === "tool"));
   items.splice(start < 0 ? items.length : start, 0, { kind: "user", key, ...parsed });
   return { ...prev, items };
+}
+
+/** Restore accepted inputs for this running turn only. A steer is never a new prompt. */
+export function withResumedSteers(prev: LiveState, info: Record<string, unknown>, local?: LocalSteers): LiveState {
+  if (info.running !== true) return prev;
+  const rows = new Map<string, string>();
+  for (const row of Array.isArray(info.pending) ? info.pending : []) {
+    if (row?.status !== "started" || row.steering !== true || row.automation ||
+        (row.display_kind && row.display_kind !== "steer") ||
+        (info.execution_generation != null && row.execution_generation !== info.execution_generation) ||
+        typeof row.admission_id !== "string" || !row.admission_id || typeof row.text !== "string" || !row.text.trim()) continue;
+    rows.set("steer:" + row.admission_id, row.text);
+  }
+  if (local && info.session_id === local.runtime && info.execution_generation === local.generation &&
+      info.replay_epoch === local.epoch) {
+    // A gateway may also list a direct session.steer as a pending admission.
+    const pending = [...rows.values()];
+    local.texts.forEach((text, index) => {
+      const at = pending.indexOf(text);
+      if (at >= 0) pending.splice(at, 1);
+      else rows.set("steer:local:" + index, text);
+    });
+  }
+  if (!rows.size) return prev;
+  const items = prev.items.slice();
+  const existing = items.filter((item): item is UserItem => isUser(item) && item.tag === "steered" && !prev.ended.includes(item.key));
+  for (const [key, text] of rows) {
+    const parsed = parseUserText(text);
+    const at = existing.findIndex(item => item.key === key || item.text === parsed.text);
+    if (at >= 0) existing.splice(at, 1);
+    else items.push({ kind: "user", key, tag: "steered", ...parsed });
+  }
+  return items.length === prev.items.length ? prev : { ...prev, items };
+}
+
+/** A later history page may supply these rows. Match occurrences, not just distinct texts. */
+function storedSteers(history: readonly Item[], live: readonly Item[]): Set<string> | undefined {
+  if (!live.some(item => item.key.startsWith("steer:"))) return;
+  const counts = new Map<string, number>();
+  for (let i = history.length - 1; i >= 0; i--) {
+    const row = history[i];
+    if (!isUser(row)) continue;
+    if (row.tag !== "steered") break;
+    counts.set(row.text, (counts.get(row.text) ?? 0) + 1);
+  }
+  const hidden = new Set<string>();
+  for (const item of live) {
+    if (!isUser(item) || !item.key.startsWith("steer:")) continue;
+    const count = counts.get(item.text) ?? 0;
+    if (count) {
+      hidden.add(item.key);
+      counts.set(item.text, count - 1);
+    }
+  }
+  return hidden;
 }
 
 function storedBubble(item: Item, sent: ReadonlySet<string>, history: readonly Item[]): boolean {
@@ -355,8 +411,12 @@ export function overlayLive(history: readonly Item[], live: readonly Item[], run
   const clipped = prompt && history[history.length - 1]?.kind === "tool" &&
     !history.some(item => isUser(item) && item.tag !== "steered");
   const hidePrompt = prompt && (clipped || storedPrompt(history, prompt.text));
-  if (lastStored < 0 && !hidePrompt) return { history: shown, tail: live as Item[] };
+  // Until the current prompt reaches history, its predecessor may end with
+  // the very same steer. Only compare against rows belonging to this turn.
+  const steers = prompt && !hidePrompt ? undefined : storedSteers(history, live);
+  if (lastStored < 0 && !hidePrompt && !steers?.size) return { history: shown, tail: live as Item[] };
   const tail = live.filter((item, index) => {
+    if (steers?.has(item.key)) return false;
     if (hidePrompt && item === prompt) return false;
     if (item.kind === "tool" && stored.has(item.key)) return false;
     return !(index < lastStored && item.kind === "assistant" && item.failed !== true);

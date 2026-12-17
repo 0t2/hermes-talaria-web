@@ -17,7 +17,9 @@ export type Unconfirmed = Unsent & SentMark & { submissionId?: string; key?: str
 // Hermes echoes the submission id but omits pictures from pending rows. Keep only
 // this tab's own previews, keyed within the original profile and conversation.
 export type QueuedPhotos = { images: Extract<Pending, { kind: "image" }>[]; submitted: boolean };
-export type Outbox = { photos: Map<string, QueuedPhotos>; steering?: string; waiting: Waiting[]; held: boolean; unsure: Unconfirmed[]; unsent: Unsent[] };
+// session.steer may be acknowledged without ever appearing in pending or replay.
+export type LocalSteers = { runtime: string; generation: number; epoch: string; texts: string[] };
+export type Outbox = { steers?: LocalSteers; photos: Map<string, QueuedPhotos>; steering?: string; waiting: Waiting[]; held: boolean; unsure: Unconfirmed[]; unsent: Unsent[] };
 const emptyOutbox = (): Outbox => ({ photos: new Map(), waiting: [], held: false, unsure: [], unsent: [] });
 
 /** One map per signed-in tab. A captured box remains the destination for late upload results. */

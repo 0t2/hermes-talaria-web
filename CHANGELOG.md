@@ -35,6 +35,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Fixed
 
+- Keep accepted steers visible when switching away and back during a reply. For steers missing from the gateway snapshot, the sending tab keeps a copy in memory until the reply ends.
 - Keep earlier messages reachable during long tool runs. When reopening a running chat, show its prompt before the steps and replace it with the saved message as history loads.
 - Hide Steer now when Hermes rules it out for a queued message. If permissions are missing, check the same message again before steering.
 - Create a branch through the selected message on current gateways and show when it opens.

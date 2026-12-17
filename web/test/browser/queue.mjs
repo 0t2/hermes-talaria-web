@@ -393,3 +393,21 @@ for (const mode of ["allowed", "unavailable", "started"]) test("recheck steering
   }
   assert.equal(await draft.inputValue(), "保留草稿");
 });
+
+test("a running resume shows an accepted steer before it reaches history without sending it again", async t => {
+  const calls = [];
+  const { page } = await openSite(t, {
+    lastChat: true, messages: [{ role: "user", content: "Start the job" }],
+    rpc(method) {
+      if (method === "session.resume") return { result: {
+        session_id: "runtime", stored_session_id: "example", running: true, execution_generation: 1,
+        pending: [{ status: "started", steering: true, text: "Check the result", admission_id: "s", execution_generation: 1 }],
+      } };
+      if (method.startsWith("prompt.") || method === "session.steer") calls.push(method);
+    },
+  });
+  const extra = page.locator(".tl-user").filter({ hasText: "Check the result" });
+  await extra.waitFor();
+  assert.equal(await extra.count(), 1);
+  assert.deepEqual(calls, []);
+});

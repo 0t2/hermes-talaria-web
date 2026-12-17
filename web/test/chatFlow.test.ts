@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { afterReplay, resumeSettingsReady, admittedSubmissions, afterRelease, interruptParams, mayRelease, newestRow, queueAction, readServerQueue, redirectOutcome, placeKept, routeMessage, settleLive, storedSince, unstoredSame, withStartedPrompt, type ServerQueue } from "../src/chatFlow";
+import { withResumedSteers, overlayLive, afterReplay, resumeSettingsReady, admittedSubmissions, afterRelease, interruptParams, mayRelease, newestRow, queueAction, readServerQueue, redirectOutcome, placeKept, routeMessage, settleLive, storedSince, unstoredSame, withStartedPrompt, type ServerQueue } from "../src/chatFlow";
 import { ownChatOf } from "../src/lastChat";
 import { addLocalUser, applyEvent, emptyLive, type LiveState } from "../src/live";
 import type { Item } from "../src/transcript";
@@ -334,4 +334,36 @@ test("lazy authority resumes take settings without waiting for the first prompt"
   assert.equal(resumeSettingsReady({ info: { lazy: true } }), false);
   assert.equal(resumeSettingsReady({ info: {} }), true);
   assert.equal(resumeSettingsReady({}), false);
+});
+
+test("a running resume restores only accepted steers and counts matching stored rows once", () => {
+  const row = { ...started, steering: true };
+  const snapshot = { ...info, pending: [started, row, row, { ...row, admission_id: "two" },
+    { ...row, admission_id: "wrong", execution_generation: 1 }, { ...row, admission_id: "queued", status: "queued" },
+    { ...row, admission_id: "auto", automation: true }, { ...row, admission_id: "hidden", display_kind: "hidden" }, null] };
+  const state = withResumedSteers(emptyLive(), snapshot);
+  assert.deepEqual(state.items.map(item => item.key), ["steer:other", "steer:two"]);
+  assert.equal(withResumedSteers(state, snapshot), state);
+  assert.equal(withResumedSteers(emptyLive(), { ...snapshot, running: false }).items.length, 0);
+  const first = { ...stored(2, "OK"), tag: "steered" } as Item;
+  const history = [stored(1, "OK"), first, answer(3, "Done"), stored(4, "OK")];
+  const previous = history.slice(0, 3);
+  const next = withStartedPrompt(state, info, previous);
+  assert.equal(overlayLive(previous, next.items, true).tail.length, 3);
+  assert.equal(overlayLive(history, state.items, true).tail.length, 2);
+  history.push({ ...first, key: "m5" });
+  assert.equal(overlayLive(history, state.items, true).tail.length, 1);
+  history.push({ ...first, key: "m6" });
+  assert.equal(overlayLive(history, state.items, true).tail.length, 0);
+});
+
+test("direct steers are scoped to the same runtime, generation and replay epoch", () => {
+  const snapshot = { ...info, session_id: "a", replay_epoch: "server" };
+  const local = { runtime: "a", generation: 2, epoch: "server", texts: ["extra", "extra"] };
+  assert.equal(withResumedSteers(emptyLive(), snapshot, local).items.length, 2);
+  for (const change of [{ session_id: "b" }, { execution_generation: 3 }, { replay_epoch: "other" }, { running: false }]) {
+    assert.equal(withResumedSteers(emptyLive(), { ...snapshot, ...change }, local).items.length, 0);
+  }
+  const pending = [{ ...started, steering: true, text: "extra" }];
+  assert.equal(withResumedSteers(emptyLive(), { ...snapshot, pending }, local).items.length, 2);
 });

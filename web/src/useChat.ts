@@ -17,7 +17,7 @@ import { useChatQueue } from "./useChatQueue";
 import { ConnectionLost, Gateway, RpcError, type ConnectionState, type GatewayEvent, type ServerRequest } from "./gateway";
 import { BotChatUnsure, resolveBotChat, type Bot } from "./bots";
 import { Flight } from "./flight";
-import { resumeSettingsReady, afterRelease, afterReplay, interruptParams, mayRelease, mergeRequests, newestRow, overlayLive, toolIndex, withExtras, placeKept, Recovery, recoveryVerdict, redirectOutcome, rejoinLive, rejoinTarget, routeMessage, settleLive, stillAsked, storedSince, unstoredSame, withStartedPrompt, type RecoveryJob, type Sent, type SentMark } from "./chatFlow";
+import { withResumedSteers, resumeSettingsReady, afterRelease, afterReplay, interruptParams, mayRelease, mergeRequests, newestRow, overlayLive, toolIndex, withExtras, placeKept, Recovery, recoveryVerdict, redirectOutcome, rejoinLive, rejoinTarget, routeMessage, settleLive, stillAsked, storedSince, unstoredSame, withStartedPrompt, type RecoveryJob, type Sent, type SentMark } from "./chatFlow";
 import { ownChatOf, readLastChat, saveLastChat } from "./lastChat";
 import { previewPath } from "./fileText";
 import { addLocalUser, applyEvent, applyEvents, BATCHED_EVENTS, emptyLive, type LiveState } from "./live";
@@ -458,9 +458,12 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
         if (resumeSettingsReady(result)) markInfoSeen();
         markRunning(result.running === true);
         const history = historyRef.current;
+        const box = currentBox();
+        if (!result.running) delete box.steers;
+        const steers = box.steers;
         updateLive((prev) => {
           const joined = withStartedPrompt(rejoinLive(prev, before.keys, result.todo_state ?? null), result, history);
-          return recovered ? restoreReply(joined, recovered) : joined;
+          return withResumedSteers(recovered ? restoreReply(joined, recovered) : joined, result, steers);
         });
         setRequests(resumeRequests(result));
       }, event => chatEvent.current(event), async result => {
@@ -491,7 +494,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
       return result;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [applyInfo, applyQueue, chatSession, flushDeltas, markRunning, setRequests, updateLive],
+    [applyInfo, applyQueue, chatSession, currentBox, flushDeltas, markRunning, setRequests, updateLive],
   );
 
   function markInfoSeen() {
@@ -1121,6 +1124,19 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Capture the destination before awaiting the acknowledgement, even if the user leaves.
+  const rememberSteer = useCallback((text: string) => {
+    const box = currentBox();
+    const { runtimeId: runtime, generation, cursor } = chatSession;
+    const epoch = cursor.position(runtime)?.epoch;
+    return () => {
+      if (!runtime || !epoch || !generation) return;
+      const old = box.steers;
+      const texts = old && old.runtime === runtime && old.generation === generation && old.epoch === epoch ? old.texts : [];
+      box.steers = { runtime, generation, epoch, texts: [...texts, text] };
+    };
+  }, [chatSession, currentBox]);
+
   const steer = useCallback(
     async (text: string) => {
       if (!text.trim()) return;
@@ -1128,8 +1144,10 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
       const token = openToken.current;
       const call = chatCallsFor();
       const key = showUser(text, [], "steered").key;
+      const accepted = rememberSteer(text);
       try {
         const reply = await withSession((sid) => call("session.steer", { session_id: sid, text, execution_generation: chatSession.generation }));
+        if (reply?.status === "queued") accepted();
         if (token !== openToken.current) return;
         if (reply?.status !== "queued") {
           // Refused (idle, or the agent cannot steer): hold it for the next turn instead.
@@ -1149,7 +1167,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
         setError(message(e));
       }
     },
-    [dropLocal, queueLocal, sendNow, showUser, withSession],
+    [dropLocal, queueLocal, rememberSteer, sendNow, showUser, withSession],
   );
 
   /** `session.redirect`: the running reply stops what it is writing and follows this instead. Text only. */
@@ -1378,12 +1396,14 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     const session_id = chatSession.runtimeId;
     if (!session_id || box.held || !item?.text.trim() || item.attachments.length || box.steering ||
         !runningRef.current || gateway.state !== "open") return;
+    const accepted = rememberSteer(item.text);
     box.steering = id;
     changed();
     setError(null);
     try {
       const reply = await chatCall("session.steer", { session_id, text: item.text, execution_generation: chatSession.generation });
       if (reply?.status === "queued") {
+        accepted();
         box.waiting = box.waiting.filter(row => row !== item);
         if (!box.waiting.length) box.held = false;
         if (box === currentBox()) showUser(item.text, [], "steered");
@@ -1395,7 +1415,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
       delete box.steering;
       changed();
     }
-  }, [changed, chatSession, currentBox, showUser]);
+  }, [changed, chatSession, currentBox, rememberSteer, showUser]);
 
   const takeBackWaiting = useCallback(
     (id: string) => {
@@ -1519,6 +1539,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
               const failed = !complete || p.status === "error";
               notify(titleRef.current || t.notifyReplyDone, failed ? t.agent_failed : isString(p.text) ? p.text : t.notifyReplyDone, `talaria-chat-${event.session_id}`);
             }
+            delete currentBox().steers;
             markRunning(false);
           }
           if (complete && p.usage) setUsage((prev) => mergeUsage(prev, p.usage));
