@@ -172,6 +172,8 @@ const strings: Strings = {
   promptCollapse: "Ver menos",
   promptSubmit: "Enviar respuesta",
   clarifyTitle: "El agente tiene una pregunta",
+  qaSkipped: "Omitida",
+  qaUnanswered: "Sin respuesta",
   clarifyAnswer: "Tu respuesta",
   clarifyOther: "O escribe una respuesta",
   elsewhereTitle: "El agente te está esperando",

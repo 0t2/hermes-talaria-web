@@ -2,10 +2,10 @@
 // the turn is written. Rules: hermes-talaria docs/api/02-chat-streaming.md, chat/LiveTranscript.kt.
 import type { GatewayEvent } from "./gateway";
 import type { AssistantItem, Item, SubagentItem, ToolItem, UserItem } from "./transcript";
-import { summarizeArgs, toolFailed } from "./transcript";
+import { summarizeArgs, toolFailed, toolResult } from "./transcript";
 import { readSurface } from "./problemText";
 import { t } from "./strings";
-import { clip, prettyJson } from "./util";
+import { prettyJson } from "./util";
 
 /** Only the subscribed chat has tool and text events. Never expose tool arguments in the sidebar. */
 export function replyPhase(items: Item[], waiting: boolean) {
@@ -216,7 +216,7 @@ export function applyEvent(state: LiveState, event: GatewayEvent): LiveState {
         ...card,
         name: str(p.name) ?? card.name,
         args: card.args ?? (p.args !== undefined ? prettyJson(p.args) : undefined),
-        result: resultText ? clip(resultText) : card.result,
+        result: resultText ? toolResult(str(p.name) ?? card.name, resultText) : card.result,
         duration: num(p.duration_s),
         diff: str(p.inline_diff),
         running: false,

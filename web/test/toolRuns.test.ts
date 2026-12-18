@@ -49,3 +49,13 @@ test("interleaved reasoning stays with the steps, while commentary and new user 
   assert.deepEqual(rows.slice(1, 3), [answer, user]);
   assert.equal(rows.length, 4);
 });
+
+test("clarification stays visible between other tools after a reply", () => {
+  const ask = { ...tool("q"), name: "clarify" };
+  const rows = groupTools([tool("1"), ask, ...run, answer], false);
+  assert.equal(rows.length, 4);
+  const card = rows[1];
+  assert.ok(card.kind === "tools" && !card.foldable);
+  assert.deepEqual(card.steps, [ask]);
+  assert.ok(rows[2].kind === "tools" && rows[2].foldable);
+});

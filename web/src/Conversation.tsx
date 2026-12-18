@@ -17,7 +17,7 @@ import { errorHint } from "./problemText";
 import { Skeleton } from "./Skeleton";
 import { t } from "./strings";
 import type { AssistantItem, Attachment, Item, NoticeItem, OutputItem, ReportItem, SubagentItem, ToolItem, UserItem } from "./transcript";
-import { choiceLabel, choiceAnswer, pickChoice } from "./choices";
+import { clarifyResponses, choiceLabel, choiceAnswer, pickChoice } from "./choices";
 import { groupTools, type ToolRun } from "./toolRuns";
 import type { Chat } from "./useChat";
 import { clockTime, dayKey, dayLabel, fullTime } from "./util";
@@ -641,13 +641,26 @@ function BackgroundNotice({ item, info, cls, stick }: {
 
 function ToolView({ item, cls }: { item: ToolItem; cls: string }) {
   const [open, setOpen] = useState(false);
-  const title = item.label || item.name;
+  const responses = item.name === "clarify" && item.result && !item.running && !item.failed
+    ? clarifyResponses(item.result) : undefined;
+  const title = responses ? t.details : item.label || item.name;
   return (
     <div className={`tl-toolcard ${item.running ? "tl-toolcard-running" : ""} ${item.failed ? "tl-toolcard-failed" : ""}${cls}`}>
+      {responses?.map(({ question, status, user_response }, i) => (
+        <dl className="tl-qa" key={i}>
+          <dt>{responses.length > 1 && (i + 1) + ". "}{question}</dt>
+          <dd>
+            {status === "answered" ? <>
+              <strong><Icon name="check" /> {t.clarifyAnswer}</strong>
+              {Array.isArray(user_response) ? user_response.map((answer, j) => <div key={j}>{answer}</div>) : user_response}
+            </> : status === "skipped" ? t.qaSkipped : t.qaUnanswered}
+          </dd>
+        </dl>
+      ))}
       <button className="tl-toolcard-head" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className={`tl-tool-state ${item.running ? "tl-pulse" : ""}`} />
         <span className="tl-tool-name">{title}</span>
-        {item.summary && <span className="tl-tool-summary">{item.summary}</span>}
+        {!responses && item.summary && <span className="tl-tool-summary">{item.summary}</span>}
         {item.progress && <span className="tl-tool-progress">{item.progress}</span>}
         {item.duration !== undefined && <span className="tl-tool-duration">{item.duration.toFixed(1)}s</span>}
         <span className="tl-chevron"><Icon name={open ? "caret-down" : "caret-right"} /></span>

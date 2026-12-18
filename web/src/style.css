@@ -2199,6 +2199,27 @@
   font-size: var(--tl-text-12);
   font-variant-numeric: tabular-nums;
 }
+.tl-qa {
+  margin: 0;
+  padding: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--tl-border);
+}
+.tl-qa dt { font-weight: 600; }
+.tl-qa dd {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--tl-radius-sm);
+  background: var(--tl-primary-container);
+  color: var(--tl-on-primary-container);
+}
+.tl-qa dd:not(:has(strong)) { background: var(--tl-hover); color: var(--tl-muted); }
+.tl-qa strong { display: block; font-size: var(--tl-text-12); }
+.tl-qa dd div::before { content: "• "; }
+.tl-qa ~ button { color: var(--tl-muted); }
+.tl-qa ~ button .tl-tool-name { margin-right: auto; }
 .tl-toolcard-body {
   padding: 4px 12px 10px;
   border-top: 1px solid var(--tl-border);

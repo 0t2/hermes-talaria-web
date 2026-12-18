@@ -409,3 +409,64 @@ test("reply commands prefill only an empty draft, and messaging restarts never r
   assert.deepEqual(calls, []);
   await reply.locator("a.tl-path[data-path='/tmp/report.md']").waitFor();
 });
+
+test("clarify cards keep the recorded answers visible and raw choices in Details", async t => {
+  const choices = ["Not selected", "Another option"];
+  const responses = [
+    { question: "Daily limit?", choices_offered: choices, status: "answered", user_response: "Custom <b>answer</b>\n50,000" },
+    { question: "Which targets?", status: "answered", user_response: ["Web", "Android"] },
+    { question: "Schedule?", status: "skipped", user_response: null },
+    { question: "Anything else?", status: "unanswered", user_response: null },
+  ];
+  const { page } = await openSite(t, {
+    lastChat: true, messages: [
+      { id: 1, role: "assistant", content: "", tool_calls: [
+        { id: "one", function: { name: "terminal", arguments: "{}" } },
+        { id: "two", function: { name: "clarify", arguments: JSON.stringify({questions: [{question: "Daily limit?", choices}]}) } },
+      ] },
+      { id: 2, role: "tool", tool_call_id: "one", content: "Done" },
+      { id: 3, role: "tool", tool_call_id: "two", content: JSON.stringify({responses, outcome: "timed_out"}) },
+      { id: 4, role: "assistant", content: "All done" },
+    ],
+    rpc(method) { if (method === "session.resume") return resume("example"); },
+  });
+  const card = page.locator(".tl-toolcard").filter({ has: page.locator(".tl-qa") });
+  await card.waitFor();
+  assert.deepEqual(await card.locator("dt").allTextContents(), responses.map((r, i) => (i + 1) + ". " + r.question));
+  const answers = card.locator("dd");
+  assert.ok((await answers.nth(0).innerText()).includes(responses[0].user_response));
+  assert.deepEqual(await answers.nth(1).locator("div").allTextContents(), ["Web", "Android"]);
+  assert.equal(await answers.nth(2).innerText(), "Skipped");
+  assert.equal(await answers.nth(3).innerText(), "Unanswered");
+  assert.doesNotMatch(await card.innerText(), /Not selected|user_response/);
+  await card.getByRole("button", { name: /Details/ }).click();
+  assert.match(await card.innerText(), /Not selected/);
+  await button(card, "Copy").waitFor();
+  await card.getByRole("button", { name: /Details/ }).click();
+  assert.equal(await card.locator("pre").count(), 0);
+});
+
+test("a live clarify becomes a card only after the tool returns a complete answer", async t => {
+  const { page, state } = await openSite(t, {
+    lastChat: true, messages,
+    rpc(method) {
+      if (method === "session.resume") return { result: { ...resume("example").result, running: true } };
+    },
+  });
+  await page.locator(".tl-user").first().waitFor();
+  const emit = (type, payload) => state.socket.send(JSON.stringify({
+    jsonrpc: "2.0", method: "event", params: { type, session_id: "example", payload },
+  }));
+  emit("tool.start", { name: "clarify", tool_id: "live" });
+  await page.locator(".tl-toolcard-running").waitFor();
+  assert.equal(await page.locator(".tl-qa").count(), 0);
+  const question = "Which one?";
+  const answer = "a".repeat(8200);
+  emit("tool.complete", { tool_id: "live", result: { responses: [{ question, status: "answered", user_response: answer }] } });
+  const card = page.locator(".tl-qa");
+  await card.waitFor();
+  assert.equal(await card.locator("dt").innerText(), question);
+  assert.ok((await card.locator("dd").textContent()).endsWith(answer));
+  await page.setViewportSize({ width: 375, height: 800 });
+  assert.ok(await card.evaluate(node => node.scrollWidth <= node.clientWidth));
+});

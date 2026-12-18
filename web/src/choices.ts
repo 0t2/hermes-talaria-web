@@ -15,3 +15,30 @@ export function choiceAnswer(picked: string[], typed = "", multi = false): strin
   const all = [...new Set(text ? [...picked, text] : picked)];
   return all.length ? JSON.stringify(all) : null;
 }
+
+interface ResponseRow {
+  question: string;
+  status: "answered" | "skipped" | "unanswered";
+  user_response: string | string[] | null;
+}
+
+// Hermes returns the original question beside each answer. Never infer a selection
+// from the offered choices or pair up separate lists by position.
+export function clarifyResponses(result: string): ResponseRow[] | undefined {
+  try {
+    const rows = JSON.parse(result)?.responses;
+    if (!Array.isArray(rows) || !rows.length) return;
+    for (const row of rows) {
+      if (typeof row?.question !== "string" || !row.question.trim()) return;
+      const value = row.user_response;
+      if (row.status === "answered") {
+        const answers = Array.isArray(value) ? value : [value];
+        if (!answers.length || answers.some(a => typeof a !== "string" || !a.trim())) return;
+      } else if (value != null || (row.status !== "skipped" && row.status !== "unanswered")) return;
+    }
+    return rows;
+  } catch {
+    // A truncated result or a tool error still has its ordinary details.
+    return;
+  }
+}

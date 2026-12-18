@@ -171,6 +171,8 @@ const en = {
   promptCollapse: "Show less",
   promptSubmit: "Send answer",
   clarifyTitle: "The agent has a question",
+  qaSkipped: "Skipped",
+  qaUnanswered: "Unanswered",
   clarifyAnswer: "Your answer",
   clarifyOther: "Or type an answer",
   elsewhereTitle: "The agent is waiting for you",

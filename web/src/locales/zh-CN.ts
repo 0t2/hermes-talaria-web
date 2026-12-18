@@ -172,6 +172,8 @@ const strings: Strings = {
   promptCollapse: "收起",
   promptSubmit: "提交回答",
   clarifyTitle: "代理有个问题想问你",
+  qaSkipped: "已跳过",
+  qaUnanswered: "未回答",
   clarifyAnswer: "你的回答",
   clarifyOther: "或输入其他回答",
   elsewhereTitle: "代理在等你",

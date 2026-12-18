@@ -172,6 +172,8 @@ const strings: Strings = {
   promptCollapse: "折りたたむ",
   promptSubmit: "回答を送信",
   clarifyTitle: "エージェントから質問があります",
+  qaSkipped: "スキップ済み",
+  qaUnanswered: "未回答",
   clarifyAnswer: "回答",
   clarifyOther: "または回答を入力",
   elsewhereTitle: "エージェントが待っています",

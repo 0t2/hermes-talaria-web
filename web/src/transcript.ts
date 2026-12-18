@@ -40,6 +40,12 @@ export interface AssistantItem {
   reactions?: Reaction[];
 }
 
+// A multi-question result repeats the choices. Keep the JSON intact for longer
+// answers without increasing the transcript budget of unrelated tools.
+export function toolResult(name: string | null | undefined, text: string) {
+  return clip(text, name === "clarify" ? 64000 : undefined);
+}
+
 export interface ToolItem {
   kind: "tool";
   key: string;
@@ -319,8 +325,8 @@ export function buildTranscript(rows: MessageRow[]): Item[] {
 
     if (row.role === "tool") {
       const raw = contentText(row.content) || row.content;
-      const result = clip(prettyJson(raw));
       const card = row.tool_call_id ? cards.get(row.tool_call_id) : undefined;
+      const result = toolResult(card?.name ?? row.tool_name, prettyJson(raw));
       if (card) {
         card.result = result;
         if (toolFailed(card.name, raw)) card.failed = true;

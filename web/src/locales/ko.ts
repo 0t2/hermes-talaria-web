@@ -172,6 +172,8 @@ const strings: Strings = {
   promptCollapse: "접기",
   promptSubmit: "답변 보내기",
   clarifyTitle: "에이전트가 질문했습니다",
+  qaSkipped: "건너뜀",
+  qaUnanswered: "답변 없음",
   clarifyAnswer: "내 답변",
   clarifyOther: "또는 직접 답변 입력",
   elsewhereTitle: "에이전트가 응답을 기다리고 있습니다",
