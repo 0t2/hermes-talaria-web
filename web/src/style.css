@@ -5164,6 +5164,13 @@ button.tl-file-chip-link:hover {
 }
 
 /* Scheduled reports */
+.tl-section-bar select.tl-field {
+  width: auto;
+  max-width: 62%;
+  min-width: 0;
+  margin-left: auto;
+}
+.tl-section-bar strong { font-size: var(--tl-text-15); color: var(--tl-fg); }
 .tl-report-summary {
   display: flex;
   align-items: center;

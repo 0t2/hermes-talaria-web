@@ -293,15 +293,17 @@ test("a visible reply stays quiet during a slow read and a stale refresh", async
 });
 
 test("the inbox labels same-named reports with their own profile, including runs without a preview", async t => {
+  const marks = [];
   const long = "writer-" + "x".repeat(54);
   const { page } = await openSite(t, {
-    rpc(method) {
+    rpc(method, params) {
+      if (method === "inbox.read") { marks.push(params); return { result: {} }; }
       if (method === "profiles.list") return { result: { profiles: [
         { name: "default", is_default: true }, { name: long, display_name: "Writer" },
       ] } };
       if (method === "inbox.list") return { result: { items: [
-        { session_id: "run", job_id: "daily", job_name: "Daily brief", preview: "Forecast", running: false },
-        { session_id: "second", job_name: "Daily brief", running: true },
+        { session_id: "run", job_id: "daily", job_name: "Daily brief", preview: "Forecast", running: false, delivered_at: params.profile === long ? 40 : 20, unread: !marks.some(m => m.profile === params.profile && m.read) },
+        { session_id: "second", job_name: "Daily brief", delivered_at: params.profile === long ? 10 : 30, running: true },
       ] } };
     },
     intercept(method, path, params) {
@@ -315,14 +317,25 @@ test("the inbox labels same-named reports with their own profile, including runs
   await page.locator('.tl-mode button[title="Inbox"]').click();
   await page.locator(".tl-tool-inbox").waitFor();
   const labels = page.locator(".tl-list .tl-report-profile");
-  await labels.nth(1).waitFor();
-  assert.deepEqual(await labels.allTextContents(), ["@default", "@default"]);
-  await page.locator(".tl-list > .tl-profile-picker select:visible").selectOption(long);
-  await labels.nth(1).waitFor();
-  assert.deepEqual(await labels.allTextContents(), ["@" + long, "@" + long]);
+  const filter = page.locator(".tl-section-bar select");
+  await labels.nth(3).waitFor();
+  assert.equal(await filter.inputValue(), "");
+  assert.deepEqual(await labels.allTextContents(), ["@" + long, "@default", "@default", "@" + long]);
   assert.equal(await labels.first().getAttribute("title"), long);
   assert.ok(await labels.first().evaluate(node => node.parentElement.scrollWidth <= node.parentElement.clientWidth));
   await labels.first().click();
+  await page.locator(".tl-report").getByText("Body for " + long).waitFor();
+  await page.locator(".tl-report").getByText("Mark as unread").waitFor();
+  assert.equal(marks.length, 1);
+  assert.equal(marks[0].profile, long);
+  assert.equal(marks[0].session_id, "run");
+  await labels.nth(2).click();
+  await page.locator(".tl-report").getByText("Body for default").waitFor();
+  await filter.selectOption(long);
+  assert.equal(await labels.count(), 0);
+  const filtered = page.locator(".tl-list .tl-report-summary");
+  assert.equal(await filtered.count(), 2);
+  await filtered.first().click();
   await page.locator(".tl-report").getByText("Body for " + long).waitFor();
   assert.equal(await page.locator(".tl-report .tl-report-profile").innerText(), "@" + long);
   await page.locator(".tl-report").getByText("Scheduled jobs").click();

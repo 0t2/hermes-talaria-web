@@ -2,6 +2,9 @@ import { askConfirm } from "./question";
 import { watchPageRefresh } from "./pageRefresh";
 import { useConnected, useListRecovery } from "./connection";
 import React, { useCallback, useEffect, useState } from "./react";
+import { botName, type Roster } from "./bots";
+import { BotAvatar } from "./BotList";
+import type { Notices } from "./noticeFeed";
 import { reportJob } from "./workspace";
 import { sourceName } from "./ChatList";
 import { Icon } from "./Icon";
@@ -32,6 +35,10 @@ import { errorText, relativeTime, shortDateTime, toSeconds, language } from "./u
 
 interface Props {
   pane: Pane;
+  roster: Roster;
+  notices: Notices;
+  limit: number;
+  setLimit: React.Dispatch<React.SetStateAction<number>>;
   onShowJob: (target: JobJump) => void;
   profile: string;
   head: React.ReactNode;
@@ -59,18 +66,23 @@ const scheduleWords = (job: CronJob) =>
 const effortLabel = (level: string) => String(t[`level_${level}` as keyof typeof t] ?? level);
 
 export type JobJump = { kind: "job"; id: string; profile?: string; note?: string } | { kind: "new" } | { kind: "inbox" | "jobs" };
-type Selection = Exclude<JobJump, { kind: "inbox" | "jobs" }> | { kind: "template" } | { kind: "report"; id: string } | null;
+type Selection = Exclude<JobJump, { kind: "inbox" | "jobs" }> | { kind: "template" } | { kind: "report"; id: string; owner: string } | null;
 type Pane = "jobs" | "inbox";
 
 function ReportProfile({ profile }: { profile: string }) {
   return <bdi className="tl-badge tl-report-profile" title={profile}>@{profile}</bdi>;
 }
 
-export function JobsView({ pane, onShowJob, profile, head, onDetail, onOpenRun, jump, onJumped, openReport, onReportOpened }: Props) {
+export function JobsView({ pane, roster, notices, limit, setLimit, onShowJob, profile, head, onDetail, onOpenRun, jump, onJumped, openReport, onReportOpened }: Props) {
   const [jobs, setJobs] = useState<CronJob[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selection, setSelection] = useState<Selection>(null);
-  const [limit, setLimit] = useState(INBOX_PAGE);
+  const [filter, setFilter] = useState("");
+  const selected = selection?.kind === "report" ? selection : null;
+  const jobOwner = selected?.owner ?? profile;
+  const bots = new Map(roster.bots?.map(bot => [bot.name, bot]));
+  const names = [...new Set([profile, ...bots.keys()])];
+  const active = names.includes(filter) ? filter : "";
   // Reuse the notification feed for the default agent. Browsing another inbox must not
   // redirect background notifications or share read state between identically named runs.
   const shared = profile === (selectedProfile() ?? "default");
@@ -108,18 +120,20 @@ export function JobsView({ pane, onShowJob, profile, head, onDetail, onOpenRun, 
 
   useEffect(() => {
     if (!openReport) return;
-    select({ kind: "report", id: openReport });
+    setFilter("");
+    select({ kind: "report", id: openReport, owner: profile });
     onReportOpened?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openReport]);
 
-  const mark = async (entry: InboxEntry, read: boolean) => {
-    if (!inbox || marking) return;
+  const mark = async (entry: InboxEntry & { owner: string }, read: boolean) => {
+    if (marking) return;
     setMarking(true);
     setMarkError(null);
     try {
-      await markInbox(entry, read, profile);
-      await reloadInbox();
+      await markInbox(entry, read, entry.owner);
+      if (entry.owner === profile) await reloadInbox();
+      else await notices.refreshReports();
     } catch (e) {
       setMarkError(errorText(e));
     } finally {
@@ -130,12 +144,12 @@ export function JobsView({ pane, onShowJob, profile, head, onDetail, onOpenRun, 
   const connected = useConnected();
   const refresh = useCallback(async () => {
     try {
-      setJobs(await listJobs(profile));
+      setJobs(await listJobs(jobOwner));
       setError(null);
     } catch (e) {
       setError(errorText(e));
     }
-  }, [profile]);
+  }, [jobOwner]);
 
   const recovery = useListRecovery();
   useEffect(() => {
@@ -174,9 +188,14 @@ export function JobsView({ pane, onShowJob, profile, head, onDetail, onOpenRun, 
   }, [jump]);
 
   const job = selection?.kind === "job" ? jobs?.find((j) => j.id === selection.id && j.profile === (selection.profile ?? profile)) : undefined;
-  const report = selection?.kind === "report" ? inbox?.items.find((i) => i.sessionId === selection.id) : undefined;
-  const related = reportJob(jobs ?? [], report?.jobId, profile);
-  const unread = inboxUnread(inbox);
+  const page = (name: string) => name === profile ? inbox : notices.reportPages.get(name) ?? null;
+  const visible = active ? [active] : names;
+  const rows = pane === "inbox" ? visible.flatMap(owner => (page(owner)?.items ?? []).map(entry => ({ ...entry, owner })))
+    .sort((a, b) => (b.deliveredAt ?? 0) - (a.deliveredAt ?? 0)) : [];
+  const report = rows.find(entry => entry.owner === selected?.owner && entry.sessionId === selected.id);
+  const related = reportJob(jobs ?? [], report?.jobId, jobOwner);
+  const unread = active ? inboxUnread(page(active)) : notices.countedReports;
+  const failed = notices.reportErrors.filter(name => visible.includes(name));
   // What each delivered run reported, for the run list of a job: the inbox is already held here.
   const reports = new Map((inbox?.items ?? []).filter((entry) => entry.preview).map((entry) => [entry.sessionId, entry.preview ?? ""] as const));
   const sorted = [...(jobs ?? [])].sort(
@@ -189,24 +208,34 @@ export function JobsView({ pane, onShowJob, profile, head, onDetail, onOpenRun, 
         {head}
         {pane === "inbox" && (
           <div className="tl-section-bar">
-            {t.inbox}
+            <strong>{t.inbox}</strong>
             {unread > 0 && <span className="tl-count" aria-label={`${unread} ${t.unread}`}>{unread}</span>}
+            <select className="tl-field" aria-label={t.switchBot} value={active}
+              onChange={event => { setFilter(event.currentTarget.value); select(null); setMarkError(null); }}>
+              <option value="">{t.allBots}</option>
+              {names.map(name => {
+                const bot = bots.get(name);
+                const count = inboxUnread(page(name));
+                return <option key={name} value={name}>{bot ? botName(bot) : name}{count ? " · " + count + " " + t.unread : ""}</option>;
+              })}
+            </select>
           </div>
         )}
         {pane === "inbox" ? (
           <div className="tl-list-body">
             {connected && inboxError && <div className="tl-note tl-error">{inboxError}</div>}
-            {inbox === null && !inboxError && <Skeleton />}
-            {inbox?.items.length === 0 && <div className="tl-note">{t.inboxEmpty}</div>}
-            {inbox?.items.map((entry) => (
+            {failed.length > 0 && <button className="tl-inline-action" onClick={() => notices.refreshReports()}>{t.retry} · {failed.join(", ")}</button>}
+            {!rows.length && !inboxError && !failed.length && (visible.some(name => !page(name))
+              ? <Skeleton /> : <div className="tl-note">{t.inboxEmpty}</div>)}
+            {rows.map((entry) => (
               <div
-                key={entry.sessionId}
-                className={`tl-row-wrap ${selection?.kind === "report" && selection.id === entry.sessionId ? "tl-row-selected" : ""}`}
+                key={JSON.stringify([entry.owner, entry.sessionId])}
+                className={`tl-row-wrap ${report === entry ? "tl-row-selected" : ""}`}
               >
                 <button
                   className="tl-row tl-bot-row"
-                  aria-current={selection?.kind === "report" && selection.id === entry.sessionId ? "true" : undefined}
-                  onClick={() => select({ kind: "report", id: entry.sessionId })}
+                  aria-current={report === entry ? "true" : undefined}
+                  onClick={() => select({ kind: "report", id: entry.sessionId, owner: entry.owner })}
                 >
                   <span className="tl-bot-text">
                     <span className="tl-row-title">
@@ -218,14 +247,15 @@ export function JobsView({ pane, onShowJob, profile, head, onDetail, onOpenRun, 
                       <span className="tl-row-meta">{relativeTime(entry.deliveredAt)}</span>
                     </span>
                     <span className="tl-report-summary">
-                      <ReportProfile profile={profile} />
+                      {!active && bots.has(entry.owner) && <BotAvatar bot={bots.get(entry.owner)!} avatars={roster.avatars} size={16} />}
+                      {!active && <ReportProfile profile={entry.owner} />}
                       {entry.preview && <span className="tl-snippet">{entry.preview}</span>}
                     </span>
                   </span>
                 </button>
               </div>
             ))}
-            {inbox && inbox.items.length >= limit && limit < INBOX_MAX && (
+            {limit < INBOX_MAX && visible.some(name => (page(name)?.items.length ?? 0) >= limit) && (
               <button className="tl-inline-action tl-more" onClick={() => setLimit((n) => Math.min(INBOX_MAX, n + 50))}>
                 {t.inboxMore}
               </button>
@@ -302,13 +332,13 @@ export function JobsView({ pane, onShowJob, profile, head, onDetail, onOpenRun, 
               }}
             />
           ) : report ? (
-            <ReportDetail profile={profile}
-              key={report.sessionId}
+            <ReportDetail profile={report.owner}
+              key={JSON.stringify([report.owner, report.sessionId])}
               entry={report}
               busy={marking}
               onMark={(read) => mark(report, read)}
               onJob={related && (() => onShowJob({ kind: "job", id: related.id, profile: related.profile }))}
-              onOpen={() => onOpenRun(report.sessionId, profile)}
+              onOpen={() => onOpenRun(report.sessionId, report.owner)}
             />
           ) : pane === "inbox" ? (
             <div className="tl-hint">{t.pickReport}</div>

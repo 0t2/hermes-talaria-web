@@ -43,6 +43,10 @@ function merged<T>(asked: string[], fresh: Map<string, T>, previous: Map<string,
 }
 
 export interface Notices {
+  reportPages: Map<string, InboxPage>;
+  reportErrors: string[];
+  countedReports: number;
+  refreshReports: () => Promise<void>;
   stale: string[];
   otherChats: Map<string, SessionRow[]> | null;
   otherActive: Map<string, ActiveSession[]>;
@@ -62,6 +66,7 @@ export interface Notices {
 }
 
 interface Input {
+  inboxLimit: number;
   credential?: Parameters<typeof withCredential>[1];
   list: ChatListState;
   roster: Roster;
@@ -79,9 +84,10 @@ interface Input {
 
 const firstLine = (text: string | null | undefined) => text?.split("\n").find((line) => line.trim())?.trim().slice(0, 160) || undefined;
 
-export function useNotices({ credential, list, roster, rooms, openChat, openBot, openOther, runningOther, otherProfile, openRoom, pageVisible }: Input): Notices {
+export function useNotices({ inboxLimit, credential, list, roster, rooms, openChat, openBot, openOther, runningOther, otherProfile, openRoom, pageVisible }: Input): Notices {
   const picked = pickedProfile();
   const inbox = useInbox();
+  const [reportErrors, setReportErrors] = useState<string[]>([]);
   const [others, setOthers] = useState<Map<string, InboxPage>>(new Map());
   // The other bots' chats, as far as they were read; null before the first read.
   const [sidebar, setSidebar] = useState<SessionRow[] | null>(null);
@@ -117,7 +123,11 @@ export function useNotices({ credential, list, roster, rooms, openChat, openBot,
   const noInbox = useRef(false);
 
   const [stale, setStale] = useState<string[]>([]);
+  // Reading the full inbox must not expand the background chat poll to every bot.
+  const reportNames = inboxLimit ? (roster.bots ?? []).filter(b => b.name !== picked).map(b => b.name).join("\n") : otherNames;
   const needInbox = useRef(false);
+  const reports = useRef({ reportNames, inboxLimit });
+  reports.current = { reportNames, inboxLimit };
   const readOthers = useCallback(async (withInbox = true) => {
     needInbox.current ||= withInbox;
     if (reading.current) {
@@ -174,10 +184,13 @@ export function useNotices({ credential, list, roster, rooms, openChat, openBot,
         setStale([...missed]);
         if (!includeInbox || noInbox.current) continue;
         const next = new Map<string, InboxPage>();
-        for (const name of asked) {
+        const failed: string[] = [];
+        const { reportNames, inboxLimit } = reports.current;
+        const owners = reportNames ? reportNames.split("\n") : [];
+        for (const name of owners) {
           if (document.hidden) return;
           try {
-            const page = await listInbox(OTHERS_PAGE, name);
+            const page = await listInbox(inboxLimit || OTHERS_PAGE, name);
             next.set(name, page);
             const { state, fresh } = inboxNews(news.current.get(name) ?? null, name, page.items);
             news.current.set(name, state);
@@ -188,9 +201,11 @@ export function useNotices({ credential, list, roster, rooms, openChat, openBot,
               break;
             }
             missed.add(name);
+            failed.push(name);
           }
         }
-        if (!noInbox.current) setOthers(prev => merged(asked, next, prev));
+        setReportErrors(failed);
+        if (!noInbox.current) setOthers(prev => merged(owners, next, prev));
         setStale([...missed]);
       } while (again.current);
     } finally {
@@ -235,7 +250,7 @@ export function useNotices({ credential, list, roster, rooms, openChat, openBot,
       window.removeEventListener("pagehide", includeReports);
       other.stop();
     };
-  }, [otherNames, readOthers]);
+  }, [otherNames, readOthers, reportNames, inboxLimit]);
 
   // ---- Bots' own chats and group chats: this browser's marks ------------------------------------
   const botSight = useMemo(
@@ -507,5 +522,5 @@ export function useNotices({ credential, list, roster, rooms, openChat, openBot,
     void readOthers();
   };
 
-  return { stale, tabUnread, otherChats, otherActive, totals, unread, recent: useMemo(() => recentOf(log, unread), [log, unread]), total, canMark, markRead, markAll, removeChat, refresh };
+  return { reportPages: others, reportErrors, countedReports, refreshReports: readOthers, stale, tabUnread, otherChats, otherActive, totals, unread, recent: useMemo(() => recentOf(log, unread), [log, unread]), total, canMark, markRead, markAll, removeChat, refresh };
 }

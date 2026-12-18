@@ -33,7 +33,7 @@ import { readReport } from "./inbox";
 import { Markdown } from "./MarkdownView";
 import { useDocumentViewer } from "./DocumentViewer";
 import { useDialog } from "./dialog";
-import { useInboxWatch } from "./inboxWatch";
+import { INBOX_PAGE, useInboxWatch } from "./inboxWatch";
 import { NoticePanel, setBell, setBellToggle, type NoticeTarget } from "./Notices";
 import { browserTitle } from "./noticeList";
 import { RUNNING_STATUSES } from "./activeList";
@@ -474,7 +474,7 @@ function Screens({ messages, initialSettings, onRestart }: {
     chat.historyReady && !chat.loading && chat.itemCount > 0;
 
   // Scheduled reports: read for the whole app, so one arriving on any screen is counted and announced.
-  const inboxUnread = useInboxWatch((sessionId) => showReport(sessionId));
+  useInboxWatch((sessionId) => showReport(sessionId));
 
   const documentView = useDocumentViewer(JSON.stringify([key, shown, roomId, foreignReport?.id]), chat.preview, visibleChat);
   const filesVisible = showingFiles && !documentView.docked;
@@ -485,7 +485,10 @@ function Screens({ messages, initialSettings, onRestart }: {
   const credential = useMemo(() => needsCredentials && chat.selected
     ? { profile: chat.ofBot || pickedProfile(), bot: chat.bot, id: chat.selected } : undefined,
     [needsCredentials, chat.selected, chat.ofBot, chat.bot]);
+  const [inboxLimit, setInboxLimit] = useState(INBOX_PAGE);
+  useEffect(() => { if (shown !== "inbox") setInboxLimit(INBOX_PAGE); }, [shown]);
   const notices = useNotices({
+    inboxLimit: shown === "inbox" ? inboxLimit : 0,
     credential,
     list,
     roster,
@@ -507,7 +510,6 @@ function Screens({ messages, initialSettings, onRestart }: {
   const hasRequests = notices.unread.some((item) => item.kind === "ask");
   useEffect(() => setBell(notices.total, noticesOpen, hasRequests), [notices.total, noticesOpen, hasRequests]);
   const showReport = (sessionId: string) => {
-    setJobsProfile(pickedProfile());
     setOpenReport(sessionId);
     // A terminal window stays open: leaving Files would close it and leave its shell running out
     // of reach. The report opens when Inbox is next shown.
@@ -636,7 +638,7 @@ function Screens({ messages, initialSettings, onRestart }: {
         ] as const
       ).map(([kind, label, icon, name]) => {
         // A tab says only that something in it is unread: the number is the bell's (style.css, "What waits for the reader").
-        const unread = (kind === "chats" && notices.tabUnread > 0) || (kind === "inbox" && inboxUnread > 0);
+        const unread = (kind === "chats" && notices.tabUnread > 0) || (kind === "inbox" && notices.countedReports > 0);
         return (
           <button
             key={kind}
@@ -657,7 +659,7 @@ function Screens({ messages, initialSettings, onRestart }: {
       })}
     </div>
     </>
-  ), [focus, away, activeTab, notices.tabUnread, inboxUnread, changeMode]);
+  ), [focus, away, activeTab, notices.tabUnread, notices.countedReports, changeMode]);
   const openFromList = useCallback((id: string, search?: string) => {
     setBrowsingHistory(false);
     setHeld(null);
@@ -889,7 +891,7 @@ function Screens({ messages, initialSettings, onRestart }: {
         {searchButton}
       </div>
       {switcher}
-      {(shown === "files" || shown === "jobs" || shown === "inbox") && (
+      {(shown === "files" || shown === "jobs") && (
         <ProfileSwitch roster={roster} profile={shown === "files" ? filesProfile : jobsProfile}
           onPick={name => {
             setToolDetail(false);
@@ -1062,7 +1064,8 @@ function Screens({ messages, initialSettings, onRestart }: {
         <React.Suspense fallback={<ToolLoading head={toolHead} />}>
         {shown === "files" && <FilesView key={filesProfile} profile={filesProfile} head={toolHead} onDetail={setToolDetail} />}
         {(shown === "jobs" || shown === "inbox") && (
-          <JobsView key={shown + ":" + jobsProfile} pane={shown} profile={jobsProfile} onShowJob={jumpJob}
+          <JobsView key={shown + ":" + jobsProfile} pane={shown} profile={shown === "inbox" ? pickedProfile() : jobsProfile} onShowJob={jumpJob}
+            roster={roster} notices={notices} limit={inboxLimit} setLimit={setInboxLimit}
             head={toolHead}
             onDetail={setToolDetail}
             jump={jobJump}
