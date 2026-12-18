@@ -387,7 +387,17 @@ for (const message of ["/us", "/v1/limits： test"]) test(`only exact commands g
   await input.fill("/us");
   await page.getByRole("option", {name: /usage/}).waitFor();
   await input.press("Tab");
-  assert.equal(await page.locator(".tl-command b").innerText(), "/usage");
+  const badge = page.locator(".tl-draft-box .tl-command b");
+  assert.equal(await badge.innerText(), "/usage");
+  assert.equal(await page.locator(".tl-composer [role=status]").innerText(), "Usage");
+  await input.pressSequentially("today");
+  assert.equal(await input.inputValue(), "/usage today");
+  assert.equal(await badge.innerText(), "/usage");
+  await input.press("Home");
+  await input.press("ArrowRight");
+  await input.press("Delete");
+  assert.equal(await input.inputValue(), "/sage today");
+  assert.equal(await badge.count(), 0);
   await input.fill(message);
   assert.equal(await page.locator(".tl-command").count(), 0);
   await input.press("Enter");

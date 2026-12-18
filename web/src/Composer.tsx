@@ -103,6 +103,8 @@ export function Composer({ chat }: { chat: Chat }) {
   const command = typedCommand(draft, chat.catalog);
   const restart = command === "/restart";
   const badge = !composerPaused && !chat.pending.length && command;
+  const description = badge && (restart ? t.restartGateway : badge === "/env" ? t.envAdd :
+    chat.catalog?.entries.find(e => e.name.toLowerCase() === badge)?.description);
   const open = (name: string) => {
     setAdding(false);
     setEditor({ name, profile, id: chat.selected });
@@ -264,11 +266,7 @@ export function Composer({ chat }: { chat: Chat }) {
       )}
 
       <div className="tl-composer">
-        {badge && <div className="tl-command" role="status">
-          <b className="tl-slash-name">{badge}</b>
-          <span className="tl-slash-desc">{restart ? t.restartGateway : badge === "/env" ? t.envAdd :
-            chat.catalog?.entries.find(e => e.name.toLowerCase() === badge)?.description}</span>
-        </div>}
+        {description && <div className="tl-note" role="status">{description}</div>}
         {matches.length > 0 && (
           <div className="tl-slash" role="listbox">
             {matches.map((entry, index) => (
@@ -350,61 +348,68 @@ export function Composer({ chat }: { chat: Chat }) {
               e.currentTarget.value = "";
             }}
           />
-          <textarea
-            ref={input}
-            className="tl-input"
-            rows={1}
-            placeholder={hint}
-            aria-label={hint}
-            disabled={composerPaused}
-            value={composerPaused ? "" : body}
-            onChange={(e) => setDraft(prefix + e.target.value)}
-            onPaste={(e) => {
-              const files = Array.from(e.clipboardData.files);
-              if (files.length) {
-                e.preventDefault();
-                addFiles(files);
-                return;
-              }
-              const text = e.clipboardData.getData("text/plain");
-              if (local === null && envCommand(text) === null && text.length > LONG_PASTE) {
-                e.preventDefault();
-                addFiles([pasteAsFile(text)]);
-              }
-            }}
-            onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return;
-              if (matches.length > 0) {
-                if (e.key === "ArrowDown") {
+          <div className="tl-draft-box">
+            {/* Paint only the badge behind the native text. Selection, IME and the actual value stay in the textarea. */}
+            {badge && <div className="tl-command" aria-hidden="true">
+              {body.match(/^\s*/)?.[0]}<b>{body.trimStart().split(/\s/, 1)[0]}</b>
+            </div>}
+            <textarea
+              ref={input}
+              className="tl-input"
+              rows={1}
+              onScroll={e => e.currentTarget.parentElement!.style.setProperty("--scroll", -e.currentTarget.scrollTop + "px")}
+              placeholder={hint}
+              aria-label={hint}
+              disabled={composerPaused}
+              value={composerPaused ? "" : body}
+              onChange={(e) => setDraft(prefix + e.target.value)}
+              onPaste={(e) => {
+                const files = Array.from(e.clipboardData.files);
+                if (files.length) {
                   e.preventDefault();
-                  setMenuIndex((menuIndex + 1) % matches.length);
+                  addFiles(files);
                   return;
                 }
-                if (e.key === "ArrowUp") {
+                const text = e.clipboardData.getData("text/plain");
+                if (local === null && envCommand(text) === null && text.length > LONG_PASTE) {
                   e.preventDefault();
-                  setMenuIndex(menuIndex <= 0 ? matches.length - 1 : menuIndex - 1);
-                  return;
+                  addFiles([pasteAsFile(text)]);
                 }
-                if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && menuIndex >= 0)) {
+              }}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return;
+                if (matches.length > 0) {
+                  if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    setMenuIndex((menuIndex + 1) % matches.length);
+                    return;
+                  }
+                  if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setMenuIndex(menuIndex <= 0 ? matches.length - 1 : menuIndex - 1);
+                    return;
+                  }
+                  if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && menuIndex >= 0)) {
+                    e.preventDefault();
+                    pickCommand((matches[menuIndex] ?? matches[0]).name);
+                    return;
+                  }
+                  if (e.key === "Escape") {
+                    // Used here: it does not also throw away a dictation.
+                    e.preventDefault();
+                    setMenuClosed(true);
+                    return;
+                  }
+                }
+                if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
-                  pickCommand((matches[menuIndex] ?? matches[0]).name);
-                  return;
+                  if (!connected) return;
+                  // Cmd/Ctrl+Enter steers the running reply; Enter holds the message until it ends.
+                  send(running && !chat.pending.length && (e.metaKey || e.ctrlKey));
                 }
-                if (e.key === "Escape") {
-                  // Used here: it does not also throw away a dictation.
-                  e.preventDefault();
-                  setMenuClosed(true);
-                  return;
-                }
-              }
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                if (!connected) return;
-                // Cmd/Ctrl+Enter steers the running reply; Enter holds the message until it ends.
-                send(running && !chat.pending.length && (e.metaKey || e.ctrlKey));
-              }
-            }}
-          />
+              }}
+            />
+          </div>
           {!composerPaused && <DictateButton dictation={dictation} />}
           {/* Text alone can steer or redirect the running reply; pictures and files wait their turn. */}
           {!composerPaused && local === null && !command && running && hasContent && chat.pending.length === 0 && (
