@@ -837,7 +837,6 @@ const strings: Strings = {
   defaultBotKept: "デフォルトのボットは削除できません。",
   providersAdvancedHint: "カスタムエンドポイントと補助モデル",
   systemAdvancedHint: "サーバーの状態、プラグイン、キーボードショートカット",
-  thinkingInChat: "思考レベルと速度は、チャット上部のモデルメニューで変更できます。",
   noKeysYet: "まだキーは追加されていません。",
   noAccountsYet: "ログインしているアカウントはありません。",
   signInAccount: "アカウントにログイン",

@@ -828,7 +828,6 @@ const strings: Strings = {
   defaultBotKept: "預設的 bot 不能刪除。",
   providersAdvancedHint: "自訂端點和輔助模型",
   systemAdvancedHint: "伺服器狀態、外掛和鍵盤快捷鍵",
-  thinkingInChat: "思考程度和速度在對話上方的模型選單裡調整。",
   noKeysYet: "還沒有加入金鑰。",
   noAccountsYet: "還沒有登入帳號。",
   signInAccount: "登入帳號",

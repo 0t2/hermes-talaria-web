@@ -143,11 +143,13 @@ test("a scheduled report is read once after loading, and can be marked unread ag
   });
   await page.locator(".tl-bell:visible").first().click();
   const report = page.locator(".tl-notices .tl-nitem-open").filter({ hasText: "Daily brief" });
+  await report.getByText("@default", {exact: true}).waitFor();
   await report.click();
   await started.promise;
   assert.deepEqual(marks, []);
   release.resolve();
   await page.locator(".tl-report").getByText("Mark as unread").waitFor();
+  assert.equal(await page.locator(".tl-report .tl-report-profile").innerText(), "@default");
   assert.deepEqual(marks, [true]);
   await page.locator(".tl-report .tl-button").first().click();
   await page.locator(".tl-report").getByText("Mark as read").waitFor();
@@ -287,4 +289,37 @@ test("a visible reply stays quiet during a slow read and a stale refresh", async
   await page.waitForLoadState("networkidle");
   assert.equal(await row.locator(".tl-dot").count(), 0);
   assert.equal(await page.locator(".tl-bell-count").count(), 0);
+});
+
+test("the inbox labels same-named reports with their own profile, including runs without a preview", async t => {
+  const long = "writer-" + "x".repeat(54);
+  const { page } = await openSite(t, {
+    rpc(method) {
+      if (method === "profiles.list") return { result: { profiles: [
+        { name: "default", is_default: true }, { name: long, display_name: "Writer" },
+      ] } };
+      if (method === "inbox.list") return { result: { items: [
+        { session_id: "run", job_name: "Daily brief", preview: "Forecast", running: false },
+        { session_id: "second", job_name: "Daily brief", running: true },
+      ] } };
+    },
+    intercept(method, path, params) {
+      if (path === "/api/sessions/run/messages") return { json: {
+        messages: [{ role: "assistant", content: "Body for " + params.get("profile") }],
+      } };
+    },
+  });
+  await page.locator('.tl-mode button[title="Routines"]').click();
+  await page.locator(".tl-pane-switch").getByText("Inbox").click();
+  const labels = page.locator(".tl-list .tl-report-profile");
+  await labels.nth(1).waitFor();
+  assert.deepEqual(await labels.allTextContents(), ["@default", "@default"]);
+  await page.locator(".tl-list > .tl-profile-picker select:visible").selectOption(long);
+  await labels.nth(1).waitFor();
+  assert.deepEqual(await labels.allTextContents(), ["@" + long, "@" + long]);
+  assert.equal(await labels.first().getAttribute("title"), long);
+  assert.ok(await labels.first().evaluate(node => node.parentElement.scrollWidth <= node.parentElement.clientWidth));
+  await labels.first().click();
+  await page.locator(".tl-report").getByText("Body for " + long).waitFor();
+  assert.equal(await page.locator(".tl-report .tl-report-profile").innerText(), "@" + long);
 });

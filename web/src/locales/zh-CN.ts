@@ -837,7 +837,6 @@ const strings: Strings = {
   defaultBotKept: "默认机器人无法删除。",
   providersAdvancedHint: "自定义端点和辅助模型",
   systemAdvancedHint: "服务器状态、插件和键盘快捷键",
-  thinkingInChat: "思考程度和速度在对话顶部的模型菜单中调整。",
   noKeysYet: "还没有添加密钥。",
   noAccountsYet: "还没有登录任何账号。",
   signInAccount: "登录账号",

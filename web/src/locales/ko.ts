@@ -837,7 +837,6 @@ const strings: Strings = {
   defaultBotKept: "기본 봇은 삭제할 수 없습니다.",
   providersAdvancedHint: "사용자 지정 엔드포인트와 보조 모델",
   systemAdvancedHint: "서버 상태, 플러그인, 키보드 단축키",
-  thinkingInChat: "추론 수준과 속도는 채팅 상단의 모델 메뉴에 있습니다.",
   noKeysYet: "아직 추가한 키가 없습니다.",
   noAccountsYet: "로그인한 계정이 없습니다.",
   signInAccount: "계정에 로그인",

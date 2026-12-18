@@ -68,6 +68,10 @@ function readPane(): Pane {
   }
 }
 
+function ReportProfile({ profile }: { profile: string }) {
+  return <bdi className="tl-badge tl-report-profile" title={profile}>@{profile}</bdi>;
+}
+
 export function JobsView({ profile, head, onDetail, onOpenRun, jump, onJumped, openReport, onReportOpened }: Props) {
   const [jobs, setJobs] = useState<CronJob[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -238,7 +242,10 @@ export function JobsView({ profile, head, onDetail, onOpenRun, jump, onJumped, o
                       {entry.running && <span className="tl-badge tl-badge-live">{t.jobRunning}</span>}
                       <span className="tl-row-meta">{relativeTime(entry.deliveredAt)}</span>
                     </span>
-                    {entry.preview && <span className="tl-snippet">{entry.preview}</span>}
+                    <span className="tl-report-summary">
+                      <ReportProfile profile={profile} />
+                      {entry.preview && <span className="tl-snippet">{entry.preview}</span>}
+                    </span>
                   </span>
                 </button>
               </div>
@@ -386,6 +393,7 @@ function ReportDetail({ profile, entry, busy, onMark, onOpen, onJob }: { profile
   return (
     <div className="tl-detail tl-report">
       <div className="tl-detail-actions">
+        <ReportProfile profile={profile} />
         <span className="tl-mgmt-sub">
           {entry.deliveredAt ? shortDateTime(entry.deliveredAt) : ""}
           {entry.running === true ? ` · ${t.jobRunning}` : entry.running === false ? ` · ${t.inboxFinished}` : ""}

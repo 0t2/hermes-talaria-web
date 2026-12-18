@@ -307,7 +307,9 @@ function NoticeRow({ kind, target, detail, at, item, busy, onOpen, mark }: {
         </span>
         <span className="tl-nitem-text">
           <span className="tl-nitem-title">{target.title}</span>
-          <span className="tl-nitem-detail">{detail || kindLabel(kind)}</span>
+          <span className="tl-nitem-detail">
+            {target.where === "report" && <><bdi>@{target.profile}</bdi> · </>}{detail || kindLabel(kind)}
+          </span>
         </span>
         {item?.kind === "ask" && <span className="tl-nitem-review">{t.noticesReview} ›</span>}
         <span className="tl-nitem-time">{relativeTime(at)}</span>

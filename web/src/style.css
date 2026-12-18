@@ -5174,6 +5174,20 @@ button.tl-file-chip-link:hover {
   padding: 0 10px;
   white-space: nowrap;
 }
+.tl-report-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tl-report-profile {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tl-report-summary .tl-report-profile {
+  max-width: 48%;
+}
 .tl-report .tl-detail-actions {
   align-items: center;
 }

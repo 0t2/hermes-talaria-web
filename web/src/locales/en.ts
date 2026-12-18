@@ -836,7 +836,6 @@ const en = {
   defaultBotKept: "The default bot can't be deleted.",
   providersAdvancedHint: "Custom endpoints and helper models",
   systemAdvancedHint: "Server status, plugins and keyboard shortcuts",
-  thinkingInChat: "Thinking level and speed are in the model menu at the top of a chat.",
   noKeysYet: "No keys added yet.",
   noAccountsYet: "No accounts signed in.",
   signInAccount: "Sign in to an account",

@@ -1242,7 +1242,7 @@ function ReportOverlay({ target, close, mark }: {
   }, [target, body, attempt]);
   return <div className="tl-modal-back" onMouseDown={e => e.target === e.currentTarget && close()}>
     <div ref={dialog} tabIndex={-1} className="tl-modal tl-run-report" role="dialog" aria-modal="true" aria-label={t.scheduledReport}>
-      <div className="tl-modal-title">{target.profile} · {target.title || t.scheduledReport}</div>
+      <div className="tl-modal-title"><bdi>@{target.profile}</bdi> · {target.title || t.scheduledReport}</div>
       {body ? <Markdown text={body} className="tl-report-body" /> : !error && t.loading}
       {error && <div role="alert">{error} <button className="tl-link" onClick={() => retry(n => n + 1)}>{t.retry}</button></div>}
       <div className="tl-modal-actions"><button className="tl-button" onClick={close}>{t.close}</button></div>

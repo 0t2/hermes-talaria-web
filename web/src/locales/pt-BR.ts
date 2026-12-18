@@ -837,7 +837,6 @@ const strings: Strings = {
   defaultBotKept: "O bot padrão não pode ser excluído.",
   providersAdvancedHint: "Endpoints personalizados e modelos auxiliares",
   systemAdvancedHint: "Status do servidor, plugins e atalhos de teclado",
-  thinkingInChat: "O nível de raciocínio e a velocidade ficam no menu de modelo, no topo de um chat.",
   noKeysYet: "Nenhuma chave adicionada ainda.",
   noAccountsYet: "Nenhuma conta conectada.",
   signInAccount: "Entrar em uma conta",

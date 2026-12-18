@@ -837,7 +837,6 @@ const strings: Strings = {
   defaultBotKept: "El bot predeterminado no se puede eliminar.",
   providersAdvancedHint: "Puntos de conexión personalizados y modelos auxiliares",
   systemAdvancedHint: "Estado del servidor, complementos y atajos de teclado",
-  thinkingInChat: "El nivel de razonamiento y la velocidad están en el menú del modelo, en la parte superior de cada chat.",
   noKeysYet: "Aún no se han añadido claves.",
   noAccountsYet: "No hay cuentas con sesión iniciada.",
   signInAccount: "Iniciar sesión en una cuenta",

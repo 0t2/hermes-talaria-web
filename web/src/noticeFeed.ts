@@ -367,7 +367,6 @@ export function useNotices({ credential, list, roster, rooms, openChat, openBot,
     }
     const reports: NoticeItem[] = [];
     const addReports = (profile: string, page: InboxPage | null | undefined) => {
-      const of = profile === picked ? undefined : byName.get(profile);
       for (const item of page?.items ?? []) {
         if (!item.unread || item.running === true) continue;
         const preview = firstLine(item.preview);
@@ -375,7 +374,7 @@ export function useNotices({ credential, list, roster, rooms, openChat, openBot,
           kind: "report",
           where: "report",
           title: item.title,
-          detail: of ? [botName(of), preview].filter(Boolean).join(" · ") : preview,
+          detail: preview,
           at: item.deliveredAt,
           profile,
           id: item.sessionId,

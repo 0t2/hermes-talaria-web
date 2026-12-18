@@ -837,7 +837,6 @@ const strings: Strings = {
   defaultBotKept: "Der Standard-Bot kann nicht gelöscht werden.",
   providersAdvancedHint: "Eigene Endpunkte und Hilfsmodelle",
   systemAdvancedHint: "Serverstatus, Plugins und Tastenkürzel",
-  thinkingInChat: "Denktiefe und Geschwindigkeit finden Sie im Modellmenü oben in einem Chat.",
   noKeysYet: "Noch keine Schlüssel hinzugefügt.",
   noAccountsYet: "Keine Konten angemeldet.",
   signInAccount: "Bei einem Konto anmelden",
