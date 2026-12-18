@@ -46,6 +46,6 @@ export function useChatUpdates(gateway: Gateway, onListChanged: () => void) {
   // The socket listeners do not need to re-subscribe when the list or the catalog changes.
   const listChanged = useCallback(() => list.current?.now(), []);
   const listChangedSoon = useCallback(() => list.current?.soon(1000), []);
-  const loadCatalog = useCallback(() => menu.current?.now(), []);
+  const loadCatalog = useCallback(() => { setCatalog(null); menu.current?.now(); }, []);
   return { catalog, listChanged, listChangedSoon, loadCatalog };
 }

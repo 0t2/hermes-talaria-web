@@ -268,6 +268,8 @@ test("an HTML chip opens a live isolated page beside chat, with source, fullscre
   const panel = page.locator(".tl-html-pane");
   const reader = page.locator(".tl-document");
   const frame = reader.frameLocator("iframe");
+  // Let Chrome hit-test the newly mounted panel before clicking inside its child frame.
+  await reader.locator("iframe").hover();
   await frame.getByText("Try the article").click();
   await frame.getByText("Updated").waitFor();
   const chat = await page.locator("section.tl-chat").boundingBox();

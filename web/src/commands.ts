@@ -52,8 +52,8 @@ export function replyCommand(text: string, catalog?: Catalog | null): "draft" | 
   if (!/^\/[a-z0-9_-]+$/i.test(text)) return null;
   const typed = text.toLowerCase();
   const name = catalog?.canon[typed]?.toLowerCase() ?? typed;
-  if (LOCAL.has(name) || catalog?.entries.some(entry => entry.name.toLowerCase() === name)) return "draft";
-  if (name === "/restart") return "restart";
+  const command = typedCommand(text, catalog ?? null);
+  if (command) return command === "/restart" ? "restart" : "draft";
   return HIDDEN.has(name) || catalog?.unavailable.has(name) ? "unavailable" : null;
 }
 
@@ -80,9 +80,13 @@ export type LocalCommand =
   | { kind: "steer"; text: string }
   | { kind: "server"; name: string; arg: string; line: string; skill: boolean };
 
-/** A line is a command when it starts with one `/`. */
-export function isCommand(line: string): boolean {
-  return line.startsWith("/") && !line.startsWith("//") && line.length > 1;
+/** Only an exact name or alias gets a badge and command dispatch. */
+export function typedCommand(line: string, catalog: Catalog | null): string | undefined {
+  const typed = line.trimStart().split(/\s/, 1)[0].toLowerCase();
+  if (!/^\/[^/]+$/.test(typed)) return;
+  if (typed === "/restart") return typed;
+  const name = catalog?.canon[typed]?.toLowerCase() ?? typed;
+  if (LOCAL.has(name) || catalog?.entries.some(e => e.name.toLowerCase() === name)) return name;
 }
 
 export function routeCommand(line: string, catalog: Catalog | null): LocalCommand {

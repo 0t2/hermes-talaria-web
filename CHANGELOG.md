@@ -8,10 +8,10 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Added
 
-- Review schedule changes, new board tasks and memory updates in chat. Open a job or task from its card.
+- Review schedule changes, new board tasks and memory updates in chat. Preview a task beside the chat or in a dialog on smaller screens. Open the full board from the preview.
 - Review each clarification question alongside your answer, with the original tool details a click away.
 - Agent rows show the latest chat activity beside the conversation count, even when collapsed.
-- Tap a slash command in a reply to put it in an empty draft. Unavailable commands such as `/restart` explain the limitation.
+- Tap a slash command in a reply to put it in an empty draft. Use `/restart` in a chat to restart the gateway after a confirmation warning.
 - Search by model or provider when choosing a bot’s default model in Settings.
 
 ### Changed
@@ -22,6 +22,11 @@ Every change a user would notice is listed here, newest first. The format follow
 - Switch the stop square to a send arrow when you type or attach a file during a reply. The arrow queues the message.
 
 - Open a new reply at its first line. Returning to the same reply restores your reading position in this tab.
+
+### Fixed
+
+- Show a badge for recognized slash commands. Send unknown names and paths like `/v1/limits` as ordinary text.
+- Retry automatically when the API stays unavailable after the chat reconnects. Keep the draft while the gateway restarts.
 
 ## [0.4.0] - 2026-12-17
 

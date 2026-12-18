@@ -6,7 +6,7 @@ import { Icon } from "./Icon";
 import { type Pending, LONG_PASTE, MAX_FILES, MAX_IMAGES, pasteAsFile, prepare } from "./attachments";
 import { ChatEnvironment } from "./ChatEnvironment";
 import { chatProfile } from "./sdk";
-import { envCommand, matchCommands } from "./commands";
+import { envCommand, matchCommands, typedCommand } from "./commands";
 import { t } from "./strings";
 import { formatSize } from "./util";
 import type { Chat } from "./useChat";
@@ -88,7 +88,7 @@ export function Composer({ chat }: { chat: Chat }) {
   // available for review, but check the combined draft for both Enter and click.
   const overLimit = photos.length > MAX_IMAGES || chat.pending.length - photos.length > MAX_FILES;
   const index = photos.findIndex(file => file.id === preview);
-  const [menuIndex, setMenuIndex] = useState(0);
+  const [menuIndex, setMenuIndex] = useState(-1);
   const [menuClosed, setMenuClosed] = useState(false);
   const [todosOpen, setTodosOpen] = useState(false);
   const addFiles = useAddFiles(chat);
@@ -100,6 +100,9 @@ export function Composer({ chat }: { chat: Chat }) {
   const profile = chatProfile() ?? "default";
   const { blocks, body, prefix } = splitQuotes(draft, true);
   const local = envCommand(body);
+  const command = typedCommand(draft, chat.catalog);
+  const restart = command === "/restart";
+  const badge = !composerPaused && !chat.pending.length && command;
   const open = (name: string) => {
     setAdding(false);
     setEditor({ name, profile, id: chat.selected });
@@ -111,14 +114,17 @@ export function Composer({ chat }: { chat: Chat }) {
     if (local !== null) {
       setDraft(prefix);
       open(local);
-    } else if (steer) chat.steer(draft);
+    } else if (steer && !command) chat.steer(draft);
     else if (!overLimit) chat.send();
   };
-  const matches = composerPaused || menuClosed ? [] : matchCommands(chat.catalog, draft).filter(m => m.name.toLowerCase() !== "/env");
-  if (!composerPaused && !menuClosed && draft.startsWith("/") && "/env".startsWith(draft.toLowerCase())) {
-    matches.unshift({ name: "/env", description: "Talaria · " + t.envAdd, skill: false, usage: 0 });
+  const suggest = !composerPaused && !chat.pending.length && !menuClosed && !command;
+  const matches = !suggest ? [] : matchCommands(chat.catalog, draft).filter(m => !/^\/(env|restart)$/i.test(m.name));
+  if (suggest && draft.startsWith("/")) {
+    for (const [name, label] of [["/restart", t.restartGateway], ["/env", t.envAdd]]) {
+      if (name.startsWith(draft.toLowerCase())) matches.unshift({ name, description: "Talaria · " + label, skill: false, usage: 0 });
+    }
   }
-  useEffect(() => setMenuIndex(0), [draft]);
+  useEffect(() => setMenuIndex(-1), [draft]);
   useEffect(() => setMenuClosed(false), [draft === ""]);
 
   // Grow with the text up to a third of the window.
@@ -153,7 +159,7 @@ export function Composer({ chat }: { chat: Chat }) {
   const hasContent = draft.trim().length > 0 || chat.pending.length > 0;
   const showStop = composerPaused || (running && !hasContent);
   const stopLabel = chat.stopping ? t.stopping : t.stop;
-  const sendLabel = running ? t.queue : t.send;
+  const sendLabel = restart ? t.restartGateway : running && !command ? t.queue : t.send;
   const done = chat.todos.filter((todo) => todo.status === "completed").length;
   const activeTodo = chat.todos.find((todo) => todo.status === "in_progress");
   // What the two boxes of held messages show, as one line for a screen reader when it changes.
@@ -258,6 +264,11 @@ export function Composer({ chat }: { chat: Chat }) {
       )}
 
       <div className="tl-composer">
+        {badge && <div className="tl-command" role="status">
+          <b className="tl-slash-name">{badge}</b>
+          <span className="tl-slash-desc">{restart ? t.restartGateway : badge === "/env" ? t.envAdd :
+            chat.catalog?.entries.find(e => e.name.toLowerCase() === badge)?.description}</span>
+        </div>}
         {matches.length > 0 && (
           <div className="tl-slash" role="listbox">
             {matches.map((entry, index) => (
@@ -266,7 +277,6 @@ export function Composer({ chat }: { chat: Chat }) {
                 role="option"
                 aria-selected={index === menuIndex}
                 className={index === menuIndex ? "tl-slash-on" : ""}
-                onMouseEnter={() => setMenuIndex(index)}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   pickCommand(entry.name);
@@ -372,12 +382,12 @@ export function Composer({ chat }: { chat: Chat }) {
                 }
                 if (e.key === "ArrowUp") {
                   e.preventDefault();
-                  setMenuIndex((menuIndex - 1 + matches.length) % matches.length);
+                  setMenuIndex(menuIndex <= 0 ? matches.length - 1 : menuIndex - 1);
                   return;
                 }
-                if (e.key === "Tab" || (e.key === "Enter" && draft !== matches[menuIndex].name)) {
+                if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && menuIndex >= 0)) {
                   e.preventDefault();
-                  pickCommand(matches[menuIndex].name);
+                  pickCommand((matches[menuIndex] ?? matches[0]).name);
                   return;
                 }
                 if (e.key === "Escape") {
@@ -397,7 +407,7 @@ export function Composer({ chat }: { chat: Chat }) {
           />
           {!composerPaused && <DictateButton dictation={dictation} />}
           {/* Text alone can steer or redirect the running reply; pictures and files wait their turn. */}
-          {!composerPaused && local === null && running && hasContent && chat.pending.length === 0 && (
+          {!composerPaused && local === null && !command && running && hasContent && chat.pending.length === 0 && (
             <>
               <button className="tl-button" disabled={!connected} title={t.steerHint} onClick={() => chat.steer(draft)}>
                 {t.steer}
@@ -418,7 +428,7 @@ export function Composer({ chat }: { chat: Chat }) {
               aria-label={local !== null ? undefined : sendLabel}
               onClick={() => send()}
               disabled={!connected || !hasContent || !!chat.uploading || !!chat.applying || (overLimit && local === null)}
-              title={local !== null ? undefined : running ? t.queueHint : t.send}
+              title={local !== null ? undefined : running && !command ? t.queueHint : sendLabel}
             >
               {local !== null ? t.openFull : <Icon name="arrow-up" />}
             </button>

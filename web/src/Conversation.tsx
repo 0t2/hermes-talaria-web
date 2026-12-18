@@ -181,7 +181,8 @@ export function Conversation({ chat, welcome, onOpenFolder, positions, readingKe
   const onCommand = useCallback((name: string) => {
     const active = composer.current;
     const action = replyCommand(name, active.catalog);
-    if (action !== "draft") return active.setNotice(action === "restart" ? t.restartUnavailable : t.commandUnavailable);
+    if (action === "restart") return void active.restart();
+    if (action !== "draft") return active.setNotice(t.commandUnavailable);
     if (active.draft.trim() || active.pending.length) return active.setNotice(t.commandDraft);
     active.setDraft(name + " ");
     requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".tl-composer .tl-input")?.focus());

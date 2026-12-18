@@ -390,6 +390,96 @@ export function BoardView({ head, onDetail, jump, onJumped }: Props) {
   );
 }
 
+function TaskSummary({ detail }: { detail: TaskDetail }) {
+  const { task } = detail;
+  return <>
+    {task.last_failure_error && <div className="tl-note tl-error">{task.last_failure_error}</div>}
+
+    {task.body && (
+      <section className="tl-task-section">
+        <div className="tl-popover-label">{t.description}</div>
+        <Markdown text={task.body} className="tl-task-md" />
+      </section>
+    )}
+    {(task.result || task.latest_summary) && (
+      <section className="tl-task-section">
+        <div className="tl-popover-label">{task.result ? t.result : t.latestUpdate}</div>
+        <Markdown text={task.result || task.latest_summary || ""} className="tl-task-md" />
+      </section>
+    )}
+    {detail.link_tasks.length > 0 && (
+      <section className="tl-task-section">
+        <div className="tl-popover-label">{t.linkedTasks}</div>
+        {detail.link_tasks.map((link) => (
+          <div key={link.id} className="tl-task-link">
+            {detail.links.parents.includes(link.id) ? t.waitsFor : t.subtask}: {link.title}{" "}
+            <span className="tl-badge">{STATUS_LABEL(link.status)}</span>
+          </div>
+        ))}
+      </section>
+    )}
+  </>;
+}
+
+function Comments({ detail }: { detail: TaskDetail }) {
+  return <>
+    {detail.comments.map((c) => (
+      <div key={c.id} className="tl-comment">
+        <div className="tl-comment-head">
+          <b>{c.author}</b> <span className="tl-run-meta">{shortDateTime(c.created_at)}</span>
+        </div>
+        <Markdown text={c.body} className="tl-task-md" />
+      </div>
+    ))}
+  </>;
+}
+
+/** Read the task in place. Only the explicit board action leaves the conversation. */
+export function TaskPreview({ board, id, close, view }: {
+  board?: string; id: string; close: () => void; view: (board: string) => void;
+}) {
+  const dialog = useDialog(close);
+  const resolved = useRef(board);
+  const [detail, setDetail] = useState<TaskDetail>();
+  const [error, setError] = useState("");
+  const load = useCallback(async () => {
+    // Freeze the default board on first lookup, including across refreshes.
+    resolved.current ??= (await listBoards()).current;
+    return getTask(resolved.current, id);
+  }, [id]);
+  const retry = usePoll(load, next => {
+    setDetail(next);
+    setError("");
+  }, e => setError(errorText(e)));
+  const task = detail?.task;
+  return (
+    <div className="tl-modal-back tl-task-preview" onMouseDown={e => e.target === e.currentTarget && close()}>
+      <div className="tl-modal" role="dialog" aria-modal="true" aria-label={task?.title || id} ref={dialog} tabIndex={-1}>
+        <div className="tl-drawer-head">
+          <span className="tl-drawer-id">{[resolved.current, id].filter(Boolean).join(" · ")}</span>
+          <button className="tl-icon-button" onClick={close} aria-label={t.close} title={t.close}><Icon name="x" /></button>
+        </div>
+        <div className="tl-drawer-body">
+          {error && <div className="tl-note tl-error" role="alert">{error} <button className="tl-link" onClick={retry}>{t.retry}</button></div>}
+          {!task && !error && <Skeleton kind="text" />}
+          {task && detail && <>
+            <div className="tl-task-title">{task.title}</div>
+            <div><span className="tl-badge">{STATUS_LABEL(task.status)}</span> {task.assignee || t.unassigned}</div>
+            <TaskSummary detail={detail} />
+            {detail.comments.length > 0 && <section className="tl-task-section">
+              <div className="tl-popover-label">{t.comments}</div>
+              <Comments detail={detail} />
+            </section>}
+          </>}
+        </div>
+        <div className="tl-modal-actions">
+          <button className="tl-button tl-primary" disabled={!resolved.current} onClick={() => view(resolved.current!)}>{t.viewOnBoard}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function TaskPanel({
   board,
   id,
@@ -573,31 +663,7 @@ function TaskPanel({
                 </button>
               </div>
             )}
-            {task.last_failure_error && <div className="tl-note tl-error">{task.last_failure_error}</div>}
-
-            {task.body && (
-              <section className="tl-task-section">
-                <div className="tl-popover-label">{t.description}</div>
-                <Markdown text={task.body} className="tl-task-md" />
-              </section>
-            )}
-            {(task.result || task.latest_summary) && (
-              <section className="tl-task-section">
-                <div className="tl-popover-label">{task.result ? t.result : t.latestUpdate}</div>
-                <Markdown text={task.result || task.latest_summary || ""} className="tl-task-md" />
-              </section>
-            )}
-            {detail.link_tasks.length > 0 && (
-              <section className="tl-task-section">
-                <div className="tl-popover-label">{t.linkedTasks}</div>
-                {detail.link_tasks.map((link) => (
-                  <div key={link.id} className="tl-task-link">
-                    {detail.links.parents.includes(link.id) ? t.waitsFor : t.subtask}: {link.title}{" "}
-                    <span className="tl-badge">{STATUS_LABEL(link.status)}</span>
-                  </div>
-                ))}
-              </section>
-            )}
+            <TaskSummary detail={detail} />
             {detail.runs.length > 0 && (
               <section className="tl-task-section">
                 <div className="tl-popover-label">{t.attempts}</div>
@@ -628,14 +694,7 @@ function TaskPanel({
 
             <section className="tl-task-section">
               <div className="tl-popover-label">{t.comments}</div>
-              {detail.comments.map((c) => (
-                <div key={c.id} className="tl-comment">
-                  <div className="tl-comment-head">
-                    <b>{c.author}</b> <span className="tl-run-meta">{shortDateTime(c.created_at)}</span>
-                  </div>
-                  <Markdown text={c.body} className="tl-task-md" />
-                </div>
-              ))}
+              <Comments detail={detail} />
               <textarea
                 className="tl-field tl-form-area"
                 rows={3}

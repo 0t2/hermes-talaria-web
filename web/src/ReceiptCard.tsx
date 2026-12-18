@@ -37,7 +37,7 @@ export function ReceiptCard({ card }: { card: Receipt }) {
       <div className="tl-receipt-head">
         <Icon name={card.kind === "task" ? "kanban" : card.kind === "job" || card.pending ? "clock" : "check"} />
         <strong>{heading}</strong>
-        {open && link && <button className="tl-action" onClick={() => open(card)}>{t.openFull}</button>}
+        {open && link && <button className="tl-action" onClick={() => open(card)}>{card.kind === "task" ? t.preview : t.openFull}</button>}
       </div>
       {title && <b>{title}</b>}
       {rows.map(([label, value]) => value && <div key={label}><span>{label}</span><bdi>{value}</bdi></div>)}

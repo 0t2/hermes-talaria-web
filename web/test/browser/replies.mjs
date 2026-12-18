@@ -373,12 +373,35 @@ test("the active sidebar topic follows tool and reply phases without exposing ar
   await topic.getByText("Writing reply", { exact: true }).waitFor();
 });
 
-test("reply commands prefill only an empty draft, and messaging restarts never reach the host", async t => {
+for (const message of ["/us", "/v1/limits： test"]) test(`only exact commands get a badge, Enter sends ${message} as text`, async t => {
+  const calls = [];
+  const {page} = await openSite(t, {
+    lastChat: true,
+    rpc(method, params) {
+      if (method === "session.resume") return resume("example");
+      if (method === "commands.catalog") return { result: { pairs: [["/usage", "Usage"]] } };
+      if (["slash.exec", "command.dispatch", "prompt.submit"].includes(method)) calls.push([method, params.text]);
+    },
+  });
+  const input = page.locator(".tl-input");
+  await input.fill("/us");
+  await page.getByRole("option", {name: /usage/}).waitFor();
+  await input.press("Tab");
+  assert.equal(await page.locator(".tl-command b").innerText(), "/usage");
+  await input.fill(message);
+  assert.equal(await page.locator(".tl-command").count(), 0);
+  await input.press("Enter");
+  await page.locator(".tl-turn-user").filter({hasText:message}).waitFor();
+  assert.deepEqual(calls, [["prompt.submit", message]]);
+});
+
+test("reply commands prefill an empty draft and restart only on explicit confirmation", async t => {
   const calls = [];
   const { page } = await openSite(t, {
     lastChat: true, messages: [{ id: 1, role: "assistant", content: "`/restart` `/model` `/usage` `/compact` `/tmp/report.md`" }],
     intercept(method, path) {
-      if (path.includes("/api/fs/") || path.includes("/restart")) calls.push(path);
+      if (path.includes("/api/fs/") || path.includes("/restart")) calls.push(method + " " + path);
+      if (path === "/api/gateway/restart") return {json: {ok: true, name: "gateway-restart"}};
     },
     rpc(method, params) {
       if (method === "session.resume") return resume("example");
@@ -388,9 +411,10 @@ test("reply commands prefill only an empty draft, and messaging restarts never r
   });
   const reply = page.locator(".tl-turn-assistant");
   const input = page.locator(".tl-input");
-  const warning = page.locator(".tl-toast").filter({hasText: "Restarting in Settings interrupts"});
+  const warning = page.getByRole("dialog", { name: /Restart the gateway.*interrupted/ });
   await button(reply, "/restart").click();
   await warning.waitFor();
+  await button(warning, "Cancel").click();
   assert.equal(await input.inputValue(), "");
   await button(reply, "/usage").click();
   assert.equal(await input.inputValue(), "/usage ");
@@ -398,8 +422,14 @@ test("reply commands prefill only an empty draft, and messaging restarts never r
   await page.locator(".tl-toast").filter({hasText: "clear your draft"}).waitFor();
   assert.equal(await input.inputValue(), "/usage ");
   await input.fill("/restart");
+  assert.equal(await page.locator(".tl-command b").innerText(), "/restart");
   await input.press("Enter");
   await warning.waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal(await input.inputValue(), "/restart");
+  await input.fill("/restart --force");
+  await input.press("Enter");
+  assert.equal(await input.inputValue(), "/restart --force");
   await input.fill("");
   await button(reply, "/model").click();
   assert.equal(await input.inputValue(), "/model ");
@@ -408,6 +438,19 @@ test("reply commands prefill only an empty draft, and messaging restarts never r
   await page.locator(".tl-model-menu").waitFor();
   assert.deepEqual(calls, []);
   await reply.locator("a.tl-path[data-path='/tmp/report.md']").waitFor();
+  await page.keyboard.press("Escape");
+  await input.fill("don't send this");
+  await button(reply, "/restart").click();
+  assert.deepEqual(calls, []);
+  await button(warning, "Restart gateway").click();
+  await page.getByText("Gateway restart requested").waitFor();
+  assert.equal(await input.inputValue(), "don't send this");
+  assert.deepEqual(calls, ["POST /api/gateway/restart"]);
+  await input.fill("/restart");
+  await input.press("Enter");
+  await button(warning, "Restart gateway").click();
+  await page.waitForFunction(() => document.querySelector(".tl-input").value === "");
+  assert.deepEqual(calls, ["POST /api/gateway/restart", "POST /api/gateway/restart"]);
 });
 
 test("clarify cards keep the recorded answers visible and raw choices in Details", async t => {
@@ -496,21 +539,41 @@ test("a schedule receipt opens its own job in the chat profile", async t => {
   await page.locator(".tl-chat-title").filter({hasText: "Current digest"}).waitFor();
 });
 
-test("a board receipt opens the original board even when another is current", async t => {
+test("preview a task in chat before choosing to open its original board", async t => {
   const {page} = await openSite(t, {
     lastChat: true, messages: recordedWrite("kanban_create", {title: "Review", assignee: "writer", board: "ops"},
       {ok: true, task_id: "t_2", status: "todo", gated: true, gated_by: "t_1"}),
     rpc(method) { if (method === "session.resume") return resume("example"); },
-    intercept(method, path) {
+    intercept(method, path, params) {
+      if (path.endsWith("/tasks/t_2") && params.get("board") === "ops") return {json: {
+        task: {id: "t_2", title: "Current title", status: "todo", body: "More information", assignee: "writer", priority: 1},
+        link_tasks: [], runs: [], events: [], comments: [{id: 1, author: "writer", body: "A comment", created_at: 10}],
+      }};
       if (path.endsWith("/boards")) return {json: {boards: [{slug: "ops", name: "Ops"}, {slug: "default", name: "Default"}], current: "default"}};
       if (path.endsWith("/board")) return {json: {columns: [], assignees: []}};
     },
   });
   const card = page.locator(".tl-receipt");
   assert.match(await card.innerText(), /t_1/);
-  const read = page.waitForRequest(req => req.url().includes("/kanban/tasks/t_2?board=ops"));
-  await button(card, "Open").click();
-  await read;
+  const input = page.locator(".tl-composer textarea");
+  await input.fill("unfinished");
+  const preview = page.locator(".tl-task-preview [role=dialog]");
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({width, height: 800});
+    await button(card, "Preview").click();
+    await preview.getByText("More information").waitFor();
+    assert.match(await preview.innerText(), /A comment/);
+    assert.equal(await input.isVisible(), true);
+    assert.equal(await preview.locator("textarea,select").count(), 0);
+    const box = await preview.boundingBox();
+    assert.ok(width === 375 ? Math.abs(2 * box.x + box.width - width) < 2 : box.x + box.width === width);
+    await page.keyboard.press("Escape");
+    await preview.waitFor({state: "hidden"});
+    assert.equal(await input.inputValue(), "unfinished");
+  }
+  await button(card, "Preview").click();
+  await button(preview, "View on board").click();
+  await page.locator(".tl-drawer .tl-task-title").getByText("Current title").waitFor();
 });
 
 test("a staged memory is visible live but its content stays inside details", async t => {

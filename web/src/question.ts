@@ -2,7 +2,7 @@ import { t } from "./strings";
 
 /** Keep browser modality and focus return, even on top of another Talaria dialog.
  * The text may come from a server or file name. Never interpret it as markup. */
-function ask(message: string, kind: "notice" | "confirm" | "input", initial = ""): Promise<string | null> {
+function ask(message: string, kind: "notice" | "confirm" | "input", initial = "", confirm?: string): Promise<string | null> {
   const root = document.querySelector(".tl-root");
   if (!root) return Promise.resolve(null);
   return new Promise(resolve => {
@@ -21,7 +21,7 @@ function ask(message: string, kind: "notice" | "confirm" | "input", initial = ""
     cancel.textContent = t.cancel;
     const submit = document.createElement("button");
     submit.className = "tl-button tl-primary";
-    submit.textContent = kind === "notice" ? t.close : t.confirmAction;
+    submit.textContent = kind === "notice" ? t.close : confirm ?? t.confirmAction;
     if (kind === "input") {
       input.className = "tl-field";
       input.value = initial;
@@ -60,5 +60,5 @@ function ask(message: string, kind: "notice" | "confirm" | "input", initial = ""
 }
 
 export const askText = (message: string, initial?: string) => ask(message, "input", initial);
-export const askConfirm = async (message: string) => (await ask(message, "confirm")) !== null;
+export const askConfirm = async (message: string, label?: string) => (await ask(message, "confirm", "", label)) !== null;
 export const showNotice = (message: string) => ask(message, "notice");

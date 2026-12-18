@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { replyCommand, isCommand, matchCommands, parseCatalog, routeCommand } from "../src/commands";
+import { replyCommand, typedCommand, matchCommands, parseCatalog, routeCommand } from "../src/commands";
 
 const catalog = parseCatalog({
   categories: [{ pairs: [["/model", "Pick a model"], ["/new", "New chat"], ["/compress", "Shrink"], ["/browser", "Open a window"]] }],
@@ -12,7 +12,7 @@ const catalog = parseCatalog({
 
 test("a reply offers only a standalone command, respecting this gateway's catalog", () => {
   assert.equal(replyCommand("/restart", catalog), "restart");
-  assert.equal(replyCommand("/restart", parseCatalog({ pairs: [["/restart", "Restart"]] })), "draft");
+  assert.equal(replyCommand("/restart", parseCatalog({ pairs: [["/restart", "Restart"]] })), "restart");
   assert.equal(replyCommand("/browser", catalog), "unavailable");
   for (const name of ["/model", "/compact", "/halt", "/deploy"]) assert.equal(replyCommand(name, catalog), "draft");
   for (const path of ["/tmp", "/model/info", "/restart.txt", "/model X", "//model", "/model\n/stop"]) {
@@ -37,11 +37,15 @@ test("the menu lists matches only while the draft is one slash word", () => {
   assert.deepEqual(matchCommands(catalog, "/DEP").map((e) => e.name), ["/Deploy"]);
 });
 
-test("a line is a command when it starts with one slash and says something", () => {
-  assert.equal(isCommand("/model"), true);
-  assert.equal(isCommand("/"), false);
-  assert.equal(isCommand("//comment"), false);
-  assert.equal(isCommand("a /model"), false);
+test("only an exact command or alias gets a badge and runs", () => {
+  for (const text of ["/", "//comment", "/v1/limits： 還剩多少？", "/tmp", "/restart/log", "/mod", "/browser", "/other arg", "a /model"]) {
+    assert.equal(typedCommand(text, catalog), undefined);
+  }
+  assert.equal(typedCommand("/review", null), undefined);
+  assert.equal(typedCommand(" /M provider/model", catalog), "/model");
+  assert.equal(typedCommand("/deploy /tmp/file", catalog), "/deploy");
+  assert.equal(typedCommand("/steer /v1/limits", null), "/steer");
+  assert.equal(typedCommand("/RESTART", null), "/restart");
 });
 
 test("typed commands are routed by their canonical name", () => {

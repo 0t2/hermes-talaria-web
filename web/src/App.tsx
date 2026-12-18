@@ -50,6 +50,7 @@ import { lazyScreen, ScreenBoundary } from "./lazyScreen";
 const SystemDialog = lazyScreen(() => import("./SystemDialog").then((m) => m.SystemDialog));
 const FilesView = lazyScreen(() => import("./FilesView").then((m) => m.FilesView));
 const JobsView = lazyScreen(() => import("./JobsView").then((m) => m.JobsView));
+const TaskPreview = lazyScreen(() => import("./BoardView").then((m) => m.TaskPreview));
 const BoardView = lazyScreen(() => import("./BoardView").then((m) => m.BoardView));
 const RoomView = lazyScreen(() => import("./RoomView").then((m) => m.RoomView));
 const NewBotDialog = lazyScreen(() => import("./BotAdmin").then((m) => m.NewBotDialog));
@@ -76,6 +77,17 @@ function usePageVisible(): boolean {
 function ConnectionBanner() {
   const link = React.useContext(Connection);
   const target = session.signedOut;
+  const outage = link === "offline" || link === "socket";
+  const [showSetup, setShowSetup] = useState(true);
+  // A previously working site is often just waiting for a gateway restart.
+  useEffect(() => {
+    if (link === "ready") setShowSetup(false);
+  }, [link]);
+  useEffect(() => {
+    if (!outage || showSetup) return;
+    const timer = window.setTimeout(() => setShowSetup(true), 30_000);
+    return () => window.clearTimeout(timer);
+  }, [outage, showSetup]);
   const [retrying, setRetrying] = useState(false);
   const retry = async () => {
     if (retrying) return;
@@ -88,6 +100,25 @@ function ConnectionBanner() {
     }
   };
   const bar = useRef<HTMLDivElement>(null);
+  const visible = usePageVisible();
+  // The socket retries independently. HTTP can still be down after gateway.ready,
+  // or fail on its own. Probe only the signed-in read, never replay a write.
+  useEffect(() => {
+    if (link !== "offline" || !visible) return;
+    let stopped = false;
+    let delay = 1_000;
+    const probe = async () => {
+      if (!availability.offline || session.signedOut) return;
+      await sdk.checkSession();
+      delay = Math.min(delay * 2, 15_000);
+      if (!stopped) timer = window.setTimeout(probe, delay);
+    };
+    let timer = window.setTimeout(probe, delay);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [link, visible]);
   // The chat and the lists run on the socket, which outlives the sign-in: ask over HTTP now and
   // then while the tab is shown, and at once on coming back to it while signed out (from the
   // sign-in tab, most likely).
@@ -103,14 +134,16 @@ function ConnectionBanner() {
     const unsubscribe = gateway.onState((state) => {
       if (state === "open" && availability.offline) ask();
     });
-    const timer = window.setInterval(() => document.visibilityState === "visible" && ask(), SESSION_CHECK_MS);
+    const timer = window.setInterval(() => document.visibilityState === "visible" && (!availability.offline || session.signedOut) && ask(), SESSION_CHECK_MS);
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
+    window.addEventListener("online", onVisible);
     return () => {
       unsubscribe();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
+      window.removeEventListener("online", onVisible);
     };
   }, []);
   // The bar takes room at the top of the window: everything else starts below it (style.css,
@@ -127,13 +160,13 @@ function ConnectionBanner() {
       watch?.disconnect();
       page.style.removeProperty("--tl-signed-out");
     };
-  }, [link, target]);
+  }, [link, target, showSetup]);
   if (link === "ready" || link === "starting") return null;
   if (!target) return (
-    <div ref={bar} className="tl-signed-out tl-disconnected" role="alert">
-      <span><strong>{t.notConnected}</strong> {link === "socket" ? t.checkSocket : t.checkProxy}</span>
+    <div ref={bar} className="tl-signed-out tl-disconnected" role={showSetup ? "alert" : "status"}>
+      <span><strong>{showSetup ? t.notConnected : t.reconnecting}</strong> {showSetup && (link === "socket" ? t.checkSocket : t.checkProxy)}</span>
       <span>
-        <a className="tl-inline-action" href={installLink(currentLanguage())} target="_blank" rel="noopener noreferrer">{t.installStep}</a>
+        {showSetup && <a className="tl-inline-action" href={installLink(currentLanguage())} target="_blank" rel="noopener noreferrer">{t.installStep}</a>}
         <button className="tl-inline-action" onClick={retry} disabled={retrying}>{t.retry}</button>
       </span>
     </div>
@@ -247,6 +280,7 @@ function Screens({ messages, initialSettings, onRestart }: {
   const [pickingFolder, setPickingFolder] = useState(false);
   const [searchQuery, setSearchQuery] = useState<string | null>(null);
   const searchOpen = searchQuery !== null;
+  const [previewTask, setPreviewTask] = useState<{ board?: string; id: string } | null>(null);
   const [taskJump, setTaskJump] = useState<{ board?: string; id: string } | null>(null);
   const [jobJump, setJobJump] = useState<JobJump | null>(null);
   const [showingFiles, setShowingFiles] = useState(false);
@@ -434,6 +468,7 @@ function Screens({ messages, initialSettings, onRestart }: {
   const [retryRead, setRetryRead] = useState(0);
   const positions = useRef(new Map<string, ReadingPlace>());
   const key = JSON.stringify([owner, chat.selected]);
+  useEffect(() => setPreviewTask(null), [key, shown, roomId, foreignReport]);
   const visibleChat = !(shown === "history" && browsingHistory && window.matchMedia("(max-width: 720px)").matches) && !showTool && !roomId && !foreignReport && !keepUnread && pageVisible &&
     chat.historyReady && !chat.loading && chat.itemCount > 0;
 
@@ -670,6 +705,15 @@ function Screens({ messages, initialSettings, onRestart }: {
   const dialogs = (
     <>
       {documentView.viewer}
+      {previewTask && (
+        <React.Suspense fallback={null}>
+          <TaskPreview {...previewTask} close={() => setPreviewTask(null)} view={(board) => {
+            setTaskJump({ board, id: previewTask.id });
+            setPreviewTask(null);
+            jumpTo("boards");
+          }} />
+        </React.Suspense>
+      )}
       {searchOpen && (
         <GlobalSearch initial={searchQuery}
           bots={roster.bots}
@@ -951,10 +995,7 @@ function Screens({ messages, initialSettings, onRestart }: {
           <ScreenBoundary resetKey={chat.selected} note={t.chatShowFailed}>
             <OpenReceipt.Provider value={card => {
               if (card.kind === "job") jumpJob({ kind: "job", id: card.id, profile: activeOwner });
-              if (card.kind === "task") {
-                setTaskJump({ board: card.board, id: card.id });
-                jumpTo("boards");
-              }
+              if (card.kind === "task") setPreviewTask({ board: card.board, id: card.id });
             }}>
               <Conversation chat={chat} positions={positions.current} readingKey={key} unread={!!currentRow?.unread} onOpenFolder={showFolder}
                 welcome={<ChatWelcome key={chat.openKey} profile={chat.ofBot ?? selectedProfile()} roster={roster} />} />

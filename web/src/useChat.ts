@@ -1,4 +1,5 @@
 import { splitQuotes } from "./Quote";
+import { restartGateway } from "./mgmt";
 import { askConfirm } from "./question";
 import { Outboxes, type Outbox, type Unconfirmed, type Unsent, type Waiting } from "./outboxes";
 export type { Unsent, Waiting } from "./outboxes";
@@ -11,7 +12,7 @@ import type { Reaction } from "./api";
 import { branchRows, useChatHistory } from "./useChatHistory";
 import type { Pending } from "./attachments";
 import { submitPrompt, type Submission } from "./chatSend";
-import { isCommand, replyCommand, routeCommand } from "./commands";
+import { typedCommand, routeCommand } from "./commands";
 import { useChatUpdates } from "./useChatUpdates";
 import { useChatQueue } from "./useChatQueue";
 import { ConnectionLost, Gateway, RpcError, type ConnectionState, type GatewayEvent, type ServerRequest } from "./gateway";
@@ -1316,6 +1317,29 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     [addOutput, catalog, compress, queueLocal, sendNow, settle, steer, stop, withSession],
   );
 
+  // This local command targets the same gateway as Settings. Never send it as a
+  // prompt, defer it to a later turn, or retry the POST on a lost connection.
+  const restarting = useRef(false);
+  const restart = useCallback(async (typed = false) => {
+    if (restarting.current) return;
+    const target = composer.current;
+    restarting.current = true;
+    try {
+      if (!await askConfirm(t.restartConfirm, t.restartGateway) || target !== composer.current) return;
+      if (gateway.state !== "open") return setNotice(t.notConnected);
+      setNotice(t.restarting);
+      const result = await restartGateway();
+      if (target !== composer.current) return;
+      if (result.ok !== true) return setNotice(t.actionFailed);
+      if (typed) setDraft(value => value.trim().toLowerCase() === "/restart" ? "" : value);
+      setNotice(t.restartRequested);
+    } catch (e) {
+      if (target === composer.current) setNotice(message(e));
+    } finally {
+      restarting.current = false;
+    }
+  }, [setDraft]);
+
   /** The composer's send: a command, a message now, or a message held until the reply ends. */
   const send = useCallback(async () => {
     const text = draft.trim();
@@ -1326,11 +1350,12 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     if (large.length && !await askConfirm(t.hostUploadAsk + "\n\n" +
       large.map((file) => file.name + " · " + formatSize(file.size)).join("\n"))) return;
     if (target !== composer.current) return;
-    if (isCommand(text) && files.length === 0) {
-      if (replyCommand(text.split(/\s/, 1)[0], catalog) === "restart") {
-        setNotice(t.restartUnavailable);
-        return;
-      }
+    const command = typedCommand(text, catalog);
+    if (command === "/restart") {
+      if (files.length || text.toLowerCase() !== "/restart") return setNotice(t.commandUnavailable);
+      return restart(true);
+    }
+    if (command && files.length === 0) {
       setDraft("");
       await runCommand(text);
       return;
@@ -1378,7 +1403,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     } else {
       await sendNow(text, files);
     }
-  }, [applying, catalog, uploading, compressing, draft, giveBack, pending, queueLocal, resync, runCommand, sendNow, submit]);
+  }, [applying, catalog, restart, uploading, compressing, draft, giveBack, pending, queueLocal, resync, runCommand, sendNow, submit]);
 
   // Waiting messages go one at a time once nothing is running.
   useEffect(() => {
@@ -1966,6 +1991,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     setError,
     notice,
     setNotice,
+    restart,
     unsent: unsent ? unsent.text || unsent.attachments[0]?.name || "…" : null,
     setUnsent,
     resendUnsent,

@@ -61,7 +61,8 @@ test("a socket outage leaves the draft in place and Enter cannot bypass the disa
   await box.fill(draft);
   blocked = true;
   await state.socket.close();
-  await banner.getByText(/WebSocket.*\/api\/ws/).waitFor();
+  await banner.getByText(/Automatically reconnecting/).waitFor();
+  assert.equal(await banner.locator("a").count(), 0);
   assert.equal(await button(page, "Send").isDisabled(), true);
   await box.press("Enter");
   assert.equal(await box.inputValue(), draft);
@@ -69,6 +70,37 @@ test("a socket outage leaves the draft in place and Enter cannot bypass the disa
   await button(banner, "Retry").click();
   await banner.waitFor({ state: "hidden" });
   assert.equal(await box.inputValue(), draft);
+  assert.equal(await button(page, "Send").isEnabled(), true);
+});
+
+test("HTTP recovers on its own even if the socket came back first", async (t) => {
+  let blocked = false;
+  let probes = 0;
+  const { page, state, banner } = await openSite(t, {
+    intercept(method, path) {
+      if (blocked && path === "/api/auth/me") {
+        probes++;
+        return proxyPage;
+      }
+    },
+  });
+  const input = page.locator(".tl-composer textarea");
+  await input.fill("keep my draft");
+  const socket = state.socket;
+  state.down = true;
+  socket.send(JSON.stringify({ jsonrpc: "2.0", method: "event", params: { type: "sessions.changed", payload: {} } }));
+  await banner.waitFor();
+  blocked = true;
+  state.down = false;
+  const firstProbe = page.waitForResponse("**/api/auth/me");
+  await socket.close();
+  await firstProbe;
+  assert.ok(probes > 0);
+  await banner.getByText(/Automatically reconnecting/).waitFor();
+  blocked = false;
+  await banner.waitFor({ state: "hidden" });
+  assert.notEqual(state.socket, socket);
+  assert.equal(await input.inputValue(), "keep my draft");
   assert.equal(await button(page, "Send").isEnabled(), true);
 });
 
