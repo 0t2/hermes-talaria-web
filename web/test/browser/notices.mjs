@@ -46,8 +46,10 @@ test("a cross-bot reply stays unread until its history loads and writes to that 
   await page.locator(".tl-notices .tl-nitem-open").filter({ hasText: "draft" }).click();
   await started.promise;
   assert.deepEqual(patches, []);
+  // Opening the reply can lower the count before the mutation snapshot arrives.
+  const read = page.waitForRequest(request => request.method() === "PATCH");
   release.resolve();
-  await bell.getByText("1").waitFor();
+  await Promise.all([read, bell.getByText("1").waitFor()]);
   assert.deepEqual(patches, [["/api/sessions/draft", "writer", false]]);
 });
 
