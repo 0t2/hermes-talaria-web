@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyEvent, applyEvents, BATCHED_EVENTS, emptyLive } from "../src/live";
+import { replyPhase, applyEvent, applyEvents, BATCHED_EVENTS, emptyLive } from "../src/live";
+
+import { t } from "../src/strings";
 
 const delta = (text: string, offset?: number, segment = 0) => ({
   type: "message.delta",
@@ -102,4 +104,21 @@ test("a tool stopped with the reply is not drawn as having succeeded", () => {
   assert.equal((s.items[0] as any).failed, true);
   s = applyEvent(s, { type: "tool.complete", session_id: "s", payload: { tool_id: "c1", name: "terminal", result: '{"output": "uid=0", "exit_code": 0}' } } as any);
   assert.equal((s.items[0] as any).failed, false);
+});
+
+test("the sidebar follows concurrent tools, input requests and streamed text", () => {
+  let s = emptyLive();
+  const tool = (type: string, tool_id: string) => {
+    s = applyEvent(s, { type, payload: { tool_id, name: "terminal" } } as any);
+  };
+  assert.equal(replyPhase(s.items, false), t.phaseThinking);
+  tool("tool.start", "a");
+  tool("tool.start", "b");
+  tool("tool.complete", "b");
+  assert.equal(replyPhase(s.items, true), t.phaseWaiting);
+  assert.equal(replyPhase(s.items, false), t.phaseTool);
+  tool("tool.complete", "a");
+  assert.equal(replyPhase(s.items, false), t.phaseThinking);
+  s = applyEvent(s, delta("ok") as any);
+  assert.equal(replyPhase(s.items, false), t.phaseWriting);
 });

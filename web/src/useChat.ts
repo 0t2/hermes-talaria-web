@@ -20,7 +20,7 @@ import { Flight } from "./flight";
 import { withResumedSteers, resumeSettingsReady, afterRelease, afterReplay, interruptParams, mayRelease, mergeRequests, newestRow, overlayLive, toolIndex, withExtras, placeKept, Recovery, recoveryVerdict, redirectOutcome, rejoinLive, rejoinTarget, routeMessage, settleLive, stillAsked, storedSince, unstoredSame, withStartedPrompt, type RecoveryJob, type Sent, type SentMark } from "./chatFlow";
 import { ownChatOf, readLastChat, saveLastChat } from "./lastChat";
 import { previewPath } from "./fileText";
-import { addLocalUser, applyEvent, applyEvents, BATCHED_EVENTS, emptyLive, type LiveState } from "./live";
+import { addLocalUser, replyPhase, applyEvent, applyEvents, BATCHED_EVENTS, emptyLive, type LiveState } from "./live";
 import { recentReply, ReplyPrefixes, restoreReply, settlesQueueOnly } from "./replyRecovery";
 import { chatProfile, selectedProfile, session, setChatProfile } from "./sdk";
 import { credentialRequest } from "./credentials";
@@ -1953,6 +1953,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     running,
     stopping,
     compressing,
+    phase: connection === "open" && (running || requests.length) ? replyPhase(live.items, !!requests.length) : undefined,
     status: live.status,
     todos: live.todos,
     requests,

@@ -7,6 +7,14 @@ import { readSurface } from "./problemText";
 import { t } from "./strings";
 import { clip, prettyJson } from "./util";
 
+/** Only the subscribed chat has tool and text events. Never expose tool arguments in the sidebar. */
+export function replyPhase(items: Item[], waiting: boolean) {
+  if (waiting) return t.phaseWaiting;
+  if (items.some(item => item.kind === "tool" && item.running)) return t.phaseTool;
+  const last = items.at(-1);
+  return last?.kind === "assistant" && last.streaming && last.text ? t.phaseWriting : t.phaseThinking;
+}
+
 export interface Todo {
   id: string;
   content: string;

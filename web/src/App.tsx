@@ -1042,6 +1042,7 @@ function Screens({ messages, initialSettings, onRestart }: {
       {sideExpand}
       {shown === "history" ? (
         <ChatList
+          phase={chat.phase}
           addingProject={createProject}
           setAddingProject={setCreateProject}
           draftIds={chat.draftIds}
@@ -1058,6 +1059,7 @@ function Screens({ messages, initialSettings, onRestart }: {
         />
       ) : (
         <BotList
+          phase={chat.phase}
           projects={projects}
           onSearch={setSearchQuery}
           key={shown}

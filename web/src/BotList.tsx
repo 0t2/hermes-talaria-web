@@ -76,6 +76,7 @@ interface Props {
   notices: Notices;
   readStamp: { key: string; at: number } | null;
   pendingCounts: Map<string, number>;
+  phase?: string;
   selectedBot: string | null;
   selected: string | null;
   onScreen: boolean;
@@ -96,10 +97,10 @@ function preference(key: string) {
 function remember(key: string, value: boolean) {
   try { localStorage.setItem("talaria:" + key, value ? "1" : "0"); } catch { /* session only */ }
 }
-const statusLabel = (state?: LiveState) => state === "approval" ? t.needsApproval :
-  state === "waiting" ? t.needsYou : state === "running" ? t.running : "";
+const statusLabel = (state?: LiveState, phase?: string) => state === "approval" ? t.needsApproval :
+  state === "waiting" ? t.needsYou : phase || (state === "running" ? t.running : "");
 
-export function BotList({ projects, roster, list, notices, readStamp, pendingCounts, selectedBot, selected, onScreen, owner, onOpenBot, onTopic,
+export function BotList({ phase, projects, roster, list, notices, readStamp, pendingCounts, selectedBot, selected, onScreen, owner, onOpenBot, onTopic,
   deletion, onUnread, onManage, onSearch, head, rooms }: Props) {
   const connected = useConnected();
   const [recent, setRecent] = useState(() => preference("recent"));
@@ -271,11 +272,11 @@ export function BotList({ projects, roster, list, notices, readStamp, pendingCou
             <span className="tl-bot-name">{row ? row.title || row.preview || t.untitled : item.name + " · " + t.feed_fixed}</span>
             {!nested && dot}
           </span>
-          {!nested && <span className="tl-snippet">{[row && item.name, pending(item), statusLabel(state)].filter(Boolean).join(" · ")}</span>}
+          {!nested && <span className="tl-snippet">{[row && item.name, pending(item), statusLabel(state, active ? phase : undefined)].filter(Boolean).join(" · ")}</span>}
         </span>
         {!deleting && item.project && <span className="tl-project-tag" title={item.project}>{item.project}</span>}
         {deleting ? <Deleting /> : <span className={nested && state ? state === "running" ? "tl-running" : "tl-waiting" : "tl-row-meta"}>
-          {failed ? t.agent_failed : (nested && (statusLabel(state) || pending(item))) || (topicTime(item) ? relativeTime(topicTime(item)) : "")}
+          {failed ? t.agent_failed : (nested && (statusLabel(state, active ? phase : undefined) || pending(item))) || (topicTime(item) ? relativeTime(topicTime(item)) : "")}
         </span>}
       </button>
     );
@@ -302,7 +303,7 @@ export function BotList({ projects, roster, list, notices, readStamp, pendingCou
                 {urgent ? <span className="tl-dot tl-dot-waiting" aria-label={t.needsYou} role="img" /> :
                   (fixed.unread || hiddenUnread) && <span className="tl-dot" aria-label={t.unread} role="img" />}
               </span>
-              <span className="tl-snippet">{fixed.state ? <span className={fixed.state === "running" ? "tl-running" : "tl-waiting"}>{statusLabel(fixed.state)}</span> :
+              <span className="tl-snippet">{fixed.state ? <span className={fixed.state === "running" ? "tl-running" : "tl-waiting"}>{statusLabel(fixed.state, selectedBot === bot.name ? phase : undefined)}</span> :
                 missing ? t.feed_fixed : t.chatCount.replace("{n}", String(count))}</span>
             </span>
           </button>

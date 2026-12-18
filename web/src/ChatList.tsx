@@ -269,6 +269,7 @@ export type ChatListState = ReturnType<typeof useChatList>;
 
 interface Props {
   list: ChatListState;
+  phase?: string;
   selected: string | null;
   onScreen: boolean;
   addingProject: boolean;
@@ -283,7 +284,7 @@ interface Props {
   switcher: React.ReactNode;
 }
 
-export const ChatList = React.memo(function ChatList({ list, addingProject, setAddingProject, draftIds, selected, onScreen, onOpen, onNew, onNewIn, deletion, onUnread, searchButton, switcher }: Props) {
+export const ChatList = React.memo(function ChatList({ phase, list, addingProject, setAddingProject, draftIds, selected, onScreen, onOpen, onNew, onNewIn, deletion, onUnread, searchButton, switcher }: Props) {
   const connected = useConnected();
   // Other apps and Archive: other ranges of chats, behind the ⋯ by the search field.
   const [viewsOpen, setViewsOpen] = useState(false);
@@ -413,7 +414,7 @@ export const ChatList = React.memo(function ChatList({ list, addingProject, setA
             {state === "running" ? (
               <span className="tl-running">
                 <span className="tl-spinner" aria-hidden />
-                {t.replying}
+                {row.id === selected && phase || t.replying}
               </span>
             ) : state === "waiting" || state === "approval" ? (
               <span className="tl-waiting">{state === "approval" ? t.needsApproval : t.needsYou}</span>

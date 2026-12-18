@@ -316,3 +316,30 @@ test("open at the latest reply, restore the reading line and reset for a new ans
   await open("example", "New answer");
   assert.ok(Math.abs(await offset() - 12) < 2);
 });
+
+test("the active sidebar topic follows tool and reply phases without exposing arguments", async t => {
+  const { page, state } = await openSite(t, {
+    messages,
+    intercept(method, path) {
+      if (path === "/api/sessions") return { json: { sessions: [
+        { id: "example", title: "Live chat", source: "gui", last_active: 100, message_count: 3 },
+      ], total: 1 } };
+    },
+    rpc(method) {
+      if (method === "profiles.list") return { result: { profiles: [{ name: "default", is_default: true }] } };
+      if (method === "session.resume") return { result: { ...resume("example").result, running: true } };
+    },
+  });
+  const topic = page.locator("button.tl-topic").filter({ hasText: "Live chat" }).first();
+  await topic.click();
+  const emit = (type, payload) => state.socket.send(JSON.stringify({
+    jsonrpc: "2.0", method: "event", params: { type, session_id: "example", payload },
+  }));
+  await topic.getByText("Thinking", { exact: true }).waitFor();
+  emit("tool.start", { name: "terminal", tool_id: "a", args: { command: "private input" } });
+  await topic.getByText("Using tools", { exact: true }).waitFor();
+  assert.doesNotMatch(await topic.innerText(), /private input|terminal/);
+  emit("tool.complete", { tool_id: "a" });
+  emit("message.delta", { turn_id: "turn", text: "Still writing", segment: 0, offset: 0 });
+  await topic.getByText("Writing reply", { exact: true }).waitFor();
+});
