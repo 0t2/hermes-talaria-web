@@ -4,6 +4,8 @@ import { deleteEnvVariable, envNames, normalizeEnvName, saveEnvVariable, validEn
 import { PrivateFill } from "./PrivateInbox";
 import { t } from "./strings";
 
+const ignoreLogin = { "data-1p-ignore": "true", "data-lpignore": "true" };
+
 /** One form per profile. Only the password field holds the value between edits. */
 export function EnvironmentTab({ profile, quick }: { profile: string; quick?: {
   name: string; saved?: (name: string) => void; answer?: (value: string) => void; close: () => void;
@@ -142,7 +144,7 @@ export function EnvironmentTab({ profile, quick }: { profile: string; quick?: {
         <div className="tl-panel-title">{native ? t.secretTitle : editing ? t.envEdit : t.envAdd}</div>
         <div className="tl-mgmt-hint">{t.envHint.replace("{profile}", profile)}</div>
         <label className="tl-popover-label" htmlFor="tl-env-name">{t.envName}</label>
-        <input className="tl-field" id="tl-env-name" placeholder="MY_API_KEY" autoComplete="off"
+        <input className="tl-field" id="tl-env-name" placeholder="MY_API_KEY" autoComplete="off" {...ignoreLogin}
           spellCheck={false} autoCapitalize="characters" disabled={busy} readOnly={editing || native} value={name} aria-invalid={invalidName}
           onChange={e => editName(e.currentTarget)}
           onPaste={e => {
@@ -156,7 +158,8 @@ export function EnvironmentTab({ profile, quick }: { profile: string; quick?: {
           }} />
         {invalidName && <div role="alert" className="tl-mgmt-hint tl-error">{t.envInvalidName}</div>}
         <label className="tl-popover-label" htmlFor="tl-env-value">{editing ? t.envNewValue : t.envValue}</label>
-        <input className="tl-field" id="tl-env-value" ref={field} type="password" autoComplete="off"
+        {/* Keep native masking. Chromium can offer to save a login with "off", but excludes one-time codes. */}
+        <input className="tl-field" id="tl-env-value" ref={field} type="password" autoComplete="one-time-code" {...ignoreLogin}
           spellCheck={false} disabled={busy} onInput={() => { setNotice(""); setSaved(""); }}
           onPaste={e => {
             // A password input silently joins lines. Never store a mangled multi-line paste.

@@ -14,6 +14,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Changed
 
+- Keep environment values masked and discourage browsers and password managers from saving them as logins.
 - Show the active chat’s live reply phase in the sidebar while Hermes is working.
 
 - Switch the stop square to a send arrow when you type or attach a file during a reply. The arrow queues the message.

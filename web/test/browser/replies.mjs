@@ -115,6 +115,34 @@ test("a blocked notification link stays inside a dismissible notice", async t =>
   assert.equal(page.context().pages().length, 1);
 });
 
+async function checkEnvFields(form) {
+  const value = form.locator("#tl-env-value");
+  assert.equal(await value.getAttribute("type"), "password");
+  assert.equal(await value.getAttribute("autocomplete"), "one-time-code");
+  assert.equal(await form.locator("#tl-env-name").getAttribute("autocomplete"), "off");
+  for (const field of [form.locator("#tl-env-name"), value]) {
+    assert.equal(await field.getAttribute("data-1p-ignore"), "true");
+    assert.equal(await field.getAttribute("data-lpignore"), "true");
+  }
+}
+
+test("environment values stay masked without login autofill in settings, including edits", async t => {
+  const { page } = await openSite(t, {
+    lastChat: true, profile: "writer",
+    intercept(method, path) {
+      if (path === "/api/env" && method === "GET") return { json: { FIXTURE_KEY: { is_set: true } } };
+    },
+    rpc(method) { if (method === "session.resume") return resume("example"); },
+  });
+  await button(page, "Settings").click();
+  await page.getByRole("tab", { name: "Bots", exact: true }).click();
+  await page.getByRole("tab", { name: "Environment variables" }).click();
+  await checkEnvFields(page);
+  await button(page.locator(".tl-mgmt-row").filter({ hasText: "FIXTURE_KEY" }), "Edit").click();
+  await checkEnvFields(page);
+  assert.equal(await page.locator("#tl-env-value").inputValue(), "");
+});
+
 test("Escape cancels only the nested overwrite question and keeps the private form", async t => {
   const writes = [];
   const { page } = await openSite(t, {
@@ -130,6 +158,7 @@ test("Escape cancels only the nested overwrite question and keeps the private fo
   await input.fill("/env FIXTURE_KEY");
   await input.press("Enter");
   const form = page.locator(".tl-env-dialog");
+  await checkEnvFields(form);
   await form.locator("#tl-env-value").fill("fixture-value");
   await button(form, "Save").click();
   const dialog = page.locator(".tl-question-dialog");
