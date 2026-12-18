@@ -6,6 +6,10 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ## [Unreleased]
 
+### Added
+
+- Search by model or provider when choosing a bot’s default model in Settings.
+
 ### Changed
 
 - Show the active chat’s live reply phase in the sidebar while Hermes is working.

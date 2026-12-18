@@ -114,10 +114,12 @@ test("a saved fast default does not expose speed options for a different model i
   const panel = page.locator(".tl-mgmt-body > .tl-mgmt-stack > :first-child");
   const speed = panel.getByText("Speed for new chats");
   await speed.waitFor();
-  const select = panel.locator("select");
-  await select.selectOption({ label: "Beta" });
+  const select = panel.getByRole("button", { name: /Search models or providers/ });
+  await select.click();
+  await panel.getByRole("button", { name: "Beta", exact: true }).click();
   await speed.waitFor({ state: "detached" });
-  await select.selectOption({ label: "Alpha" });
+  await select.click();
+  await panel.getByRole("button", { name: "Alpha", exact: true }).click();
   await speed.waitFor();
 });
 
@@ -200,4 +202,49 @@ test("the model picker keeps chat controls compact and searches across providers
   assert.equal(await search.inputValue(), "");
   await page.keyboard.press("Escape");
   await menu.waitFor({ state: "hidden" });
+});
+
+test("default model search keeps unlisted defaults and saves only the chosen provider for this bot", async t => {
+  const { page } = await openSite(t, {
+    lastChat: true, profile: "alice",
+    intercept(method, path) {
+      if (path === "/api/model/options") return { json: {
+        provider: "local", model: "Retired",
+        providers: [{ slug: "cloud", name: "Hosted", models: ["Alpha", "Beta"] },
+          { slug: "local", name: "Local", models: ["Alpha"] }],
+      } };
+      if (method === "PUT") return { json: {} };
+    },
+    rpc(method) { if (method === "session.resume") return resume; },
+  });
+  const writes = [];
+  page.on("request", req => {
+    if (req.method() === "PUT") writes.push([new URL(req.url()).pathname, req.postDataJSON()]);
+  });
+  await page.locator(".tl-head-controls .tl-chip:visible").last().click();
+  await page.locator(".tl-model-menu").getByText(/Keys and website logins/).click();
+  const panel = page.locator(".tl-default-model");
+  const trigger = panel.getByRole("button", { name: /Search models or providers/ });
+  const search = panel.getByRole("searchbox");
+  const save = page.locator(".tl-panel").filter({ has: panel }).getByRole("button", { name: "Save", exact: true });
+  await trigger.click();
+  await panel.locator(".tl-model-on").filter({ hasText: "Retired" }).waitFor();
+  await search.fill("not-found");
+  await panel.getByText("Nothing found").waitFor();
+  await search.press("Escape");
+  assert.ok(await save.isDisabled());
+  await trigger.click();
+  assert.equal(await search.inputValue(), "");
+  await search.fill(" aLpH ");
+  assert.equal(await panel.locator(".tl-model").count(), 2);
+  await search.fill("Hosted");
+  assert.deepEqual(await panel.locator(".tl-model").allTextContents(), ["Alpha", "Beta"]);
+  await search.fill("CLOUD");
+  await panel.getByRole("button", { name: "Alpha", exact: true }).click();
+  assert.match(await trigger.innerText(), /Hosted/);
+  assert.deepEqual(writes, []);
+  const put = page.waitForRequest(req => req.method() === "PUT");
+  await save.click();
+  await put;
+  assert.deepEqual(writes, [["/api/profiles/alice/model", { provider: "cloud", model: "Alpha" }]]);
 });

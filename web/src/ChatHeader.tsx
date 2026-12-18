@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { getSession, modelOptions, type ModelOptions, type SessionRow } from "./api";
 import { reasoningChoices } from "./reasoning";
-import { Skeleton } from "./Skeleton";
+import { ModelCatalog } from "./ModelCatalog";
 import { t } from "./strings";
 import { speedWord, type Chat } from "./useChat";
 import type { AgentDefaults } from "./mgmt";
@@ -34,8 +34,7 @@ export function ModelMenu({ chat, credentials }: { chat: Chat; credentials: (pro
   /** The list last read, with the bot it was read for: another bot's is not offered while this one's loads. */
   const [loaded, setLoaded] = useState<{ profile: string; options: ModelOptions } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const [search, setSearch] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const ref = useRef<HTMLDivElement | null>(null);
   useDismiss(open, () => setOpen(false), ref);
@@ -61,7 +60,7 @@ export function ModelMenu({ chat, credentials }: { chat: Chat; credentials: (pro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [optionsProfile]);
   useEffect(() => {
-    chat.openModelPicker.current = () => { setSearch(""); setOpen(true); };
+    chat.openModelPicker.current = () => { setChoosing(true); setOpen(true); };
   }, [chat.openModelPicker]);
 
   const model = chat.info.model ?? options?.model;
@@ -133,17 +132,8 @@ export function ModelMenu({ chat, credentials }: { chat: Chat; credentials: (pro
   }
 
   useEffect(() => {
-    if (!open) {
-      setSearch(null);
-      setExpanded(null);
-    }
+    if (!open) setChoosing(false);
   }, [open]);
-  const filter = search?.trim().toLowerCase();
-  const providers = search === null ? [] : (options?.providers ?? [])
-    .map(p => ({ provider: p, names: !filter || (p.name + " " + p.slug).toLowerCase().includes(filter)
-      ? p.models : p.models.filter(name => name.toLowerCase().includes(filter)) }))
-    .filter(group => group.names.length)
-    .sort((a, b) => Number(b.provider === current) - Number(a.provider === current));
 
   // Switching chats clears the settings until the new chat's arrive, which made the chip change twice
   // (model, then effort and speed). Keep showing the last settled chip until then, at most a few seconds.
@@ -177,11 +167,11 @@ export function ModelMenu({ chat, credentials }: { chat: Chat; credentials: (pro
       {open && (
         <div className="tl-popover tl-model-menu">
           {chat.settingError && <div className="tl-note tl-error" role="alert">{chat.settingError}</div>}
-          {search === null ? (
+          {!choosing ? (
             <>
               <div className="tl-popover-section">
                 <div className="tl-popover-label">{t.model}<span title={t.chatSettingScope}>{t.modelPrefsHint}</span></div>
-                <button className="tl-provider-head tl-model-pick" ref={trigger} onClick={() => setSearch("")}>
+                <button className="tl-provider-head tl-model-pick" ref={trigger} onClick={() => setChoosing(true)}>
                   <Icon name="robot" />
                   <span><strong>{model || t.model}</strong><span className="tl-tag">{current?.name || providerSlug}</span></span>
                   <Icon name="caret-up-down" />
@@ -196,50 +186,19 @@ export function ModelMenu({ chat, credentials }: { chat: Chat; credentials: (pro
               </button>
             </>
           ) : (
-            <>
-              <div className="tl-popover-section">
-                <div className="tl-popover-label">
-                  <button className="tl-provider-head" onClick={() => {
-                    setSearch(null);
-                    requestAnimationFrame(() => trigger.current?.focus());
-                  }}><Icon name="caret-left" />{t.model}</button>
-                  <button className="tl-inline-action" onClick={() => load(true)}>{t.refresh}</button>
-                </div>
-                <input type="search" className="tl-field" value={search} autoFocus={!window.matchMedia("(pointer: coarse)").matches}
-                  aria-label={t.findModel} placeholder={t.findModel} onChange={e => setSearch(e.target.value)} />
+            <ModelCatalog options={options} current={current} model={model} error={error} disabled={!!chat.applying}
+              onPick={(slug, name, selected) => {
+                setOpen(false);
+                if (!selected) chat.setModel(slug, name);
+              }}>
+              <div className="tl-popover-label">
+                <button className="tl-provider-head" onClick={() => {
+                  setChoosing(false);
+                  requestAnimationFrame(() => trigger.current?.focus());
+                }}><Icon name="caret-left" />{t.model}</button>
+                <button className="tl-inline-action" onClick={() => load(true)}>{t.refresh}</button>
               </div>
-              <div className="tl-model-list" key={filter}>
-                {error && <div className="tl-note tl-error" role="alert">{error}</div>}
-                {!options && !error && <Skeleton />}
-                {options && !providers.length && <div className="tl-note" role="status">{t.noResults}</div>}
-                {providers.map(({ provider, names }) => {
-                  const shown = !!filter || (expanded ?? current?.slug) === provider.slug;
-                  return (
-                    <div key={provider.slug} className="tl-provider">
-                      <button className="tl-provider-head" aria-expanded={shown} disabled={!!filter}
-                        onClick={() => setExpanded(shown ? "" : provider.slug)}>
-                        <span>{provider.name || provider.slug}</span>
-                        {!filter && <Icon name={shown ? "caret-down" : "caret-right"} className="tl-chevron" />}
-                      </button>
-                      {shown && names.map(name => {
-                        const on = name === model && provider === current;
-                        return (
-                          <button key={name} aria-pressed={on} disabled={!!chat.applying}
-                            className={on ? "tl-model tl-model-on" : "tl-model"}
-                            onClick={() => {
-                              setOpen(false);
-                              if (!on) chat.setModel(provider.slug, name);
-                            }}>
-                            {name}
-                            {on && <Icon name="check" className="tl-check" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  );
-                })}
-              </div>
-            </>
+            </ModelCatalog>
           )}
         </div>
       )}

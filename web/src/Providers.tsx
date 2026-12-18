@@ -5,6 +5,7 @@ import { askConfirm } from "./question";
 import React, { useCallback, useEffect, useRef, useState } from "./react";
 import { PrivateFill } from "./PrivateInbox";
 import { WebsiteLogins } from "./WebsiteLogins";
+import { ModelCatalog } from "./ModelCatalog";
 import { Icon } from "./Icon";
 import * as m from "./mgmt";
 import { Skeleton } from "./Skeleton";
@@ -49,7 +50,13 @@ export function ProvidersTab({ profile, onModelSaved }: { profile: string; onMod
 function DefaultModel({ profile, onSaved }: { profile: string; onSaved: () => void }) {
   const [choices, setChoices] = useState<m.ProviderModels[] | null>(null);
   const [current, setCurrent] = useState<{ provider: string; model: string } | null>(null);
-  const [pick, setPick] = useState("");
+  const [pick, setPick] = useState<typeof current>(null);
+  const [choosing, setChoosing] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const closePicker = () => {
+    setChoosing(false);
+    trigger.current?.focus();
+  };
   const [note, setNote] = useState<string | null>(null);
   const [defaults, setDefaults] = useState<m.AgentDefaults | null>(null);
   const [defaultsNote, setDefaultsNote] = useState<string | null>(null);
@@ -77,19 +84,28 @@ function DefaultModel({ profile, onSaved }: { profile: string; onSaved: () => vo
   const load = useCallback(() => {
     m.modelChoices(profile)
       .then((r) => {
-        setChoices(r.providers);
-        if (r.provider && r.model) {
-          setCurrent({ provider: r.provider, model: r.model });
-          setPick(`${r.provider}\u0000${r.model}`);
+        const { provider, model } = r;
+        const saved = provider && model ? { provider, model } : null;
+        setCurrent(saved);
+        setPick(saved);
+        // Keep an unlisted default available to undo a draft choice before saving.
+        const providers = r.providers.slice();
+        if (provider && model) {
+          const index = providers.findIndex(p => p.slug === provider);
+          if (index < 0) providers.unshift({ slug: provider, name: provider, models: [model] });
+          else if (!providers[index].models.includes(model)) {
+            providers[index] = { ...providers[index], models: [model, ...providers[index].models] };
+          }
         }
+        setChoices(providers);
       })
       .catch((e) => setNote(errorText(e)));
   }, [profile]);
   useEffect(load, [load]);
 
   const save = async () => {
-    const [provider, model] = pick.split("\u0000");
-    if (!provider || !model) return;
+    if (!pick) return;
+    const { provider, model } = pick;
     setNote(null);
     try {
       await m.putModel(profile, provider, model);
@@ -102,31 +118,39 @@ function DefaultModel({ profile, onSaved }: { profile: string; onSaved: () => vo
   };
 
   // Fast is a tier of some routes only; a model without it refuses a chat that asks for it.
-  const [provider, model] = pick.split("\u0000");
-  const route = choices?.find((p) => p.slug === provider) ?? choices?.find((p) => p.slug === provider.replace(/^custom:/, ""));
-  const fastOffered = route?.capabilities?.[model]?.fast === true;
-  const unchanged = !pick || (current !== null && pick === `${current.provider}\u0000${current.model}`);
+  const selected = choices?.find(p => p.slug === pick?.provider);
+  const route = selected?.capabilities ? selected : choices?.find(p => p.slug === pick?.provider.replace(/^custom:/, ""));
+  const fastOffered = !!pick && route?.capabilities?.[pick.model]?.fast === true;
+  const unchanged = !pick || (pick.provider === current?.provider && pick.model === current.model);
   return (
     <section className="tl-panel">
       <div className="tl-panel-title">{t.defaultModel}</div>
       {choices === null && !note && <Skeleton kind="line" />}
       {choices && (
-        <select className="tl-field" value={pick} onChange={(e) => setPick(e.target.value)}>
-          {current && !choices.some((p) => p.slug === current.provider && p.models.includes(current.model)) && (
-            <option value={`${current.provider}\u0000${current.model}`}>
-              {current.model} · {current.provider}
-            </option>
+        <div className="tl-default-model" onKeyDown={e => {
+          if (choosing && e.key === "Escape" && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+            e.preventDefault();
+            e.stopPropagation();
+            closePicker();
+          }
+        }}>
+          <button className="tl-field" ref={trigger} aria-expanded={choosing}
+            aria-label={[t.findModel, pick?.model, selected?.name || pick?.provider].filter(Boolean).join(" · ")}
+            onClick={() => setChoosing(!choosing)}>
+            <Icon name="search" />
+            <span>{pick?.model || t.findModel}</span>
+            {pick && <span className="tl-tag">{selected?.name || pick.provider}</span>}
+            <Icon name="caret-down" />
+          </button>
+          {choosing && (
+            <ModelCatalog options={{ providers: choices }} current={selected} model={pick?.model}
+              onPick={(provider, model) => {
+                setPick({ provider, model });
+                setNote(null);
+                closePicker();
+              }} />
           )}
-          {choices.map((p) => (
-            <optgroup key={p.slug} label={p.name}>
-              {p.models.map((model) => (
-                <option key={model} value={`${p.slug}\u0000${model}`}>
-                  {model}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+        </div>
       )}
       <div className="tl-panel-actions">
         {note && <span className="tl-mgmt-hint">{note}</span>}

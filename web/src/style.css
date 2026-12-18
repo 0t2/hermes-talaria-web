@@ -1763,6 +1763,32 @@
 }
 .tl-model-speed .tl-popover-label { margin: 0; }
 .tl-model-speed .tl-segments { min-width: 55%; }
+.tl-default-model > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+.tl-default-model > button[aria-expanded="true"] > .tl-icon:last-child { transform: rotate(180deg); }
+.tl-default-model > button > span:not(.tl-icon) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tl-default-model > button > .tl-tag {
+  display: block;
+  line-height: 18px;
+  margin-left: auto;
+  max-width: 40%;
+}
+.tl-default-model > .tl-popover-section { padding: 8px 0 0; border: 0; }
+.tl-default-model .tl-model-list {
+  margin-top: 8px;
+  max-height: min(320px, 36dvh);
+  overscroll-behavior: contain;
+  border: 1px solid var(--tl-border);
+  border-radius: var(--tl-radius-sm);
+}
 .tl-model-list {
   margin-top: 12px;
   padding: 6px 8px 8px;
