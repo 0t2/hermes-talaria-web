@@ -858,6 +858,8 @@ const strings: Strings = {
   allChats: "所有對話",
   backToFocus: "回到對話",
   startChatting: "開始聊天",
+  tabSettings: "設定",
+  tabInbox: "收件匣",
   inbox: "收件匣",
   inboxEmpty: "沒有送達的執行結果",
   inboxMore: "載入更多",

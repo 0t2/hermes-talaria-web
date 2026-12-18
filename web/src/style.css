@@ -2660,7 +2660,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* The monospace preset: every letter is as wide as an "m", which makes the five labels a third
+/* The monospace preset: every letter is as wide as an "m", which makes the labels a third
    wider. They are set at the smallest step and the tabs give up their side room, so the labels
    still fit in the languages measured (AGENTS.md, "Style"). A font the reader names may be wider
    still; then the label's "…" and the tab's title do the work. */
@@ -3091,9 +3091,6 @@
   padding: 2px 12px 6px;
   font-size: var(--tl-text-12-5);
   color: var(--tl-muted);
-}
-.tl-section-bar .tl-pane-switch {
-  flex: 1;
 }
 .tl-files-bar {
   flex-direction: column;
@@ -5166,14 +5163,7 @@ button.tl-file-chip-link:hover {
   background: var(--tl-hover);
 }
 
-/* Schedules / inbox switch and reports */
-.tl-pane-switch button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0 10px;
-  white-space: nowrap;
-}
+/* Scheduled reports */
 .tl-report-summary {
   display: flex;
   align-items: center;
@@ -6443,6 +6433,10 @@ button.tl-brand:focus-visible {
 .tl-feed .tl-snippet { min-width: 0; }
 .tl-feed .tl-dot { flex: none; }
 .tl-root:not(.tl-focus) .tl-tab-label { max-width: 100%; text-overflow: ellipsis; overflow: hidden; }
+/* The narrow two-pane layout needs two rows for six translated labels. */
+@media (min-width: 721px) and (max-width: 1049px) {
+  .tl-list .tl-mode { display: grid; grid-template-columns: repeat(3, 1fr); }
+}
 /* At desktop widths the rail lives beside the list. Fold both with the same control. */
 @media (min-width: 1050px) {
   .tl-root:not(.tl-focus) { --tl-rail-width: 88px; }
@@ -6473,7 +6467,7 @@ button.tl-brand:focus-visible {
     border-top: 1px solid var(--tl-border);
     border-radius: 0;
   }
-  .tl-list .tl-mode button { flex: 1 1 0; min-height: 48px; gap: 4px; }
+  .tl-list .tl-mode button { flex: 1 1 auto; min-height: 48px; gap: 4px; }
 }
 
 .tl-reader {

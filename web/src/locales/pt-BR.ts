@@ -867,6 +867,8 @@ const strings: Strings = {
   allChats: "Todos os chats",
   backToFocus: "Voltar à conversa",
   startChatting: "Começar a conversar",
+  tabSettings: "Ajustes",
+  tabInbox: "Entrada",
   inbox: "Caixa de entrada",
   inboxEmpty: "Nenhuma execução entregue",
   inboxMore: "Carregar mais execuções",

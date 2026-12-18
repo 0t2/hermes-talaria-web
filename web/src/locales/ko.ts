@@ -867,6 +867,8 @@ const strings: Strings = {
   allChats: "모든 채팅",
   backToFocus: "대화로 돌아가기",
   startChatting: "채팅 시작",
+  tabSettings: "설정",
+  tabInbox: "수신함",
   inbox: "수신함",
   inboxEmpty: "전달된 실행 결과 없음",
   inboxMore: "실행 결과 더 보기",

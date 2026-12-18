@@ -56,9 +56,10 @@ const RoomView = lazyScreen(() => import("./RoomView").then((m) => m.RoomView));
 const NewBotDialog = lazyScreen(() => import("./BotAdmin").then((m) => m.NewBotDialog));
 const FolderPicker = lazyScreen(() => import("./Projects").then((m) => m.FolderPicker));
 
-const MODES = ["chats", "files", "jobs", "boards"] as const;
+// Preserve the existing Alt+1…4 shortcuts independently of tab order.
+const MODES = ["chats", "files", "jobs", "boards", "inbox"] as const;
 type Mode = (typeof MODES)[number] | "history";
-const TOOLS: Mode[] = ["files", "jobs", "boards"];
+const TOOLS: Mode[] = ["files", "jobs", "boards", "inbox"];
 
 function usePageVisible(): boolean {
   const [visible, setVisible] = useState(() => document.visibilityState === "visible");
@@ -509,10 +510,10 @@ function Screens({ messages, initialSettings, onRestart }: {
     setJobsProfile(pickedProfile());
     setOpenReport(sessionId);
     // A terminal window stays open: leaving Files would close it and leave its shell running out
-    // of reach. The report opens when Jobs is next shown.
+    // of reach. The report opens when Inbox is next shown.
     if (document.querySelector(".tl-terminal")) return;
-    if (focus) setAway("jobs");
-    else changeMode("jobs");
+    if (focus) setAway("inbox");
+    else changeMode("inbox");
   };
   const otherRow = notices.otherChats?.get(owner)?.find(r => r.id === chat.selected);
   const currentRow = row ?? otherRow;
@@ -627,14 +628,15 @@ function Screens({ messages, initialSettings, onRestart }: {
         [
           // The word on the tab, its icon, and the view's whole name where the tab's word is a shorter one.
           ["chats", t.tabChats, "chats", t.viewChats],
+          ["inbox", t.tabInbox, "envelope", t.inbox],
           ["files", t.viewFiles, "folder", t.viewFiles],
           ["jobs", t.feed_routines, "clock", t.feed_routines],
           ["boards", t.viewBoards, "kanban", t.viewBoards],
-          ["settings", t.system, "gear-six", t.system],
+          ["settings", t.tabSettings, "gear-six", t.system],
         ] as const
       ).map(([kind, label, icon, name]) => {
         // A tab says only that something in it is unread: the number is the bell's (style.css, "What waits for the reader").
-        const unread = (kind === "chats" && notices.tabUnread > 0) || (kind === "jobs" && inboxUnread > 0);
+        const unread = (kind === "chats" && notices.tabUnread > 0) || (kind === "inbox" && inboxUnread > 0);
         return (
           <button
             key={kind}
@@ -693,7 +695,7 @@ function Screens({ messages, initialSettings, onRestart }: {
   const jumpJob = (target: JobJump) => {
     if (target.kind === "job") setJobsProfile(target.profile ?? pickedProfile());
     setJobJump(target);
-    jumpTo("jobs");
+    jumpTo(target.kind === "inbox" ? "inbox" : "jobs");
   };
   const history = (create = false, kind: "own" | "platforms" | "archived" = "own") => {
     setCreateProject(create);
@@ -887,7 +889,7 @@ function Screens({ messages, initialSettings, onRestart }: {
         {searchButton}
       </div>
       {switcher}
-      {(shown === "files" || shown === "jobs") && (
+      {(shown === "files" || shown === "jobs" || shown === "inbox") && (
         <ProfileSwitch roster={roster} profile={shown === "files" ? filesProfile : jobsProfile}
           onPick={name => {
             setToolDetail(false);
@@ -1059,13 +1061,13 @@ function Screens({ messages, initialSettings, onRestart }: {
         <ScreenBoundary resetKey={shown}>
         <React.Suspense fallback={<ToolLoading head={toolHead} />}>
         {shown === "files" && <FilesView key={filesProfile} profile={filesProfile} head={toolHead} onDetail={setToolDetail} />}
-        {shown === "jobs" && (
-          <JobsView key={jobsProfile} profile={jobsProfile}
+        {(shown === "jobs" || shown === "inbox") && (
+          <JobsView key={shown + ":" + jobsProfile} pane={shown} profile={jobsProfile} onShowJob={jumpJob}
             head={toolHead}
             onDetail={setToolDetail}
             jump={jobJump}
             onJumped={() => setJobJump(null)}
-            openReport={openReport}
+            openReport={shown === "inbox" ? openReport : null}
             onReportOpened={() => setOpenReport(null)}
             onOpenRun={(id, profile) => {
               if (focus) setAway("chats");

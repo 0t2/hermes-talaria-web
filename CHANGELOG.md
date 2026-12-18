@@ -8,6 +8,8 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Added
 
+- Open Inbox next to Chats. Switch bots there or jump from a report to its schedule in Routines.
+
 - Identify the inbox profile on scheduled reports in the list, report detail and notification bell.
 
 - Open the original Hermes task from a Kanban notification in chat.

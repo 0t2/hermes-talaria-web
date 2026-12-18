@@ -867,6 +867,8 @@ const strings: Strings = {
   allChats: "すべてのチャット",
   backToFocus: "会話に戻る",
   startChatting: "チャットを始める",
+  tabSettings: "設定",
+  tabInbox: "受信箱",
   inbox: "受信箱",
   inboxEmpty: "配信された実行結果はありません",
   inboxMore: "さらに読み込む",

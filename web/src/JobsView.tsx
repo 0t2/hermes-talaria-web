@@ -31,6 +31,8 @@ import { t } from "./strings";
 import { errorText, relativeTime, shortDateTime, toSeconds, language } from "./util";
 
 interface Props {
+  pane: Pane;
+  onShowJob: (target: JobJump) => void;
   profile: string;
   head: React.ReactNode;
   onDetail: (open: boolean) => void;
@@ -60,23 +62,14 @@ export type JobJump = { kind: "job"; id: string; profile?: string; note?: string
 type Selection = Exclude<JobJump, { kind: "inbox" | "jobs" }> | { kind: "template" } | { kind: "report"; id: string } | null;
 type Pane = "jobs" | "inbox";
 
-function readPane(): Pane {
-  try {
-    return localStorage.getItem("talaria:jobs-pane") === "inbox" ? "inbox" : "jobs";
-  } catch {
-    return "jobs";
-  }
-}
-
 function ReportProfile({ profile }: { profile: string }) {
   return <bdi className="tl-badge tl-report-profile" title={profile}>@{profile}</bdi>;
 }
 
-export function JobsView({ profile, head, onDetail, onOpenRun, jump, onJumped, openReport, onReportOpened }: Props) {
+export function JobsView({ pane, onShowJob, profile, head, onDetail, onOpenRun, jump, onJumped, openReport, onReportOpened }: Props) {
   const [jobs, setJobs] = useState<CronJob[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selection, setSelection] = useState<Selection>(null);
-  const [pane, setPaneState] = useState<Pane>(readPane);
   const [limit, setLimit] = useState(INBOX_PAGE);
   // Reuse the notification feed for the default agent. Browsing another inbox must not
   // redirect background notifications or share read state between identically named runs.
@@ -99,16 +92,6 @@ export function JobsView({ profile, head, onDetail, onOpenRun, jump, onJumped, o
   const inboxError = markError ?? readError;
   const [marking, setMarking] = useState(false);
 
-  const setPane = (next: Pane) => {
-    setPaneState(next);
-    select(null);
-    try {
-      localStorage.setItem("talaria:jobs-pane", next);
-    } catch {
-      // Opens on the schedules next time.
-    }
-  };
-
   useEffect(() => {
     // The app reads the inbox when Hermes says the jobs changed; this timer covers a missed push
     // while the screen is being looked at.
@@ -125,7 +108,6 @@ export function JobsView({ profile, head, onDetail, onOpenRun, jump, onJumped, o
 
   useEffect(() => {
     if (!openReport) return;
-    setPaneState("inbox");
     select({ kind: "report", id: openReport });
     onReportOpened?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -186,8 +168,7 @@ export function JobsView({ profile, head, onDetail, onOpenRun, jump, onJumped, o
 
   useEffect(() => {
     if (!jump) return;
-    setPane(jump.kind === "inbox" ? "inbox" : "jobs");
-    if (jump.kind === "job" || jump.kind === "new") select(jump);
+    select(jump.kind === "job" || jump.kind === "new" ? jump : null);
     onJumped?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jump]);
@@ -206,18 +187,12 @@ export function JobsView({ profile, head, onDetail, onOpenRun, jump, onJumped, o
     <>
       <aside className="tl-list">
         {head}
-        <div className="tl-section-bar">
-          <span className="tl-segments tl-pane-switch">
-            <button className={pane === "jobs" ? "tl-segment-on" : ""} aria-pressed={pane === "jobs"} onClick={() => setPane("jobs")}>
-              {t.schedules}
-            </button>
-            <button className={pane === "inbox" ? "tl-segment-on" : ""} aria-pressed={pane === "inbox"} onClick={() => setPane("inbox")}>
-              {t.inbox}
-              {/* This view's own list, so its number stays here (style.css, "What waits for the reader"). */}
-              {unread > 0 && <span className="tl-count" aria-label={`${unread} ${t.unread}`}>{unread}</span>}
-            </button>
-          </span>
-        </div>
+        {pane === "inbox" && (
+          <div className="tl-section-bar">
+            {t.inbox}
+            {unread > 0 && <span className="tl-count" aria-label={`${unread} ${t.unread}`}>{unread}</span>}
+          </div>
+        )}
         {pane === "inbox" ? (
           <div className="tl-list-body">
             {connected && inboxError && <div className="tl-note tl-error">{inboxError}</div>}
@@ -332,10 +307,7 @@ export function JobsView({ profile, head, onDetail, onOpenRun, jump, onJumped, o
               entry={report}
               busy={marking}
               onMark={(read) => mark(report, read)}
-              onJob={related && (() => {
-                setPane("jobs");
-                select({ kind: "job", id: related.id, profile: related.profile });
-              })}
+              onJob={related && (() => onShowJob({ kind: "job", id: related.id, profile: related.profile }))}
               onOpen={() => onOpenRun(report.sessionId, profile)}
             />
           ) : pane === "inbox" ? (

@@ -866,6 +866,8 @@ const en = {
   allChats: "All chats",
   backToFocus: "Back to the conversation",
   startChatting: "Start chatting",
+  tabSettings: "Settings",
+  tabInbox: "Inbox",
   inbox: "Inbox",
   inboxEmpty: "No delivered runs",
   inboxMore: "Load more runs",

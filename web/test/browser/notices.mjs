@@ -148,6 +148,7 @@ test("a scheduled report is read once after loading, and can be marked unread ag
   await started.promise;
   assert.deepEqual(marks, []);
   release.resolve();
+  await page.locator('.tl-tool-inbox .tl-mode button[title="Inbox"][aria-selected="true"]').waitFor();
   await page.locator(".tl-report").getByText("Mark as unread").waitFor();
   assert.equal(await page.locator(".tl-report .tl-report-profile").innerText(), "@default");
   assert.deepEqual(marks, [true]);
@@ -299,18 +300,20 @@ test("the inbox labels same-named reports with their own profile, including runs
         { name: "default", is_default: true }, { name: long, display_name: "Writer" },
       ] } };
       if (method === "inbox.list") return { result: { items: [
-        { session_id: "run", job_name: "Daily brief", preview: "Forecast", running: false },
+        { session_id: "run", job_id: "daily", job_name: "Daily brief", preview: "Forecast", running: false },
         { session_id: "second", job_name: "Daily brief", running: true },
       ] } };
     },
     intercept(method, path, params) {
+      if (path === "/api/cron/jobs") return { json: [{ id: "daily", name: "Daily brief", schedule: "0 7 * * *" }] };
+      if (path === "/api/cron/jobs/daily/runs") return { json: { runs: [] } };
       if (path === "/api/sessions/run/messages") return { json: {
         messages: [{ role: "assistant", content: "Body for " + params.get("profile") }],
       } };
     },
   });
-  await page.locator('.tl-mode button[title="Routines"]').click();
-  await page.locator(".tl-pane-switch").getByText("Inbox").click();
+  await page.locator('.tl-mode button[title="Inbox"]').click();
+  await page.locator(".tl-tool-inbox").waitFor();
   const labels = page.locator(".tl-list .tl-report-profile");
   await labels.nth(1).waitFor();
   assert.deepEqual(await labels.allTextContents(), ["@default", "@default"]);
@@ -322,4 +325,8 @@ test("the inbox labels same-named reports with their own profile, including runs
   await labels.first().click();
   await page.locator(".tl-report").getByText("Body for " + long).waitFor();
   assert.equal(await page.locator(".tl-report .tl-report-profile").innerText(), "@" + long);
+  await page.locator(".tl-report").getByText("Scheduled jobs").click();
+  await page.locator(".tl-tool-jobs .tl-detail").getByText("Run now").waitFor();
+  assert.equal(await page.locator(".tl-list > .tl-profile-picker select:visible").inputValue(), long);
+  assert.equal(await labels.count(), 0);
 });
