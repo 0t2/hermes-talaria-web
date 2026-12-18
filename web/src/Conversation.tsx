@@ -24,8 +24,34 @@ import { ReadAloudButton, useReadAloud } from "./VoiceControls";
 
 const REACTIONS = ["👍", "👎", "❤️", "😂", "🎉", "🤔"];
 
+// Keep only row identities and pixel offsets, scoped to this signed-in tab.
+export type ReadingPlace = { reply?: string; row?: string; offset?: number };
+
+function latestReply(items: Item[]): string | undefined | null {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i];
+    if (item.kind === "assistant" && item.text.trim()) return item.key;
+    if (item.kind === "user" && (!item.tag || item.tag === "redirected")) return null;
+  }
+}
+
+function visiblePlace(el: HTMLElement, reply?: string): ReadingPlace {
+  const rows = el.querySelectorAll<HTMLElement>("[data-turn]");
+  const top = el.getBoundingClientRect().top;
+  let lo = 0, hi = rows.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (rows[mid].getBoundingClientRect().bottom < top) lo = mid + 1;
+    else hi = mid;
+  }
+  const row = rows[lo];
+  return row ? { reply, row: row.dataset.turn, offset: row.getBoundingClientRect().top - top } : { reply };
+}
+
 /** `onOpenFolder` opens a folder of the Hermes host in the Files tab (a folder path a reply named). */
-export function Conversation({ chat, welcome, onOpenFolder }: { chat: Chat; welcome: React.ReactNode; onOpenFolder?: (folder: string) => void }) {
+export function Conversation({ chat, welcome, onOpenFolder, positions, readingKey, unread }: {
+  positions: Map<string, ReadingPlace>; readingKey: string; unread: boolean;
+  chat: Chat; welcome: React.ReactNode; onOpenFolder?: (folder: string) => void }) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const thread = useRef<HTMLDivElement | null>(null);
   const olderAnchor = useRef<{ row: Element; top: number } | null>(null);
@@ -34,6 +60,9 @@ export function Conversation({ chat, welcome, onOpenFolder }: { chat: Chat; welc
   const [below, setBelow] = useState(false);
   const { storedItems, tail } = chat;
   const connected = useConnected();
+  const liveReply = latestReply(tail);
+  const reply = (liveReply === undefined ? latestReply(storedItems) : liveReply) ?? undefined;
+  const lastRequest = useRef(chat.scrollRequest);
 
   const jump = useCallback(() => {
     const el = scroller.current;
@@ -46,8 +75,32 @@ export function Conversation({ chat, welcome, onOpenFolder }: { chat: Chat; welc
 
   useLayoutEffect(() => {
     olderAnchor.current = null;
-    if (!chat.loading) jump();
-  }, [chat.selected, chat.loading, chat.scrollRequest, jump]);
+    const el = scroller.current;
+    const sending = lastRequest.current !== chat.scrollRequest;
+    lastRequest.current = chat.scrollRequest;
+    if (!el || chat.loading) return;
+    if (sending || !chat.selected || !chat.historyReady) return jump();
+
+    const saved = positions.get(readingKey);
+    const resume = !unread && saved && saved.reply === reply;
+    const query = chat.openSearch?.toLowerCase();
+    const match = query && [...storedItems, ...tail].reverse().find(item =>
+      (item.kind === "assistant" || item.kind === "user") && item.text.toLowerCase().includes(query));
+    const row = (key?: string) => key && el.querySelector<HTMLElement>(`[data-turn="${CSS.escape(key)}"]`);
+    const restored = !match && resume && row(saved.row);
+    const target = restored || (match && row(match.key)) ||
+      ((!resume || saved.row) && reply && el.querySelector(`[data-turn="${CSS.escape(reply)}"] .tl-assistant`));
+    if (target) {
+      el.scrollTop += target.getBoundingClientRect().top - el.getBoundingClientRect().top - (restored ? saved.offset! : 12);
+      lastTop.current = el.scrollTop;
+      following.current = el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
+      setBelow(!following.current);
+    } else jump();
+    positions.delete(readingKey);
+    if (positions.size >= 128) positions.delete(positions.keys().next().value!);
+    positions.set(readingKey, following.current ? { reply } : visiblePlace(el, reply));
+    // Capture unread and messages once per opening, before the read receipt or live updates arrive.
+  }, [readingKey, chat.openKey, chat.loading, chat.scrollRequest, jump]);
 
   useLayoutEffect(() => {
     const anchor = olderAnchor.current;
@@ -139,6 +192,9 @@ export function Conversation({ chat, welcome, onOpenFolder }: { chat: Chat; welc
           else if (el.scrollTop < lastTop.current) following.current = false;
           lastTop.current = el.scrollTop;
           setBelow(more && !following.current);
+          if (chat.selected && !chat.loading && chat.historyReady) {
+            positions.set(readingKey, following.current ? { reply } : visiblePlace(el, reply));
+          }
           if (connected && !following.current && el.scrollTop < 120 && chat.hasOlder && !chat.loadingOlder) loadOlder();
         }}
       >
@@ -324,7 +380,7 @@ function CopyButton({ text }: { text: string }) {
 function UserView({ item, cls, running, branch, sessionId, canEdit, edit }: { item: UserItem; cls: string } & RowActions) {
   const { blocks, body } = splitQuotes(item.text);
   return (
-    <div className={`tl-turn tl-turn-user ${item.tag ? `tl-tag-${item.tag}` : ""}${cls}`}>
+    <div data-turn={item.key} className={`tl-turn tl-turn-user ${item.tag ? `tl-tag-${item.tag}` : ""}${cls}`}>
       {item.attachments.length > 0 && (
         <div className={"tl-attachments" + (item.attachments.length > 1 && item.attachments.every(a => a.kind === "image")
           ? " tl-album tl-album-" + item.attachments.length : "")}>
@@ -388,7 +444,7 @@ function AssistantView({ item, cls, running, branch, quote, react, sessionId, on
   const hint = item.failed ? errorHint(item.surface) : undefined;
   return (
     // The emoji picker pops out above the row: content-visibility would clip it.
-    <div className={`tl-turn tl-turn-assistant${picking ? "" : cls}`}>
+    <div data-turn={item.key} className={`tl-turn tl-turn-assistant${picking ? "" : cls}`}>
       {item.reasoning && (
         <details className="tl-reasoning" open={item.streaming && !item.text}>
           <summary>{item.streaming && !item.text ? t.reasoningLive : t.reasoning}</summary>

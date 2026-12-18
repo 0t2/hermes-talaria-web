@@ -274,7 +274,7 @@ interface Props {
   addingProject: boolean;
   setAddingProject: (open: boolean) => void;
   draftIds: Set<string>;
-  onOpen: (id: string) => void;
+  onOpen: (id: string, search?: string) => void;
   onNew: () => void;
   onNewIn: (cwd: string, label: string) => void;
   deletion: ChatDeletion;
@@ -555,7 +555,7 @@ export const ChatList = React.memo(function ChatList({ list, addingProject, setA
                 disabled={deletion.busy(hit.session_id)}
                 className={`tl-row tl-hit ${hit.session_id === selected ? "tl-row-selected" : ""}`}
                 aria-current={hit.session_id === selected ? "true" : undefined}
-                onClick={() => onOpen(hit.session_id)}
+                onClick={() => onOpen(hit.session_id, query.trim())}
               >
                 <span className="tl-row-title">
                   {hit.title || hit.preview || t.untitled}

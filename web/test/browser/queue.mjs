@@ -80,7 +80,19 @@ test("an edit retries with its original id and follows the new admission at the 
   publish([other]);
   await rows.nth(1).waitFor({ state: "detached" });
   assert.equal(await draft.inputValue(), "Separate draft\nupdated");
-  assert.ok(await action(page.locator(".tl-composer"), "Stop").isVisible());
+  assert.ok(await draft.evaluate(el => el.selectionStart === el.value.length && el.selectionEnd === el.value.length));
+  const composer = page.locator(".tl-composer");
+  assert.ok(await action(composer, "Queue").isVisible());
+  assert.equal(await action(composer, "Stop").count(), 0);
+  await draft.fill("  ");
+  await action(composer, "Stop").locator(".tl-stop-square").waitFor();
+  assert.equal(await action(composer, "Queue").count(), 0);
+  await draft.fill("New message");
+  await action(composer, "Queue").locator("svg").waitFor();
+  await draft.fill("");
+  await action(composer, "Stop").click();
+  await page.waitForLoadState("networkidle");
+  assert.equal(calls.at(-1)[0], "session.interrupt");
 });
 
 test("withdraw waits for confirmation and preserves text typed while cancelling", async t => {
@@ -150,6 +162,7 @@ test("local queue edits restore text to the composer and withdraw sends no RPC",
   await action(row, "Withdraw").click();
   await row.waitFor({ state: "detached" });
   assert.equal(await draft.inputValue(), "updated");
+  assert.ok(await draft.evaluate(el => el.selectionStart === el.value.length && el.selectionEnd === el.value.length));
   assert.deepEqual(calls, []);
 });
 

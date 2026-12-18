@@ -53,6 +53,7 @@ import filePlus from "@phosphor-icons/core/assets/regular/file-plus.svg";
 import robot from "@phosphor-icons/core/assets/regular/robot.svg";
 import terminalWindow from "@phosphor-icons/core/assets/regular/terminal-window.svg";
 import microphone from "@phosphor-icons/core/assets/regular/microphone.svg";
+import arrowUp from "@phosphor-icons/core/assets/regular/arrow-up.svg";
 import stop from "@phosphor-icons/core/assets/regular/stop.svg";
 
 // Match the Android new-chat glyph at both toolbar and row sizes.
@@ -111,6 +112,7 @@ const ICONS = {
   "robot": robot,
   "terminal-window": terminalWindow,
   "microphone": microphone,
+  "arrow-up": arrowUp,
   "stop": stop,
 } as const;
 

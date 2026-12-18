@@ -14,7 +14,7 @@ import { readLastChat, saveLastChat } from "./lastChat";
 import { canCreateRoom, NewRoomDialog, RoomsSection } from "./RoomsList";
 import { ModelMenu, UsageMenu } from "./ChatHeader";
 import { Composer, useAddFiles } from "./Composer";
-import { Conversation } from "./Conversation";
+import { Conversation, type ReadingPlace } from "./Conversation";
 import { sideChats } from "./feed";
 import { GlobalSearch } from "./GlobalSearch";
 import type { BotTab } from "./ProfileDialog";
@@ -430,6 +430,7 @@ function Screens({ messages, initialSettings, onRestart }: {
   const [failedRead, setFailedRead] = useState<string | null>(null);
   const [readStamp, setReadStamp] = useState<{ key: string; at: number } | null>(null);
   const [retryRead, setRetryRead] = useState(0);
+  const positions = useRef(new Map<string, ReadingPlace>());
   const key = JSON.stringify([owner, chat.selected]);
   const visibleChat = !(shown === "history" && browsingHistory && window.matchMedia("(max-width: 720px)").matches) && !showTool && !roomId && !foreignReport && !keepUnread && pageVisible &&
     chat.historyReady && !chat.loading && chat.itemCount > 0;
@@ -618,11 +619,11 @@ function Screens({ messages, initialSettings, onRestart }: {
     </div>
     </>
   ), [focus, away, activeTab, notices.tabUnread, inboxUnread, changeMode]);
-  const openFromList = useCallback((id: string) => {
+  const openFromList = useCallback((id: string, search?: string) => {
     setBrowsingHistory(false);
     setHeld(null);
     setRoomId(null);
-    void chat.openChat(id);
+    void chat.openChat(id, undefined, false, search);
   }, [chat.openChat]);
   const newInProject = useCallback((cwd: string, label: string) => {
     setBrowsingHistory(false);
@@ -675,12 +676,12 @@ function Screens({ messages, initialSettings, onRestart }: {
             const rows = bot.name === pickedProfile() && list.view.kind === "own" ? list.rows : notices.otherChats?.get(bot.name);
             return sideChats(bot, rows ?? []).map(row => ({ ...row, profile: bot.name, session_id: row.id, project: projects.tags.get(bot.name)?.get(row.id) }));
           })}
-          onChat={(id, profile) => {
+          onChat={(id, profile, search) => {
             jumpTo("chats");
             setHeld(null);
             setRoomId(null);
             setComposing(false);
-            void chat.openChat(id, profile === pickedProfile() ? undefined : profile);
+            void chat.openChat(id, profile === pickedProfile() ? undefined : profile, false, search);
           }}
           onJob={(job) => jumpJob({ kind: "job", id: job.id, profile: job.profile })}
           onBot={bot => { jumpTo("chats"); setHeld(null); setRoomId(null); chat.openBot(bot); }}
@@ -946,7 +947,7 @@ function Screens({ messages, initialSettings, onRestart }: {
         ) : (
           // One message that cannot be drawn must not take the whole tab down with it.
           <ScreenBoundary resetKey={chat.selected} note={t.chatShowFailed}>
-            <Conversation chat={chat} onOpenFolder={showFolder}
+            <Conversation chat={chat} positions={positions.current} readingKey={key} unread={!!currentRow?.unread} onOpenFolder={showFolder}
               welcome={<ChatWelcome key={chat.openKey} profile={chat.ofBot ?? selectedProfile()} roster={roster} />} />
           </ScreenBoundary>
         )}

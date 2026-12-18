@@ -24,7 +24,7 @@ interface Props {
   commands: Destination[];
   bots: Bot[] | null;
   recent: Match[];
-  onChat: (id: string, profile: string) => void;
+  onChat: (id: string, profile: string, search?: string) => void;
   onBot: (bot: Bot) => void;
   onJob: (job: CronJob) => void;
   onClose: () => void;
@@ -85,7 +85,7 @@ export function GlobalSearch({ initial, commands, bots, recent, onChat, onBot, o
     results.push({
       group: names.get(hit.profile) ?? hit.profile,
       label: hit.title || hit.preview || hit.snippet || t.untitled,
-      open: () => onChat(id, hit.profile),
+      open: () => onChat(id, hit.profile, words),
     });
   };
   const matches = (d: Destination) => matchesWords(words, d.group, d.label, d.keywords ?? "");

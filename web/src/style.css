@@ -788,7 +788,7 @@
   gap: 8px;
   padding-top: 8px;
 }
-/* While a reply runs, Steer, Redirect, Queue and Stop may not fit beside the box: they go below it. */
+/* While a reply runs, Steer, Redirect and Queue may not fit beside the box: they go below it. */
 .tl-input-row {
   display: flex;
   flex-wrap: wrap;
@@ -839,6 +839,20 @@
   height: 46px;
   padding: 0 18px;
   border-radius: var(--tl-radius-lg);
+}
+.tl-composer .tl-compose-action {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  padding: 0;
+  border-radius: var(--tl-radius-pill);
+}
+.tl-compose-action .tl-icon { font-size: var(--tl-text-22); }
+.tl-stop-square {
+  width: 15px;
+  height: 15px;
+  border-radius: 20%;
+  background: currentColor;
 }
 .tl-primary {
   border-color: transparent;

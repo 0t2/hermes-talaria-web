@@ -210,6 +210,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
   const [chatSession] = useState(() => new ChatSession());
   const storedId = useRef<string | null>(null);
   const openToken = useRef(0);
+  const openSearch = useRef<string | undefined>(undefined);
   const restoreQueued = useCallback((text: string, attachments?: Pending[]) => {
     if (attachments?.length) input.setPending(current => [...current, ...attachments]);
     if (!text) return;
@@ -661,6 +662,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
   // callbacks before history cleanup aborts a read and its rejection reaches recovery.
   const endChat = useCallback(() => {
     openToken.current++;
+    openSearch.current = undefined;
     storedId.current = null;
     chatSession.reset();
     recovery.current!.reset();
@@ -721,8 +723,9 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
    * bot's Bot Chat rather than another chat of its (a new topic, a branch, a job's run).
    */
   const openChat = useCallback(
-    async (id: string, bot?: string, own = false) => {
+    async (id: string, bot?: string, own = false, search?: string) => {
       resetChat();
+      openSearch.current = search;
       const token = openToken.current;
       enterProfile(bot ?? null);
       botRef.current = bot ?? null;
@@ -1993,6 +1996,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     bot,
     ofBot,
     openKey: openToken.current,
+    openSearch: openSearch.current,
     openChat,
     openBot,
     newTopic,

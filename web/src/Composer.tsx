@@ -151,6 +151,9 @@ export function Composer({ chat }: { chat: Chat }) {
 
   const connected = useConnected();
   const hasContent = draft.trim().length > 0 || chat.pending.length > 0;
+  const showStop = composerPaused || (running && !hasContent);
+  const stopLabel = chat.stopping ? t.stopping : t.stop;
+  const sendLabel = running ? t.queue : t.send;
   const done = chat.todos.filter((todo) => todo.status === "completed").length;
   const activeTodo = chat.todos.find((todo) => todo.status === "in_progress");
   // What the two boxes of held messages show, as one line for a screen reader when it changes.
@@ -404,19 +407,20 @@ export function Composer({ chat }: { chat: Chat }) {
               </button>
             </>
           )}
-          {!composerPaused && (!running || hasContent) && (
+          {showStop ? (
+            <button key="stop" className="tl-button tl-primary tl-compose-action" onClick={() => chat.stop()}
+              disabled={composerPaused || chat.stopping} aria-label={stopLabel} title={stopLabel}>
+              <span className="tl-stop-square" aria-hidden="true" />
+            </button>
+          ) : (
             <button
-              className="tl-button tl-primary"
+              className={local !== null ? "tl-button tl-primary" : "tl-button tl-primary tl-compose-action"}
+              aria-label={local !== null ? undefined : sendLabel}
               onClick={() => send()}
               disabled={!connected || !hasContent || !!chat.uploading || !!chat.applying || (overLimit && local === null)}
-              title={running ? t.queueHint : undefined}
+              title={local !== null ? undefined : running ? t.queueHint : t.send}
             >
-              {local !== null ? t.openFull : running ? t.queue : t.send}
-            </button>
-          )}
-          {(running || composerPaused) && (
-            <button className="tl-button" onClick={() => chat.stop()} disabled={composerPaused || chat.stopping}>
-              {chat.stopping ? t.stopping : t.stop}
+              {local !== null ? t.openFull : <Icon name="arrow-up" />}
             </button>
           )}
         </div>

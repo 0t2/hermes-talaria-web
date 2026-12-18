@@ -260,3 +260,59 @@ for (const added of [30, 120, 125]) {
     assert.ok(calls.length <= 8);
   });
 }
+
+test("open at the latest reply, restore the reading line and reset for a new answer", async t => {
+  const paragraph = "A long paragraph of the reply.\n\n".repeat(80);
+  const history = [
+    { id: 1, role: "assistant", content: paragraph },
+    { id: 2, role: "user", content: "More?" },
+    { id: 3, role: "assistant", content: "Opening paragraph\n\n" + paragraph, reasoning: "Notes" },
+  ];
+  const { page } = await openSite(t, {
+    messages: history,
+    intercept(method, path) {
+      if (path === "/api/sessions") {
+        const sessions = ["example", "other"].map((id, i) => ({
+          id, title: "Chat " + id, source: "gui", last_active: 100 - i, message_count: 3, last_read_at: 99,
+        }));
+        return { json: { sessions, total: 2 } };
+      }
+      if (path === "/api/sessions/other/messages") return { json: { messages: [
+        { id: 4, role: "assistant", content: paragraph }, { id: 5, role: "user", content: "Question" },
+        { id: 6, role: "assistant", content: "Short reply" },
+      ] } };
+    },
+    rpc(method, params) {
+      if (method === "profiles.list") return { result: { profiles: [{ name: "default", is_default: true }] } };
+      if (method === "session.resume") return resume(params.session_id);
+    },
+  });
+  const open = async (id, text) => {
+    await page.locator("button.tl-topic").filter({ hasText: "Chat " + id }).first().click();
+    await page.locator(".tl-assistant").last().filter({ hasText: text }).waitFor();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  };
+  const offset = () => page.locator(".tl-assistant").last().evaluate(el =>
+    el.getBoundingClientRect().top - el.closest(".tl-scroll").getBoundingClientRect().top);
+  const jump = page.locator(".tl-jump-latest");
+  await open("example", "Opening paragraph");
+  await jump.waitFor();
+  assert.ok(Math.abs(await offset() - 12) < 2);
+  await page.locator(".tl-scroll").evaluate(el => new Promise(resolve => {
+    el.addEventListener("scroll", () => resolve(), { once: true });
+    el.scrollTop += 354;
+  }));
+  const at = await offset();
+  await open("other", "Short reply");
+  assert.equal(await jump.count(), 0);
+  await open("example", "Opening paragraph");
+  assert.ok(Math.abs(await offset() - at) < 2);
+  await jump.click();
+  await open("other", "Short reply");
+  await open("example", "Opening paragraph");
+  assert.equal(await jump.count(), 0);
+  await open("other", "Short reply");
+  history.push({ id: 7, role: "user", content: "Again" }, { id: 8, role: "assistant", content: "New answer\n\n" + paragraph });
+  await open("example", "New answer");
+  assert.ok(Math.abs(await offset() - 12) < 2);
+});

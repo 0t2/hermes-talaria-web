@@ -6,6 +6,12 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ## [Unreleased]
 
+### Changed
+
+- Switch the stop square to a send arrow when you type or attach a file during a reply. The arrow queues the message.
+
+- Open a new reply at its first line. Returning to the same reply restores your reading position in this tab.
+
 ## [0.4.0] - 2026-12-17
 
 ### Added
