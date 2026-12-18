@@ -180,6 +180,7 @@ const strings: Strings = {
   jobRemoved: "已删除计划任务",
   schedulerOffline: "网关离线，计划任务暂时无法执行。",
   viewOnBoard: "在看板中查看",
+  viewTask: "查看工单",
   taskCreated: "已创建工单",
   waitingOnTask: "等待前置工单",
   memorySaved: "已保存记忆",

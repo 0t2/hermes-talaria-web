@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { toolReceipt } from "../src/toolReceipt";
+import { noticeTask, toolReceipt } from "../src/toolReceipt";
 import { groupTools } from "../src/toolRuns";
 import type { Item, ToolItem } from "../src/transcript";
 
@@ -84,4 +84,12 @@ test("only recognized writes break up tool runs and a successful staging is not 
     write("kanban_create", {title: "Task"}, {ok: true, task_id: ".."}),
     write("memory", {action: "add", target: "user"}, {success: true}),
     write("cronjob_manage", {action: "list"}, {success: true, job})]) assert.equal(toolReceipt(bad), undefined);
+});
+
+test("Kanban notifications need an unambiguous board and task ID", () => {
+  const header = "[kanban] Task t_1234 blocked; needs attention.";
+  const body = header + "\r\nTitle: Review\r\nBoard: ops-2\r\n\r\nCheck result.";
+  assert.deepEqual(noticeTask(body), { kind: "task", id: "t_1234", board: "ops-2", title: "t_1234" });
+  for (const invalid of [header, body + "\n Board: default", body.replace("ops-2", "../ops"),
+    body.replace("t_1234", "t_1/2"), "Quoted: " + body]) assert.equal(noticeTask(invalid), undefined);
 });

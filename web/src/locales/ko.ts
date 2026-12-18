@@ -180,6 +180,7 @@ const strings: Strings = {
   jobRemoved: "일정 삭제됨",
   schedulerOffline: "게이트웨이가 오프라인이라 실행할 수 없습니다.",
   viewOnBoard: "보드에서 보기",
+  viewTask: "작업 보기",
   taskCreated: "작업 생성됨",
   waitingOnTask: "선행 작업 대기 중",
   memorySaved: "메모리 저장됨",

@@ -180,6 +180,7 @@ const strings: Strings = {
   jobRemoved: "スケジュールを削除しました",
   schedulerOffline: "ゲートウェイがオフラインのため実行できません。",
   viewOnBoard: "ボードで表示",
+  viewTask: "タスクを表示",
   taskCreated: "タスクを作成しました",
   waitingOnTask: "先行タスク待ち",
   memorySaved: "メモリを保存しました",

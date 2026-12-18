@@ -179,6 +179,7 @@ const en = {
   jobRemoved: "Job removed",
   schedulerOffline: "Gateway offline. The schedule cannot run.",
   viewOnBoard: "View on board",
+  viewTask: "View task",
   taskCreated: "Task created",
   waitingOnTask: "Waiting on",
   memorySaved: "Memory saved",

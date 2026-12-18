@@ -180,6 +180,7 @@ const strings: Strings = {
   jobRemoved: "Zeitplan gelöscht",
   schedulerOffline: "Gateway offline. Der Zeitplan kann nicht ausgeführt werden.",
   viewOnBoard: "Auf dem Board ansehen",
+  viewTask: "Aufgabe ansehen",
   taskCreated: "Aufgabe erstellt",
   waitingOnTask: "Wartet auf",
   memorySaved: "Erinnerung gespeichert",

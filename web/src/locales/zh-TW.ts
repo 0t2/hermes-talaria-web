@@ -177,6 +177,7 @@ const strings: Strings = {
   jobRemoved: "已刪除排程",
   schedulerOffline: "Gateway 離線，排程暫時無法執行。",
   viewOnBoard: "在看板查看",
+  viewTask: "查看工單",
   taskCreated: "已建立工單",
   waitingOnTask: "等待前置工單",
   memorySaved: "已儲存記憶",

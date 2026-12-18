@@ -551,8 +551,14 @@ test("a schedule receipt opens its own job in the chat profile", async t => {
 
 test("preview a task in chat before choosing to open its original board", async t => {
   const {page} = await openSite(t, {
-    lastChat: true, messages: recordedWrite("kanban_create", {title: "Review", assignee: "writer", board: "ops"},
-      {ok: true, task_id: "t_2", status: "todo", gated: true, gated_by: "t_1"}),
+    lastChat: true, messages: [
+      ...recordedWrite("kanban_create", {title: "Review", assignee: "writer", board: "ops"},
+        {ok: true, task_id: "t_2", status: "todo", gated: true, gated_by: "t_1"}),
+      {id: 98, role: "user", content: "[kanban] Task t_3 blocked\nBoard: ops"},
+      {id: 99, role: "user", display_kind: "internal_notification", content: "[kanban] Task t_3 blocked"},
+      {id: 100, role: "user", display_kind: "internal_notification", content: "private",
+        display_metadata: {display_text: "[kanban] Task t_2 blocked; needs attention.\nBoard: ops"}},
+    ],
     rpc(method) { if (method === "session.resume") return resume("example"); },
     intercept(method, path, params) {
       if (path.endsWith("/tasks/t_2") && params.get("board") === "ops") return {json: {
@@ -570,7 +576,7 @@ test("preview a task in chat before choosing to open its original board", async 
   const preview = page.locator(".tl-task-preview [role=dialog]");
   for (const width of [1280, 375]) {
     await page.setViewportSize({width, height: 800});
-    await button(card, "Preview").click();
+    await button(page, "View task").click();
     await preview.getByText("More information").waitFor();
     assert.match(await preview.innerText(), /A comment/);
     assert.equal(await input.isVisible(), true);

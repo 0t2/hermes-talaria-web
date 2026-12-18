@@ -180,6 +180,7 @@ const strings: Strings = {
   jobRemoved: "Planification supprimée",
   schedulerOffline: "Passerelle hors ligne. Exécution impossible.",
   viewOnBoard: "Voir sur le tableau",
+  viewTask: "Voir la tâche",
   taskCreated: "Tâche créée",
   waitingOnTask: "En attente de",
   memorySaved: "Mémoire enregistrée",

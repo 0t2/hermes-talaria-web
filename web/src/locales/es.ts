@@ -180,6 +180,7 @@ const strings: Strings = {
   jobRemoved: "Programación eliminada",
   schedulerOffline: "Gateway sin conexión. La tarea no se puede ejecutar.",
   viewOnBoard: "Ver en el tablero",
+  viewTask: "Ver tarea",
   taskCreated: "Tarea creada",
   waitingOnTask: "En espera de",
   memorySaved: "Memoria guardada",

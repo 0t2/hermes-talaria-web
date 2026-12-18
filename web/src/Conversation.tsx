@@ -4,8 +4,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { Icon } from "./Icon";
 import { useConnected } from "./connection";
 import { reportPreview } from "./reports";
-import { ReceiptCard } from "./ReceiptCard";
-import { toolReceipt } from "./toolReceipt";
+import { OpenReceipt, ReceiptCard } from "./ReceiptCard";
+import { noticeTask, toolReceipt } from "./toolReceipt";
 import { chatProfile } from "./sdk";
 import { replyCommand } from "./commands";
 import { isTextPath } from "./pathLinks";
@@ -600,6 +600,8 @@ function BackgroundNotice({ item, info, cls, stick }: {
 }) {
   const notification = info.source === "internal";
   const [open, setOpen] = useState(notification);
+  const openReceipt = React.useContext(OpenReceipt);
+  const task = notification && open && openReceipt && noticeTask(item.text);
   const label = info.source === "process" ? t.backgroundProcess :
     info.source === "delegation" ? t.backgroundDelegation : t.internalNotice;
   const code = info.exitCode;
@@ -628,10 +630,15 @@ function BackgroundNotice({ item, info, cls, stick }: {
         <span className="tl-chevron"><Icon name={open ? "caret-down" : "caret-right"} /></span>
       </button>
       {open && (notification ? (
-        <div className="tl-notification-body">
-          <RoomMarkdown text={item.text} />
-          <CopyButton text={item.text} />
-        </div>
+        <>
+          <div className="tl-notification-body">
+            <RoomMarkdown text={item.text} />
+            <CopyButton text={item.text} />
+          </div>
+          {task && <div className="tl-notification-body">
+            <button type="button" className="tl-button" onClick={() => openReceipt(task)}>{t.viewTask}</button>
+          </div>}
+        </>
       ) : (
         <div className="tl-toolcard-body">
           <div className="tl-toolcard-label">{t.details}<CopyButton text={item.text} /></div>

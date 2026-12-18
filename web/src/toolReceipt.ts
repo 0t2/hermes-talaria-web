@@ -9,6 +9,14 @@ export type Receipt =
 const field = (value: unknown) => typeof value === "string" && value.trim() || undefined;
 const valid = (id: string | undefined): id is string => !!id && /^[a-zA-Z0-9_-]{1,128}$/.test(id);
 
+export function noticeTask(text: string): Receipt | undefined {
+  const id = /^\[kanban\] Task (t_[a-zA-Z0-9_-]{1,126})(?=\s|$)/.exec(text.trimStart())?.[1];
+  if (!id) return;
+  const boards = text.split(/\r?\n/).map(line => line.trim()).filter(line => line.startsWith("Board:"));
+  const board = boards.length === 1 ? boards[0].slice(6).trim() : undefined;
+  if (valid(board)) return { kind: "task", id, board, title: id };
+}
+
 // Only recognized writes become transcript rows. List calls, partial results and errors keep their tool view.
 export function toolReceipt(item: ToolItem): Receipt | undefined {
   if (item.running || item.failed || !item.result || !item.args ||

@@ -180,6 +180,7 @@ const strings: Strings = {
   jobRemoved: "Agendamento removido",
   schedulerOffline: "Gateway offline. Não é possível executar o agendamento.",
   viewOnBoard: "Ver no quadro",
+  viewTask: "Ver tarefa",
   taskCreated: "Tarefa criada",
   waitingOnTask: "Aguardando",
   memorySaved: "Memória salva",
