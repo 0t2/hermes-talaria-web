@@ -1,4 +1,7 @@
+import { toolReceipt } from "./toolReceipt";
 import type { AssistantItem, Item, ToolItem } from "./transcript";
+
+const inline = (item: ToolItem) => item.name === "clarify" || !!toolReceipt(item);
 
 export interface ToolRun {
   kind: "tools";
@@ -37,9 +40,9 @@ export function groupTools(items: Item[], running: boolean): (Exclude<Item, Tool
     const steps: ToolRun["steps"] = [item];
     let count = 1;
     // Keep questions and answers in the transcript, outside collapsed tool runs.
-    while (item.name !== "clarify" && i + 1 < items.length) {
+    while (!inline(item) && i + 1 < items.length) {
       const next = items[i + 1];
-      if (next.kind === "tool" && next.name === "clarify") break;
+      if (next.kind === "tool" && inline(next)) break;
       if (next.kind === "tool") count++;
       else if (next.kind !== "assistant" || next.text || next.failed || next.streaming || items[i + 2]?.kind !== "tool") break;
       steps.push(next);

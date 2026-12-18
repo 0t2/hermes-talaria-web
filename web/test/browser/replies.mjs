@@ -470,3 +470,62 @@ test("a live clarify becomes a card only after the tool returns a complete answe
   await page.setViewportSize({ width: 375, height: 800 });
   assert.ok(await card.evaluate(node => node.scrollWidth <= node.clientWidth));
 });
+
+const recordedWrite = (name, args, result) => [
+  { id: 1, role: "assistant", content: "", tool_calls: [
+    {id: "write", function: {name, arguments: JSON.stringify(args)}},
+  ] },
+  { id: 2, role: "tool", tool_call_id: "write", tool_name: name, content: JSON.stringify(result) },
+  { id: 3, role: "assistant", content: "Done" },
+];
+
+test("a schedule receipt opens its own job in the chat profile", async t => {
+  const job = {job_id: "daily", name: "Digest", schedule: "0 8 * * *", deliver: "local"};
+  const {page} = await openSite(t, {
+    lastChat: true, profile: "writer", messages: recordedWrite("cronjob_manage", {action: "create"}, {success: true, job}),
+    rpc(method) { if (method === "session.resume") return resume("example"); },
+    intercept(method, path, params) {
+      if (path === "/api/cron/jobs" && params.get("profile") === "writer")
+        return { json: [{id: "daily", name: "Current digest", enabled: true, profile: "writer", schedule: {}, prompt: "Review"}] };
+    },
+  });
+  const card = page.locator(".tl-receipt");
+  assert.match(await card.innerText(), /Job created/);
+  assert.match(await card.innerText(), /Save only/);
+  await button(card, "Open").click();
+  await page.locator(".tl-chat-title").filter({hasText: "Current digest"}).waitFor();
+});
+
+test("a board receipt opens the original board even when another is current", async t => {
+  const {page} = await openSite(t, {
+    lastChat: true, messages: recordedWrite("kanban_create", {title: "Review", assignee: "writer", board: "ops"},
+      {ok: true, task_id: "t_2", status: "todo", gated: true, gated_by: "t_1"}),
+    rpc(method) { if (method === "session.resume") return resume("example"); },
+    intercept(method, path) {
+      if (path.endsWith("/boards")) return {json: {boards: [{slug: "ops", name: "Ops"}, {slug: "default", name: "Default"}], current: "default"}};
+      if (path.endsWith("/board")) return {json: {columns: [], assignees: []}};
+    },
+  });
+  const card = page.locator(".tl-receipt");
+  assert.match(await card.innerText(), /t_1/);
+  const read = page.waitForRequest(req => req.url().includes("/kanban/tasks/t_2?board=ops"));
+  await button(card, "Open").click();
+  await read;
+});
+
+test("a staged memory is visible live but its content stays inside details", async t => {
+  const {page, state} = await openSite(t, {
+    lastChat: true, messages,
+    rpc(method) { if (method === "session.resume") return { result: { ...resume("example").result, running: true } }; },
+  });
+  await page.locator(".tl-user").first().waitFor();
+  state.socket.send(JSON.stringify({jsonrpc: "2.0", method: "event", params: {
+    type: "tool.complete", session_id: "example", payload: {name: "memory", tool_id: "save",
+      args: {target: "user", action: "add", content: "private note"}, result: {success: true, staged: true, pending_id: "p"}},
+  }}));
+  const card = page.locator(".tl-toolcard").filter({has: page.locator(".tl-receipt")});
+  assert.match(await card.innerText(), /pending approval/);
+  assert.doesNotMatch(await card.innerText(), /private note/);
+  await card.locator(".tl-toolcard-head").click();
+  assert.match(await card.innerText(), /private note/);
+});

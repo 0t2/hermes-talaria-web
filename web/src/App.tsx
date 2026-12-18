@@ -14,6 +14,7 @@ import { readLastChat, saveLastChat } from "./lastChat";
 import { canCreateRoom, NewRoomDialog, RoomsSection } from "./RoomsList";
 import { ModelMenu, UsageMenu } from "./ChatHeader";
 import { Composer, useAddFiles } from "./Composer";
+import { OpenReceipt } from "./ReceiptCard";
 import { Conversation, type ReadingPlace } from "./Conversation";
 import { sideChats } from "./feed";
 import { GlobalSearch } from "./GlobalSearch";
@@ -246,6 +247,7 @@ function Screens({ messages, initialSettings, onRestart }: {
   const [pickingFolder, setPickingFolder] = useState(false);
   const [searchQuery, setSearchQuery] = useState<string | null>(null);
   const searchOpen = searchQuery !== null;
+  const [taskJump, setTaskJump] = useState<{ board?: string; id: string } | null>(null);
   const [jobJump, setJobJump] = useState<JobJump | null>(null);
   const [showingFiles, setShowingFiles] = useState(false);
   const focus = useFocusMode();
@@ -947,8 +949,16 @@ function Screens({ messages, initialSettings, onRestart }: {
         ) : (
           // One message that cannot be drawn must not take the whole tab down with it.
           <ScreenBoundary resetKey={chat.selected} note={t.chatShowFailed}>
-            <Conversation chat={chat} positions={positions.current} readingKey={key} unread={!!currentRow?.unread} onOpenFolder={showFolder}
-              welcome={<ChatWelcome key={chat.openKey} profile={chat.ofBot ?? selectedProfile()} roster={roster} />} />
+            <OpenReceipt.Provider value={card => {
+              if (card.kind === "job") jumpJob({ kind: "job", id: card.id, profile: activeOwner });
+              if (card.kind === "task") {
+                setTaskJump({ board: card.board, id: card.id });
+                jumpTo("boards");
+              }
+            }}>
+              <Conversation chat={chat} positions={positions.current} readingKey={key} unread={!!currentRow?.unread} onOpenFolder={showFolder}
+                welcome={<ChatWelcome key={chat.openKey} profile={chat.ofBot ?? selectedProfile()} roster={roster} />} />
+            </OpenReceipt.Provider>
           </ScreenBoundary>
         )}
         {!lead && !chat.selected && !chat.bot && chat.itemCount === 0 && (
@@ -1024,7 +1034,7 @@ function Screens({ messages, initialSettings, onRestart }: {
             }}
           />
         )}
-        {shown === "boards" && <BoardView head={toolHead} onDetail={setToolDetail} />}
+        {shown === "boards" && <BoardView head={toolHead} onDetail={setToolDetail} jump={taskJump} onJumped={() => setTaskJump(null)} />}
         </React.Suspense>
         </ScreenBoundary>
         {dialogs}

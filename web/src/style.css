@@ -2199,6 +2199,19 @@
   font-size: var(--tl-text-12);
   font-variant-numeric: tabular-nums;
 }
+.tl-receipt {
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+  border-bottom: 1px solid var(--tl-border);
+  overflow-wrap: anywhere;
+}
+.tl-receipt > div { display: flex; gap: 10px; min-width: 0; }
+.tl-receipt-head { align-items: center; color: var(--tl-primary); }
+.tl-receipt-head button { margin-inline-start: auto; min-height: var(--tl-target, 32px); flex: none; }
+.tl-receipt > div > span:not(.tl-icon) { flex: 0 0 30%; color: var(--tl-muted); }
+.tl-receipt > strong { color: var(--tl-danger); }
+.tl-receipt ~ button .tl-tool-name { margin-right: auto; }
 .tl-qa {
   margin: 0;
   padding: 14px;

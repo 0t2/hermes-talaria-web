@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { Icon } from "./Icon";
 import { useConnected } from "./connection";
 import { reportPreview } from "./reports";
+import { ReceiptCard } from "./ReceiptCard";
+import { toolReceipt } from "./toolReceipt";
 import { chatProfile } from "./sdk";
 import { replyCommand } from "./commands";
 import { isTextPath } from "./pathLinks";
@@ -643,9 +645,11 @@ function ToolView({ item, cls }: { item: ToolItem; cls: string }) {
   const [open, setOpen] = useState(false);
   const responses = item.name === "clarify" && item.result && !item.running && !item.failed
     ? clarifyResponses(item.result) : undefined;
-  const title = responses ? t.details : item.label || item.name;
+  const card = toolReceipt(item);
+  const title = responses || card ? t.details : item.label || item.name;
   return (
     <div className={`tl-toolcard ${item.running ? "tl-toolcard-running" : ""} ${item.failed ? "tl-toolcard-failed" : ""}${cls}`}>
+      {card && <ReceiptCard card={card} />}
       {responses?.map(({ question, status, user_response }, i) => (
         <dl className="tl-qa" key={i}>
           <dt>{responses.length > 1 && (i + 1) + ". "}{question}</dt>
@@ -660,7 +664,7 @@ function ToolView({ item, cls }: { item: ToolItem; cls: string }) {
       <button className="tl-toolcard-head" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className={`tl-tool-state ${item.running ? "tl-pulse" : ""}`} />
         <span className="tl-tool-name">{title}</span>
-        {!responses && item.summary && <span className="tl-tool-summary">{item.summary}</span>}
+        {!card && !responses && item.summary && <span className="tl-tool-summary">{item.summary}</span>}
         {item.progress && <span className="tl-tool-progress">{item.progress}</span>}
         {item.duration !== undefined && <span className="tl-tool-duration">{item.duration.toFixed(1)}s</span>}
         <span className="tl-chevron"><Icon name={open ? "caret-down" : "caret-right"} /></span>

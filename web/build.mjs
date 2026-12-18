@@ -47,6 +47,14 @@ async function katexCss() {
   return css;
 }
 
+// The two most frequent CSS prefixes account for over 16 KiB. Store each as one
+// byte in the bundle, retaining the original selectors and variables in the DOM.
+async function packedStyles() {
+  const css = await minified(await readFile("src/style.css", "utf8"));
+  if (/[\x01\x02]/.test(css)) throw new Error("Reserved control character in style.css");
+  return css.replaceAll("var(--tl-", "\x01").replaceAll(".tl-", "\x02");
+}
+
 const options = async (licenceList, stamps) => ({
   entryPoints: ["src/main.tsx"],
   outfile: out,
@@ -69,7 +77,7 @@ const options = async (licenceList, stamps) => ({
   define: {
     __TALARIA_VERSION__: JSON.stringify(version),
     "process.env.NODE_ENV": JSON.stringify(watch ? "development" : "production"),
-    __TALARIA_CSS__: JSON.stringify(await minified(await readFile("src/style.css", "utf8"))),
+    __TALARIA_CSS__: JSON.stringify(await packedStyles()),
     __KATEX_CSS__: JSON.stringify(await katexCss()),
     __TALARIA_LICENCES__: JSON.stringify(licenceList),
     ...Object.fromEntries(folders.map((folder) => [folder.stamp, JSON.stringify(stamps[folder.name])])),

@@ -26,7 +26,7 @@ const language = currentLanguage();
 const table = tables[language];
 if (table) setStrings(table);
 document.documentElement.lang = language;
-addStyle("app", __TALARIA_CSS__);
+addStyle("app", __TALARIA_CSS__.split("\x01").join("var(--tl-").split("\x02").join(".tl-"));
 // A font from Google Fonts, only if the reader turned that on in Settings: the link goes in before
 // the first drawing, and the page does not wait for it.
 startGoogleFont();

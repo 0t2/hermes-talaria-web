@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { toolReceipt } from "../src/toolReceipt";
 import { groupTools } from "../src/toolRuns";
 import type { Item, ToolItem } from "../src/transcript";
 
@@ -58,4 +59,29 @@ test("clarification stays visible between other tools after a reply", () => {
   assert.ok(card.kind === "tools" && !card.foldable);
   assert.deepEqual(card.steps, [ask]);
   assert.ok(rows[2].kind === "tools" && rows[2].foldable);
+});
+
+test("only recognized writes break up tool runs and a successful staging is not a saved memory", () => {
+  const write = (name: string, args: object, result: object) =>
+    ({ ...tool("receipt"), name, args: JSON.stringify(args), result: JSON.stringify(result) });
+  const memory = write("memory", { target: "user", operations: [{action: "patch", content: "private"}, {action: "patch"}] },
+    { success: true, staged: true, pending_id: "xyz" });
+  assert.deepEqual(toolReceipt(memory), { kind: "memory", user: true, pending: true, unchanged: false, actions: new Map([["patch", 2]]) });
+  assert.equal(groupTools([tool("1"), memory, tool("2"), answer], false).length, 4);
+  const saved = toolReceipt(write("memory", {action: "remove"}, {success: true, target: "memory", done: true}));
+  assert.ok(saved?.kind === "memory" && !saved.pending && !saved.user);
+  const job = { job_id: "daily", name: "Daily", next_run_at: "2030-02-02T00:00:00Z", deliver: ["inbox", "local"] };
+  for (const action of ["create", "pause", "resume", "update"]) {
+    const card = toolReceipt(write("cronjob_manage", {action}, {success: true, job, gateway_running: false}));
+    assert.ok(card?.kind === "job" && card.offline);
+    assert.equal(card.next, action === "pause" ? undefined : job.next_run_at);
+    assert.deepEqual(card.delivery, job.deliver);
+  }
+  const task = write("kanban_create", {title: "Digest", board: "ops"}, {ok: true, task_id: "t_23", gated: true, gated_by: "t_13"});
+  const card = toolReceipt(task);
+  assert.ok(card?.kind === "task" && card.parent === "t_13" && card.board === "ops");
+  for (const bad of [{...task, failed: true}, {...memory, running: true}, {...task, result: "{"},
+    write("kanban_create", {title: "Task"}, {ok: true, task_id: ".."}),
+    write("memory", {action: "add", target: "user"}, {success: true}),
+    write("cronjob_manage", {action: "list"}, {success: true, job})]) assert.equal(toolReceipt(bad), undefined);
 });

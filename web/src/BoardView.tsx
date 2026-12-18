@@ -33,6 +33,8 @@ import { t } from "./strings";
 import { errorText, relativeTime, shortDateTime } from "./util";
 
 interface Props {
+  jump?: { board?: string; id: string } | null;
+  onJumped?: () => void;
   head: React.ReactNode;
   onDetail: (open: boolean) => void;
 }
@@ -54,9 +56,10 @@ async function moveExtras(status: string): Promise<TaskPatch | null | undefined>
   return null;
 }
 
-export function BoardView({ head, onDetail }: Props) {
+export function BoardView({ head, onDetail, jump, onJumped }: Props) {
   const [boards, setBoards] = useState<BoardMeta[] | null>(null);
   const [board, setBoard] = useState<string>(() => {
+    if (jump) return jump.board ?? "";
     try {
       return window.localStorage.getItem("talaria:board") ?? "";
     } catch {
@@ -69,7 +72,14 @@ export function BoardView({ head, onDetail }: Props) {
   const [notice, setNotice] = useState<string | null>(null);
   const [assignee, setAssignee] = useState<string>("");
   const [archived, setArchived] = useState(false);
-  const [openTask, setOpenTask] = useState<string | null>(null);
+  const [openTask, setOpenTask] = useState<string | null>(jump?.id ?? null);
+  const linkedBoard = useRef(jump?.board);
+  useEffect(() => {
+    if (jump) {
+      onDetail(true);
+      onJumped?.();
+    }
+  }, [jump]);
   const [creating, setCreating] = useState(false);
   /** The board form, open for a new board (`meta` null) or for the one being edited. */
   const [boardForm, setBoardForm] = useState<{ meta: BoardMeta | null } | null>(null);
@@ -85,7 +95,9 @@ export function BoardView({ head, onDetail }: Props) {
         .then((reply) => {
           setBoards(reply.boards);
           if (!boardRef.current) setError(null);
-          if (!boardRef.current || !reply.boards.some((b) => b.slug === boardRef.current)) setBoard(reply.current);
+          // Never look up a linked task in an unrelated board if its board has since been archived.
+          if (!boardRef.current || (boardRef.current !== linkedBoard.current &&
+              !reply.boards.some((b) => b.slug === boardRef.current))) setBoard(reply.current);
         })
         .catch((e) => setError(errorText(e))),
     [],
@@ -160,7 +172,10 @@ export function BoardView({ head, onDetail }: Props) {
     refresh();
   };
 
-  const select = (id: string | null) => setOpenTask(id);
+  const select = (id: string | null) => {
+    linkedBoard.current = undefined;
+    setOpenTask(id);
+  };
 
   /** Archives the open board after saying what goes with it, then shows the server's current board. */
   const archive = async (b: BoardMeta) => {
@@ -328,7 +343,7 @@ export function BoardView({ head, onDetail }: Props) {
             );
           })}
         </div>
-        {openTask && (
+        {board && openTask && (
           <TaskPanel
             key={openTask}
             board={board}
