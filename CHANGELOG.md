@@ -24,6 +24,8 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Changed
 
+- Use a smaller, borderless remove button on draft quotes, with a larger touch target.
+
 - Keep environment values masked and discourage browsers and password managers from saving them as logins.
 - Show the active chat’s live reply phase in the sidebar while Hermes is working.
 

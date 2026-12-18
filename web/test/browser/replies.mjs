@@ -11,6 +11,20 @@ const messages = [
 const resume = id => ({ result: { session_id: id, stored_session_id: id, revision: 5, execution_generation: 12 } });
 const button = (node, name) => node.getByRole("button", { name, exact: true });
 
+test("touch keeps a generous target around the small quote close icon", async t => {
+  const { page } = await openSite(t, { lastChat: true, messages, hasTouch: true, rpc(method) {
+    if (method === "session.resume") return resume("example");
+  } });
+  await page.setViewportSize({ width: 375, height: 750 });
+  await button(page.locator(".tl-turn-assistant"), "Quote").tap();
+  const remove = button(page, "Remove · Quote");
+  const box = await remove.boundingBox();
+  assert.ok(box.width >= 44 && box.height >= 44);
+  assert.ok((await remove.locator(".tl-icon").boundingBox()).width <= 16);
+  await remove.tap();
+  assert.equal(await remove.count(), 0);
+});
+
 test("a quote keeps the draft editable and sends the full text, then folds again", async t => {
   const sent = [];
   const { page } = await openSite(t, { lastChat: true, messages, rpc(method, params) {
@@ -30,7 +44,11 @@ test("a quote keeps the draft editable and sends the full text, then folds again
   await card.click();
   assert.equal(await card.getAttribute("aria-expanded"), "true");
   assert.ok((await card.boundingBox()).height > height);
-  await button(page, "Remove · Quote").click();
+  const remove = button(page, "Remove · Quote");
+  assert.ok((await remove.locator(".tl-icon").boundingBox()).width <= 16);
+  assert.equal(await remove.evaluate(node => getComputedStyle(node).borderTopWidth), "0px");
+  assert.equal((await remove.boundingBox()).width, 28);
+  await remove.click();
   assert.equal(await input.inputValue(), "My reply");
   await quote.click();
   await input.fill("Next");

@@ -6539,6 +6539,23 @@ button.tl-brand:focus-visible {
   padding: 4px;
 }
 .tl-user .tl-quote { background: var(--tl-bubble-inset); border-color: currentColor; color: inherit; }
+.tl-root .tl-quote-remove {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tl-radius-sm);
+  background: transparent;
+  color: var(--tl-muted);
+  font-size: var(--tl-text-16);
+}
+.tl-root .tl-quote-remove:hover { background: var(--tl-hover); color: var(--tl-fg); }
+@media (any-pointer: coarse) {
+  .tl-root .tl-quote-remove { width: 44px; height: 44px; }
+}
 .tl-root .tl-quote-body {
   background: transparent;
   border: 0;

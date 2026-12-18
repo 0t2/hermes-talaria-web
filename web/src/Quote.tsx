@@ -27,7 +27,7 @@ function QuoteCard({ block, remove }: { block: string; remove?: () => void }) {
       <strong>{t.quote} <Icon name="caret-down" /></strong>
       <span>{open ? text : (reportPreview(text.slice(0, 512)) || text.slice(0, 512)).replace(/\s+/g, " ")}</span>
     </button>
-    {remove && <button type="button" className="tl-icon-button" aria-label={t.remove + " · " + t.quote} onClick={remove}>
+    {remove && <button type="button" className="tl-quote-remove" aria-label={t.remove + " · " + t.quote} onClick={remove}>
       <Icon name="x" />
     </button>}
   </div>;
