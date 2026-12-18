@@ -5,6 +5,7 @@ import { Icon } from "./Icon";
 import { useConnected } from "./connection";
 import { reportPreview } from "./reports";
 import { chatProfile } from "./sdk";
+import { replyCommand } from "./commands";
 import { isTextPath } from "./pathLinks";
 import { openDocument, openPathLink, openVisual, watchAttachment } from "./agentFiles";
 import { PrivateFill } from "./PrivateInbox";
@@ -172,10 +173,21 @@ export function Conversation({ chat, welcome, onOpenFolder, positions, readingKe
     (path: string, link: HTMLElement) => void openPathLink(link, path, { sessionId, cwd, notice: setNotice, openFolder: onOpenFolder }),
     [sessionId, cwd, setNotice, onOpenFolder],
   );
+  // Keep memoised rows stable as the reader types. Check the draft again at click time.
+  const composer = useRef(chat);
+  composer.current = chat;
+  const onCommand = useCallback((name: string) => {
+    const active = composer.current;
+    const action = replyCommand(name, active.catalog);
+    if (action !== "draft") return active.setNotice(action === "restart" ? t.restartUnavailable : t.commandUnavailable);
+    if (active.draft.trim() || active.pending.length) return active.setNotice(t.commandDraft);
+    active.setDraft(name + " ");
+    requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".tl-composer .tl-input")?.focus());
+  }, []);
   const read = useReadAloud(setNotice);
 
   const { running, branch, quote, react, canEdit, editMessage: edit } = chat;
-  const actions = { stickToBottom: following, scroller, running, branch: chat.branchPending ? null : branch, quote, react, canEdit, edit, sessionId, onPath, read };
+  const actions = { stickToBottom: following, scroller, running, branch: chat.branchPending ? null : branch, quote, react, canEdit, edit, sessionId, onPath, read, catalog: chat.catalog, onCommand };
   const today = dayKey(Date.now() / 1000);
   const stored = useMemo(() => groupRows(storedItems, "", running), [storedItems, today, running]);
   const live = useMemo(() => groupRows(tail, stored.lastDay, running), [tail, stored.lastDay, today, running]);
@@ -292,6 +304,8 @@ interface RowActions {
   /** Nothing runs or waits in the chat, so a message can be taken back and edited. */
   canEdit: boolean;
   edit: Chat["editMessage"];
+  catalog: Chat["catalog"];
+  onCommand: (name: string) => void;
   onPath: (path: string, link: HTMLElement) => void;
   /** Reads a reply aloud; absent where Hermes offers no speech. */
   read?: (key: string, text: string) => void;
@@ -437,7 +451,7 @@ function AttachmentView({ attachment, sessionId }: { attachment: Attachment; ses
   return <span className="tl-file-chip">{name}</span>;
 }
 
-function AssistantView({ item, cls, running, branch, quote, react, sessionId, onPath, read }: { item: AssistantItem; cls: string } & RowActions) {
+function AssistantView({ item, cls, running, branch, quote, react, sessionId, onPath, read, catalog, onCommand }: { item: AssistantItem; cls: string } & RowActions) {
   const [picking, setPicking] = useState(false);
   if (!item.text && !item.reasoning && !item.failed) return null;
   const mine = item.reactions?.find((r) => r.author === "user")?.emoji;
@@ -465,6 +479,8 @@ function AssistantView({ item, cls, running, branch, quote, react, sessionId, on
             live={item.streaming}
             sessionId={sessionId}
             onPath={onPath}
+            catalog={catalog}
+            onCommand={onCommand}
           />
         ))}
       {item.reactions && item.reactions.length > 0 && (

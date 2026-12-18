@@ -2,6 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { renderMarkdown, renderRoomMarkdown } from "../src/markdown";
 
+test("standalone slash commands in chat are distinct from file links", () => {
+  const sample = "`/restart` `/model` `/tmp` `/restart/log.txt` [file](/model)\n\n```\n/restart\n```";
+  const html = renderMarkdown(sample, false, true);
+  assert.deepEqual([...html.matchAll(/data-command="([^"]+)"/g)].map(m => m[1]), ["/restart", "/model"]);
+  assert.deepEqual([...html.matchAll(/data-path="([^"]+)"/g)].map(m => m[1]), ["/tmp", "/restart/log.txt", "/model"]);
+  assert.doesNotMatch(renderRoomMarkdown(sample), /tl-reply-command/);
+  assert.doesNotMatch(renderMarkdown(sample), /tl-reply-command/);
+});
+
 test("raw HTML in a reply is shown as text, not run", () => {
   const html = renderMarkdown('<img src=x onerror="alert(1)"> <script>alert(2)</script>');
   assert.doesNotMatch(html, /<img|<script/);

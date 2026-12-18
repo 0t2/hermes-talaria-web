@@ -1090,6 +1090,17 @@
   text-decoration: line-through;
 }
 /* A file path in a reply (pathLinks.ts): a link, and struck through once Hermes said it is not there. */
+.tl-md button.tl-reply-command {
+  min-height: var(--tl-target, 32px);
+  min-width: var(--tl-target, 32px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.tl-md .tl-reply-command code {
+  color: var(--tl-primary);
+  background: var(--tl-primary-container);
+}
 .tl-md a.tl-path code {
   color: inherit;
 }

@@ -10,6 +10,7 @@
 import MarkdownIt from "markdown-it";
 import type { StateBlock, StateCore, StateInline } from "markdown-it";
 import type { Highlighter } from "./lazy";
+import { replyCommand, type Catalog } from "./commands";
 import { isPathTarget, looksLikePath, splitPaths } from "./pathLinks";
 import { t } from "./strings";
 
@@ -461,7 +462,11 @@ md.core.ruler.push("path_links", (state: StateCore) => {
     for (const child of block.children) {
       if (child.type === "link_open") inLink++;
       if (child.type === "link_close") inLink--;
-      if (inLink === 0 && child.type === "code_inline" && looksLikePath(child.content, true)) {
+      if (inLink === 0 && child.type === "code_inline" && replyCommand(child.content, state.env.catalog)) {
+        const link = new state.Token("reply_command", "", 0);
+        link.content = child.content;
+        out.push(link);
+      } else if (inLink === 0 && child.type === "code_inline" && looksLikePath(child.content, true)) {
         const link = new state.Token("path_link", "", 0);
         link.meta = { path: child.content.trim(), text: child.content, code: true };
         out.push(link);
@@ -480,6 +485,11 @@ md.core.ruler.push("path_links", (state: StateCore) => {
     block.children = out;
   }
 });
+
+md.renderer.rules.reply_command = (tokens, idx) => {
+  const name = escape(tokens[idx].content);
+  return `<button type="button" class="tl-reply-command" data-command="${name}"><code>${name}</code></button>`;
+};
 
 md.renderer.rules.path_link = (tokens, idx) => {
   const { path, text, code } = tokens[idx].meta as { path: string; text: string; code: boolean };
@@ -500,9 +510,9 @@ md.renderer.rules.agent_file = (tokens, idx) => {
  * A reply the renderer fails on is still shown, as its text: one bad message must not blank the chat.
  * With `paths`, file paths it names are links (a finished reply in a chat).
  */
-export function renderMarkdown(text: string, live = false, paths = false): string {
+export function renderMarkdown(text: string, live = false, paths = false, catalog?: Catalog | null): string {
   try {
-    return md.render(text, { live, paths });
+    return md.render(text, { live, paths, catalog });
   } catch {
     return plainHtml(text);
   }

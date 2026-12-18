@@ -8,6 +8,8 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Added
 
+- Agent rows show the latest chat activity beside the conversation count, even when collapsed.
+- Tap a slash command in a reply to put it in an empty draft. Unavailable commands such as `/restart` explain the limitation.
 - Search by model or provider when choosing a bot’s default model in Settings.
 
 ### Changed

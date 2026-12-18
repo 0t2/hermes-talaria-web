@@ -5,7 +5,7 @@ import { updateSession, joinPages, listSessions, LIST_PAGE, type SessionRow } fr
 import { RUNNING_STATUSES } from "./activeList";
 import { liveStateOf, type ChatListState, type LiveState } from "./ChatList";
 import { pickedProfile, type Notices } from "./noticeFeed";
-import { topicPreviewSize, topicTarget, matchTopic, recentTopics, sideChats, topicTime, type FeedFilter, type Topic } from "./feed";
+import { agentActivityTime, topicPreviewSize, topicTarget, matchTopic, recentTopics, sideChats, topicTime, type FeedFilter, type Topic } from "./feed";
 
 import { useConnected } from "./connection";
 import React, { useEffect, useRef, useState } from "./react";
@@ -189,7 +189,7 @@ export function BotList({ phase, projects, roster, list, notices, readStamp, pen
     }).filter(item => matchTopic(item, filter, ""));
     const entries = children.filter(t => !t.pinned);
     const count = side.length + (cursor == null ? 0 : Math.max(0, total - all.length));
-    return { bot, fixed, children, entries, count, matches: matchTopic(fixed, filter, ""),
+    return { bot, fixed, children, entries, count, activityAt: agentActivityTime(bot, side), matches: matchTopic(fixed, filter, ""),
       missing: !rows && !extra.has(bot.name), cursor };
   });
 
@@ -282,7 +282,7 @@ export function BotList({ phase, projects, roster, list, notices, readStamp, pen
     );
   };
 
-  const renderAgent = ({ bot, fixed, children, entries, count, missing, cursor }: typeof byAgent[number]) => {
+  const renderAgent = ({ bot, fixed, children, entries, count, activityAt, missing, cursor }: typeof byAgent[number]) => {
     const unfolded = !folded.has(bot.name) || searching;
     const name = botName(bot);
     const limit = Math.max(topicPreviewSize(entries, now), limits.get(bot.name) ?? 0);
@@ -304,7 +304,7 @@ export function BotList({ phase, projects, roster, list, notices, readStamp, pen
                   (fixed.unread || hiddenUnread) && <span className="tl-dot" aria-label={t.unread} role="img" />}
               </span>
               <span className="tl-snippet">{fixed.state ? <span className={fixed.state === "running" ? "tl-running" : "tl-waiting"}>{statusLabel(fixed.state, selectedBot === bot.name ? phase : undefined)}</span> :
-                missing ? t.feed_fixed : t.chatCount.replace("{n}", String(count))}</span>
+                missing ? t.feed_fixed : t.chatCount.replace("{n}", String(count))}{activityAt > 0 && " · " + relativeTime(activityAt)}</span>
             </span>
           </button>
           <button className="tl-head-icon tl-agent-add" title={newLabel} aria-label={newLabel} onClick={() => onTopic(bot)}><Icon name="chat-plus" /></button>

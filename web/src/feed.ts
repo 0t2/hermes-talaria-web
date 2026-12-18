@@ -23,6 +23,13 @@ export function sideChats(bot: Bot, rows: SessionRow[]) {
     .sort((a, b) => (b.last_active ?? b.started_at) - (a.last_active ?? a.started_at));
 }
 
+// sideChats has already sorted all visible topics, including pins, newest first.
+export function agentActivityTime(bot: Bot, side: SessionRow[]) {
+  const fixed = bot.canonical_session;
+  const at = (fixed?.live_message_count ?? fixed?.message_count) === 0 ? 0 : fixed?.last_active ?? fixed?.started_at ?? 0;
+  return Math.max(at, side[0]?.last_active ?? side[0]?.started_at ?? 0);
+}
+
 export function matchTopic(topic: Topic, filter: FeedFilter, query: string) {
   return (!filter || matchesFilter(filter, topic.state, true, topic.unread, false)) &&
     matchesWords(query, topic.bot.name, topic.name, topic.row?.title ?? "",

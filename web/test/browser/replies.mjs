@@ -343,3 +343,40 @@ test("the active sidebar topic follows tool and reply phases without exposing ar
   emit("message.delta", { turn_id: "turn", text: "Still writing", segment: 0, offset: 0 });
   await topic.getByText("Writing reply", { exact: true }).waitFor();
 });
+
+test("reply commands prefill only an empty draft, and messaging restarts never reach the host", async t => {
+  const calls = [];
+  const { page } = await openSite(t, {
+    lastChat: true, messages: [{ id: 1, role: "assistant", content: "`/restart` `/model` `/usage` `/compact` `/tmp/report.md`" }],
+    intercept(method, path) {
+      if (path.includes("/api/fs/") || path.includes("/restart")) calls.push(path);
+    },
+    rpc(method, params) {
+      if (method === "session.resume") return resume("example");
+      if (method === "commands.catalog") return { result: { pairs: [["/usage", "Usage"]], commands: { "/restart": {desktop: "messaging"} } } };
+      if (["slash.exec", "command.dispatch", "prompt.submit"].includes(method)) calls.push(method);
+    },
+  });
+  const reply = page.locator(".tl-turn-assistant");
+  const input = page.locator(".tl-input");
+  const warning = page.locator(".tl-toast").filter({hasText: "Restarting in Settings interrupts"});
+  await button(reply, "/restart").click();
+  await warning.waitFor();
+  assert.equal(await input.inputValue(), "");
+  await button(reply, "/usage").click();
+  assert.equal(await input.inputValue(), "/usage ");
+  await button(reply, "/compact").click();
+  await page.locator(".tl-toast").filter({hasText: "clear your draft"}).waitFor();
+  assert.equal(await input.inputValue(), "/usage ");
+  await input.fill("/restart");
+  await input.press("Enter");
+  await warning.waitFor();
+  await input.fill("");
+  await button(reply, "/model").click();
+  assert.equal(await input.inputValue(), "/model ");
+  assert.deepEqual(calls, []);
+  await input.press("Enter");
+  await page.locator(".tl-model-menu").waitFor();
+  assert.deepEqual(calls, []);
+  await reply.locator("a.tl-path[data-path='/tmp/report.md']").waitFor();
+});

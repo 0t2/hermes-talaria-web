@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { menuPosition } from "../src/menuPlace";
-import { topicPreviewSize, topicTarget, sideChats, matchTopic, recentTopics, type Topic } from "../src/feed";
+import { agentActivityTime, topicPreviewSize, topicTarget, sideChats, matchTopic, recentTopics, type Topic } from "../src/feed";
 import type { SessionRow } from "../src/api";
 
 const bot = { name: "alice", canonical_session: { id: "a", resolved_id: "b", last_active: 10 } };
@@ -11,6 +11,14 @@ test("canonical chats do not appear twice, even after compaction and pagination"
   const rows = [row("a"), row("b"), row("c", "Bot Chat"), row("d"), row("d"), { ...row("e"), archived: true }];
   assert.deepEqual(sideChats(bot, rows), [row("d")]);
   assert.deepEqual(sideChats({ name: "bob" }, [row("b")]), [row("b")]);
+});
+test("agent time includes fixed chats and pins before filtering, excluding empty and archived chats", () => {
+  const latest = { ...row("pin"), pinned: true, last_active: 40 };
+  const archived = { ...row("old"), archived: true, last_active: 50 };
+  assert.equal(agentActivityTime(bot, sideChats(bot, [row("x"), latest, archived])), 40);
+  assert.equal(agentActivityTime(bot, [{ ...row("x"), last_active: 5 }]), 10);
+  assert.equal(agentActivityTime({ ...bot, canonical_session: { ...bot.canonical_session, message_count: 0 } }, []), 0);
+  assert.equal(agentActivityTime({ name: "other" }, []), 0);
 });
 test("filter by activity and search by agent or topic together", () => {
   assert.ok(matchTopic({ ...fixed, state: "approval", row: row("x") }, "waiting", "alice design"));

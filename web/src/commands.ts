@@ -12,6 +12,7 @@ export interface Catalog {
   entries: CommandEntry[];
   canon: Record<string, string>;
   skills: Set<string>;
+  unavailable: Set<string>;
 }
 
 // Leaving the chat or clearing it is done with the page's own controls.
@@ -41,7 +42,19 @@ export function parseCatalog(reply: any): Catalog {
     for (const pair of category?.pairs ?? []) if (Array.isArray(pair)) add(String(pair[0]), String(pair[1] ?? ""));
   }
   for (const pair of reply?.pairs ?? []) if (Array.isArray(pair)) add(String(pair[0]), String(pair[1] ?? ""));
-  return { entries, canon: reply?.canon ?? {}, skills };
+  const unavailable = new Set(Object.keys(commands).filter(name => commands[name]?.desktop != null).map(name => name.toLowerCase()));
+  return { entries, canon: reply?.canon ?? {}, skills, unavailable };
+}
+
+// Only a standalone name can prefill the composer. No arguments from a reply are carried over.
+const LOCAL = new Set(["/model", "/compact", "/compress", "/stop", "/env", "/queue", "/q", "/steer"]);
+export function replyCommand(text: string, catalog?: Catalog | null): "draft" | "restart" | "unavailable" | null {
+  if (!/^\/[a-z0-9_-]+$/i.test(text)) return null;
+  const typed = text.toLowerCase();
+  const name = catalog?.canon[typed]?.toLowerCase() ?? typed;
+  if (LOCAL.has(name) || catalog?.entries.some(entry => entry.name.toLowerCase() === name)) return "draft";
+  if (name === "/restart") return "restart";
+  return HIDDEN.has(name) || catalog?.unavailable.has(name) ? "unavailable" : null;
 }
 
 /** Entries for the menu while the draft is `/word` with no space yet. Skills by use, then name. */

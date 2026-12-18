@@ -11,7 +11,7 @@ import type { Reaction } from "./api";
 import { branchRows, useChatHistory } from "./useChatHistory";
 import type { Pending } from "./attachments";
 import { submitPrompt, type Submission } from "./chatSend";
-import { isCommand, routeCommand } from "./commands";
+import { isCommand, replyCommand, routeCommand } from "./commands";
 import { useChatUpdates } from "./useChatUpdates";
 import { useChatQueue } from "./useChatQueue";
 import { ConnectionLost, Gateway, RpcError, type ConnectionState, type GatewayEvent, type ServerRequest } from "./gateway";
@@ -1327,6 +1327,10 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
       large.map((file) => file.name + " · " + formatSize(file.size)).join("\n"))) return;
     if (target !== composer.current) return;
     if (isCommand(text) && files.length === 0) {
+      if (replyCommand(text.split(/\s/, 1)[0], catalog) === "restart") {
+        setNotice(t.restartUnavailable);
+        return;
+      }
       setDraft("");
       await runCommand(text);
       return;
@@ -1374,7 +1378,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     } else {
       await sendNow(text, files);
     }
-  }, [applying, uploading, compressing, draft, giveBack, pending, queueLocal, resync, runCommand, sendNow, submit]);
+  }, [applying, catalog, uploading, compressing, draft, giveBack, pending, queueLocal, resync, runCommand, sendNow, submit]);
 
   // Waiting messages go one at a time once nothing is running.
   useEffect(() => {

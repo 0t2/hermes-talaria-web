@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isCommand, matchCommands, parseCatalog, routeCommand } from "../src/commands";
+import { replyCommand, isCommand, matchCommands, parseCatalog, routeCommand } from "../src/commands";
 
 const catalog = parseCatalog({
   categories: [{ pairs: [["/model", "Pick a model"], ["/new", "New chat"], ["/compress", "Shrink"], ["/browser", "Open a window"]] }],
@@ -10,10 +10,20 @@ const catalog = parseCatalog({
   canon: { "/m": "/model", "/halt": "/stop", "/squash": "/compress", "/later": "/queue" },
 });
 
+test("a reply offers only a standalone command, respecting this gateway's catalog", () => {
+  assert.equal(replyCommand("/restart", catalog), "restart");
+  assert.equal(replyCommand("/restart", parseCatalog({ pairs: [["/restart", "Restart"]] })), "draft");
+  assert.equal(replyCommand("/browser", catalog), "unavailable");
+  for (const name of ["/model", "/compact", "/halt", "/deploy"]) assert.equal(replyCommand(name, catalog), "draft");
+  for (const path of ["/tmp", "/model/info", "/restart.txt", "/model X", "//model", "/model\n/stop"]) {
+    assert.equal(replyCommand(path, catalog), null);
+  }
+});
+
 test("the catalogue drops what the page does itself, what needs a desktop window, and repeats", () => {
   assert.deepEqual(catalog.entries.map((e) => e.name), ["/model", "/compress", "/Deploy", "/review", "/modern", "/remodel"]);
   assert.deepEqual(catalog.entries.filter((e) => e.skill).map((e) => [e.name, e.usage]), [["/Deploy", 2], ["/review", 9], ["/modern", 0]]);
-  assert.deepEqual(parseCatalog(null), { entries: [], canon: {}, skills: new Set() });
+  assert.deepEqual(parseCatalog(null), { entries: [], canon: {}, skills: new Set(), unavailable: new Set() });
 });
 
 test("the menu lists matches only while the draft is one slash word", () => {

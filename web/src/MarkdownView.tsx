@@ -6,6 +6,7 @@ import { highlighter, mathRenderer, mermaidRenderer } from "./lazy";
 import { drawAgentFiles, rethemePreviews } from "./agentFiles";
 import { chatProfile } from "./sdk";
 import { t } from "./strings";
+import type { Catalog } from "./commands";
 import { useDialog } from "./dialog";
 import { chatLink, linkAction, setTrusted, trustableHost } from "./trustedLinks";
 
@@ -194,7 +195,11 @@ export function Markdown({
   live,
   sessionId,
   onPath,
+  catalog,
+  onCommand,
 }: {
+  catalog?: Catalog | null;
+  onCommand?: (name: string) => void;
   text: string;
   className?: string;
   live?: boolean;
@@ -204,7 +209,7 @@ export function Markdown({
 }) {
   const paths = !!onPath;
   const profile = chatProfile() ?? "";
-  const html = useMemo(() => live ? null : renderMarkdown(text, false, paths), [text, live, paths]);
+  const html = useMemo(() => live ? null : renderMarkdown(text, false, paths, catalog), [text, live, paths, catalog]);
   const root = useRef<HTMLDivElement>(null);
   const stream = useRef({ parts: [] as string[], last: 0 });
   const dark = useDark();
@@ -271,6 +276,11 @@ export function Markdown({
       ref={root}
       className={`tl-md ${className ?? ""}`}
       onClick={(e) => {
+        const command = (e.target as HTMLElement).closest<HTMLElement>("button.tl-reply-command");
+        if (command) {
+          onCommand?.(command.dataset.command ?? "");
+          return;
+        }
         const path = (e.target as HTMLElement).closest<HTMLElement>("a.tl-path");
         if (path) {
           e.preventDefault();
