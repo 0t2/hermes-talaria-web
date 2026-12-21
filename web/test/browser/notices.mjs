@@ -63,6 +63,7 @@ test("opening a request leaves it pending and mark all skips it", async (t) => {
   assert.deepEqual(patches, []);
   await inboxTab.click();
   await ask.waitFor();
+  await panel.locator(".tl-inbox-more").click();
   await panel.locator(".tl-inbox-batch").click();
   assert.deepEqual(patches, []);
   await page.locator(".tl-question-dialog .tl-primary").click();
@@ -179,7 +180,7 @@ test("a failed read write restores the picked chat's unread badge", async (t) =>
   const row = page.locator(".tl-notices .tl-nitem-open").filter({ hasText: "My draft" });
   await row.hover();
   await page.locator(".tl-notices .tl-nitem-mark").click();
-  await page.locator(".tl-notices-body button").filter({ hasText: "Retry" }).first().waitFor();
+  await page.locator(".tl-notices button").filter({ hasText: "Retry" }).first().waitFor();
   await row.waitFor();
   await inboxTab.getByText("1").waitFor();
   assert.deepEqual(writes, ["/api/sessions/mine"]);
@@ -250,6 +251,7 @@ for (const profile of ["default", "writer"]) {
     assert.equal((await row.boundingBox()).y, top);
     await inboxTab.click();
     await page.locator(".tl-notices .tl-nitem-detail").filter({ hasText: "Failed" }).waitFor();
+    await page.locator(".tl-inbox-more").click();
     await page.locator(".tl-inbox-batch").click();
     await page.locator(".tl-question-dialog .tl-primary").click();
     await inboxTab.locator(".tl-inbox-count").waitFor({ state: "detached" });
@@ -423,10 +425,12 @@ test("clear recent needs confirmation and leaves the waiting conversation alone"
   await page.locator(".tl-inbox-tabs").getByText("Recent").click();
   const recent = page.locator(".tl-notices-body");
   await recent.getByText("Previous reply").waitFor();
-  await recent.getByText("Clear").click();
+  await page.locator(".tl-inbox-more").click();
+  await page.getByRole("menuitem", { name: "Clear recent" }).click();
   await page.keyboard.press("Escape");
   await recent.getByText("Previous reply").waitFor();
-  await recent.getByText("Clear").click();
+  await page.locator(".tl-inbox-more").click();
+  await page.getByRole("menuitem", { name: "Clear recent" }).click();
   await page.locator(".tl-question-dialog .tl-primary").click();
   await recent.getByText("Previous reply").waitFor({ state: "hidden" });
   await page.locator(".tl-inbox-tabs").getByText("Overview").click();
@@ -459,13 +463,58 @@ test("batch read retries only failed rows of the selected bot", async t => {
   });
   await page.locator('.tl-mode button[title="Inbox"]').click();
   await page.locator(".tl-notices select").selectOption("writer");
-  await page.locator(".tl-inbox-batch").filter({hasText:"Mark 2 as read"}).click();
+  await page.locator(".tl-inbox-more").click();
+  await page.locator(".tl-inbox-batch").filter({hasText:"Mark all as read for @writer"}).click();
   assert.deepEqual(writes, []);
   await page.locator(".tl-question-dialog .tl-primary").click();
-  const retry = page.locator(".tl-notices-body button").filter({hasText:"Retry"});
+  const retry = page.locator(".tl-notices button").filter({hasText:"Retry"});
   await retry.first().click();
   await retry.first().waitFor({ state: "hidden" });
   assert.deepEqual(writes.map(x => x.join(":")).sort(), [
     "writer:/api/sessions/one", "writer:/api/sessions/two", "writer:/api/sessions/two",
   ]);
+});
+
+test("Inbox menu discovers unread chats and reports beyond the first page before confirmation", async t => {
+  const writes = [];
+  const { page } = await openSite(t, {
+    intercept(method, path, params) {
+      if (path === "/api/sessions") {
+        const pin = { id: "pinned", source: "gui", unread: true, last_active: 1 };
+        const sessions = params.get("offset") === "100"
+          ? [pin, { ...pin, id: "older" }, { ...pin, id: "busy" }]
+          : [pin, ...Array.from({length:99}, (_,i) => ({...pin, id: String(i), unread:false}))];
+        return { json: { sessions, total: 102 } };
+      }
+      if (path.endsWith("/mutation-snapshot")) return { json: { runtime_revision: 2, runtime_generation: null } };
+      if (method === "PATCH") { writes.push(path); return {json:{}}; }
+    },
+    rpc(method, args) {
+      if (method === "profiles.list") return { result: { profiles: [{name:"default", is_default:true}] } };
+      if (method === "session.active_list") return {result:{sessions:[{session_key:"busy",status:"working"}]}};
+      if (method === "inbox.list") return {result:{unread_count:1,items:args.limit === 200 ?
+        [{session_id:"older-report", unread:true}, {session_id:"running",running:true,unread:true}] : []}};
+      if (method === "inbox.read") { writes.push(args.session_id); return {result:{}}; }
+    },
+  });
+  await page.locator('.tl-mode button[title="Inbox"]').click();
+  const more = page.locator(".tl-inbox-more");
+  await more.click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("menu").waitFor({state:"hidden"});
+  await more.click();
+  await page.getByRole("menuitem", {name:"Mark all as read"}).click();
+  const dialog = page.locator(".tl-question-dialog");
+  await dialog.getByText(/3 items/).waitFor();
+  assert.deepEqual(writes, []);
+  await dialog.locator(".tl-primary").click();
+  await page.locator(".tl-inbox-more:enabled").waitFor();
+  assert.deepEqual(writes.sort(), ["/api/sessions/older", "/api/sessions/pinned", "older-report"]);
+  writes.length = 0;
+  await page.locator(".tl-inbox-tabs button").nth(1).click();
+  await more.click();
+  await page.locator(".tl-inbox-batch").click();
+  await dialog.locator(".tl-primary").click();
+  await page.locator(".tl-inbox-more:enabled").waitFor();
+  assert.deepEqual(writes, ["older-report"]);
 });

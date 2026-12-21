@@ -7,7 +7,9 @@ const strings: Strings = {
   inbox_reports: "보고서",
   inbox_private: "비공개",
   inbox_earlier: "이전",
-  inbox_batch: "{count}개 읽음 처리",
+  inbox_batch: "모두 읽음으로 표시",
+  inbox_bot_read: "{bot} 모두 읽음으로 표시",
+  inbox_none: "읽지 않은 항목이 없습니다",
   inbox_batch_confirm: "이 {count}개를 읽음으로 표시할까요? 대기 중인 요청은 남습니다.",
   inbox_clear_confirm: "이 기기의 최근 기록을 지울까요? 대화와 보고서는 남습니다.",
   inbox_open_confirm: "열까요? 일회용 메시지는 열면 삭제됩니다.",
@@ -936,7 +938,7 @@ const strings: Strings = {
 
 
 
-  noticesClear: "지우기",
+  noticesClear: "최근 기록 지우기",
   noticeAsk: "답변 대기 중",
   backgroundProcess: "백그라운드 프로세스",
   backgroundDelegation: "위임한 작업 결과",

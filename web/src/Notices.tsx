@@ -1,4 +1,5 @@
 // The inbox combines live requests, unread conversations and reports with device-local history.
+import { ActionMenu, rowAnchor } from "./RowMenu";
 import { askConfirm } from "./question";
 import React, { useEffect, useRef, useState } from "./react";
 import { Icon, type IconName } from "./Icon";
@@ -39,7 +40,8 @@ export interface InboxControls {
   insert?: (text: string) => void;
 }
 
-export function NoticePanel({ controls, notices, roster, children }: {
+export function NoticePanel({ controls, notices, roster, reportFilter, children }: {
+  reportFilter: string;
   controls: InboxControls;
   notices: Notices;
   roster: Roster;
@@ -70,8 +72,28 @@ export function NoticePanel({ controls, notices, roster, children }: {
   const unread = items.filter(item => item.kind === "reply" || item.kind === "report")
     .sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
   const groups = items.filter(item => item.kind === "room");
-  const readable = unread.filter(notices.canMark);
-  const names = [...new Set([...notices.unread.map(item => item.profile), filter].filter(Boolean))];
+  const [menu, setMenu] = useState<ReturnType<typeof rowAnchor> | null>(null);
+  const [message, setMessage] = useState("");
+  const owner = tab === "reports" ? reportFilter : filter;
+  useEffect(() => setMessage(""), [tab, owner]);
+  const label = owner ? t.inbox_bot_read.replace("{bot}", "@" + owner) : t.inbox_batch;
+  const prepare = async () => {
+    setBusy(true);
+    setMessage(t.loading);
+    try {
+      const batch = await notices.collect(owner, tab === "reports");
+      if (!batch.length) { setMessage(t.inbox_none); return; }
+      setMessage("");
+      if (await askConfirm(label + "\n" + t.inbox_batch_confirm.replace("{count}", String(batch.length)))) {
+        setMessage(t.loading);
+        setFailed(await notices.markAll(batch));
+        setMessage("");
+      }
+    } catch {
+      setMessage(t.markFailed);
+    } finally { setBusy(false); }
+  };
+  const names = [...new Set([...notices.profiles, filter].filter(Boolean))];
   const sections = [[t.noticesWaiting, requests], [t.unread, unread], [t.groupChats, groups]] as const;
   const row = (key: string, kind: NoticeKind, target: NoticeTarget, detail: string | undefined, at: number | null | undefined, item: NoticeItem | null) => (
     <NoticeRow key={key} kind={kind} target={target} detail={detail} at={at} item={item}
@@ -94,6 +116,26 @@ export function NoticePanel({ controls, notices, roster, children }: {
         <strong className="tl-notices-title">{t.inbox}</strong>
         <button type="button" className="tl-link tl-private-toggle" aria-expanded={privateOpen} title={t.privateInbox}
           onClick={() => setPrivateOpen(!privateOpen)}>{privateOpen ? "‹ " + t.inbox : "🔒 " + t.inbox_private}</button>
+        {!privateOpen && <button className="tl-icon-button tl-inbox-more" title={t.more} aria-label={t.more}
+          aria-haspopup="menu" aria-expanded={!!menu} disabled={busy} onClick={e => setMenu(rowAnchor(e))}><Icon name="dots-three" /></button>}
+        {menu && <ActionMenu anchor={menu} close={() => setMenu(null)}>
+          {tab !== "recent" && <>
+            <button role="menuitem" onClick={() => {
+              const select = menu.trigger.closest(".tl-notices")?.querySelector("select");
+              setMenu(null);
+              select?.focus();
+              if (select?.checkVisibility?.()) select.showPicker?.();
+            }}><Icon name="caret-down" />{t.filter}</button>
+            <hr />
+            <button role="menuitem" className="tl-inbox-batch" onClick={() => {
+              setMenu(null); menu.trigger.focus(); void prepare();
+            }}><Icon name="checks" />{label}</button>
+          </>}
+          {tab === "recent" && <button role="menuitem" onClick={async () => {
+            setMenu(null); menu.trigger.focus();
+            if (notices.recent.length && await askConfirm(t.inbox_clear_confirm)) clearNotices();
+          }}><Icon name="trash" />{t.noticesClear}</button>}
+        </ActionMenu>}
       </div>
       {privateOpen ? <div className="tl-notices-body"><PrivateInbox close={() => setPrivateOpen(false)}
         insert={insert} setup={{ roster, open: setup }} /></div> : <>
@@ -101,18 +143,16 @@ export function NoticePanel({ controls, notices, roster, children }: {
           {(["overview", "reports", "recent"] as const).map(id =>
             <button key={id} aria-pressed={tab === id} onClick={() => switchTab(id)}>{id === "overview" ? t.inbox_overview : id === "reports" ? t.inbox_reports : t.feed_recent}</button>)}
         </div>
+        {message && <div role="status" className="tl-note">{message}</div>}
+        {!!failed.length && <button className="tl-link" disabled={busy} onClick={() => mark(failed)}>{t.markFailed} ({failed.length}) · {t.retry}</button>}
         {tab === "reports" ? children : tab === "overview" ? <>
           <div className="tl-section-bar">
             <select className="tl-field" aria-label={t.switchBot} value={filter} onChange={e => setFilter(e.currentTarget.value)}>
               <option value="">{t.allBots}</option>
               {names.map(name => <option key={name} value={name}>@{name}</option>)}
             </select>
-            {!!readable.length && <button className="tl-link tl-inbox-batch" disabled={busy} onClick={async () => {
-              if (await askConfirm(t.inbox_batch_confirm.replace("{count}", String(readable.length)))) void mark(readable);
-            }}>{t.inbox_batch.replace("{count}", String(readable.length))}</button>}
           </div>
           <div className="tl-notices-body">
-            {!!failed.length && <button className="tl-link" disabled={busy} onClick={() => mark(failed)}>{t.markFailed} ({failed.length}) · {t.retry}</button>}
             {!!notices.stale.length && <button className="tl-link" onClick={notices.refresh}>{t.retry} · {notices.stale.join(", ")}</button>}
             {!items.length && <div className="tl-notices-empty">{t.noticesEmpty}</div>}
             {sections.map(([heading, rows]) => rows.length > 0 && <section key={heading}>
@@ -123,9 +163,6 @@ export function NoticePanel({ controls, notices, roster, children }: {
         </> : <div className="tl-notices-body">
           <div className="tl-notices-section">
             <span>{t.inbox_retention}</span>
-            {!!notices.recent.length && <button className="tl-link" onClick={async () => {
-              if (await askConfirm(t.inbox_clear_confirm)) clearNotices();
-            }}>{t.noticesClear}</button>}
           </div>
           {!notices.recent.length && <div className="tl-notices-empty">{t.noticesEmpty}</div>}
           {[t.today, t.yesterday, t.inbox_earlier].map(day => {

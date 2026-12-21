@@ -7,7 +7,9 @@ const strings: Strings = {
   inbox_reports: "レポート",
   inbox_private: "非公開",
   inbox_earlier: "過去",
-  inbox_batch: "{count} 件を既読に",
+  inbox_batch: "すべて既読にする",
+  inbox_bot_read: "{bot} のすべてを既読にする",
+  inbox_none: "未読の項目はありません",
   inbox_batch_confirm: "この {count} 件を既読にしますか？未対応の依頼は残ります。",
   inbox_clear_confirm: "この端末の最近の履歴を消しますか？会話とレポートは残ります。",
   inbox_open_confirm: "開きますか？一度限りのメッセージは開くと削除されます。",
@@ -936,7 +938,7 @@ const strings: Strings = {
 
 
 
-  noticesClear: "消去",
+  noticesClear: "最近の履歴を消去",
   noticeAsk: "回答待ち",
   backgroundProcess: "バックグラウンド処理",
   backgroundDelegation: "委任タスクの結果",

@@ -1,4 +1,4 @@
-// What the notification bell counts and its panel lists. "Unread" is read from Hermes each time:
+// What the inbox counts and lists. "Unread" is read from Hermes each time:
 // chats that wait for an answer (the picked bot's, and the other bots' where the gateway serves
 // them too), unread scheduled reports of the picked bot and of every other bot
 // shown, unread chats of the picked bot and of the others, and group chats that moved since they
@@ -13,10 +13,10 @@ import { t } from "./strings";
 import { loadMessages, listSessionPages, sidebarChats, updateSession, type SessionRow } from "./api";
 import { botName, type Bot, type Roster } from "./bots";
 import { liveStateOf, type ChatListState } from "./ChatList";
-import { RUNNING_STATUSES, type ActiveSession } from "./activeList";
+import { readActiveList, RUNNING_STATUSES, type ActiveSession } from "./activeList";
 import { RpcError } from "./gateway";
 import type { RoomsState } from "./groups";
-import { listInbox, markInbox, type InboxPage } from "./inbox";
+import { INBOX_MAX, listInbox, markInbox, type InboxPage } from "./inbox";
 import { inboxNews, type NewsState } from "./inboxNews";
 import { inboxUnread, refreshInbox, useInbox } from "./inboxWatch";
 import { newKeys, orderUnread, recentOf, unreadChats, type NoticeItem } from "./noticeList";
@@ -54,11 +54,13 @@ export interface Notices {
   unread: NoticeItem[];
   recent: NoticeEntry[];
   tabUnread: number;
-  /** What the bell counts, including reports beyond the ones listed. */
+  /** What the inbox counts, including reports beyond the ones listed. */
   total: number;
   /** Whether "mark as read" means anything for `item`: not for something that waits for an answer. */
   canMark: (item: NoticeItem) => boolean;
   markRead: (item: NoticeItem) => Promise<void>;
+  profiles: string[];
+  collect: (owner: string, reportsOnly: boolean) => Promise<NoticeItem[]>;
   markAll: (items: NoticeItem[]) => Promise<NoticeItem[]>;
   removeChat: (profile: string, id: string) => void;
   /** Reads again what is not pushed: the bots and the other bots' inboxes. */
@@ -496,11 +498,59 @@ export function useNotices({ inboxLimit, credential, list, roster, rooms, openCh
       afterReports([item]);
     }
   };
+  // The badge counts reports beyond the visible page. Hermes counts exactly the
+  // newest INBOX_MAX per profile. Chats have independent, offset-based pages.
+  const profiles = [...new Set([picked, ...(roster.bots ?? []).map(b => b.name)])];
+  const collect = async (owner: string, reportsOnly: boolean) => {
+    const batch: NoticeItem[] = [];
+    if (!owner && !roster.bots) throw Error();
+    for (const profile of owner ? [owner] : profiles) {
+      const of = profile === picked ? undefined : profile;
+      if (picked !== pickedProfile()) throw Error();
+      try {
+        const page = await listInbox(INBOX_MAX, of);
+        for (const item of page.items) if (item.unread && !item.running)
+          batch.push({ kind: "report", where: "report", title: item.title, id: item.sessionId, profile });
+      } catch (e) {
+        if (reportsOnly || !(e instanceof RpcError && e.code === -32601)) throw e;
+      }
+      if (reportsOnly) continue;
+      const { sessions } = await listSessionPages({ kind: "own" }, "all", of);
+      const blocked = new Set(unread.filter(i => i.kind === "ask" && i.profile === profile).map(i => i.id));
+      if (credential?.profile === profile) blocked.add(credential.id);
+      if (otherProfile === profile && runningOther) blocked.add(runningOther);
+      if (profile === picked) for (const id of list.live.keys()) blocked.add(id);
+      try {
+        for (const live of await readActiveList(gateway, { profile: of ?? selectedProfile(), fresh: true }))
+          if (live.session_key && (live.status === "waiting" || live.status === "approval" || RUNNING_STATUSES.has(live.status ?? "")))
+            blocked.add(live.session_key);
+      } catch (e) {
+        // An older gateway may not serve another profile's live sessions.
+        if (!(e instanceof RpcError && (e.code === -32601 || JSON.stringify(e.data ?? e.message).includes("profile_mismatch")))) throw e;
+      }
+      const own = roster.bots?.find(b => b.name === profile)?.canonical_session;
+      const isOwn = (row: SessionRow) => row.id === own?.id || row.id === own?.resolved_id;
+      if (own && (blocked.has(own.id) || blocked.has(own.resolved_id ?? "") || roster.approvals.has(profile) || roster.running.has(profile))) {
+        blocked.add(own.id);
+        if (own.resolved_id) blocked.add(own.resolved_id);
+      }
+      for (const row of sessions) {
+        if (!row.unread || row.archived || blocked.has(row.id) || row._lineage_ids?.some(id => blocked.has(id))) continue;
+        if (own && isOwn(row) && profile !== picked)
+          batch.push({ kind: "reply", where: "bot", title: "", profile, id: profile });
+        else batch.push({ kind: "reply", where: "chat", title: row.title || "", profile, id: row.id });
+      }
+      // A bot's own chat can be absent from the session list.
+      const bot = unread.find(i => i.profile === profile && i.kind === "reply" && i.where === "bot");
+      if (bot && own && !blocked.has(own.id) && !sessions.some(isOwn)) batch.push(bot);
+    }
+    return orderUnread(batch);
+  };
   const markAll = async (items: NoticeItem[]) => {
     const failed: NoticeItem[] = [];
     for (const item of items) {
       if (!canMark(item) || item.kind === "room") continue;
-      try { await markOne(item); } catch { failed.push(item); }
+      try { if (picked !== pickedProfile()) throw Error(); await markOne(item); } catch { failed.push(item); }
     }
     afterReports(items);
     return failed;
@@ -519,5 +569,5 @@ export function useNotices({ inboxLimit, credential, list, roster, rooms, openCh
     void readOthers();
   };
 
-  return { reportPages: others, reportErrors, countedReports, refreshReports: readOthers, stale, tabUnread, otherChats, otherActive, totals, unread, recent: useMemo(() => recentOf(log, unread), [log, unread]), total, canMark, markRead, markAll, removeChat, refresh };
+  return { profiles, collect, reportPages: others, reportErrors, countedReports, refreshReports: readOthers, stale, tabUnread, otherChats, otherActive, totals, unread, recent: useMemo(() => recentOf(log, unread), [log, unread]), total, canMark, markRead, markAll, removeChat, refresh };
 }
