@@ -1,12 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { menuPosition } from "../src/menuPlace";
-import { agentActivityTime, topicPreviewSize, topicTarget, sideChats, matchTopic, recentTopics, type Topic } from "../src/feed";
+import { agentActivityTime, hiddenReplies, nextTopicOffset, topicPreviewSize, topicTarget, sideChats, matchTopic, recentTopics, type Topic } from "../src/feed";
 import type { SessionRow } from "../src/api";
 
 const bot = { name: "alice", canonical_session: { id: "a", resolved_id: "b", last_active: 10 } };
 const row = (id: string, title = "Design") => ({ id, title, last_active: 20 } as SessionRow);
 const fixed: Topic = { bot, name: "Alice", unread: true, pinned: false };
+test("only replies beyond the preview count, and appended pins never advance the next page", () => {
+  const entries = [true, false, true, true].map((unread, i) => ({ ...fixed, row: row(String(i)), unread }));
+  assert.equal(hiddenReplies(entries, 0), 3);
+  assert.equal(hiddenReplies(entries, 2), 2);
+  assert.equal(hiddenReplies(entries, 4), 0);
+  assert.equal(nextTopicOffset([row("1"), row("2"), { ...row("pin"), pinned: true }], 2), 2);
+  assert.equal(nextTopicOffset(entries.map(topic => topic.row), 2), 4);
+});
+
 test("canonical chats do not appear twice, even after compaction and pagination", () => {
   const rows = [row("a"), row("b"), row("c", "Bot Chat"), row("d"), row("d"), { ...row("e"), archived: true }];
   assert.deepEqual(sideChats(bot, rows), [row("d")]);

@@ -6417,6 +6417,9 @@ button.tl-brand:focus-visible {
 }
 .tl-feed-more { padding: 8px 16px; min-height: 44px; }
 .tl-agent-block .tl-feed-more { font-size: var(--tl-text-12) !important; color: var(--tl-primary); }
+.tl-topic-unread { margin-inline-start: 12px; }
+.tl-topic-count { background: var(--tl-selected); color: var(--tl-primary); border-radius: 12px; padding: 1px 6px; font-size: var(--tl-text-12); font-weight: 600; }
+.tl-agent .tl-head-icon:has(.tl-topic-count) { display: flex; align-items: center; width: auto; }
 .tl-feed .tl-row-title { align-items: center; }
 .tl-feed .tl-list-body { min-height: 0; }
 .tl-feed .tl-snippet { min-width: 0; }

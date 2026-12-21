@@ -6,6 +6,10 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ## [Unreleased]
 
+### Changed
+
+- Each agent’s unread dot now belongs to its own chat. Find unread counts for hidden chats beside Show more or the folded group’s arrow.
+
 ## [0.5.0] - 2026-12-21
 
 ### Added

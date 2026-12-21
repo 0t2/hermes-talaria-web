@@ -2,6 +2,74 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openSite, deferred, openHistory } from "./site.mjs";
 
+test("opening the fixed chat clears only its dot, leaving hidden replies on Show more and the fold control", async t => {
+  const patches = [];
+  const { page } = await openSite(t, {
+    intercept(method, path) {
+      if (path === "/api/sessions") {
+        const sessions = ["fixed", "recent", "older", "other", "last"].map((id, i) => ({
+          id, title: id, source: "gui", last_active: 100 - i, message_count: 1,
+          unread: id === "fixed" ? !patches.length : id === "last" || id === "recent",
+        }));
+        return { json: { sessions, total: sessions.length } };
+      }
+      if (path.endsWith("/mutation-snapshot")) return { json: { runtime_revision: 2, runtime_generation: null } };
+      if (path.endsWith("/messages")) return { json: { session_id: "fixed", messages: [{ role: "assistant", content: "Fixed reply" }] } };
+      if (method === "PATCH") { patches.push(path); return { json: {} }; }
+    },
+    rpc(method, params) {
+      if (method === "profiles.list") return { result: { profiles: [
+        { name: "default", is_default: true, canonical_session: { id: "fixed", message_count: 1 } },
+      ] } };
+      if (method === "session.list") return { result: { sessions: [{ title: "Bot Chat", id: "fixed" }] } };
+      if (method === "session.resume") return { result: { session_id: params.session_id, stored_session_id: params.session_id } };
+    },
+  });
+  const group = page.locator(".tl-agent-block").first();
+  const dot = group.locator(".tl-bot-row .tl-dot");
+  const more = group.locator(".tl-feed-more");
+  const toggle = group.locator(".tl-agent [aria-expanded]").last();
+  await dot.waitFor();
+  await more.getByText("1", { exact: true }).waitFor();
+  await Promise.all([page.waitForRequest(r => r.method() === "PATCH"), group.locator(".tl-bot-row").click()]);
+  await dot.waitFor({ state: "detached" });
+  assert.equal(await group.locator(".tl-nested .tl-dot").count(), 1);
+  await toggle.click();
+  await toggle.getByText("2", { exact: true }).waitFor();
+  assert.equal(await dot.count(), 0);
+  await toggle.click();
+  await more.click();
+  await group.getByText("last", { exact: true }).waitFor();
+  assert.equal(await group.locator(".tl-nested .tl-dot").count(), 2);
+  assert.equal(await more.count(), 0);
+  assert.deepEqual(patches, ["/api/sessions/fixed"]);
+});
+
+test("older pages count unread topics once, skipping pins, running chats and pending requests", async t => {
+  const { page } = await openSite(t, {
+    intercept(method, path, params) {
+      if (path !== "/api/sessions") return;
+      const offset = Number(params.get("offset"));
+      const sessions = Array.from({ length: Math.min(100, 207 - offset) }, (_, i) => ({
+        id: String(offset + i), title: "Chat " + (offset + i), source: "gui", last_active: 999 - offset - i,
+        unread: [60, 80, 100, 204].includes(offset + i),
+      }));
+      sessions.push({ id: "pin", title: "Pin", unread: true, pinned: true, last_active: 10 });
+      return { json: { sessions, total: 208 } };
+    },
+    rpc(method) {
+      if (method === "profiles.list") return { result: { profiles: [{ name: "default", is_default: true }] } };
+      if (method === "session.active_list") return { result: { sessions: [
+        { session_key: "60", status: "waiting" }, { session_key: "80", status: "working" },
+      ] } };
+    },
+  });
+  const group = page.locator(".tl-agent-block").first();
+  await group.locator(".tl-feed-more .tl-topic-count").filter({ hasText: /^2$/ }).waitFor();
+  await group.locator(".tl-bot-row .tl-dot-waiting").waitFor();
+  assert.equal(await group.locator(".tl-bot-row .tl-dot:not(.tl-dot-waiting)").count(), 0);
+});
+
 test("each agent shows its active hour or latest three, regardless of height, and keeps its own tags and folds", async t => {
   const { page } = await openSite(t, {
     intercept(method, path, params) {

@@ -62,6 +62,17 @@ export function topicTarget(topic: Topic) {
   return { profile: topic.bot.name, id: topic.row?.id ?? own?.resolved_id ?? own?.id };
 }
 
+/** Appended pins can make a page longer than the requested window.
+ * Prefer a small overlap to skipping a conversation at the boundary. */
+export function nextTopicOffset(rows: SessionRow[], size: number) {
+  return Math.max(1, Math.floor(rows.filter(row => !row.pinned).length / size)) * size;
+}
+
+/** The caller supplies sorted, unpinned topics with live and selected rows already marked. */
+export function hiddenReplies(entries: Topic[], shown: number) {
+  return entries.slice(shown).filter(row => row.unread).length;
+}
+
 export const TOPIC_WINDOW_SECONDS = 3600;
 
 /** Unpinned topics in newest-first order. Never fill a short active list with older rows. */
