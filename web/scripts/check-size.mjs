@@ -14,4 +14,4 @@ function check(label, bytes, limitKiB) {
 }
 
 check("uncompressed", bundle.length, 2048);
-check("gzip", gzipSync(bundle, { level: 6 }).length, 768);
+check("gzip", gzipSync(bundle, { level: 6 }).length, 772);

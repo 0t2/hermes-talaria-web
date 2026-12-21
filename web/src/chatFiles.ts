@@ -1,3 +1,4 @@
+import { previewSite } from "./chatPreview";
 import { loadMessages, PAGE_SIZE } from "./api";
 import { buildTranscript, type Item } from "./transcript";
 
@@ -32,7 +33,7 @@ function collect(found: Map<string, Artifact>, items: Item[]) {
       for (const m of item.text.matchAll(/::preview\{[^}]*file\s*=\s*"([^"]+)"/g)) add(found, m[1], "preview");
       for (const m of item.text.matchAll(/https?:\/\/[^\s)<>\]"']+/g)) add(found, m[0], "link");
     } else if (item.kind === "tool" && item.preview && !item.preview.closed && !WRITERS.has(item.name)) {
-      add(found, item.preview.path, "preview");
+      if (!previewSite(item.preview.path)) add(found, item.preview.path, "preview");
     } else if (item.kind === "tool" && WRITERS.has(item.name) && item.args) {
       try {
         const args = JSON.parse(item.args) as Record<string, unknown>;

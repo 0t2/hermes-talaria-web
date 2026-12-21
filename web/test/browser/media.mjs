@@ -454,3 +454,49 @@ test("event-only previews survive reload without autorun, until the matching clo
   await page.getByText("Done", { exact: true }).waitFor();
   assert.equal(await chip.count(), 0);
 });
+
+test("website previews restore as links, stay outside file readers and require a click", async t => {
+  const reads = [];
+  const { page, state } = await openSite(t, {
+    lastChat: true,
+    messages: [
+      { id: 1, role: "assistant", tool_calls: [{ id: "web", function: {
+        name: "desktop_preview", arguments: JSON.stringify({ action: "open", url: "https://preview.example/app", label: "Fleet" }),
+      } }] },
+      { id: 2, role: "tool", content: "ok", tool_call_id: "web" },
+      { id: 3, role: "assistant", content: "Ready" },
+    ],
+    rpc(method) {
+      if (method === "session.resume") return { result: { session_id: "rt", stored_session_id: "example" } };
+    },
+    intercept(method, path) { if (path.startsWith("/api/fs/")) reads.push(path); },
+  });
+  const event = (type, url) => state.socket.send(JSON.stringify({ jsonrpc: "2.0", method: "event",
+    params: { type, session_id: "rt", payload: { url, label: "Live" } } }));
+  const offer = page.locator(".tl-website-offer .tl-file-preview");
+  await offer.waitFor();
+  await page.reload();
+  await offer.waitFor();
+  assert.match(await offer.innerText(), /preview.example.*Fleet/);
+  assert.equal(await page.locator("iframe").count(), 0);
+  assert.equal(page.context().pages().length, 1);
+  await page.evaluate(() => { window.open = (...args) => { window.opened = args; }; });
+  await offer.click();
+  const [url, , features] = await page.evaluate(() => window.opened);
+  assert.equal(url, "https://preview.example/app");
+  assert.match(features, /popup,noopener,noreferrer,.*left=/);
+  assert.equal(await page.locator(".tl-website-offer .tl-head-icon").getAttribute("target"), "_blank");
+  await page.setViewportSize({ width: 375, height: 740 });
+  event("preview.open", "http://localhost:3000");
+  await offer.filter({ hasText: "localhost:3000" }).waitFor();
+  assert.equal(await offer.getAttribute("href"), "http://localhost:3000/");
+  assert.equal(await offer.getAttribute("rel"), "noopener noreferrer");
+  assert.match(await page.locator(".tl-website-offer").innerText(), /this device/);
+  event("preview.close", "https://preview.example/app");
+  event("preview.open", "https://user:secret@example.org");
+  await page.waitForLoadState("networkidle");
+  assert.equal(await offer.getAttribute("href"), "http://localhost:3000/");
+  event("preview.close", "http://localhost:3000/");
+  await offer.waitFor({ state: "detached" });
+  assert.deepEqual(reads, []);
+});

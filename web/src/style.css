@@ -1043,6 +1043,14 @@
 }
 
 /* Files the agent names */
+.tl-website-offer {
+  margin: 4px 16px;
+}
+.tl-website-offer a {
+  text-decoration: none;
+  min-width: 0;
+  min-height: var(--tl-target, 32px);
+}
 .tl-file-chip {
   display: inline-flex;
   align-items: center;
@@ -2621,6 +2629,36 @@
    taken). A language whose words were wider has a shorter word on its tab. The label's "…" is
    only for a font wider than those measured; the whole name is the tab's title. A tab carries no
    number: see "What waits for the reader" for its dot. */
+.tl-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 48px;
+}
+.tl-nav-row > span:not(.tl-grip), .tl-nav-row > button:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tl-nav-row small {
+  max-width: 28%;
+  color: var(--tl-muted);
+  font-size: var(--tl-text-12);
+  text-align: end;
+}
+.tl-grip {
+  display: grid;
+  place-items: center;
+  width: var(--tl-target, 32px);
+  height: var(--tl-target, 32px);
+  color: var(--tl-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.tl-nav-row[data-drop=true] { background: var(--tl-hover); box-shadow: inset 3px 0 var(--tl-primary); }
+.tl-nav-row button:disabled { opacity: .35; }
+.tl-row-menu .tl-nav-row button { min-height: var(--tl-target, 36px); min-width: var(--tl-target, 36px); }
 .tl-mode {
   flex: none;
   display: flex;
@@ -5035,7 +5073,9 @@ button.tl-file-chip-link:hover {
   z-index: 39;
   background: var(--tl-scrim);
 }
+.tl-focus-items { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
 .tl-focus-side-item {
+  min-height: var(--tl-target, 32px);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -5049,7 +5089,7 @@ button.tl-file-chip-link:hover {
 .tl-focus-side-item:hover {
   background: var(--tl-hover);
 }
-.tl-focus-side-icon {
+.tl-focus-side-item .tl-tab-icon {
   width: 18px;
   text-align: center;
   color: var(--tl-muted);
@@ -5406,7 +5446,7 @@ button.tl-file-chip-link:hover {
 .tl-row-more .tl-icon {
   font-size: var(--tl-text-18);
 }
-.tl-focus-side-icon {
+.tl-focus-side-item .tl-tab-icon {
   display: inline-flex;
   font-size: var(--tl-text-18);
 }

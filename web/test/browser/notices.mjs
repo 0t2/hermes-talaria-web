@@ -526,3 +526,55 @@ test("Inbox menu discovers unread chats and reports beyond the first page before
   await page.locator(".tl-inbox-more:enabled").waitFor();
   assert.deepEqual(writes, ["older-report"]);
 });
+
+test("custom navigation keeps unread counts and hidden destinations accessible", async t => {
+  const { page, inboxTab } = await fixtures(t);
+  const bar = page.locator(".tl-mode:visible").first();
+  const nav = name => bar.locator('button[title="' + name + '"]');
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  const row = tab => settings.locator('[data-tab="' + tab + '"]');
+  await nav("Settings").click();
+  await row("inbox").getByRole("switch").click();
+  await row("boards").getByRole("button", { name: /Move up/ }).click();
+  await settings.locator(".tl-mgmt-close").click();
+  await nav("More").getByText("2").waitFor();
+  assert.equal(await inboxTab.count(), 0);
+  await page.reload();
+  await nav("More").getByText("2").waitFor();
+  assert.deepEqual(await bar.locator("button").evaluateAll(bs => bs.map(b => b.title)),
+    ["Chats", "Files", "Boards", "Routines", "More", "Settings"]);
+  await nav("More").click();
+  await page.getByRole("menuitem", {name:/^Inbox/}).click();
+  await inboxTab.getByText("2").waitFor();
+  assert.equal(await nav("More").count(), 0);
+  await nav("Chats").click();
+  await nav("More").click();
+  await page.getByRole("menuitem", { name: /Show in main menu/ }).click();
+  await inboxTab.waitFor();
+  await nav("Settings").click();
+  await row("boards").locator(".tl-grip").dragTo(row("chats"));
+  await settings.locator(".tl-mgmt-close").click();
+  assert.equal(await bar.locator("button").first().getAttribute("title"), "Boards");
+  await page.setViewportSize({ width: 375, height: 780 });
+  await nav("Settings").click();
+  await settings.getByText("Restore defaults", { exact: true }).click();
+  await settings.locator(".tl-mgmt-close").click();
+  assert.equal(await bar.locator("button").first().getAttribute("title"), "Chats");
+});
+
+test("the focused drawer uses the same saved menu and the hidden inbox badge", async t => {
+  const { page } = await fixtures(t);
+  await page.evaluate(() => {
+    localStorage.setItem("talaria:main-menu", JSON.stringify({ order: ["boards"], hidden: ["inbox"] }));
+    localStorage.setItem("talaria:focus", "1");
+  });
+  await page.reload();
+  const items = page.locator(".tl-focus-side-item");
+  await items.first().waitFor();
+  assert.equal(await items.first().getAttribute("title"), "Boards");
+  const more = items.filter({hasText:"More"});
+  await more.getByText("2").waitFor();
+  await more.click();
+  await page.getByRole("menuitem", { name: /^Inbox/ }).click();
+  await page.locator('.tl-mode button[title="Inbox"][aria-selected="true"]:visible').first().waitFor();
+});

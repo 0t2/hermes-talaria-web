@@ -85,7 +85,7 @@ Before opening a PR with any code change, run `npm test`, build `site/`, and ver
 
 Every pull request and every push to `main` runs `.github/workflows/check.yml`: the type check, unit tests, a build that must leave `site/` as it was committed, a size check and browser tests of that build.
 
-The initial `app.js` has two limits, 2 MiB uncompressed and 768 KiB compressed with Node's gzip at level 6. Both include the embedded fonts and translations. Mermaid and the terminal load separately. For an intentional size increase, review the imports first and explain any budget adjustment in the pull request.
+The initial `app.js` has two limits, 2 MiB uncompressed and 772 KiB compressed with Node's gzip at level 6. Both include the embedded fonts and translations. Mermaid and the terminal load separately. For an intentional size increase, review the imports first and explain any budget adjustment in the pull request.
 
 ## Releasing
 

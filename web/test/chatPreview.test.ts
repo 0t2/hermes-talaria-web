@@ -16,7 +16,7 @@ test("the latest visible local preview wins and a close names only its own page"
     call(2, "desktop_preview", { action: "open", url: "file:///tmp/b%201.HTML" }),
     call(4, "desktop_preview", { action: "read", url: "c.html" }),
     { ...call(5, "open_preview", { url: "secret.html" }), display_kind: "hidden" },
-    call(6, "open_preview", { url: "https://example.org/d.html" }),
+    call(6, "open_preview", { url: "https://user@example.org/d.html" }),
   ];
   assert.equal(historyPreview(buildTranscript([calls[1]]))?.path, "a.html");
   assert.equal(historyPreview(buildTranscript(calls))?.path, "/tmp/b 1.HTML");
@@ -26,6 +26,19 @@ test("the latest visible local preview wins and a close names only its own page"
   ]))?.path, "chart.html");
   assert.equal(toolPreview("terminal", { url: "/other.html" }), undefined);
   assert.equal(toolPreview("desktop_preview", { action: "open", url: "file://other/tmp/b.html" }), undefined);
+});
+
+test("only explicit website offers yield a normalized, credential-free tap target", () => {
+  const site = call(1, "desktop_preview", { action: "open", url: "http://localhost:3010", label: "Fleet" });
+  const other = call(2, "close_preview", { url: "http://localhost:3011" });
+  const mark = historyPreview(buildTranscript([site, other]));
+  assert.equal(mark?.path, "http://localhost:3010/");
+  assert.equal(mark?.label, "Fleet");
+  assert.ok(historyPreview(buildTranscript([site, call(3, "close_preview", { url: mark?.path })]))?.closed);
+  for (const url of ["https://u:p@example.org", "https://@host", "http:///evil", "javascript:alert(1)", "//host", "data:text/html,x"]) {
+    assert.equal(toolPreview("open_preview", { url }), undefined);
+  }
+  assert.equal(toolPreview("write_file", { path: "https://example.org/test.html" }), undefined);
 });
 
 test("preview file list includes older calls, but never remote URLs or close commands", async () => {
@@ -52,6 +65,11 @@ test("an event with no stored tool is remembered only in its own profile and cha
     assert.equal(previewMemory("one", "chat")?.path, "here.html");
     previewMemory("one", "chat", { path: "here.html", closed: true });
     assert.ok(previewMemory("one", "chat")?.closed);
+    previewMemory("one", "chat", { path: "http://localhost:3000", label: "Fleet" });
+    assert.equal(previewMemory("one", "chat")?.label, "Fleet");
+    previewMemory("one", "chat", { path: "http://localhost:3000/?token=test" });
+    assert.equal(previewMemory("one", "chat"), undefined);
+    assert.ok(!JSON.stringify([...data]).includes("token"));
   } finally {
     if (before) Object.defineProperty(globalThis, "localStorage", before);
     else Reflect.deleteProperty(globalThis, "localStorage");

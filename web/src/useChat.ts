@@ -20,8 +20,7 @@ import { BotChatUnsure, resolveBotChat, type Bot } from "./bots";
 import { Flight } from "./flight";
 import { admittedSubmissions, withResumedSteers, resumeSettingsReady, afterRelease, afterReplay, interruptParams, mayRelease, mergeRequests, newestRow, overlayLive, toolIndex, withExtras, placeKept, Recovery, recoveryVerdict, redirectOutcome, rejoinLive, rejoinTarget, routeMessage, settleLive, stillAsked, storedSince, unstoredSame, withStartedPrompt, type RecoveryJob, type Sent, type SentMark } from "./chatFlow";
 import { ownChatOf, readLastChat, saveLastChat } from "./lastChat";
-import { historyPreview, previewMemory } from "./chatPreview";
-import { previewPath } from "./fileText";
+import { historyPreview, previewMemory, previewTarget, previewSite, type PreviewMark } from "./chatPreview";
 import { addLocalUser, replyPhase, applyEvent, applyEvents, BATCHED_EVENTS, emptyLive, type LiveState } from "./live";
 import { recentReply, ReplyPrefixes, restoreReply, settlesQueueOnly } from "./replyRecovery";
 import { chatProfile, selectedProfile, session, setChatProfile } from "./sdk";
@@ -143,7 +142,7 @@ type EditableSend = Unsent & { id: string; admitted?: boolean; generation?: numb
 
 export function useChat(onListChanged: () => void, { drafts, boxes }: ReturnType<typeof useTabMessages>) {
   const { hasNewDraft, current: composer, selected, setSelected: selectDraft, draft, pending, setDraft, setPending, input, draftIds } = useDrafts(drafts);
-  const [livePreview, setPreview] = useState<{ path: string; sessionId: string; profile: string; restored?: boolean } | null>();
+  const [livePreview, setPreview] = useState<PreviewMark & { sessionId: string; profile: string; restored?: boolean } | null>();
   const offered = useRef<string | undefined>(undefined);
   const [live, setLive] = useState<LiveState>(emptyLive);
   const [extras, setExtras] = useState<Extra[]>([]);
@@ -1577,18 +1576,18 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
       let interrupted: EditableSend | undefined;
       switch (event.type) {
         case "preview.open": {
-          const path = previewPath(p.url);
+          const mark = previewTarget(p.url, p.label);
           const sessionId = storedId.current;
-          if (path && sessionId) {
+          if (mark && sessionId) {
             const profile = chatProfile() ?? "";
-            offered.current = path;
-            previewMemory(profile, sessionId, { path });
-            setPreview({ path, sessionId, profile, restored: !!replayed });
+            offered.current = mark.path;
+            previewMemory(profile, sessionId, mark);
+            setPreview({ ...mark, sessionId, profile, restored: !!replayed });
           }
           return;
         }
         case "preview.close":
-          if (!p.url || (offered.current && offered.current === previewPath(p.url))) {
+          if (!p.url || (offered.current && offered.current === previewTarget(p.url)?.path)) {
             if (storedId.current && offered.current)
               previewMemory(chatProfile() ?? "", storedId.current, { path: offered.current, closed: true });
             offered.current = undefined;
@@ -2074,12 +2073,14 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
   const last = storedPreview ?? cached;
   const path = last && !last.closed && !(cached?.closed && cached.path === last.path) ? last.path : undefined;
   const preview = useMemo(() => livePreview !== undefined ? livePreview :
-    selected && path && historyReady ? { path, sessionId: selected, profile, restored: true } : null,
-    [livePreview, selected, path, profile, historyReady]);
+    selected && path && historyReady ? { path, label: last?.label, sessionId: selected, profile, restored: true } : null,
+    [livePreview, selected, path, last?.label, profile, historyReady]);
   offered.current = preview?.path;
+  const site = preview && previewSite(preview.path);
 
   return {
-    preview,
+    preview: site ? null : preview,
+    website: site && { site, label: preview?.label },
     selected,
     title,
     scrollRequest,

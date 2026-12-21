@@ -6,6 +6,11 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ## [Unreleased]
 
+### Added
+
+- Reorder the main menu or move tabs into More in General settings. When Inbox is hidden, More carries its unread badge.
+- Open website previews above the message box in a separate window or tab. Reopening a chat restores the latest preview from its tool calls.
+
 ### Changed
 
 - Each agent’s unread dot now belongs to its own chat. Find unread counts for hidden chats beside Show more or the folded group’s arrow.

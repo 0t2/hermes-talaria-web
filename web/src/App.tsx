@@ -30,6 +30,8 @@ import { t } from "./strings";
 import { nextGreeting } from "./greetings";
 import { credentialRequest } from "./credentials";
 import { gateway, useChat, useTabMessages } from "./useChat";
+import { MainTabs } from "./MainMenu";
+import { WebsiteOffer } from "./WebsiteOffer";
 import { useDocumentViewer } from "./DocumentViewer";
 import { INBOX_PAGE, useInboxWatch } from "./inboxWatch";
 import { type InboxTab, type NoticeTarget } from "./Notices";
@@ -612,40 +614,8 @@ function Screens({ messages, initialSettings, onRestart }: {
         <Icon name="caret-left" /> {t.backToFocus}
       </button>
     )}
-    <div className="tl-mode" role="tablist">
-      {(
-        [
-          // The word on the tab, its icon, and the view's whole name where the tab's word is a shorter one.
-          ["chats", t.tabChats, "chats", t.viewChats],
-          ["inbox", t.tabInbox, "envelope", t.inbox],
-          ["files", t.viewFiles, "folder", t.viewFiles],
-          ["jobs", t.feed_routines, "clock", t.feed_routines],
-          ["boards", t.viewBoards, "kanban", t.viewBoards],
-          ["settings", t.tabSettings, "gear-six", t.system],
-        ] as const
-      ).map(([kind, label, icon, name]) => {
-        const count = kind === "inbox" ? notices.total : 0;
-        const unread = kind === "chats" ? notices.tabUnread > 0 : kind === "inbox" && groupActivity;
-        return (
-          <button
-            key={kind}
-            role={kind === "settings" ? "button" : "tab"}
-            aria-selected={kind === "settings" ? undefined : activeTab === kind}
-            aria-label={count ? name + " · " + count : unread ? t.tabHasUnread.replace("{tab}", name) : name}
-            className={activeTab === kind ? "tl-mode-on" : ""}
-            title={name}
-            onClick={() => kind === "settings" ? setSettings({ tab: "general" }) : focus ? setAway(kind) : changeMode(kind)}
-          >
-            <span className="tl-tab-icon">
-              <Icon name={icon} />
-              {count > 0 ? <span className="tl-inbox-count">{count > 99 ? "99+" : count}</span>
-                : unread && <span className="tl-tab-dot" />}
-            </span>
-            <span className="tl-tab-label">{label}</span>
-          </button>
-        );
-      })}
-    </div>
+    <MainTabs current={activeTab} count={notices.total} rooms={groupActivity} chats={notices.tabUnread > 0}
+      select={kind => kind === "settings" ? setSettings({ tab: "general" }) : focus ? setAway(kind) : changeMode(kind)} />
     </>
   ), [focus, away, activeTab, notices.tabUnread, notices.total, groupActivity, changeMode]);
   const openFromList = useCallback((id: string, search?: string) => {
@@ -990,6 +960,7 @@ function Screens({ messages, initialSettings, onRestart }: {
             />
           </div>
         )}
+        {chat.website && <WebsiteOffer {...chat.website} />}
         {chat.preview && !documentView.showing && (
           <button type="button" className="tl-file-chip tl-file-download tl-file-preview" title={chat.preview.path}
             onClick={() => documentView.open(chat.preview)}>
@@ -1016,15 +987,14 @@ function Screens({ messages, initialSettings, onRestart }: {
     );
     return (
       <div ref={root} onMouseOver={onPeekOver} style={textStyle} className={`tl-root tl-focus ${folded} ${theme.dark ? "tl-dark" : ""} ${fontClass} tl-has-chat`}>
-        <FocusSide
-          open={sideOpen}
-          onClose={() => setSideOpen(false)}
-          onChats={() => setAway("chats")}
-          onInbox={() => { setSideCollapsed(false); setToolDetail(false); setAway("inbox"); }}
-          count={notices.total}
-          onBoards={() => setAway("boards")}
-          onSettings={() => setSettings({ tab: "general" })}
-        />
+        <FocusSide open={sideOpen} onClose={() => setSideOpen(false)}>
+          <MainTabs current={null} count={notices.total} rooms={groupActivity} chats={notices.tabUnread > 0}
+            select={id => {
+              setSideOpen(false);
+              if (id === "settings") setSettings({ tab: "general" });
+              else { setSideCollapsed(false); setToolDetail(false); setAway(id); }
+            }} />
+        </FocusSide>
         {conversation(lead)}
         {dialogs}
       </div>
