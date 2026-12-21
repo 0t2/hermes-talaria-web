@@ -8,45 +8,29 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Added
 
-- Press Escape or choose Stop and edit under + during a reply to take back the current message and edit its text, quotes and attachments. Stop alone still keeps the conversation intact.
-- Reopen a chat and select Preview above the message box to see the latest HTML page. Earlier preview tool calls also appear in Files in this chat.
+- Open Inbox next to Chats to see pending requests, unread conversations, scheduled reports and recent activity. Filter by bot without switching the active chat. Reports show their source and link back to the schedule.
+- Mark all matching conversations and reports as read, including those beyond the first page. The Reports tab limits the action to reports. Requests stay open.
+- Press Escape or choose Stop and edit from the + menu during a reply to recover the message, quotes and attachments for editing. Stop alone keeps the conversation intact.
+- Reopen the latest HTML preview above the message box after returning to a chat. Earlier previews are available in the chat’s files.
+- Review questions with their answers, schedule changes, new tasks and memory updates on cards in chat. Open a Kanban task from a card or notification in a side panel or a dialog on small screens.
+- Tap a command in a reply to fill an empty draft. Use `/restart` to restart the gateway after confirmation.
+- Search for a bot’s default model by model or provider name in Settings.
 
 ### Changed
 
-- Use the Inbox menu to mark all unread conversations and reports as read, including items beyond the first page. Filter by bot or use the Reports tab to narrow the action. Pending requests stay open.
-- Open requests, unread conversations, scheduled reports and recent activity from Inbox. Confirm before opening a private message.
-
-### Added
-
-- See scheduled reports from all visible bots in delivery order. Filter the inbox by bot without switching chats or routines.
-
-- Open Inbox next to Chats. Switch bots there or jump from a report to its schedule in Routines.
-
-- Identify the inbox profile on scheduled reports in the list, report detail and notification bell.
-
-- Open the original Hermes task from a Kanban notification in chat.
-
-- Review schedule changes, new board tasks and memory updates in chat. Preview a task beside the chat or in a dialog on smaller screens. Open the full board from the preview.
-- Review each clarification question alongside your answer, with the original tool details a click away.
-- Agent rows show the latest chat activity beside the conversation count, even when collapsed.
-- Tap a slash command in a reply to put it in an empty draft. Use `/restart` in a chat to restart the gateway after a confirmation warning.
-- Search by model or provider when choosing a bot’s default model in Settings.
-
-### Changed
-
-- Use a smaller, borderless remove button on draft quotes, with a larger touch target.
-
-- Keep environment values masked and discourage browsers and password managers from saving them as logins.
-- Show the active chat’s live reply phase in the sidebar while Hermes is working.
-
-- Switch the stop square to a send arrow when you type or attach a file during a reply. The arrow queues the message.
-
-- Open a new reply at its first line. Returning to the same reply restores your reading position in this tab.
+- Open new replies at the first line and return to your reading position when revisiting a reply in the same tab.
+- See recent activity on collapsed agent rows and follow the active reply’s progress in the sidebar.
+- During a reply, typing or attaching a file changes the stop square to a send arrow that queues the message.
+- Open Private inbox from Inbox and confirm before opening a private message.
+- Keep the remove button on draft quotes compact while preserving a larger touch target.
+- Keep environment values masked and discourage password managers from treating them as sign-in credentials.
 
 ### Fixed
 
-- Show a badge for recognized slash commands. Send unknown names and paths like `/v1/limits` as ordinary text.
-- Retry automatically when the API stays unavailable after the chat reconnects. Keep the draft while the gateway restarts.
+- Show a badge for recognized commands and send other text, including paths like `/v1/limits`, as ordinary messages.
+- Retry automatically when the API stays unavailable after chat reconnects. Keep the draft while the gateway restarts.
+- Keep the attachment button, message field and Send button together in group chats.
+- Show a failed read action’s retry button only on the original Inbox tab and bot filter.
 
 ## [0.4.0] - 2026-12-17
 

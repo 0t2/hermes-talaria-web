@@ -56,7 +56,7 @@ Poucos arquivos estáticos e nenhum servidor próprio: ele se comunica com o gat
 - As respostas chegam em tempo real, com Markdown, raciocínio e chamadas de ferramentas. Interrompa uma resposta ou envie uma mensagem enquanto outra está em andamento: coloque-a na fila ou oriente o agente.
 - Aprove chamadas de ferramentas (uma vez, neste chat, sempre, ou negue), responda às perguntas do agente e informe uma chave quando ele pedir.
 - Digite `/env MY_API_KEY` no chat para abrir o formulário do `.env` do perfil. Insira o valor apenas no campo mascarado ou selecione-o na caixa de entrada privada.
-- Abra a caixa de entrada privada pelo sino. Faça o pareamento offline com o [Talaria CLI](https://github.com/0t2/talaria-cli#install) no Mac para receber textos e arquivos criptografados fora do chat.
+- Na Caixa de entrada, selecione Privado no canto superior direito. Faça o pareamento offline com o [Talaria CLI](https://github.com/0t2/talaria-cli#install) no Mac para receber textos e arquivos criptografados fora do chat.
 - Blocos de código com realce de sintaxe, fórmulas (KaTeX) e arquivos indicados pelo agente, visualizados na própria resposta. Diagramas Mermaid são desenhados quando a resposta termina.
 - Imagens e arquivos nos dois sentidos, arrastados ou colados. Comandos de barra, reações, ramificações a partir de qualquer resposta, uso e compactação do contexto.
 - Dite uma mensagem pelo microfone e ouça uma resposta lida em voz alta, com o reconhecimento e a síntese de voz do próprio Hermes. Se o provedor do bot transmite em tempo real, as palavras aparecem enquanto você fala.
@@ -83,7 +83,7 @@ Poucos arquivos estáticos e nenhum servidor próprio: ele se comunica com o gat
 ### No navegador
 
 - Temas claro e escuro com contraste WCAG AA, ou igual ao sistema.
-- Notificações do navegador quando uma resposta termina, algo precisa da sua resposta ou uma tarefa agendada entrega seu relatório enquanto a aba está em segundo plano. A aba Agenda mostra um ponto enquanto houver um relatório não lido, e o título da aba do navegador conta os relatórios não lidos.
+- Notificações do navegador quando uma resposta termina, algo precisa da sua resposta ou uma tarefa agendada entrega seu relatório enquanto a aba está em segundo plano. A caixa de entrada reúne solicitações, conversas não lidas e relatórios de todos os bots. Filtre por bot ou marque todas as conversas e relatórios correspondentes como lidos.
 - Atalhos de teclado: ⌘K (Ctrl+K) para pesquisar chats, ⇧⌘O (Ctrl+Shift+O) para um novo chat.
 - Um layout para celulares e também para telas largas.
 - Em dez idiomas, os mesmos do app para Android: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch e Italiano. Ele segue os idiomas do navegador ou o que você escolher nas Configurações.

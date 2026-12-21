@@ -56,7 +56,7 @@ Ein paar statische Dateien und kein eigener Server: Sie spricht mit dem Gateway,
 - Antworten erscheinen live, mit Markdown, Denkprozess und Tool-Aufrufen. Stoppen Sie eine Antwort oder senden Sie eine Nachricht, während sie noch läuft: Stellen Sie sie in die Warteschlange oder lenken Sie den Agenten.
 - Geben Sie Tool-Aufrufe frei (einmal, für den Chat, immer – oder lehnen Sie sie ab), beantworten Sie Rückfragen des Agenten und geben Sie ihm einen Schlüssel, wenn er danach fragt.
 - Geben Sie im Chat `/env MY_API_KEY` ein, um das Formular für die `.env` des Profils zu öffnen. Tragen Sie den Wert nur im verdeckten Feld ein oder wählen Sie ihn im privaten Posteingang aus.
-- Öffnen Sie den privaten Posteingang über die Glocke. Koppeln Sie Ihr Gerät offline mit [Talaria CLI](https://github.com/0t2/talaria-cli#install) auf Ihrem Mac, um verschlüsselte Texte und Dateien außerhalb des Chats zu empfangen.
+- Wählen Sie im Posteingang oben rechts „Privat“. Koppeln Sie Ihr Gerät offline mit [Talaria CLI](https://github.com/0t2/talaria-cli#install) auf Ihrem Mac, um verschlüsselte Texte und Dateien außerhalb des Chats zu empfangen.
 - Codeblöcke mit Syntaxhervorhebung, Formeln (KaTeX) und Dateien, auf die der Agent verweist, als Vorschau in der Antwort. Mermaid-Diagramme werden gezeichnet, sobald die Antwort vollständig ist.
 - Bilder und Dateien in beide Richtungen, per Ablegen oder Einfügen. Slash-Befehle, Reaktionen, Verzweigen ab jeder Antwort, Nutzung und Kontextkomprimierung.
 - Nachrichten mit dem Mikrofon diktieren und Antworten vorlesen lassen, über die Spracherkennung und Sprachausgabe von Hermes selbst. Kann der Anbieter des Bots streamen, erscheinen die Worte schon beim Sprechen.
@@ -83,7 +83,7 @@ Ein paar statische Dateien und kein eigener Server: Sie spricht mit dem Gateway,
 ### Im Browser
 
 - Helle und dunkle Designs mit Kontrast nach WCAG AA, oder wie das System.
-- Browserbenachrichtigungen, wenn eine Antwort fertig ist, etwas Ihre Antwort braucht oder ein geplanter Auftrag seinen Bericht liefert, während der Tab im Hintergrund ist. Der Tab „Aufträge“ zeigt einen Punkt, solange ein Bericht ungelesen ist, und der Titel des Browser-Tabs zählt die ungelesenen Berichte.
+- Browserbenachrichtigungen, wenn eine Antwort fertig ist, etwas Ihre Antwort braucht oder ein geplanter Auftrag seinen Bericht liefert, während der Tab im Hintergrund ist. Der Posteingang bündelt Anfragen, ungelesene Chats und Berichte aller Bots. Sie können nach Bot filtern oder alle passenden Chats und Berichte als gelesen markieren.
 - Tastenkürzel: ⌘K (Ctrl+K) zum Durchsuchen der Chats, ⇧⌘O (Ctrl+Shift+O) für einen neuen Chat.
 - Ein Layout für Smartphones ebenso wie für breite Bildschirme.
 - In zehn Sprachen, denselben wie in der Android-App: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch und Italiano. Es folgt den Sprachen des Browsers oder der Sprache, die Sie in den Einstellungen wählen.

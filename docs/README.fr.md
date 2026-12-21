@@ -56,7 +56,7 @@ Quelques fichiers statiques et aucun serveur propre : elle communique avec la pa
 - Les réponses s’affichent en direct, avec Markdown, réflexion et appels d’outils. Arrêtez une réponse, ou envoyez un message pendant qu’elle s’écrit : mettez-le en file d’attente ou guidez l’agent.
 - Autorisez les appels d’outils (une fois, pour la discussion, toujours, ou refusez-les), répondez aux questions de l’agent et fournissez-lui une clé quand il la demande.
 - Saisissez `/env MY_API_KEY` dans la discussion pour ouvrir le formulaire du fichier `.env` du profil. Saisissez la valeur uniquement dans le champ masqué ou sélectionnez-la dans la boîte de réception privée.
-- Ouvrez la boîte de réception privée depuis la cloche. Associez votre appareil hors ligne avec [Talaria CLI](https://github.com/0t2/talaria-cli#install) sur votre Mac pour recevoir du texte et des fichiers chiffrés en dehors des discussions.
+- Dans la boîte de réception, sélectionnez « Privé » en haut à droite. Associez votre appareil hors ligne avec [Talaria CLI](https://github.com/0t2/talaria-cli#install) sur votre Mac pour recevoir du texte et des fichiers chiffrés en dehors des discussions.
 - Blocs de code avec coloration syntaxique, formules (KaTeX) et fichiers désignés par l’agent, prévisualisés dans la réponse. Les diagrammes Mermaid sont dessinés une fois la réponse terminée.
 - Images et fichiers dans les deux sens, par glisser-déposer ou par collage. Commandes slash, réactions, nouvelle discussion à partir de n’importe quelle réponse, utilisation et compression du contexte.
 - Dictez un message au micro et faites lire une réponse à voix haute, grâce à la reconnaissance et à la synthèse vocales de Hermes lui-même. Si le fournisseur du bot sait les diffuser en continu, les mots s’affichent pendant que vous parlez.
@@ -83,7 +83,7 @@ Quelques fichiers statiques et aucun serveur propre : elle communique avec la pa
 ### Dans le navigateur
 
 - Thèmes clair et sombre conformes au contraste WCAG AA, ou qui suivent le système.
-- Notifications du navigateur quand une réponse se termine, attend votre réponse ou qu’une tâche planifiée remet son rapport pendant que l’onglet est en arrière-plan. L’onglet Tâches porte un point tant qu’un rapport n’est pas lu, et le titre de l’onglet du navigateur compte les rapports non lus.
+- Notifications du navigateur quand une réponse se termine, attend votre réponse ou qu’une tâche planifiée remet son rapport pendant que l’onglet est en arrière-plan. La boîte de réception regroupe les demandes, les discussions non lues et les rapports de tous les bots. Filtrez par bot ou marquez les discussions et rapports correspondants comme lus.
 - Raccourcis clavier : ⌘K (Ctrl+K) pour rechercher dans les discussions, ⇧⌘O (Ctrl+Shift+O) pour une nouvelle discussion.
 - Une mise en page pour les téléphones comme pour les grands écrans.
 - En dix langues, les mêmes que l’app Android : English, 繁體中文, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch et Italiano. Elle suit les langues du navigateur, ou celle que vous choisissez dans les paramètres.

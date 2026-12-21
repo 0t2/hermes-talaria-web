@@ -56,7 +56,7 @@ Unos pocos archivos estáticos y ningún servidor propio: se comunica con la pas
 - Las respuestas llegan en tiempo real, con Markdown, razonamiento y llamadas a herramientas. Detén una respuesta o envía un mensaje mientras otra está en curso: déjalo en cola o da indicaciones al agente.
 - Aprueba llamadas a herramientas (una vez, en este chat, siempre, o deniégalas), responde a las preguntas del agente y dale una clave cuando te la pida.
 - Escribe `/env MY_API_KEY` en el chat para abrir el formulario de `.env` del perfil. Introduce el valor solo en el campo enmascarado o selecciónalo en la bandeja privada.
-- Abre la bandeja privada desde la campana. Vincula el dispositivo sin conexión con [Talaria CLI](https://github.com/0t2/talaria-cli#install) en tu Mac para recibir texto y archivos cifrados fuera del chat.
+- En Bandeja de entrada, selecciona Privado arriba a la derecha. Vincula el dispositivo sin conexión con [Talaria CLI](https://github.com/0t2/talaria-cli#install) en tu Mac para recibir texto y archivos cifrados fuera del chat.
 - Bloques de código con resaltado de sintaxis, fórmulas (KaTeX) y los archivos que señala el agente, con vista previa en la respuesta. Los diagramas Mermaid se dibujan cuando la respuesta está completa.
 - Imágenes y archivos en ambos sentidos, arrastrados o pegados. Comandos con barra, reacciones, ramas desde cualquier respuesta, uso y compresión del contexto.
 - Dicta un mensaje con el micrófono y haz que se lea en voz alta una respuesta, con el reconocimiento y la síntesis de voz del propio Hermes. Si el proveedor del bot puede transmitirlas, las palabras aparecen mientras hablas.
@@ -83,7 +83,7 @@ Unos pocos archivos estáticos y ningún servidor propio: se comunica con la pas
 ### En el navegador
 
 - Temas claro y oscuro con contraste WCAG AA, o según el sistema.
-- Notificaciones del navegador cuando termina una respuesta, algo necesita tu respuesta o una tarea programada entrega su informe mientras la pestaña está en segundo plano. La pestaña Agenda muestra un punto mientras haya un informe sin leer, y el título de la pestaña del navegador cuenta los informes sin leer.
+- Notificaciones del navegador cuando termina una respuesta, algo necesita tu respuesta o una tarea programada entrega su informe mientras la pestaña está en segundo plano. La bandeja de entrada reúne solicitudes, chats sin leer e informes de todos los bots. Puedes filtrar por bot o marcar como leídos todos los chats e informes que coincidan con el filtro.
 - Atajos de teclado: ⌘K (Ctrl+K) para buscar chats, ⇧⌘O (Ctrl+Shift+O) para un chat nuevo.
 - Un diseño para teléfonos y también para pantallas anchas.
 - En diez idiomas, los mismos que la app Android: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch e Italiano. Sigue los idiomas del navegador o el que elijas en Ajustes.

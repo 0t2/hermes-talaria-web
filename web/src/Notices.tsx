@@ -50,12 +50,20 @@ export function NoticePanel({ controls, notices, roster, reportFilter, children 
   const { tab, switchTab, onOpen, setup, insert } = controls;
   const [privateOpen, setPrivateOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<NoticeItem[]>([]);
   const [filter, setFilter] = useState("");
+  const owner = tab === "reports" ? reportFilter : filter;
+  // Late results belong to the tab and bot that started the write.
+  const scope = tab + ":" + owner;
+  const [failure, setFailure] = useState<{ scope: string; items: NoticeItem[] }>();
+  const failed = failure?.scope === scope ? failure.items : [];
+  const write = async (items: NoticeItem[]) => {
+    const remaining = await notices.markAll(items);
+    setFailure(remaining.length ? { scope, items: remaining } : undefined);
+  };
   const mark = async (items: NoticeItem[]) => {
     if (busy) return;
     setBusy(true);
-    try { setFailed(await notices.markAll(items)); }
+    try { await write(items); }
     finally { setBusy(false); }
   };
 
@@ -73,9 +81,10 @@ export function NoticePanel({ controls, notices, roster, reportFilter, children 
     .sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
   const groups = items.filter(item => item.kind === "room");
   const [menu, setMenu] = useState<ReturnType<typeof rowAnchor> | null>(null);
-  const [message, setMessage] = useState("");
-  const owner = tab === "reports" ? reportFilter : filter;
-  useEffect(() => setMessage(""), [tab, owner]);
+  const [status, setStatus] = useState<{ scope: string; text: string }>();
+  const message = status?.scope === scope ? status.text : "";
+  const setMessage = (text: string) => setStatus({ scope, text });
+  useEffect(() => setStatus(undefined), [scope]);
   const label = owner ? t.inbox_bot_read.replace("{bot}", "@" + owner) : t.inbox_batch;
   const prepare = async () => {
     setBusy(true);
@@ -86,7 +95,7 @@ export function NoticePanel({ controls, notices, roster, reportFilter, children 
       setMessage("");
       if (await askConfirm(label + "\n" + t.inbox_batch_confirm.replace("{count}", String(batch.length)))) {
         setMessage(t.loading);
-        setFailed(await notices.markAll(batch));
+        await write(batch);
         setMessage("");
       }
     } catch {

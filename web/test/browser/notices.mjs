@@ -468,6 +468,14 @@ test("batch read retries only failed rows of the selected bot", async t => {
   assert.deepEqual(writes, []);
   await page.locator(".tl-question-dialog .tl-primary").click();
   const retry = page.locator(".tl-notices button").filter({hasText:"Retry"});
+  await retry.first().waitFor();
+  const bots = page.locator(".tl-notices select");
+  await bots.selectOption("default");
+  assert.equal(await retry.count(), 0);
+  await bots.selectOption("writer");
+  await page.locator(".tl-inbox-tabs button").nth(1).click();
+  assert.equal(await retry.count(), 0);
+  await page.locator(".tl-inbox-tabs button").first().click();
   await retry.first().click();
   await retry.first().waitFor({ state: "hidden" });
   assert.deepEqual(writes.map(x => x.join(":")).sort(), [

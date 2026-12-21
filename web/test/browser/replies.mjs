@@ -11,6 +11,25 @@ const messages = [
 const resume = id => ({ result: { session_id: id, stored_session_id: id, revision: 5, execution_generation: 12 } });
 const button = (node, name) => node.getByRole("button", { name, exact: true });
 
+test("a group chat keeps attachments, message and Send in one row", async t => {
+  const room = { room_id: "studio", name: "Studio chat", authority_epoch: 1, members: [] };
+  const { page } = await openSite(t, { rpc(method) {
+    if (method === "groups.capabilities") return { result: { driver: true, methods: ["groups.send", "groups.attachment.upload"] } };
+    if (method === "groups.list") return { result: { rooms: [room] } };
+    if (method === "groups.state") return { result: { room } };
+  } });
+  await page.getByText(room.name, { exact: true }).first().click();
+  const row = page.locator(".tl-room .tl-input-row");
+  await row.locator(".tl-room-attach").waitFor();
+  for (const width of [1350, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    const bottoms = await row.locator("button, textarea").evaluateAll(nodes =>
+      nodes.map(n => Math.round(n.getBoundingClientRect().bottom)));
+    assert.equal(bottoms.length, 3);
+    assert.equal(new Set(bottoms).size, 1, `group composer wraps at ${width}px`);
+  }
+});
+
 test("touch keeps a generous target around the small quote close icon", async t => {
   const { page } = await openSite(t, { lastChat: true, messages, hasTouch: true, rpc(method) {
     if (method === "session.resume") return resume("example");
@@ -47,7 +66,7 @@ test("a quote keeps the draft editable and sends the full text, then folds again
   const remove = button(page, "Remove · Quote");
   assert.ok((await remove.locator(".tl-icon").boundingBox()).width <= 16);
   assert.equal(await remove.evaluate(node => getComputedStyle(node).borderTopWidth), "0px");
-  assert.equal((await remove.boundingBox()).width, 28);
+  assert.equal((await remove.boundingBox()).width, 32);
   await remove.click();
   assert.equal(await input.inputValue(), "My reply");
   await quote.click();

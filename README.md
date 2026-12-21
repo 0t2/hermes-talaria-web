@@ -56,7 +56,7 @@ A few static files and no server of its own: it talks to the gateway you already
 - Replies stream in with Markdown, thinking and tool calls. Stop a reply, or send a message while one runs: queue it or steer the agent.
 - Approve tool calls (once, for the chat, always, or deny), answer the agent's questions, and give it a key when it asks.
 - Use `/env MY_API_KEY` in chat to open the profile’s `.env` form. Enter the value only in the masked field or pick it from Private inbox.
-- Open Private inbox from the bell. Pair offline with [Talaria CLI](https://github.com/0t2/talaria-cli#install) on your Mac to receive encrypted text and files outside chat.
+- In Inbox, select Private at the top right. Pair offline with [Talaria CLI](https://github.com/0t2/talaria-cli#install) on your Mac to receive encrypted text and files outside chat.
 - Code blocks with syntax colours, formulas (KaTeX), and files the agent points to, previewed in the reply. Mermaid diagrams are drawn once the reply is complete.
 - Pictures and files in both directions, dropped or pasted. Slash commands, reactions, branching from any reply, usage and context compression.
 - Dictate a message with the microphone, and have a reply read aloud, through Hermes's own speech-to-text and text-to-speech. Words appear as you speak when the bot's provider can stream them.
@@ -83,7 +83,7 @@ A few static files and no server of its own: it talks to the gateway you already
 ### In the browser
 
 - Light and dark themes that meet WCAG AA contrast, or follow the system.
-- Browser notifications when a reply finishes, something needs your answer or a scheduled job delivers its report while the tab is in the background. The Jobs tab carries a dot while a report is unread, and the browser tab's title counts the unread ones.
+- Browser notifications when a reply finishes, something needs your answer or a scheduled job delivers its report while the tab is in the background. Inbox brings together requests, unread chats and reports across bots. Filter by bot or mark all matching chats and reports as read.
 - Keyboard shortcuts: ⌘K (Ctrl+K) to search chats, ⇧⌘O (Ctrl+Shift+O) for a new chat.
 - A layout for phones as well as wide screens.
 - In ten languages, the same as the Android app: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch and Italiano. It follows the browser's languages, or the one you pick in Settings.

@@ -796,9 +796,11 @@
   align-items: flex-end;
   gap: 8px;
 }
-.tl-draft-box {
+.tl-draft-box, .tl-input-row > .tl-input {
   flex: 1;
   min-width: min(100%, 180px);
+}
+.tl-draft-box {
   position: relative;
   background: var(--tl-field);
   border-radius: var(--tl-radius-lg);
@@ -6521,8 +6523,8 @@ button.tl-brand:focus-visible {
   flex: none;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
   border-radius: var(--tl-radius-sm);

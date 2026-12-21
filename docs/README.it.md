@@ -56,7 +56,7 @@ Pochi file statici e nessun server proprio: comunica con il gateway che usi già
 - Le risposte arrivano in tempo reale, con Markdown, ragionamento e chiamate agli strumenti. Ferma una risposta o invia un messaggio mentre un’altra è in corso: mettilo in coda o guida l’agente.
 - Approva le chiamate agli strumenti (una volta, per la chat, sempre, oppure nega), rispondi alle domande dell’agente e forniscigli una chiave quando la chiede.
 - Digita `/env MY_API_KEY` nella chat per aprire il modulo del file `.env` del profilo. Inserisci il valore solo nel campo mascherato o selezionalo dalla posta privata.
-- Apri la posta privata dalla campanella. Abbina il dispositivo offline con [Talaria CLI](https://github.com/0t2/talaria-cli#install) sul Mac per ricevere testo e file cifrati fuori dalla chat.
+- In Posta in arrivo, scegli Privato in alto a destra. Abbina il dispositivo offline con [Talaria CLI](https://github.com/0t2/talaria-cli#install) sul Mac per ricevere testo e file cifrati fuori dalla chat.
 - Blocchi di codice con evidenziazione della sintassi, formule (KaTeX) e anteprime nella risposta dei file indicati dall’agente. I diagrammi Mermaid vengono disegnati quando la risposta è completa.
 - Immagini e file in entrambe le direzioni, trascinati o incollati. Comandi slash, reazioni, nuove chat a partire da qualsiasi risposta, utilizzo e compressione del contesto.
 - Detta un messaggio con il microfono e fatti leggere ad alta voce una risposta, con il riconoscimento e la sintesi vocale di Hermes stesso. Se il fornitore del bot può trasmetterle in diretta, le parole compaiono mentre parli.
@@ -83,7 +83,7 @@ Pochi file statici e nessun server proprio: comunica con il gateway che usi già
 ### Nel browser
 
 - Temi chiaro e scuro con contrasto conforme a WCAG AA, oppure come il sistema.
-- Notifiche del browser quando una risposta termina, qualcosa richiede la tua risposta o un’attività pianificata consegna il suo rapporto mentre la scheda è in background. La scheda Pianificazioni mostra un punto finché c’è un rapporto non letto, e il titolo della scheda del browser conta i rapporti non letti.
+- Notifiche del browser quando una risposta termina, qualcosa richiede la tua risposta o un’attività pianificata consegna il suo rapporto mentre la scheda è in background. La posta in arrivo raccoglie richieste, chat non lette e rapporti di tutti i bot. Puoi filtrare per bot o segnare come letti tutti i rapporti e le chat che corrispondono al filtro.
 - Scorciatoie da tastiera: ⌘K (Ctrl+K) per cercare nelle chat, ⇧⌘O (Ctrl+Shift+O) per una nuova chat.
 - Un layout per i telefoni oltre che per gli schermi larghi.
 - In dieci lingue, le stesse dell’app Android: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch e Italiano. Segue le lingue del browser o quella che scegli nelle Impostazioni.
