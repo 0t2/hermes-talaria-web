@@ -8,6 +8,7 @@ import { setTrusted, trustedDomains } from "./trustedLinks";
 import * as m from "./mgmt";
 import { notifyPermission, requestNotify, notifyEnabled, setNotifyEnabled } from "./notify";
 import { ProfilePanel, Switch, type BotTab } from "./ProfileDialog";
+import { MenuEditor } from "./MainMenu";
 import { ProfileSwitch } from "./ProfileSwitch";
 import { BotAvatar } from "./BotList";
 import { botName, type Bot, type Roster } from "./bots";
@@ -205,6 +206,7 @@ export function SystemDialog({
                     </section>
                     <AppearancePanel />
                     <InterfacePanel />
+                    <MenuEditor />
                     <NotificationsPanel />
                     <TrustedDomainsPanel />
                     <div className="tl-scope">{t.work_scope} · {selectedProfile() ?? "default"}</div>

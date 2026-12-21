@@ -4,7 +4,7 @@ import { askConfirm } from "./question";
 // Android: docs/fork-ui.md "Minimal mode".
 import { useConnected } from "./connection";
 import React, { useEffect, useRef, useState } from "./react";
-import { Icon, type IconName } from "./Icon";
+import { Icon } from "./Icon";
 import { Brand } from "./BrandMark";
 import { BotAvatar } from "./BotList";
 import { botName, type Bot, type Roster } from "./bots";
@@ -210,47 +210,17 @@ export function FocusMore({ onNewTopic, onStop }: { onNewTopic?: () => void; onS
   );
 }
 
-export function FocusSide({
-  open,
-  onClose,
-  onChats, onInbox, count,
-  onBoards,
-  onSettings,
-}: {
+export function FocusSide({ open, onClose, children }: {
   open: boolean;
   onClose: () => void;
-  onChats: () => void;
-  onInbox: () => void;
-  count: number;
-  onBoards: () => void;
-  onSettings: () => void;
-  /** Pinned to the panel's foot (the bot switcher). */
+  children: React.ReactNode;
 }) {
-  const item = (label: string, icon: IconName, act: () => void) => (
-    <button
-      className="tl-focus-side-item"
-      onClick={() => {
-        onClose();
-        act();
-      }}
-    >
-      <span className="tl-focus-side-icon" aria-hidden>
-        <Icon name={icon} />
-      </span>
-      {label}
-    </button>
-  );
   return (
     <>
       {open && <div className="tl-focus-scrim" onClick={onClose} />}
       <nav className={`tl-focus-side ${open ? "tl-focus-side-open" : ""}`} aria-label={t.menu}>
-        <div className="tl-list-head">
-          <Brand />
-        </div>
-        {item(t.allChats, "chats", onChats)}
-        {item(count ? t.inbox + " · " + count : t.inbox, "envelope", onInbox)}
-        {item(t.viewBoards, "kanban", onBoards)}
-        {item(t.system, "gear-six", onSettings)}
+        <div className="tl-list-head"><Brand /></div>
+        {children}
       </nav>
     </>
   );

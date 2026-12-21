@@ -6,6 +6,11 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ## [Unreleased]
 
+### Added
+
+- Reorder the main menu or move tabs into More in General settings. When Inbox is hidden, More carries its unread badge.
+- Open website previews above the message box in a separate window or tab. Reopening a chat restores the latest preview from its tool calls.
+
 ### Changed
 
 - Load KaTeX and its fonts only when a reply contains a formula. This saves about 289 KiB on the first download with gzip.
