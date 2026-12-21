@@ -9,11 +9,11 @@ Every change a user would notice is listed here, newest first. The format follow
 ### Added
 
 - Press Escape or choose Stop and edit under + during a reply to take back the current message and edit its text, quotes and attachments. Stop alone still keeps the conversation intact.
+- Reopen a chat and select Preview above the message box to see the latest HTML page. Earlier preview tool calls also appear in Files in this chat.
 
 ### Changed
 
 - Use the Inbox menu to mark all unread conversations and reports as read, including items beyond the first page. Filter by bot or use the Reports tab to narrow the action. Pending requests stay open.
-
 - Open requests, unread conversations, scheduled reports and recent activity from Inbox. Confirm before opening a private message.
 
 ### Added

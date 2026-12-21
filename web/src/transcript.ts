@@ -3,6 +3,7 @@
 import type { MessageRow, Reaction, ToolCall } from "./api";
 import type { ErrorSurface } from "./problemText";
 import { parseReport } from "./reports";
+import { toolPreview, type PreviewMark } from "./chatPreview";
 import { clip, prettyJson } from "./util";
 
 export interface Attachment {
@@ -50,6 +51,7 @@ export interface ToolItem {
   kind: "tool";
   key: string;
   callId: string;
+  preview?: PreviewMark;
   name: string;
   label?: string;
   summary?: string;
@@ -317,6 +319,8 @@ export function buildTranscript(rows: MessageRow[]): Item[] {
           args: args === undefined ? undefined : prettyJson(args),
           time,
         };
+        const preview = toolPreview(card.name, args);
+        if (preview) card.preview = preview;
         cards.set(call.id, card);
         items.push(card);
       }
