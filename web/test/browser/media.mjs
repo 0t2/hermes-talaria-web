@@ -381,3 +381,76 @@ test("switching chats closes the HTML pane and reads the next chat's own copy", 
     await panel.frameLocator("iframe").getByText("From " + id).waitFor();
   }
 });
+
+test("a stored preview call reopens on demand after reload, without an event or a file in the answer", async t => {
+  const reads = [];
+  const { page } = await openSite(t, {
+    lastChat: true, profile: "studio",
+    messages: [
+      { id: 1, role: "assistant", tool_calls: [{ id: "preview", function: {
+        name: "desktop_preview", arguments: JSON.stringify({ action: "open", url: "file:///work/old%20page.html" }),
+      } }] },
+      { id: 2, role: "tool", content: "ok", tool_call_id: "preview" },
+      { id: 3, role: "assistant", content: "Check the pane on the right." },
+    ],
+    intercept(method, path, params) {
+      if (path === "/api/fs/read-text") {
+        reads.push(Object.fromEntries(params));
+        return { json: htmlFile() };
+      }
+    },
+    rpc(method) {
+      if (method === "session.resume") return { result: { session_id: "runtime", stored_session_id: "example" } };
+    },
+  });
+  const chip = page.locator(".tl-chat > .tl-file-preview");
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 770 });
+    await page.reload();
+    await chip.waitFor();
+    assert.match(await chip.innerText(), /old page.html/);
+    assert.equal(await page.locator("iframe").count(), 0);
+    await chip.click();
+    const article = page.frameLocator("iframe");
+    await article.getByText("Try the article").click();
+    await article.getByText("Updated").waitFor();
+  }
+  assert.equal(reads.length, 2);
+  for (const read of reads) {
+    assert.equal(read.path, "/work/old page.html");
+    assert.equal(read.session_id, "example");
+    assert.equal(read.profile, "studio");
+  }
+});
+
+test("event-only previews survive reload without autorun, until the matching close", async t => {
+  const { page, state } = await openSite(t, {
+    lastChat: true, messages: rows(1, () => "Done"),
+    rpc(method) {
+      if (method === "session.resume") return { result: { session_id: "rt", stored_session_id: "example" } };
+    },
+    intercept(method, path) {
+      if (path === "/api/fs/read-text") return { json: htmlFile() };
+    },
+  });
+  const event = (type, url) => state.socket.send(JSON.stringify({ jsonrpc: "2.0", method: "event",
+    params: { type, session_id: "rt", payload: { url } } }));
+  await page.setViewportSize({ width: 375, height: 750 });
+  await page.getByText("Done", { exact: true }).waitFor();
+  const chip = page.locator(".tl-chat > .tl-file-preview");
+  event("preview.open", "/work/a.html");
+  await chip.waitFor();
+  await page.setViewportSize({ width: 1280, height: 770 });
+  await page.reload();
+  await chip.waitFor();
+  await page.waitForLoadState("networkidle");
+  assert.equal(await page.locator("iframe").count(), 0);
+  event("preview.close", "other.html");
+  await chip.click();
+  await page.frameLocator("iframe").getByText("Try the article").waitFor();
+  event("preview.close", "file:///work/a.html");
+  await page.locator("iframe").waitFor({ state: "detached" });
+  await page.reload();
+  await page.getByText("Done", { exact: true }).waitFor();
+  assert.equal(await chip.count(), 0);
+});

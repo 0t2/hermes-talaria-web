@@ -6,6 +6,10 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ## [Unreleased]
 
+### Added
+
+- Reopen a chat and select Preview above the message box to see the latest HTML page. Earlier preview tool calls also appear in Files in this chat.
+
 ### Changed
 
 - Open requests, unread conversations, scheduled reports and recent activity from Inbox. Confirm before opening a private message.

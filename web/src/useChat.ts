@@ -20,6 +20,7 @@ import { BotChatUnsure, resolveBotChat, type Bot } from "./bots";
 import { Flight } from "./flight";
 import { withResumedSteers, resumeSettingsReady, afterRelease, afterReplay, interruptParams, mayRelease, mergeRequests, newestRow, overlayLive, toolIndex, withExtras, placeKept, Recovery, recoveryVerdict, redirectOutcome, rejoinLive, rejoinTarget, routeMessage, settleLive, stillAsked, storedSince, unstoredSame, withStartedPrompt, type RecoveryJob, type Sent, type SentMark } from "./chatFlow";
 import { ownChatOf, readLastChat, saveLastChat } from "./lastChat";
+import { historyPreview, previewMemory } from "./chatPreview";
 import { previewPath } from "./fileText";
 import { addLocalUser, replyPhase, applyEvent, applyEvents, BATCHED_EVENTS, emptyLive, type LiveState } from "./live";
 import { recentReply, ReplyPrefixes, restoreReply, settlesQueueOnly } from "./replyRecovery";
@@ -139,7 +140,8 @@ export function useTabMessages() {
 
 export function useChat(onListChanged: () => void, { drafts, boxes }: ReturnType<typeof useTabMessages>) {
   const { hasNewDraft, current: composer, selected, setSelected: selectDraft, draft, pending, setDraft, setPending, input, draftIds } = useDrafts(drafts);
-  const [preview, setPreview] = useState<{ path: string; sessionId: string; profile: string } | null>(null);
+  const [livePreview, setPreview] = useState<{ path: string; sessionId: string; profile: string; restored?: boolean } | null>();
+  const offered = useRef<string | undefined>(undefined);
   const [live, setLive] = useState<LiveState>(emptyLive);
   const [extras, setExtras] = useState<Extra[]>([]);
   // A replay or a stored receipt can replace the last row. Only an explicit
@@ -681,7 +683,8 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     }
     endChat();
     setPendingBranch(null);
-    setPreview(null);
+    offered.current = undefined;
+    setPreview(undefined);
     setAnswering(0);
     setSettling(false);
     startRef.current = null;
@@ -1533,11 +1536,22 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
       switch (event.type) {
         case "preview.open": {
           const path = previewPath(p.url);
-          if (!replayed && path && storedId.current) setPreview({ path, sessionId: storedId.current, profile: chatProfile() ?? "" });
+          const sessionId = storedId.current;
+          if (path && sessionId) {
+            const profile = chatProfile() ?? "";
+            offered.current = path;
+            previewMemory(profile, sessionId, { path });
+            setPreview({ path, sessionId, profile, restored: !!replayed });
+          }
           return;
         }
         case "preview.close":
-          setPreview((last) => !p.url || last?.path === previewPath(p.url) ? null : last);
+          if (!p.url || (offered.current && offered.current === previewPath(p.url))) {
+            if (storedId.current && offered.current)
+              previewMemory(chatProfile() ?? "", storedId.current, { path: offered.current, closed: true });
+            offered.current = undefined;
+            setPreview(null);
+          }
           return;
         case "approval.request":
         case "clarify.request": {
@@ -1968,6 +1982,18 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
   }, [giveBack]);
   /** Kept for callers that set or clear the banner by text alone. */
   const setUnsent = useCallback((text: string | null) => setUnsentItem(text === null ? null : { text, attachments: [] }), []);
+
+  // Restored offers are links, never an instruction to run a page. Keep the target stable
+  // while paging older messages so the open document stays attached to its button.
+  const profile = chatProfile() ?? "";
+  const storedPreview = useMemo(() => historyPreview(history), [history]);
+  const cached = useMemo(() => selected ? previewMemory(profile, selected) : undefined, [profile, selected, openToken.current]);
+  const last = storedPreview ?? cached;
+  const path = last && !last.closed && !(cached?.closed && cached.path === last.path) ? last.path : undefined;
+  const preview = useMemo(() => livePreview !== undefined ? livePreview :
+    selected && path && historyReady ? { path, sessionId: selected, profile, restored: true } : null,
+    [livePreview, selected, path, profile, historyReady]);
+  offered.current = preview?.path;
 
   return {
     preview,
