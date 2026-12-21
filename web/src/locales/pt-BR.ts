@@ -219,6 +219,7 @@ const strings: Strings = {
   queueHint: "Enviar quando a resposta atual terminar",
   steer: "Dar orientações",
   steerHint: "Adicionar isto à resposta em andamento (⌘/Ctrl+Enter)",
+  stopEdit: "Parar e editar",
   stop: "Parar",
   stopping: "Parando…",
   attach: "Anexar arquivos",

@@ -18,7 +18,7 @@ import { useChatQueue } from "./useChatQueue";
 import { ConnectionLost, Gateway, RpcError, type ConnectionState, type GatewayEvent, type ServerRequest } from "./gateway";
 import { BotChatUnsure, resolveBotChat, type Bot } from "./bots";
 import { Flight } from "./flight";
-import { withResumedSteers, resumeSettingsReady, afterRelease, afterReplay, interruptParams, mayRelease, mergeRequests, newestRow, overlayLive, toolIndex, withExtras, placeKept, Recovery, recoveryVerdict, redirectOutcome, rejoinLive, rejoinTarget, routeMessage, settleLive, stillAsked, storedSince, unstoredSame, withStartedPrompt, type RecoveryJob, type Sent, type SentMark } from "./chatFlow";
+import { admittedSubmissions, withResumedSteers, resumeSettingsReady, afterRelease, afterReplay, interruptParams, mayRelease, mergeRequests, newestRow, overlayLive, toolIndex, withExtras, placeKept, Recovery, recoveryVerdict, redirectOutcome, rejoinLive, rejoinTarget, routeMessage, settleLive, stillAsked, storedSince, unstoredSame, withStartedPrompt, type RecoveryJob, type Sent, type SentMark } from "./chatFlow";
 import { ownChatOf, readLastChat, saveLastChat } from "./lastChat";
 import { previewPath } from "./fileText";
 import { addLocalUser, replyPhase, applyEvent, applyEvents, BATCHED_EVENTS, emptyLive, type LiveState } from "./live";
@@ -26,7 +26,7 @@ import { recentReply, ReplyPrefixes, restoreReply, settlesQueueOnly } from "./re
 import { chatProfile, selectedProfile, session, setChatProfile } from "./sdk";
 import { credentialRequest } from "./credentials";
 import { recordNotice, type NoticeKind } from "./noticeLog";
-import { editAllowed, readRewindSnapshot, reasonOf, rewindMatches, rewindRefusal, turnsFrom, withRestoredTurn } from "./rewind";
+import { interruptedRow, editAllowed, readRewindSnapshot, reasonOf, rewindMatches, rewindRefusal, turnsFrom, withRestoredTurn } from "./rewind";
 import { notify } from "./notify";
 import { t } from "./strings";
 import { branchSeeds, type Attachment, type Item, type UserItem } from "./transcript";
@@ -137,6 +137,9 @@ export function useTabMessages() {
   return { drafts, boxes, clear: () => { drafts[1](new Map()); setBoxes(new Outboxes()); } };
 }
 
+// The original input belongs to this tab. Never reconstruct files from expanded chat text.
+type EditableSend = Unsent & { id: string; admitted?: boolean; generation?: number };
+
 export function useChat(onListChanged: () => void, { drafts, boxes }: ReturnType<typeof useTabMessages>) {
   const { hasNewDraft, current: composer, selected, setSelected: selectDraft, draft, pending, setDraft, setPending, input, draftIds } = useDrafts(drafts);
   const [preview, setPreview] = useState<{ path: string; sessionId: string; profile: string } | null>(null);
@@ -152,6 +155,11 @@ export function useChat(onListChanged: () => void, { drafts, boxes }: ReturnType
   const [compressing, setCompressing] = useState(false);
   /** A message is being taken back (edit): nothing else may change the chat meanwhile. */
   const [rewinding, setRewinding] = useState(false);
+  const originals = useRef(new Map<string, EditableSend>());
+  const activeSend = useRef<EditableSend | undefined>(undefined);
+  const [restored, setRestored] = useState(0);
+  const [editRequest, requestEdit] = useState<EditableSend>();
+  const editing = useRef<EditableSend | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -298,6 +306,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
   const chatEvent = useRef<(event: GatewayEvent, replayed?: { asks: ServerRequest[] }) => void>(() => {});
   /** Every message.complete is followed by one session.info {running:false} that may come late. */
   const staleInfo = useRef(0);
+  const finishEdit = useRef<(sent: EditableSend, ready: Promise<void>) => void>(() => {});
   const runningRef = useRef(false);
   const notifiedEnd = useRef(false);
   const infoWaiters = useRef<(() => void)[]>([]);
@@ -312,7 +321,12 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     // A probe of a silent socket waits once more while a reply runs (gateway.ts `wake`).
     gateway.working = value;
     setRunning(value);
-    if (!value) setStopping(false);
+    if (!value) {
+      if (activeSend.current) originals.current.delete(activeSend.current.id);
+      activeSend.current = editing.current = undefined;
+      requestEdit(undefined);
+      setStopping(false);
+    }
   }, []);
 
   // ---- Batched live text --------------------------------------------------------------------
@@ -613,7 +627,11 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
         // The next socket must announce queue holding for itself.
         if (state !== "open" || reconnected) queueRef.current = { ...queueRef.current, held: undefined };
         // Waits between tries count only while the socket is open; its reopening tries again.
-        if (state !== "open") recovery.current!.pause();
+        if (state !== "open") {
+          requestEdit(undefined);
+          editing.current = undefined;
+          recovery.current!.pause();
+        }
         // Another socket: a viewer of no chat yet.
         if (state !== "open" || reconnected) chatSession.viewing.clear();
         // A first connection that opens late is no reconnection, but a chat whose attach failed
@@ -670,6 +688,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     openSearch.current = undefined;
     storedId.current = null;
     chatSession.reset();
+    originals.current.clear();
     recovery.current!.reset();
   }, [chatSession]);
   useLayoutEffect(() => endChat, [endChat]);
@@ -680,6 +699,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
         applyEvents(liveRef.current, deltaQueue.current));
     }
     endChat();
+    setRewinding(false);
     setPendingBranch(null);
     setPreview(null);
     setAnswering(0);
@@ -931,11 +951,14 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
   // ---- Sending ------------------------------------------------------------------------------
 
   const submit = useCallback(
-    (text: string, attachments: Pending[], queued: boolean, progress: Submission) => {
+    (text: string, attachments: Pending[], queued: boolean, progress: Submission, original = text) => {
       const profile = chatProfile();
       const call = chatCallsFor(profile);
       const token = openToken.current;
       const current = () => token === openToken.current;
+      const sent = { id: progress.id, text: original, attachments };
+      originals.current.set(sent.id, sent);
+      if (!queued) activeSend.current = sent;
       return withSession(async (session) => {
         const reply = await submitPrompt(call, { session, text, attachments, queued, progress, current, upload: async (file) => {
           setUploading(file.name);
@@ -945,6 +968,9 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
         } });
         if (current() && isNumber(reply?.execution_generation)) chatSession.generation = Math.max(chatSession.generation, reply.execution_generation);
         return reply;
+      }).catch(error => {
+        originals.current.delete(sent.id);
+        throw error;
       });
     },
     [withSession],
@@ -1045,7 +1071,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
    * "moved": another chat was opened meanwhile, so nothing was touched.
    */
   const sendNow = useCallback(
-    async (text: string, attachments: Pending[], shownText = text, releasing = false): Promise<"sent" | "refused" | "unsure" | "moved"> => {
+    async (text: string, attachments: Pending[], shownText = text, releasing = false, original = shownText): Promise<"sent" | "refused" | "unsure" | "moved"> => {
       const token = openToken.current;
       setError(null);
       const box = currentBox();
@@ -1053,7 +1079,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
       const key = shown.key;
       markRunning(true);
       const progress = { submitted: false, id: uuid() };
-      const flight = submit(text, attachments, false, progress);
+      const flight = submit(text, attachments, false, progress, original);
       sending.current = flight;
       try {
         await flight;
@@ -1098,7 +1124,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     setExtras((list) => [...list, { item: { kind: "output", key: localKey("o"), command, text, warning }, after }]);
   }, []);
 
-  const stop = useCallback((confirmedPrompt?: string) => {
+  const stop = useCallback((confirmedPrompt?: string, edit?: EditableSend) => {
     const allowed = () => confirmedPrompt ? stopGuard.current.prompt === confirmedPrompt : !stopGuard.current.paused;
     if (!allowed()) return;
     const token = openToken.current;
@@ -1111,10 +1137,12 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
       await gateway.connect();
       const id = chatSession.runtimeId;
       if (!id || token !== openToken.current || !runningRef.current) return;
-      if (!allowed()) {
+      if (!allowed() || (edit && (activeSend.current !== edit || edit.generation !== chatSession.generation))) {
+        requestEdit(undefined);
         setStopping(false);
         return;
       }
+      editing.current = edit;
       return call("session.interrupt", interruptParams(id, chatSession.generation));
     };
     const settled = (work: Promise<unknown> | null) => (work ? work.then(() => {}, () => {}) : Promise.resolve());
@@ -1126,11 +1154,24 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
       : interrupt()
     )?.catch((e) => {
       if (token !== openToken.current) return;
+      if (edit && editing.current !== edit) return;
+      editing.current = undefined;
+      requestEdit(undefined);
       setStopping(false);
       setError(message(e));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Escape may arrive even before the first upload or session.create finishes.
+  // Wait for Hermes to name this exact submission as the running input.
+  const generation = editRequest?.generation;
+  useEffect(() => {
+    if (editRequest && (activeSend.current !== editRequest || composerPaused)) requestEdit(undefined);
+    else if (editRequest && generation && !stopping) {
+      stop(undefined, editRequest);
+    }
+  }, [editRequest, generation, stopping, composerPaused, stop]);
 
   // Capture the destination before awaiting the acknowledgement, even if the user leaves.
   const rememberSteer = useCallback((text: string) => {
@@ -1348,7 +1389,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
   const send = useCallback(async () => {
     const text = draft.trim();
     const files = pending;
-    if (applying || uploading || (!text && files.length === 0)) return;
+    if (rewinding || editRequest || applying || uploading || (!text && files.length === 0)) return;
     const large = files.filter((file) => file.kind === "host");
     const target = composer.current;
     if (large.length && !await askConfirm(t.hostUploadAsk + "\n\n" +
@@ -1385,7 +1426,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
       const entry = { images, submitted: false };
       if (images.length) box.photos.set(progress.id, entry);
       try {
-        const reply = await submit(text, files, true, progress);
+        const reply = await submit(text, files, true, progress, draft);
         entry.submitted = true;
         if (reply?.status && reply.status !== "queued") box.photos.delete(progress.id);
       } catch (e) {
@@ -1405,9 +1446,9 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
         }
       }
     } else {
-      await sendNow(text, files);
+      await sendNow(text, files, text, false, draft);
     }
-  }, [applying, catalog, restart, uploading, compressing, draft, giveBack, pending, queueLocal, resync, runCommand, sendNow, submit]);
+  }, [rewinding, editRequest, applying, catalog, restart, uploading, compressing, draft, giveBack, pending, queueLocal, resync, runCommand, sendNow, submit]);
 
   // Waiting messages go one at a time once nothing is running.
   useEffect(() => {
@@ -1530,6 +1571,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
       if (!chatSession.cursor.admit(event) || settlesQueueOnly(event)) return;
       if (isNumber(event.execution_generation)) chatSession.generation = Math.max(chatSession.generation, event.execution_generation);
 
+      let interrupted: EditableSend | undefined;
       switch (event.type) {
         case "preview.open": {
           const path = previewPath(p.url);
@@ -1574,6 +1616,10 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
               const failed = !complete || p.status === "error";
               notify(titleRef.current || t.notifyReplyDone, failed ? t.agent_failed : isString(p.text) ? p.text : t.notifyReplyDone, `talaria-chat-${event.session_id}`, document.hidden ? noteOpenChat("reply") : undefined);
             }
+            const edit = editing.current;
+            if (edit && complete && p.status === "interrupted" && edit.generation === event.execution_generation) {
+              interrupted = edit;
+            }
             delete currentBox().steers;
             markRunning(false);
           }
@@ -1583,6 +1629,20 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
         case "session.info": {
           applyInfo(p);
           applyQueue(p);
+          if (!replayed && Array.isArray(p.pending)) {
+            const ids = new Set(admittedSubmissions(p));
+            for (const [id, sent] of originals.current) {
+              if (ids.has(id)) sent.admitted = true;
+              else if (sent.admitted) originals.current.delete(id);
+            }
+            const started = p.pending.find((row: any) => row?.status === "started" && !row.steering && !row.automation);
+            if (started && p.running === true) {
+              const sent = originals.current.get(started.input_id);
+              if (sent) sent.generation = event.execution_generation;
+              activeSend.current = sent;
+              changed();
+            }
+          }
           if (p.lazy !== true) markInfoSeen();
           if (!replayed && p.running === true) {
             if (!runningRef.current) markRunning(true);
@@ -1621,7 +1681,8 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
       else updateLive((prev) => applyEvent(prev, event));
       // A replay settles once, after it (resyncOnce).
       if (!replayed && (event.type === "message.complete" || event.type === "error")) {
-        settle();
+        const ready = settle();
+        if (interrupted) finishEdit.current(interrupted, ready);
         listChanged();
       }
     };
@@ -1890,25 +1951,34 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
    * come back to the message box. The turn is checked in a fresh snapshot first, and the rewind is
    * fenced by that snapshot's revision and turn, so it never takes back something else.
    */
-  const editMessage = useCallback(
-    async (rowId: number, shown: string): Promise<boolean> => {
+  const rewind = useCallback(
+    async (target: { rowId: number; shown: string } | { sent: EditableSend; ready: Promise<void> }): Promise<boolean> => {
       const id = storedId.current;
       if (!id || runningRef.current || compressing || rewinding) return false;
-      const count = turnsFrom(historyRef.current, rowId);
-      const ask = count > 1 ? t.editConfirmMany.replace("{n}", String(count - 1)) : t.editConfirm;
       const token = openToken.current;
-      if (!await askConfirm(ask) || token !== openToken.current || runningRef.current) return false;
+      if ("rowId" in target) {
+        const count = turnsFrom(historyRef.current, target.rowId);
+        const ask = count > 1 ? t.editConfirmMany.replace("{n}", String(count - 1)) : t.editConfirm;
+        if (!await askConfirm(ask) || token !== openToken.current || runningRef.current) return false;
+      }
       const call = chatCallsFor();
       setError(null);
       setRewinding(true);
       try {
-        const words = await withSession(async () => {
+        // Let the interrupted reply settle before reading the revision to mutate.
+        if ("ready" in target) await target.ready;
+        if (token !== openToken.current) return false;
+        await withSession(async () => {
           const resumed = await call("session.resume", { session_id: id }, 60_000);
           resumeSeen(resumed);
           const snapshot = readRewindSnapshot(resumed);
           if (token !== openToken.current) throw new ConnectionLost("Chat changed");
           // The message is not there as shown any more: nothing is taken back.
-          if (!snapshot || !rewindMatches(snapshot, rowId, shown)) throw new RpcError(4000, "invalid_params");
+          const rowId = snapshot && ("sent" in target
+            ? interruptedRow(snapshot, target.sent.id, target.sent.generation)
+            : rewindMatches(snapshot, target.rowId, target.shown) ? target.rowId : undefined);
+          if (!snapshot || rowId == null || runningRef.current || resumed.running || ("sent" in target && resumed.pending?.length))
+            throw new RpcError(4000, "invalid_params");
           const receipt = await call(
             "session.mutate",
             {
@@ -1922,10 +1992,9 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
             60_000,
           );
           if (!isNumber(receipt?.rewound_count) || receipt.rewound_count <= 0) throw new RpcError(4000, "invalid_params");
-          return shown.trim();
         });
         if (token !== openToken.current) return false;
-        setDraft((current) => withRestoredTurn(words, current));
+        if ("shown" in target) setDraft((current) => withRestoredTurn(target.shown.trim(), current));
         // Command output and agent cards placed after a message that is gone go with it.
         await settle();
         if (token !== openToken.current) return true;
@@ -1945,6 +2014,20 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [compressing, listChanged, rewinding, settle, withSession],
   );
+
+  finishEdit.current = (sent, ready) => {
+    // Give the local input back even if a newer turn prevents a safe rewind.
+    setDraft(current => {
+      if (!current) return sent.text;
+      const a = splitQuotes(sent.text, true);
+      const b = splitQuotes(current, true);
+      return a.prefix + b.prefix + withRestoredTurn(a.body, b.body);
+    });
+    setRestored(n => n + 1);
+    if (sent.attachments.length) setPending(files => [...sent.attachments, ...files]);
+    if (waiting.length || queueRef.current.pending.length) setError(t.busyChat);
+    else void rewind({ sent, ready });
+  };
 
   const canEdit =
     !rewinding &&
@@ -1983,7 +2066,11 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     loadOlder,
     loading,
     running,
-    stopping,
+    restored,
+    stopping: stopping || !!editRequest,
+    rewinding,
+    stopEdit: running && activeSend.current && !editRequest && !stopping && !composerPaused && !compressing && connection === "open"
+      ? () => requestEdit(activeSend.current) : undefined,
     compressing,
     phase: connection === "open" && (running || requests.length) ? replyPhase(live.items, !!requests.length) : undefined,
     status: live.status,
@@ -2058,7 +2145,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     branch,
     branchPending: !!pendingBranch,
     cancelBranch: () => setPendingBranch(null),
-    editMessage,
+    editMessage: (rowId: number, shown: string) => rewind({ rowId, shown }),
     canEdit,
     openModelPicker,
     storedId,

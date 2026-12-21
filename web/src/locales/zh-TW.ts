@@ -215,6 +215,7 @@ const strings: Strings = {
   queueHint: "目前的回覆結束後再送出",
   steer: "補充",
   steerHint: "繼續目前的任務，並把這則訊息納入回覆（⌘/Ctrl+Enter）",
+  stopEdit: "中斷並編輯",
   stop: "停止",
   stopping: "停止中…",
   attach: "附加檔案",

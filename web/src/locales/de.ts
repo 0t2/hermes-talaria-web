@@ -219,6 +219,7 @@ const strings: Strings = {
   queueHint: "Nach der aktuellen Antwort senden",
   steer: "Lenken",
   steerHint: "Der laufenden Antwort hinzufügen (⌘/Ctrl+Enter)",
+  stopEdit: "Stoppen und bearbeiten",
   stop: "Stoppen",
   stopping: "Wird gestoppt…",
   attach: "Dateien anhängen",

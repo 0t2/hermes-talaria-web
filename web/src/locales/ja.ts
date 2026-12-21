@@ -219,6 +219,7 @@ const strings: Strings = {
   queueHint: "現在の返信が終わったら送信",
   steer: "追加の指示",
   steerHint: "実行中の返信にこの指示を加える（⌘/Ctrl+Enter）",
+  stopEdit: "停止して編集",
   stop: "停止",
   stopping: "停止中…",
   attach: "ファイルを添付",

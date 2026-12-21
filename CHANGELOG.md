@@ -6,6 +6,10 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ## [Unreleased]
 
+### Added
+
+- Press Escape or choose Stop and edit under + during a reply to take back the current message and edit its text, quotes and attachments. Stop alone still keeps the conversation intact.
+
 ### Changed
 
 - Open requests, unread conversations, scheduled reports and recent activity from Inbox. Confirm before opening a private message.

@@ -219,6 +219,7 @@ const strings: Strings = {
   queueHint: "当前回复结束后再发送",
   steer: "引导",
   steerHint: "把这段话加入正在进行的回复（⌘/Ctrl+Enter）",
+  stopEdit: "中断并编辑",
   stop: "停止",
   stopping: "停止中…",
   attach: "附加文件",
