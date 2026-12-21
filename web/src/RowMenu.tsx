@@ -26,6 +26,22 @@ interface Props {
 }
 
 export function RowMenu({ anchor, agent, pinned, unread, archived, canMove, id, close, choose }: Props) {
+  const item = (action: RowAction, icon: IconName, label: string) =>
+    <button role="menuitem" tabIndex={-1} className={action === "delete" ? "tl-danger" : undefined}
+      onClick={() => { close(); choose(action); }}><Icon name={icon} />{label}</button>;
+  return <ActionMenu anchor={anchor} close={close}>
+    {agent ? item("new", "chat-plus", t.newTopic) : item("rename", "pencil-simple", t.rename)}
+    {!archived && item("pin", "push-pin", pinned ? t.unpin : t.pin)}
+    {id && !archived && item("unread", unread ? "checks" : "envelope", unread ? t.markRead : t.markUnread)}
+    {agent && item("manage", "gear-six", t.manage)}
+    {id && item("copy", "copy", t.copyId)}
+    {canMove && item("move", "folder-simple", t.moveToProject)}
+    {!agent && <><hr />{item("archive", "archive", archived ? t.unarchive : t.archive)}
+      {item("delete", "trash", t.delete)}</>}
+  </ActionMenu>;
+}
+
+export function ActionMenu({ anchor, close, children }: Pick<Props, "anchor" | "close"> & { children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const dismiss = useRef(close);
   dismiss.current = close;
@@ -61,17 +77,7 @@ export function RowMenu({ anchor, agent, pinned, unread, archived, canMove, id, 
     e.preventDefault();
     rows[(next + rows.length) % rows.length].focus();
   }
-  const item = (action: RowAction, icon: IconName, label: string) =>
-    <button role="menuitem" tabIndex={-1} className={action === "delete" ? "tl-danger" : undefined}
-      onClick={() => { close(); choose(action); }}><Icon name={icon} />{label}</button>;
   return <div ref={ref} role="menu" className="tl-menu tl-row-menu" onKeyDown={keys} onContextMenu={e => e.preventDefault()}>
-    {agent ? item("new", "chat-plus", t.newTopic) : item("rename", "pencil-simple", t.rename)}
-    {!archived && item("pin", "push-pin", pinned ? t.unpin : t.pin)}
-    {id && !archived && item("unread", unread ? "checks" : "envelope", unread ? t.markRead : t.markUnread)}
-    {agent && item("manage", "gear-six", t.manage)}
-    {id && item("copy", "copy", t.copyId)}
-    {canMove && item("move", "folder-simple", t.moveToProject)}
-    {!agent && <><hr />{item("archive", "archive", archived ? t.unarchive : t.archive)}
-      {item("delete", "trash", t.delete)}</>}
+    {children}
   </div>;
 }

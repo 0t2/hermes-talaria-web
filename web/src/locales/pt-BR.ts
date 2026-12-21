@@ -7,7 +7,9 @@ const strings: Strings = {
   inbox_reports: "Relatórios",
   inbox_private: "Privado",
   inbox_earlier: "Anteriores",
-  inbox_batch: "Marcar {count} lidos",
+  inbox_batch: "Marcar tudo como lido",
+  inbox_bot_read: "Marcar tudo de {bot} como lido",
+  inbox_none: "Nenhum item não lido",
   inbox_batch_confirm: "Marcar estes {count} itens como lidos? Os pedidos ficarão pendentes.",
   inbox_clear_confirm: "Limpar o histórico local? Conversas e relatórios serão mantidos.",
   inbox_open_confirm: "Abrir a mensagem? Mensagens de uso único são excluídas ao abrir.",
@@ -219,6 +221,7 @@ const strings: Strings = {
   queueHint: "Enviar quando a resposta atual terminar",
   steer: "Dar orientações",
   steerHint: "Adicionar isto à resposta em andamento (⌘/Ctrl+Enter)",
+  stopEdit: "Parar e editar",
   stop: "Parar",
   stopping: "Parando…",
   attach: "Anexar arquivos",
@@ -936,7 +939,7 @@ const strings: Strings = {
 
 
 
-  noticesClear: "Limpar",
+  noticesClear: "Limpar recentes",
   noticeAsk: "Aguarda sua resposta",
   backgroundProcess: "Processo em segundo plano",
   backgroundDelegation: "Resultado da tarefa delegada",

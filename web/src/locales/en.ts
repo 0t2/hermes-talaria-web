@@ -6,7 +6,9 @@ const en = {
   inbox_reports: "Reports",
   inbox_private: "Private",
   inbox_earlier: "Earlier",
-  inbox_batch: "Mark {count} as read",
+  inbox_batch: "Mark all as read",
+  inbox_bot_read: "Mark all as read for {bot}",
+  inbox_none: "No unread items to mark",
   inbox_batch_confirm: "Mark these {count} items as read? Requests will stay open.",
   inbox_clear_confirm: "Clear recent notifications on this device? Chats and reports will be kept.",
   inbox_open_confirm: "Open this message? One-time messages are removed when opened.",
@@ -218,6 +220,7 @@ const en = {
   queueHint: "Send when the current reply ends",
   steer: "Steer",
   steerHint: "Add this to the running reply (⌘/Ctrl+Enter)",
+  stopEdit: "Stop and edit",
   stop: "Stop",
   stopping: "Stopping…",
   attach: "Attach files",
@@ -935,7 +938,7 @@ const en = {
 
 
 
-  noticesClear: "Clear",
+  noticesClear: "Clear recent",
   noticeAsk: "Needs your answer",
   backgroundProcess: "Background process",
   backgroundDelegation: "Delegated task result",

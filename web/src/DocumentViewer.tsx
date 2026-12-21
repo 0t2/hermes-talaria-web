@@ -13,7 +13,7 @@ import { formatSize, httpStatus } from "./util";
 type Target = DocumentTarget | VisualTarget;
 
 /** Only an offer arriving in the foreground can open beside the chat. Phones offer a tap. */
-export function useDocumentViewer(scope: string, offer: DocumentTarget | null, visible: boolean) {
+export function useDocumentViewer(scope: string, offer: (DocumentTarget & { restored?: boolean }) | null, visible: boolean) {
   const wide = useWidePanel();
   const [target, setTarget] = useState<Target | null>(null);
   useLayoutEffect(() => setTarget(null), [scope]);
@@ -24,7 +24,7 @@ export function useDocumentViewer(scope: string, offer: DocumentTarget | null, v
   }, []);
   useEffect(() => {
     if (!offer) return;
-    if (hasPanelSpace() && visible && !document.querySelector(".tl-modal-back")) setTarget(offer);
+    if (!offer.restored && hasPanelSpace() && visible && !document.querySelector(".tl-modal-back")) setTarget(offer);
     return () => setTarget(current => current === offer ? null : current);
   }, [offer]);
   const close = () => setTarget(null);

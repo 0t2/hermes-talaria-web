@@ -10,6 +10,7 @@ export interface RewindTurn {
   id: number;
   /** The words a rewind gives back, as the row's content and its projected text read; empty when it holds more than text. */
   texts: string[];
+  submission?: string;
 }
 
 export interface RewindSnapshot {
@@ -65,7 +66,7 @@ export function readRewindSnapshot(value: unknown): RewindSnapshot | null {
     if (Array.isArray(meta?.completion_note) || (typeof meta?.completion_admission === "string" && meta.completion_admission)) continue;
     if (typeof row.row_id !== "number") continue;
     const texts = [rewindableText(row.content), rewindableText(row.text)].filter((t): t is string => t !== null);
-    turns.push({ id: row.row_id, texts });
+    turns.push({ id: row.row_id, texts, submission: typeof meta?.submission_id === "string" ? meta.submission_id : undefined });
   }
   return { sessionId: value.session_id, revision: value.revision, generation: value.execution_generation, turns };
 }
@@ -74,6 +75,13 @@ export function readRewindSnapshot(value: unknown): RewindSnapshot | null {
 export function rewindMatches(snapshot: RewindSnapshot, rowId: number, shown: string): boolean {
   const turn = snapshot.turns.find((t) => t.id === rowId);
   return !!turn && turn.texts.some((text) => text.trim() === shown.trim());
+}
+
+/** Only the exact submission that was interrupted, and only if it is still the last turn.
+ * Its stored text can contain expanded file contents or a generated image prompt. */
+export function interruptedRow(snapshot: RewindSnapshot, submission: string, generation: number | undefined): number | undefined {
+  const last = snapshot.turns[snapshot.turns.length - 1];
+  return snapshot.generation === generation && last?.submission === submission ? last.id : undefined;
 }
 
 /** What the chat must be for its messages to be edited: connected, and nothing running, waiting or held. */

@@ -140,15 +140,20 @@ export function joinPages<T extends { id: string }>(pages: T[][]): T[] {
  * The first `pages` pages of a view, as one list. A list that was scrolled further down is read
  * again as far as it had got, so that a refresh does not cut it back to its first page.
  */
-export async function listSessionPages(view: ListView, pages: number, profile?: string): Promise<SessionPage> {
+export async function listSessionPages(view: ListView, pages: number | "all", profile?: string): Promise<SessionPage> {
   const read: SessionRow[][] = [];
   let total = 0;
-  let requested = Math.max(1, pages);
+  let requested = pages === "all" ? 1 : Math.max(1, pages);
   const cutoff = Date.now() / 1000 - TOPIC_WINDOW_SECONDS;
   for (let index = 0; index < requested; index++) {
     const page = await listSessions(view, index * LIST_PAGE, profile);
     read.push(page.sessions);
     total = page.total;
+    if (pages === "all") {
+      // Freeze the scan at the initial total. Pins outside a window can repeat.
+      if (!index) requested = Math.ceil(total / LIST_PAGE);
+      continue;
+    }
     // Hermes can append pins past the page. Only the last regular slot tells
     // us whether the next page might still have chats from the last hour.
     const edge = page.sessions[LIST_PAGE - 1];

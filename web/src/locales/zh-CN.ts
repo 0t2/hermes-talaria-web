@@ -7,7 +7,9 @@ const strings: Strings = {
   inbox_reports: "报告",
   inbox_private: "私人",
   inbox_earlier: "更早",
-  inbox_batch: "标记 {count} 条已读",
+  inbox_batch: "全部标为已读",
+  inbox_bot_read: "将 {bot} 全部标为已读",
+  inbox_none: "没有可标为已读的项目",
   inbox_batch_confirm: "将这 {count} 条标为已读？待处理请求会保留。",
   inbox_clear_confirm: "清除此设备的最近记录？原对话和报告都会保留。",
   inbox_open_confirm: "打开这条消息？一次性消息会在打开后移除。",
@@ -219,6 +221,7 @@ const strings: Strings = {
   queueHint: "当前回复结束后再发送",
   steer: "引导",
   steerHint: "把这段话加入正在进行的回复（⌘/Ctrl+Enter）",
+  stopEdit: "中断并编辑",
   stop: "停止",
   stopping: "停止中…",
   attach: "附加文件",
@@ -936,7 +939,7 @@ const strings: Strings = {
 
 
 
-  noticesClear: "清除",
+  noticesClear: "清除最近记录",
   noticeAsk: "等你回答",
   backgroundProcess: "后台进程",
   backgroundDelegation: "委派任务结果",

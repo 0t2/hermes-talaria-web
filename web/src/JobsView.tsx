@@ -214,7 +214,7 @@ export function JobsView({ controls, conversation, pane, roster, notices, limit,
       <aside className="tl-list">
         {head}
         {controls ? (
-          <NoticePanel controls={{ ...controls,
+          <NoticePanel reportFilter={active} controls={{ ...controls,
             switchTab: tab => { select(null); controls.switchTab(tab); },
             onOpen: target => { if (target.where !== "report") select(null); controls.onOpen(target); },
           }} notices={notices} roster={roster}>

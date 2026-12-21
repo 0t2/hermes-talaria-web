@@ -47,12 +47,23 @@ async function katexCss() {
   return css;
 }
 
-// The two most frequent CSS prefixes account for over 16 KiB. Store each as one
-// byte in the bundle, retaining the original selectors and variables in the DOM.
+// Keep recurring declarations compact in the initial bundle. Replace longer
+// phrases before shared prefixes and send the dictionary alongside the CSS.
+const cssTokens = [
+  "border:1px solid var(--tl-border)", "border-radius:var(--tl-radius-", "font-size:var(--tl-text-",
+  "background:var(--tl-", "color:var(--tl-", "var(--tl-", ".tl-", "display:flex", "align-items:center",
+  "flex-direction:column", "background:transparent", "overflow:hidden", "text-overflow:ellipsis",
+  "white-space:nowrap", "position:relative", "position:absolute", "cursor:pointer", "min-width:0",
+  "justify-content:", "grid-template-columns:", "padding:", "flex:none", "line-height:", "font-weight:",
+];
+
 async function packedStyles() {
-  const css = await minified(await readFile("src/style.css", "utf8"));
-  if (/[\x01\x02]/.test(css)) throw new Error("Reserved control character in style.css");
-  return css.replaceAll("var(--tl-", "\x01").replaceAll(".tl-", "\x02");
+  let css = await minified(await readFile("src/style.css", "utf8"));
+  // Never treat whitespace or an escape in the stylesheet as a dictionary code.
+  const codes = Array.from({ length: 31 }, (_, i) => String.fromCharCode(i + 1)).filter(c => !/\s/.test(c));
+  if (cssTokens.length > codes.length || codes.some(c => css.includes(c))) throw new Error("Invalid CSS dictionary");
+  cssTokens.forEach((token, i) => { css = css.replaceAll(token, codes[i]); });
+  return { css, tokens: cssTokens, codes: codes.slice(0, cssTokens.length).join("") };
 }
 
 const options = async (licenceList, stamps) => ({

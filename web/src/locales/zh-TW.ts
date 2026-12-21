@@ -6,7 +6,9 @@ const strings: Strings = {
   inbox_reports: "報告",
   inbox_private: "私人",
   inbox_earlier: "更早",
-  inbox_batch: "標記 {count} 筆已讀",
+  inbox_batch: "全部標為已讀",
+  inbox_bot_read: "將 {bot} 全部標為已讀",
+  inbox_none: "沒有可標為已讀的項目",
   inbox_batch_confirm: "將這 {count} 筆標為已讀？待處理請求會保留。",
   inbox_clear_confirm: "清除這台裝置的最近紀錄？原對話和報告都會保留。",
   inbox_open_confirm: "開啟這則訊息？一次性訊息會在開啟後移除。",
@@ -215,6 +217,7 @@ const strings: Strings = {
   queueHint: "目前的回覆結束後再送出",
   steer: "補充",
   steerHint: "繼續目前的任務，並把這則訊息納入回覆（⌘/Ctrl+Enter）",
+  stopEdit: "中斷並編輯",
   stop: "停止",
   stopping: "停止中…",
   attach: "附加檔案",
@@ -927,7 +930,7 @@ const strings: Strings = {
 
 
 
-  noticesClear: "清除",
+  noticesClear: "清除最近紀錄",
   noticeAsk: "等你回答",
   backgroundProcess: "背景程序",
   backgroundDelegation: "委派任務結果",
