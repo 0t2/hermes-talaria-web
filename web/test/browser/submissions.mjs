@@ -350,3 +350,152 @@ test("draft and expanded chat images close on the backdrop but stay open on the 
   await chat.mouse.click(box.x + 18, box.y + box.height / 2);
   await modal.waitFor({ state: "hidden" });
 });
+
+async function interruptSite(t, hasTouch = false) {
+  const submitted = deferred(), stopped = deferred(), rewound = deferred(), resent = deferred();
+  const prompts = [], interrupts = [], mutations = [], messages = [];
+  const session = { session_id: "rt", stored_session_id: "example", execution_generation: 4 };
+  const { page, state } = await openSite(t, {
+    hasTouch, lastChat: hasTouch, messages,
+    rpc(method, params) {
+      switch (method) {
+        case "session.create": return { result: session };
+        case "prompt.submit":
+          prompts.push(params);
+          (prompts.length === 1 ? submitted : resent).resolve();
+          return { result: { status: "queued" } };
+        case "file.attach": return { result: { ref_text: "@file:" + params.name } };
+        case "image.attach_bytes": return { result: { path: "/staged.jpg" } };
+        case "session.interrupt":
+          interrupts.push(params);
+          stopped.resolve();
+          return { result: {} };
+        case "session.resume": return { result: { ...session, revision: 12, messages, running: false, pending: [] } };
+        case "session.mutate":
+          mutations.push(params);
+          messages.length = 0;
+          rewound.resolve();
+          return { result: { rewound_count: 2 } };
+      }
+    },
+  });
+  const emit = (type, payload) => state.socket.send(JSON.stringify({ method: "event", params: { ...session, type, payload } }));
+  const box = page.locator(".tl-composer textarea");
+  const start = async () => {
+    await submitted.promise;
+    const id = prompts[0].submission_id;
+    messages.push({ role: "user", row_id: 10, content: "expanded text", display_metadata: { submission_id: id } });
+    emit("message.start", {});
+    emit("session.info", { running: true, pending: [{ status: "started", input_id: id, admission_id: "a" }] });
+  };
+  const complete = async (status = "interrupted") => {
+    await stopped.promise;
+    emit("message.complete", { status });
+    emit("session.info", { running: false, pending: [] });
+  };
+  return { page, box, prompts, interrupts, mutations, messages, start, complete, rewound: rewound.promise, resent: resent.promise };
+}
+
+test("Escape edits the exact sent turn, keeping quotes, line breaks, images, files and a new draft", { timeout: 15_000 }, async t => {
+  const { page, box, prompts, interrupts, mutations, start, complete, rewound, resent } = await interruptSite(t);
+  const composer = page.locator(".tl-composer");
+  await box.fill("> first\n\n> second\n\n  first line\nsecond line ");
+  await composer.locator("input[type=file]").setInputFiles([notes, {
+    name: "photo.png", mimeType: "image/png", buffer: Buffer.from(png.split(",")[1], "base64"),
+  }]);
+  await composer.locator(".tl-pending-item").nth(1).waitFor();
+  await box.press("Enter");
+  await start();
+  await box.fill("> new\n\nkeep me");
+  await box.dispatchEvent("keydown", { key: "Escape", isComposing: true });
+  await box.dispatchEvent("keydown", { key: "Escape", keyCode: 229 });
+  await box.dispatchEvent("keydown", { key: "Escape", repeat: true });
+  await box.press("Shift+Escape");
+  await page.waitForLoadState("networkidle");
+  assert.deepEqual(interrupts, []);
+  await box.press("Escape");
+  await box.press("Escape");
+  await complete();
+  await rewound;
+  await button(page, "Send").waitFor();
+  assert.deepEqual(interrupts, [{ session_id: "rt", execution_generation: 4 }]);
+  assert.equal(mutations.length, 1);
+  assert.equal(mutations[0].operation, "rewind");
+  assert.equal(mutations[0].payload.target_message_id, 10);
+  assert.equal(mutations[0].expected_revision, 12);
+  assert.equal(await box.inputValue(), "  first line\nsecond line \n\nkeep me");
+  assert.equal(await composer.locator(".tl-quote").count(), 3);
+  assert.equal(await composer.locator(".tl-pending-item").count(), 2);
+  assert.ok(await box.evaluate(el => document.activeElement === el && el.selectionEnd === el.value.length));
+  assert.equal(prompts.length, 1);
+  await box.fill("updated");
+  await button(page, "Send").click();
+  await button(page, "Stop").waitFor();
+  await resent;
+  assert.equal(prompts[1].text, "> first\n\n> second\n\n> new\n\nupdated\n@file:notes.txt");
+  assert.equal(prompts[1].attachments.length, 1);
+});
+
+test("the phone menu edits without a keyboard and never rewinds across a newer row", { timeout: 15_000 }, async t => {
+  const { page, box, start, complete, messages, mutations, interrupts } = await interruptSite(t, true);
+  await page.setViewportSize({ width: 375, height: 740 });
+  await box.fill("original");
+  await box.press("Enter");
+  await start();
+  const add = page.locator(".tl-chat-tools > button");
+  await add.tap();
+  await button(page, "Stop and edit").waitFor();
+  await page.keyboard.press("Escape");
+  await button(page, "Stop and edit").waitFor({ state: "hidden" });
+  assert.deepEqual(interrupts, []);
+  await add.tap();
+  await button(page, "Stop and edit").tap();
+  messages.push({ role: "user", row_id: 12, content: "original" });
+  await complete();
+  await page.locator(".tl-note.tl-error").first().waitFor();
+  assert.equal(await box.inputValue(), "original");
+  assert.deepEqual(mutations, []);
+});
+
+test("Stop keeps history and a late Escape cannot take back a completed reply", { timeout: 15_000 }, async t => {
+  for (const plain of [true, false]) {
+    const { page, box, start, complete, mutations } = await interruptSite(t);
+    await box.fill("leave in history");
+    await box.press("Enter");
+    if (plain) {
+      await start();
+      await button(page, "Stop").click();
+    } else {
+      await box.press("Escape");
+      await start();
+    }
+    await complete(plain ? "interrupted" : "complete");
+    await button(page, "Send").waitFor();
+    assert.equal(await box.inputValue(), "");
+    assert.deepEqual(mutations, []);
+  }
+});
+
+test("an image-only turn comes back without server-generated text and Escape first dismisses slash suggestions", { timeout: 15_000 }, async t => {
+  const { page, box, interrupts, start, complete, rewound } = await interruptSite(t);
+  const composer = page.locator(".tl-composer");
+  await composer.locator("input[type=file]").setInputFiles({
+    name: "photo.png", mimeType: "image/png", buffer: Buffer.from(png.split(",")[1], "base64"),
+  });
+  await composer.locator(".tl-pending-item").waitFor();
+  await button(page, "Send").click();
+  await start();
+  await box.fill("/re");
+  await composer.locator(".tl-slash").waitFor();
+  await box.press("Escape");
+  await composer.locator(".tl-slash").waitFor({ state: "hidden" });
+  await box.fill("");
+  await page.waitForLoadState("networkidle");
+  assert.deepEqual(interrupts, []);
+  await box.press("Escape");
+  await complete();
+  await rewound;
+  await composer.locator(".tl-pending-item img").waitFor();
+  assert.equal(await box.inputValue(), "");
+  await page.locator(".tl-turn-user").waitFor({ state: "detached" });
+});

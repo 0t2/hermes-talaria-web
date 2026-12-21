@@ -1,3 +1,4 @@
+import { escapeAction } from "./dialog";
 import { DraftGallery } from "./DraftGallery";
 import { QuoteCards, splitQuotes } from "./Quote";
 import { useConnected } from "./connection";
@@ -113,6 +114,7 @@ export function Composer({ chat }: { chat: Chat }) {
     if (editor && (editor.profile !== profile || editor.id !== chat.selected)) setEditor(null);
   }, [editor, profile, chat.selected]);
   const send = (steer = false) => {
+    if (chat.rewinding || chat.stopping) return;
     if (local !== null) {
       setDraft(prefix);
       open(local);
@@ -158,6 +160,31 @@ export function Composer({ chat }: { chat: Chat }) {
   };
 
   const connected = useConnected();
+  const stopEdit = dictation.phase === "idle" ? chat.stopEdit : undefined;
+  useEffect(() => {
+    // Capture before a menu's own key handler removes it from the DOM.
+    if (!stopEdit || adding || matches.length) return;
+    const key = (e: KeyboardEvent) => {
+      if (escapeAction(e, false, false) !== "close" || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const box = input.current;
+      if (!box?.getClientRects().length || document.fullscreenElement ||
+          document.querySelector('[role=dialog], [role=menu], [role=listbox], .tl-popover, .tl-modal-back') ||
+          (e.target !== document.body && e.target !== box &&
+            (!(e.target instanceof Element) || !e.target.closest(".tl-chat") ||
+              e.target.closest("input,textarea,select,[contenteditable]")))) return;
+      e.preventDefault();
+      stopEdit();
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [stopEdit, adding, matches.length]);
+  useLayoutEffect(() => {
+    const box = input.current;
+    if (!chat.restored || !box || document.querySelector('[role=dialog], [role=menu]')) return;
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+  }, [chat.restored]);
+
   const hasContent = draft.trim().length > 0 || chat.pending.length > 0;
   const showStop = composerPaused || (running && !hasContent);
   const stopLabel = chat.stopping ? t.stopping : t.stop;
@@ -334,6 +361,7 @@ export function Composer({ chat }: { chat: Chat }) {
               <Icon name="plus" />
             </button>
             {adding && <div className="tl-popover tl-chat-add" onMouseDown={e => e.preventDefault()}>
+              {stopEdit && <button className="tl-button" aria-keyshortcuts="Escape" onClick={() => { setAdding(false); stopEdit(); }}>{t.stopEdit}</button>}
               <button className="tl-button" onClick={() => { setAdding(false); picker.current?.click(); }}>{t.attach}</button>
               <button className="tl-button" onClick={() => open("")}>{t.envAdd}</button>
             </div>}
@@ -414,10 +442,10 @@ export function Composer({ chat }: { chat: Chat }) {
           {/* Text alone can steer or redirect the running reply; pictures and files wait their turn. */}
           {!composerPaused && local === null && !command && running && hasContent && chat.pending.length === 0 && (
             <>
-              <button className="tl-button" disabled={!connected} title={t.steerHint} onClick={() => chat.steer(draft)}>
+              <button className="tl-button" disabled={!connected || chat.stopping} title={t.steerHint} onClick={() => chat.steer(draft)}>
                 {t.steer}
               </button>
-              <button className="tl-button" disabled={!connected} title={t.redirectHint} onClick={() => chat.redirect(draft)}>
+              <button className="tl-button" disabled={!connected || chat.stopping} title={t.redirectHint} onClick={() => chat.redirect(draft)}>
                 {t.redirect}
               </button>
             </>
@@ -432,7 +460,7 @@ export function Composer({ chat }: { chat: Chat }) {
               className={local !== null ? "tl-button tl-primary" : "tl-button tl-primary tl-compose-action"}
               aria-label={local !== null ? undefined : sendLabel}
               onClick={() => send()}
-              disabled={!connected || !hasContent || !!chat.uploading || !!chat.applying || (overLimit && local === null)}
+              disabled={!connected || chat.rewinding || chat.stopping || !hasContent || !!chat.uploading || !!chat.applying || (overLimit && local === null)}
               title={local !== null ? undefined : running && !command ? t.queueHint : sendLabel}
             >
               {local !== null ? t.openFull : <Icon name="arrow-up" />}

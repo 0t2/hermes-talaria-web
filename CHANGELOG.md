@@ -6,6 +6,10 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ## [Unreleased]
 
+### Added
+
+- Press Escape or choose Stop and edit under + during a reply to take back the current message and edit its text, quotes and attachments. Stop alone still keeps the conversation intact.
+
 ### Changed
 
 - Use the Inbox menu to mark all unread conversations and reports as read, including items beyond the first page. Filter by bot or use the Reports tab to narrow the action. Pending requests stay open.

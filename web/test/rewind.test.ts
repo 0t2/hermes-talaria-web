@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { RpcError } from "../src/gateway";
-import { editAllowed, editable, readRewindSnapshot, rewindableText, rewindMatches, rewindRefusal, turnsFrom, withRestoredTurn } from "../src/rewind";
+import { interruptedRow, editAllowed, editable, readRewindSnapshot, rewindableText, rewindMatches, rewindRefusal, turnsFrom, withRestoredTurn } from "../src/rewind";
 import type { Attachment, Item } from "../src/transcript";
 
 const resume = (messages: unknown[]) => ({ session_id: "rt1", revision: 7, execution_generation: 3, messages });
@@ -87,4 +87,17 @@ test("a refused rewind says why", () => {
   assert.equal(rewindRefusal(new RpcError(4000, "x", { reason: "revision_conflict" })), "historyChanged");
   assert.equal(rewindRefusal(new RpcError(4000, "Something else")), null);
   assert.equal(rewindRefusal(new Error("offline")), null);
+});
+
+test("interrupt editing matches the final submission, including a multipart row, within one generation", () => {
+  const row = { role: "user", content: [{ type: "image_url" }], row_id: 9, display_metadata: { submission_id: "sent" } };
+  const snapshot = readRewindSnapshot(resume([row, { role: "assistant", content: "Interrupted" }]))!;
+  assert.equal(interruptedRow(snapshot, "sent", 3), 9);
+  assert.equal(interruptedRow(snapshot, "sent", 4), undefined);
+  assert.equal(interruptedRow(snapshot, "other", 3), undefined);
+  assert.equal(interruptedRow(readRewindSnapshot(resume([]))!, "sent", 3), undefined);
+  const later = { ...row, row_id: 10, display_metadata: JSON.stringify({ submission_id: "later" }) };
+  const changed = readRewindSnapshot(resume([row, later]))!;
+  assert.equal(interruptedRow(changed, "sent", 3), undefined);
+  assert.equal(interruptedRow(changed, "later", 3), 10);
 });

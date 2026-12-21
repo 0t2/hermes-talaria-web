@@ -220,6 +220,7 @@ const en = {
   queueHint: "Send when the current reply ends",
   steer: "Steer",
   steerHint: "Add this to the running reply (⌘/Ctrl+Enter)",
+  stopEdit: "Stop and edit",
   stop: "Stop",
   stopping: "Stopping…",
   attach: "Attach files",

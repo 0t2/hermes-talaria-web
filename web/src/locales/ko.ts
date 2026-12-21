@@ -221,6 +221,7 @@ const strings: Strings = {
   queueHint: "현재 답변이 끝나면 보내기",
   steer: "추가 지시",
   steerHint: "진행 중인 답변에 추가하기 (⌘/Ctrl+Enter)",
+  stopEdit: "중지하고 편집",
   stop: "중지",
   stopping: "중지하는 중…",
   attach: "파일 첨부",
