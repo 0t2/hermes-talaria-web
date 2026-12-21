@@ -98,7 +98,7 @@
 | **[Tailscale](#示例caddy-配合-tailscale-serve)** | Caddy 监听 loopback，再用一行 `tailscale serve` 提供 HTTPS。无需管理证书，也无需开放端口。 | Hermes 主机在 tailnet 中，而且只从你自己的设备打开。 |
 | **一台电脑** | 使用 `http://talaria.localhost:8080` 这类名称，不用 HTTPS。 | 想在运行 Hermes 的那台电脑上试用。 |
 
-Talaria 就是 `site/` 文件夹：`index.html`、`app.js`、打开私人收件箱时才加载的 `inbox/`、只在回复里有图表时浏览器才会去取的 `mermaid/`，以及只在打开终端时才会去取的 `terminal/`。反向代理在 `/talaria/` 下提供这个文件夹，其余请求（包括 WebSocket）全部转发给 Hermes gateway。这样浏览器看到的 Talaria 和 Hermes 在同一个地址，Hermes 的登录就同时覆盖两者。
+Talaria 就是 `site/` 文件夹：`index.html`、`app.js`、打开私人收件箱时才加载的 `inbox/`、首次显示公式时才加载的 `math/`、只在回复里有图表时浏览器才会去取的 `mermaid/`，以及只在打开终端时才会去取的 `terminal/`。反向代理在 `/talaria/` 下提供这个文件夹，其余请求（包括 WebSocket）全部转发给 Hermes gateway。这样浏览器看到的 Talaria 和 Hermes 在同一个地址，Hermes 的登录就同时覆盖两者。
 
 你需要：
 
@@ -331,7 +331,7 @@ npm test           # unit tests: bundles test/*.test.ts with esbuild and runs no
 npm run typecheck
 ```
 
-`site/` 会一起提交，因此每次修改都包含一次构建。`app.js` 包含应用本身：React、所有语言、样式表、KaTeX 及其字体、highlight.js，以及“设置 → 关于”中显示的许可证（包括 Mermaid 的）。Mermaid 有好几 MB，而大多数回复没有图表，所以它单独构建到 `mermaid/`，按图表类型拆成 ES 模块，只有回复里有图表时 `app.js` 才会加载它。绘制 Hermes 主机终端的 xterm.js 也以同样方式连同样式表构建到 `terminal/`，只在打开终端时加载。
+`site/` 会一起提交，因此每次修改都包含一次构建。`app.js` 包含应用本身：React、所有语言、样式表、highlight.js，以及“设置 → 关于”中显示的许可证（包括 Mermaid 的）。Mermaid 有好几 MB，而大多数回复没有图表，所以它单独构建到 `mermaid/`，按图表类型拆成 ES 模块，只有回复里有图表时 `app.js` 才会加载它。绘制 Hermes 主机终端的 xterm.js 也以同样方式连同样式表构建到 `terminal/`，只在打开终端时加载。回复中首次出现公式时，浏览器才会从 `math/math.js` 一次加载 KaTeX 和内嵌字体。
 
 ## 项目状态
 

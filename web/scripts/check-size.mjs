@@ -1,4 +1,4 @@
-// The initial script contains the UI, translations and fonts. Optional renderers load separately.
+// The initial script contains the UI and translations. Optional renderers load separately.
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 

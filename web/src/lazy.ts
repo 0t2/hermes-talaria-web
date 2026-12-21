@@ -1,11 +1,7 @@
-// Heavy renderers. KaTeX and highlight.js are inside app.js and only run the first time a reply
-// needs them. Two are not, because they are large and rarely used: build.mjs writes each as ES
-// modules of its own into a folder beside app.js, and app.js imports the folder's entry the first
-// time it is needed. Mermaid (site/mermaid/, one chunk per kind of diagram) is imported when a
-// finished reply holds a diagram; xterm.js (site/terminal/) when a terminal on the Hermes host
-// opens. A page that uses neither asks for nothing from those folders.
+// highlight.js runs on first use inside app.js. Other optional modules are built separately
+// and fetched from folders beside app.js on first use (see build.mjs).
 
-declare const __KATEX_CSS__: string;
+declare const __MATH_STAMP__: string;
 declare const __MERMAID_STAMP__: string;
 declare const __TERMINAL_STAMP__: string;
 
@@ -68,12 +64,6 @@ export async function highlighter(): Promise<Highlighter> {
   return (window as any).__talariaHighlight;
 }
 
-export async function mathRenderer(): Promise<MathRenderer> {
-  addStyle("katex", typeof __KATEX_CSS__ === "string" ? __KATEX_CSS__ : "");
-  await import("./extras/math");
-  return (window as any).__talariaMath;
-}
-
 /**
  * The address of a folder's entry module, such as `mermaid/mermaid.js`, beside app.js (`base` is
  * app.js's own address). `stamp` is a hash of the folder, so a browser holding an older entry fetches the
@@ -106,6 +96,16 @@ function extra<T>(entry: string, stamp: string, pick: (module: any) => T): () =>
     return loaded;
   };
 }
+
+/** KaTeX, including its stylesheet and embedded fonts, uses one request per page. */
+export const mathRenderer = extra<MathRenderer>(
+  "math/math.js",
+  typeof __MATH_STAMP__ === "string" ? __MATH_STAMP__ : "dev",
+  (m: typeof import("./extras/math")) => {
+    addStyle("katex", m.css);
+    return m.renderer;
+  },
+);
 
 /** Mermaid, from site/mermaid/. */
 export const mermaidRenderer = extra<MermaidRenderer>(

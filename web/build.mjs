@@ -1,12 +1,9 @@
 // Bundles src/ into ../site/, the static site at the repository root: index.html, app.js and the
 // folders beside it (`folders` below). Run from web/.
 //
-// app.js holds the app: every language, the stylesheet, KaTeX with its fonts, highlight.js and the
-// licence texts. The folders are the exceptions: large and rarely used, each is a build of its own
-// from one entry under src/extras/, which app.js imports only on first use (src/lazy.ts). Mermaid
-// is several megabytes and drawn only for a finished reply that holds a diagram; xterm.js is drawn
-// only when a terminal on the Hermes host opens. A page that uses neither asks for nothing from
-// either folder.
+// app.js holds the app, every language, the stylesheet, highlight.js and the licence texts.
+// Each folder has a separate entry under src/extras/. src/lazy.ts loads it on first use, so
+// a chat without formulas downloads neither KaTeX nor its fonts.
 import { localeBuild } from "./scripts/locale-build.mjs";
 import * as esbuild from "esbuild";
 import { createHash } from "node:crypto";
@@ -21,6 +18,7 @@ const out = "../site/app.js";
 // there. `stamp` is the name app.js knows the folder's hash by (src/lazy.ts).
 const folders = [
   { name: "inbox", entry: "src/extras/inbox.ts", packages: /^$/, stamp: "__INBOX_STAMP__" },
+  { name: "math", entry: "src/extras/math.ts", packages: /node_modules\/katex\//, stamp: "__MATH_STAMP__" },
   { name: "mermaid", entry: "src/extras/mermaid.ts", packages: /node_modules\/mermaid\//, stamp: "__MERMAID_STAMP__" },
   { name: "terminal", entry: "src/extras/terminal.ts", packages: /node_modules\/@xterm\//, stamp: "__TERMINAL_STAMP__" },
 ];
@@ -89,7 +87,6 @@ const options = async (licenceList, stamps) => ({
     __TALARIA_VERSION__: JSON.stringify(version),
     "process.env.NODE_ENV": JSON.stringify(watch ? "development" : "production"),
     __TALARIA_CSS__: JSON.stringify(await packedStyles()),
-    __KATEX_CSS__: JSON.stringify(await katexCss()),
     __TALARIA_LICENCES__: JSON.stringify(licenceList),
     ...Object.fromEntries(folders.map((folder) => [folder.stamp, JSON.stringify(stamps[folder.name])])),
   },
@@ -107,6 +104,7 @@ async function buildFolder({ name, entry }) {
   await rm(dir, { recursive: true, force: true });
   const result = await esbuild.build({
     entryPoints: [entry],
+    define: name === "math" ? { __KATEX_CSS__: JSON.stringify(await katexCss()) } : undefined,
     outdir: dir,
     entryNames: "[name]",
     chunkNames: "chunk-[hash]",

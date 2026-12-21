@@ -41,8 +41,18 @@ test("the built page lets no frame in it load an address on a network", () => {
   assert.ok(page.indexOf("Content-Security-Policy") < page.indexOf("<script"));
 });
 
+test("app.js references the matching math module and keeps its fonts out of the initial download", () => {
+  const app = read("../site/app.js");
+  const math = read("../site/math/math.js");
+  const stamp = createHash("sha256").update("math.js\0").update(math).update("\0").digest("hex").slice(0, 12);
+  assert.ok(app.includes("math/math.js") && app.includes(`"${stamp}"`));
+  assert.doesNotMatch(app, /KaTeX_Fraktur|data:font\/woff2;base64,/);
+  const version = JSON.parse(read("node_modules/katex/package.json")).version;
+  assert.ok(app.includes(`name:"katex",version:"${version}"`));
+});
+
 test("KaTeX embeds the math alphabets and uses device fonts for its generic families", () => {
-  const bundle = read("../site/app.js");
+  const bundle = read("../site/math/math.js");
   const faces = bundle.match(/@font-face\{[^}]+\}/g) ?? [];
   assert.ok(faces.some((face) => face.includes("KaTeX_Fraktur") && face.includes("data:font/woff2;base64,")));
   assert.ok(faces.some((face) => face.includes("KaTeX_Caligraphic") && face.includes("data:font/woff2;base64,")));

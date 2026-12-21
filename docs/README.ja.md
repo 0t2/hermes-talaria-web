@@ -98,7 +98,7 @@
 | **[Tailscale](#例tailscale-serve-の後ろに置いた-caddy)** | Caddy をループバックで待ち受けさせ、`tailscale serve` の 1 行で HTTPS にします。証明書の管理もポートの開放も不要です。 | Hermes ホストが tailnet にあり、自分のデバイスからしか開かない場合。 |
 | **1 台のコンピューター** | `http://talaria.localhost:8080` のような名前を使い、HTTPS は使いません。 | Hermes が動いているコンピューターで試したい場合。 |
 
-Talaria は `site/` フォルダです。中身は `index.html`、`app.js`、プライベート受信箱を開いたときだけ読み込む `inbox/`、返信に図があるときだけブラウザが読み込む `mermaid/`、そしてターミナルを開いたときだけ読み込む `terminal/` です。リバースプロキシがこのフォルダを `/talaria/` 以下で配信し、それ以外のリクエストは WebSocket も含めてすべて Hermes のゲートウェイに渡します。ブラウザからは Talaria と Hermes が同じアドレスに見えるので、Hermes のログインが両方に有効になります。
+Talaria は `site/` フォルダです。中身は `index.html`、`app.js`、プライベート受信箱を開いたときだけ読み込む `inbox/`、初めて数式を表示するときに読み込む `math/`、返信に図があるときだけブラウザが読み込む `mermaid/`、そしてターミナルを開いたときだけ読み込む `terminal/` です。リバースプロキシがこのフォルダを `/talaria/` 以下で配信し、それ以外のリクエストは WebSocket も含めてすべて Hermes のゲートウェイに渡します。ブラウザからは Talaria と Hermes が同じアドレスに見えるので、Hermes のログインが両方に有効になります。
 
 必要なもの：
 
@@ -331,7 +331,7 @@ npm test           # unit tests: bundles test/*.test.ts with esbuild and runs no
 npm run typecheck
 ```
 
-`site/` はコミット対象なので、変更のたびにビルドが必要です。`app.js` にはアプリ本体が入っています。React、全言語の文言、スタイルシート、KaTeX とそのフォント、highlight.js、そして「設定 → このアプリについて」に表示されるライセンス（Mermaid のものを含む）です。Mermaid は数 MB あり、ほとんどの返信には図がないため、図の種類ごとに分割した ES モジュールとして `mermaid/` に別にビルドし、返信に図があるときだけ `app.js` が読み込みます。Hermes ホストのターミナルを描く xterm.js も同じように、スタイルシートとともに `terminal/` にビルドし、ターミナルを開いたときだけ読み込みます。
+`site/` はコミット対象なので、変更のたびにビルドが必要です。`app.js` にはアプリ本体が入っています。React、全言語の文言、スタイルシート、highlight.js、そして「設定 → このアプリについて」に表示されるライセンス（Mermaid のものを含む）です。Mermaid は数 MB あり、ほとんどの返信には図がないため、図の種類ごとに分割した ES モジュールとして `mermaid/` に別にビルドし、返信に図があるときだけ `app.js` が読み込みます。Hermes ホストのターミナルを描く xterm.js も同じように、スタイルシートとともに `terminal/` にビルドし、ターミナルを開いたときだけ読み込みます。返信に初めて数式が出てきたときに、KaTeX と埋め込みフォントを `math/math.js` からまとめて読み込みます。
 
 ## 開発状況
 
