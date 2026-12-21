@@ -106,10 +106,11 @@ export function RoomView({
     const last = fresh[fresh.length - 1];
     const asks = [...ids].some((id) => !before.approvals.has(id));
     // Noted for the notification panel whether or not the browser says anything: the room, never the words.
-    if (last) recordNotice({ kind: "room", where: "room", title: room.name, profile: "", id: roomId });
-    if (asks) recordNotice({ kind: "ask", where: "room", title: room.name, profile: "", id: roomId });
-    if (last) notify(t.notifyRoomReply.replace("{room}", room.name), `${last.label}: ${last.text}`, `talaria-room-${roomId}`);
-    if (asks) notify(t.notifyNeedsApproval, room.name, `talaria-room-ask-${roomId}`);
+    const target = { where: "room" as const, title: room.name, profile: "", id: roomId };
+    if (last) recordNotice({ kind: "room", ...target });
+    if (asks) recordNotice({ kind: "ask", ...target });
+    if (last) notify(t.notifyRoomReply.replace("{room}", room.name), `${last.label}: ${last.text}`, `talaria-room-${roomId}`, target);
+    if (asks) notify(t.notifyNeedsApproval, room.name, `talaria-room-ask-${roomId}`, target);
   }, [rows, approvals, state, room, roomId]);
 
   // Words the gateway proved it never posted go back into the field.

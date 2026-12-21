@@ -30,62 +30,64 @@ async function fixtures(t, history) {
   page.on("request", (request) => {
     if (request.method() === "PATCH") patches.push([new URL(request.url()).pathname, request.postDataJSON().profile, request.postDataJSON().unread]);
   });
-  const bell = page.locator(".tl-bell:visible").first();
-  await bell.getByText("2").waitFor();
-  return { page, bell, patches };
+  const inboxTab = page.locator('.tl-mode button[title="Inbox"]:visible').first();
+  await inboxTab.getByText("2").waitFor();
+  return { page, inboxTab, patches };
 }
 
 test("a cross-bot reply stays unread until its history loads and writes to that profile only", { timeout: 20000 }, async (t) => {
   const started = deferred(), release = deferred();
-  const { page, bell, patches } = await fixtures(t, async () => {
+  const { page, inboxTab, patches } = await fixtures(t, async () => {
     started.resolve();
     await release.promise;
     return { json: { session_id: "draft", messages: [{ role: "assistant", content: "Here is the draft" }] } };
   });
-  await bell.click();
+  await inboxTab.click();
   await page.locator(".tl-notices .tl-nitem-open").filter({ hasText: "draft" }).click();
   await started.promise;
   assert.deepEqual(patches, []);
   // Opening the reply can lower the count before the mutation snapshot arrives.
   const read = page.waitForRequest(request => request.method() === "PATCH");
   release.resolve();
-  await Promise.all([read, bell.getByText("1").waitFor()]);
+  await Promise.all([read, inboxTab.getByText("1").waitFor()]);
   assert.deepEqual(patches, [["/api/sessions/draft", "writer", false]]);
 });
 
 test("opening a request leaves it pending and mark all skips it", async (t) => {
-  const { page, bell, patches } = await fixtures(t);
-  await bell.click();
+  const { page, inboxTab, patches } = await fixtures(t);
+  await inboxTab.click();
   const panel = page.locator(".tl-notices");
   const ask = panel.locator(".tl-nitem-open").filter({ hasText: "approval" });
   await ask.click();
   await page.waitForLoadState("networkidle");
   assert.deepEqual(patches, []);
-  await bell.click();
+  await inboxTab.click();
   await ask.waitFor();
-  await panel.locator(".tl-notices-head .tl-link").click();
-  await bell.getByText("1").waitFor();
+  await panel.locator(".tl-inbox-batch").click();
+  assert.deepEqual(patches, []);
+  await page.locator(".tl-question-dialog .tl-primary").click();
+  await inboxTab.getByText("1").waitFor();
   await ask.waitFor();
   assert.deepEqual(patches, [["/api/sessions/draft", "writer", false]]);
 });
 
 test("failed history keeps a reply unread", async (t) => {
-  const { page, bell, patches } = await fixtures(t, () => ({ status: 503, json: {} }));
-  await bell.click();
+  const { page, inboxTab, patches } = await fixtures(t, () => ({ status: 503, json: {} }));
+  await inboxTab.click();
   await page.locator(".tl-notices .tl-nitem-open").filter({ hasText: "draft" }).click();
   await page.waitForLoadState("networkidle");
-  await bell.getByText("2").waitFor();
+  await inboxTab.getByText("2").waitFor();
   assert.deepEqual(patches, []);
 });
 
-test("the bell separates requests, ignores short or cancelled swipes and dismisses only a reply", async (t) => {
-  const { page, bell, patches } = await fixtures(t);
+test("the inbox separates requests, ignores short or cancelled swipes and dismisses only a reply", async (t) => {
+  const { page, inboxTab, patches } = await fixtures(t);
   assert.equal(await page.locator(".tl-notice-shelf").count(), 0);
-  await bell.click();
+  await inboxTab.click();
   const panel = page.locator(".tl-notices");
   await panel.waitFor();
   const headings = panel.locator(".tl-notices-section:not(.tl-notices-recent)");
-  assert.deepEqual(await headings.allTextContents(), ["Waiting for you · 1", "Unread notifications · 1"]);
+  assert.deepEqual(await headings.allTextContents(), ["Waiting for you · 1", "Unread · 1"]);
   const gesture = async (title, fraction, cancel = false) => {
     const row = panel.locator(".tl-nitem-open").filter({ hasText: title });
     const box = await row.boundingBox();
@@ -100,14 +102,14 @@ test("the bell separates requests, ignores short or cancelled swipes and dismiss
   await gesture("draft", 0.6, true);
   assert.deepEqual(patches, []);
   await gesture("draft", 0.55);
-  await bell.getByText("1").waitFor();
+  await inboxTab.getByText("1").waitFor();
   assert.deepEqual(await headings.allTextContents(), ["Waiting for you · 1"]);
   assert.deepEqual(patches, [["/api/sessions/draft", "writer", false]]);
 });
 
 test("holding a reply reveals an explicit action, without opening it", async (t) => {
-  const { page, bell, patches } = await fixtures(t);
-  await bell.click();
+  const { page, inboxTab, patches } = await fixtures(t);
+  await inboxTab.click();
   const row = page.locator(".tl-notices .tl-nitem-open").filter({ hasText: "draft" });
   const event = { pointerType: "touch", pointerId: 7, isPrimary: true, clientX: 90, clientY: 15 };
   await row.dispatchEvent("pointerdown", event);
@@ -116,7 +118,7 @@ test("holding a reply reveals an explicit action, without opening it", async (t)
   await row.dispatchEvent("pointerup", event);
   assert.deepEqual(patches, []);
   await action.click();
-  await bell.getByText("1").waitFor();
+  await inboxTab.getByText("1").waitFor();
   assert.deepEqual(patches, [["/api/sessions/draft", "writer", false]]);
 });
 
@@ -141,7 +143,7 @@ test("a scheduled report is read once after loading, and can be marked unread ag
       }
     },
   });
-  await page.locator(".tl-bell:visible").first().click();
+  await page.locator('.tl-mode button[title="Inbox"]:visible').first().click();
   const report = page.locator(".tl-notices .tl-nitem-open").filter({ hasText: "Daily brief" });
   await report.getByText("@default", {exact: true}).waitFor();
   await report.click();
@@ -171,15 +173,15 @@ test("a failed read write restores the picked chat's unread badge", async (t) =>
       }
     },
   });
-  const bell = page.locator(".tl-bell:visible").first();
-  await bell.getByText("1").waitFor();
-  await bell.click();
+  const inboxTab = page.locator('.tl-mode button[title="Inbox"]:visible').first();
+  await inboxTab.getByText("1").waitFor();
+  await inboxTab.click();
   const row = page.locator(".tl-notices .tl-nitem-open").filter({ hasText: "My draft" });
   await row.hover();
   await page.locator(".tl-notices .tl-nitem-mark").click();
-  await page.waitForLoadState("networkidle");
+  await page.locator(".tl-notices-body button").filter({ hasText: "Retry" }).first().waitFor();
   await row.waitFor();
-  await bell.getByText("1").waitFor();
+  await inboxTab.getByText("1").waitFor();
   assert.deepEqual(writes, ["/api/sessions/mine"]);
 });
 
@@ -209,7 +211,7 @@ for (const profile of ["default", "writer"]) {
         }
       },
     });
-    const bell = page.locator(".tl-bell:visible").first();
+    const inboxTab = page.locator('.tl-mode button[title="Inbox"]:visible').first();
     const row = page.locator(".tl-nested").filter({ hasText: "Check status" });
     const refresh = async () => {
       nextRead = deferred();
@@ -225,14 +227,14 @@ for (const profile of ["default", "writer"]) {
     const top = (await row.boundingBox()).y;
     const quiet = async () => {
       assert.equal(await row.locator(".tl-dot").count(), 0);
-      assert.equal(await bell.locator(".tl-bell-count").count(), 0);
+      assert.equal(await inboxTab.locator(".tl-inbox-count").count(), 0);
       assert.equal((await row.boundingBox()).y, top);
     };
     await quiet();
     status = "waiting";
     await refresh();
     await row.locator(".tl-dot-waiting").waitFor();
-    await bell.getByText("1").waitFor();
+    await inboxTab.getByText("1").waitFor();
     assert.equal((await row.boundingBox()).y, top);
     status = "streaming";
     await refresh();
@@ -242,20 +244,22 @@ for (const profile of ["default", "writer"]) {
     status = "";
     revision++;
     await refresh();
-    await bell.getByText("1").waitFor();
+    await inboxTab.getByText("1").waitFor();
     await row.getByText("Failed").waitFor();
     assert.deepEqual(probes, [["1", profile]]);
     assert.equal((await row.boundingBox()).y, top);
-    await bell.click();
+    await inboxTab.click();
     await page.locator(".tl-notices .tl-nitem-detail").filter({ hasText: "Failed" }).waitFor();
-    await page.locator(".tl-notices-head .tl-link").click();
-    await bell.locator(".tl-bell-count").waitFor({ state: "detached" });
-    await page.keyboard.press("Escape");
+    await page.locator(".tl-inbox-batch").click();
+    await page.locator(".tl-question-dialog .tl-primary").click();
+    await inboxTab.locator(".tl-inbox-count").waitFor({ state: "detached" });
+    await page.locator(".tl-mode [role=tab]").first().click();
+    await row.waitFor();
     await refresh();
     await quiet();
     revision++;
     await refresh();
-    await bell.getByText("1").waitFor();
+    await inboxTab.getByText("1").waitFor();
   });
 }
 
@@ -284,12 +288,12 @@ test("a visible reply stays quiet during a slow read and a stale refresh", async
   await page.getByText("Already visible").waitFor();
   await patch.promise;
   await row.locator(".tl-dot").waitFor({ state: "detached" });
-  assert.equal(await page.locator(".tl-bell-count").count(), 0);
+  assert.equal(await page.locator(".tl-inbox-count").count(), 0);
   release.resolve({ json: {} });
   state.socket.send(JSON.stringify({ jsonrpc: "2.0", method: "event", params: { type: "sessions.changed", payload: {} } }));
   await page.waitForLoadState("networkidle");
   assert.equal(await row.locator(".tl-dot").count(), 0);
-  assert.equal(await page.locator(".tl-bell-count").count(), 0);
+  assert.equal(await page.locator(".tl-inbox-count").count(), 0);
 });
 
 test("the inbox labels same-named reports with their own profile, including runs without a preview", async t => {
@@ -316,6 +320,7 @@ test("the inbox labels same-named reports with their own profile, including runs
   });
   await page.locator('.tl-mode button[title="Inbox"]').click();
   await page.locator(".tl-tool-inbox").waitFor();
+  await page.locator(".tl-inbox-tabs").getByText("Reports").click();
   const labels = page.locator(".tl-list .tl-report-profile");
   const filter = page.locator(".tl-section-bar select");
   await labels.nth(3).waitFor();
@@ -342,4 +347,125 @@ test("the inbox labels same-named reports with their own profile, including runs
   await page.locator(".tl-tool-jobs .tl-detail").getByText("Run now").waitFor();
   assert.equal(await page.locator(".tl-list > .tl-profile-picker select:visible").inputValue(), long);
   assert.equal(await labels.count(), 0);
+});
+
+test("narrow inbox returns to its filtered list and recent excludes pending requests", async t => {
+  const { page, inboxTab, patches } = await fixtures(t, () => ({
+    json: { session_id: "draft", messages: [{ role: "assistant", content: "Here is the draft" }] },
+  }));
+  await page.setViewportSize({ width: 375, height: 812 });
+  await inboxTab.click();
+  await page.locator(".tl-notices select").selectOption("writer");
+  assert.deepEqual(patches, []);
+  await page.locator(".tl-nitem-open").filter({ hasText: "draft" }).click();
+  await page.locator(".tl-chat").getByText("Here is the draft").first().waitFor();
+  await page.locator(".tl-chat .tl-back").click();
+  assert.equal(await page.locator(".tl-notices select").inputValue(), "writer");
+  await page.locator(".tl-inbox-tabs").getByText("Recent").click();
+  await page.locator(".tl-notices-body").waitFor();
+  assert.equal(await page.locator(".tl-nitem-open").filter({ hasText: "approval" }).count(), 0);
+  assert.deepEqual(patches, [["/api/sessions/draft", "writer", false]]);
+});
+
+test("browser report tap waits for visibility and keeps the original target", async t => {
+  let delivered = false;
+  const marks = [];
+  const { page, state } = await openSite(t, {
+    intercept(method, path) {
+      if (path === "/api/sessions/alert/messages") return { json: {
+        messages: [{ role: "assistant", content: "Original notification body" }],
+      } };
+    },
+    rpc(method, params) {
+      if (method === "inbox.list") return { result: { items: delivered ? [{
+        session_id: "alert", job_name: "Forecast", preview: "Cloudy", running: false, unread: !marks.length,
+      }] : [] } };
+      if (method === "inbox.read") { marks.push(params.session_id); return { result: {} }; }
+    },
+  });
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => {
+    localStorage.setItem("talaria:notify", "1");
+    window.Notification = class {
+      static permission = "granted";
+      constructor() { window.lastNotice = this; }
+      close() {}
+    };
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  delivered = true;
+  state.socket.send(JSON.stringify({ jsonrpc: "2.0", method: "event", params: { type: "cron.changed", payload: {} } }));
+  await page.waitForFunction(() => !!window.lastNotice);
+  await page.evaluate(() => window.lastNotice.onclick());
+  assert.equal(await page.locator(".tl-report").count(), 0);
+  assert.deepEqual(marks, []);
+  await page.evaluate(() => {
+    delete document.hidden;
+    delete document.visibilityState;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.locator(".tl-report").getByText("Original notification body").waitFor();
+  await page.locator(".tl-report").getByText("Mark as unread").waitFor();
+  assert.deepEqual(marks, ["alert"]);
+});
+
+test("clear recent needs confirmation and leaves the waiting conversation alone", async t => {
+  const { page, inboxTab, patches } = await fixtures(t);
+  await page.evaluate(() => {
+    const entry = { kind: "reply", where: "chat", profile: "writer", id: "old", title: "Previous reply", at: Date.now() };
+    window.dispatchEvent(new StorageEvent("storage", {
+      storageArea: localStorage, key: "talaria:notices", newValue: JSON.stringify([entry]),
+    }));
+  });
+  await inboxTab.click();
+  await page.locator(".tl-inbox-tabs").getByText("Recent").click();
+  const recent = page.locator(".tl-notices-body");
+  await recent.getByText("Previous reply").waitFor();
+  await recent.getByText("Clear").click();
+  await page.keyboard.press("Escape");
+  await recent.getByText("Previous reply").waitFor();
+  await recent.getByText("Clear").click();
+  await page.locator(".tl-question-dialog .tl-primary").click();
+  await recent.getByText("Previous reply").waitFor({ state: "hidden" });
+  await page.locator(".tl-inbox-tabs").getByText("Overview").click();
+  await page.locator(".tl-nitem-open").filter({ hasText: "approval" }).waitFor();
+  assert.deepEqual(patches, []);
+});
+
+test("batch read retries only failed rows of the selected bot", async t => {
+  const writes = [];
+  const { page } = await openSite(t, {
+    intercept(method, path, params) {
+      const profile = params.get("profile") || "default";
+      if (path === "/api/sessions") {
+        const sessions = ["one", "two"].map(id => ({
+          id, title: profile + " " + id, unread: true, source: "gui", last_active: 200, started_at: 100,
+        }));
+        return { json: { sessions, total: 2 } };
+      }
+      if (path.endsWith("/mutation-snapshot")) return { json: { runtime_revision: 2, runtime_generation: null } };
+      if (method === "PATCH") {
+        return { status: path.endsWith("/two") && writes.length <= 2 ? 503 : 200, json: {} };
+      }
+    },
+    rpc(method) {
+      if (method === "profiles.list") return { result: { profiles: [{name:"default",is_default:true}, {name:"writer"}] } };
+    },
+  });
+  page.on("request", request => {
+    if (request.method() === "PATCH") writes.push([request.postDataJSON().profile, new URL(request.url()).pathname]);
+  });
+  await page.locator('.tl-mode button[title="Inbox"]').click();
+  await page.locator(".tl-notices select").selectOption("writer");
+  await page.locator(".tl-inbox-batch").filter({hasText:"Mark 2 as read"}).click();
+  assert.deepEqual(writes, []);
+  await page.locator(".tl-question-dialog .tl-primary").click();
+  const retry = page.locator(".tl-notices-body button").filter({hasText:"Retry"});
+  await retry.first().click();
+  await retry.first().waitFor({ state: "hidden" });
+  assert.deepEqual(writes.map(x => x.join(":")).sort(), [
+    "writer:/api/sessions/one", "writer:/api/sessions/two", "writer:/api/sessions/two",
+  ]);
 });

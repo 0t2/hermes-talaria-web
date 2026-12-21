@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { openSite } from "./site.mjs";
 
 for (const method of ["vault.save_login", "vault.unlock_prompt", "vault.code", "secret"]) {
-  test(method + " stays out of chat and the bell, settles on the original request", async t => {
+  test(method + " stays out of chat and the inbox, settles on the original request", async t => {
     const login = method === "vault.save_login";
     const { page, state } = await openSite(t, {
       lastChat: true, profile: "work",
@@ -17,11 +17,14 @@ for (const method of ["vault.save_login", "vault.unlock_prompt", "vault.code", "
     if (login) await card.getByLabel(/Email/).fill("qa-account");
     const field = card.locator("input[type=password]");
     if (method !== "secret") await field.fill("fixture-secret");
-    await page.locator(".tl-bell:visible").first().click();
+    await page.locator('.tl-mode button[title="Inbox"]:visible').first().click();
     const panel = page.locator(".tl-notices").last();
     await panel.getByText("Credentials required").first().waitFor();
     assert.doesNotMatch(await panel.innerText(), /fixture-secret|example.invalid|Private site|qa-account/);
-    await page.keyboard.press("Escape");
+    await panel.locator(".tl-nitem-open").filter({hasText: "Credentials required"}).first().click();
+    await card.waitFor();
+    if (login) await card.getByLabel(/Email/).fill("qa-account");
+    if (method !== "secret") await field.fill("fixture-secret");
     if (method === "secret") {
       await card.getByRole("button", {name:"Open", exact:true}).click();
       await page.locator("#tl-env-value").fill("fixture-secret");

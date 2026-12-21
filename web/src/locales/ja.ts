@@ -3,6 +3,15 @@ import type { Strings } from "./en";
 // Japanese.
 const strings: Strings = {
   // List
+  inbox_overview: "概要",
+  inbox_reports: "レポート",
+  inbox_private: "非公開",
+  inbox_earlier: "過去",
+  inbox_batch: "{count} 件を既読に",
+  inbox_batch_confirm: "この {count} 件を既読にしますか？未対応の依頼は残ります。",
+  inbox_clear_confirm: "この端末の最近の履歴を消しますか？会話とレポートは残ります。",
+  inbox_open_confirm: "開きますか？一度限りのメッセージは開くと削除されます。",
+  inbox_retention: "この端末 · 30 日間で最大 200 件",
   feed_agents: "エージェント",
   feed_recent: "最近",
   feed_fixed: "固定チャット",
@@ -905,7 +914,7 @@ const strings: Strings = {
   privateDelete: "削除しますか？",
   privateDraft: "下書きに追加",
   privateWarn: "通常のチャットの下書きにコピーしますか？",
-  noticesTitle:"通知",
+
   credentialsTitle: "キーとサイトのログイン",
   credentialsSave: "ログイン情報を Hermes に保存",
   credentialsUnlock: "保管庫のロック解除",
@@ -919,15 +928,14 @@ const strings: Strings = {
   credentialsRemove: "Hermes からこのログイン情報を削除しますか？",
   credentialsHint: "このボットの Hermes プロファイルに保存します。送信前にサイトを確認してください。",
   credentialsEmpty: "保存したログイン情報はありません",
-  noticesUnread: "未読の通知",
   noticesWaiting: "対応が必要",
   noticesReview: "確認",
-  noticesRecent: "最近",
-  noticesRecentHint: "タブを開いている間にこのブラウザーで確認したもの",
+
+
   noticesEmpty: "確認待ちはありません",
-  noticesMarkAll: "すべて既読にする",
-  noticesMore: "ほか {count} 件",
-  noticesLess: "表示を減らす",
+
+
+
   noticesClear: "消去",
   noticeAsk: "回答待ち",
   backgroundProcess: "バックグラウンド処理",

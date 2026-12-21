@@ -1,3 +1,4 @@
+import { NoticePanel, inboxDay, type InboxControls, type NoticeTarget } from "./Notices";
 import { askConfirm } from "./question";
 import { watchPageRefresh } from "./pageRefresh";
 import { useConnected, useListRecovery } from "./connection";
@@ -48,7 +49,9 @@ interface Props {
   /** A report to show in the inbox (its notification was clicked); `onReportOpened` once it is shown. */
   jump?: JobJump | null;
   onJumped?: () => void;
-  openReport?: string | null;
+  openReport?: NoticeTarget | null;
+  controls?: InboxControls;
+  conversation?: React.ReactNode;
   onReportOpened?: () => void;
 }
 
@@ -73,10 +76,11 @@ function ReportProfile({ profile }: { profile: string }) {
   return <bdi className="tl-badge tl-report-profile" title={profile}>@{profile}</bdi>;
 }
 
-export function JobsView({ pane, roster, notices, limit, setLimit, onShowJob, profile, head, onDetail, onOpenRun, jump, onJumped, openReport, onReportOpened }: Props) {
+export function JobsView({ controls, conversation, pane, roster, notices, limit, setLimit, onShowJob, profile, head, onDetail, onOpenRun, jump, onJumped, openReport, onReportOpened }: Props) {
   const [jobs, setJobs] = useState<CronJob[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selection, setSelection] = useState<Selection>(null);
+  const [onlyUnread, setOnlyUnread] = useState(false);
   const [filter, setFilter] = useState("");
   const selected = selection?.kind === "report" ? selection : null;
   const jobOwner = selected?.owner ?? profile;
@@ -120,8 +124,7 @@ export function JobsView({ pane, roster, notices, limit, setLimit, onShowJob, pr
 
   useEffect(() => {
     if (!openReport) return;
-    setFilter("");
-    select({ kind: "report", id: openReport, owner: profile });
+    select({ kind: "report", id: openReport.id, owner: openReport.profile });
     onReportOpened?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openReport]);
@@ -192,7 +195,11 @@ export function JobsView({ pane, roster, notices, limit, setLimit, onShowJob, pr
   const visible = active ? [active] : names;
   const rows = pane === "inbox" ? visible.flatMap(owner => (page(owner)?.items ?? []).map(entry => ({ ...entry, owner })))
     .sort((a, b) => (b.deliveredAt ?? 0) - (a.deliveredAt ?? 0)) : [];
-  const report = rows.find(entry => entry.owner === selected?.owner && entry.sessionId === selected.id);
+  const listed = selected && page(selected.owner)?.items.find(entry => entry.sessionId === selected.id);
+  const report = selected && (listed
+    ? { ...listed, owner: selected.owner }
+    : { sessionId: selected.id, title: t.inbox, unread: false, owner: selected.owner, jobId: null });
+  const filtered = onlyUnread ? rows.filter(row => row.unread) : rows;
   const related = reportJob(jobs ?? [], report?.jobId, jobOwner);
   const unread = active ? inboxUnread(page(active)) : notices.countedReports;
   const failed = notices.reportErrors.filter(name => visible.includes(name));
@@ -206,9 +213,13 @@ export function JobsView({ pane, roster, notices, limit, setLimit, onShowJob, pr
     <>
       <aside className="tl-list">
         {head}
-        {pane === "inbox" && (
+        {controls ? (
+          <NoticePanel controls={{ ...controls,
+            switchTab: tab => { select(null); controls.switchTab(tab); },
+            onOpen: target => { if (target.where !== "report") select(null); controls.onOpen(target); },
+          }} notices={notices} roster={roster}>
           <div className="tl-section-bar">
-            <strong>{t.inbox}</strong>
+            <label><input type="checkbox" checked={onlyUnread} onChange={e => setOnlyUnread(e.currentTarget.checked)} /> {t.unread}</label>
             {unread > 0 && <span className="tl-count" aria-label={`${unread} ${t.unread}`}>{unread}</span>}
             <select className="tl-field" aria-label={t.switchBot} value={active}
               onChange={event => { setFilter(event.currentTarget.value); select(null); setMarkError(null); }}>
@@ -220,21 +231,22 @@ export function JobsView({ pane, roster, notices, limit, setLimit, onShowJob, pr
               })}
             </select>
           </div>
-        )}
-        {pane === "inbox" ? (
           <div className="tl-list-body">
             {connected && inboxError && <div className="tl-note tl-error">{inboxError}</div>}
             {failed.length > 0 && <button className="tl-inline-action" onClick={() => notices.refreshReports()}>{t.retry} · {failed.join(", ")}</button>}
-            {!rows.length && !inboxError && !failed.length && (visible.some(name => !page(name))
+            {!filtered.length && !inboxError && !failed.length && (visible.some(name => !page(name))
               ? <Skeleton /> : <div className="tl-note">{t.inboxEmpty}</div>)}
-            {rows.map((entry) => (
+            {filtered.map((entry, index) => (
+              <React.Fragment key={JSON.stringify([entry.owner, entry.sessionId])}>
+              {(!index || inboxDay(entry.deliveredAt) !== inboxDay(filtered[index - 1].deliveredAt)) &&
+                <div className="tl-notices-section">{inboxDay(entry.deliveredAt)}</div>}
               <div
                 key={JSON.stringify([entry.owner, entry.sessionId])}
-                className={`tl-row-wrap ${report === entry ? "tl-row-selected" : ""}`}
+                className={`tl-row-wrap ${entry.sessionId === selected?.id && entry.owner === selected.owner ? "tl-row-selected" : ""}`}
               >
                 <button
                   className="tl-row tl-bot-row"
-                  aria-current={report === entry ? "true" : undefined}
+                  aria-current={entry.sessionId === selected?.id && entry.owner === selected.owner ? "true" : undefined}
                   onClick={() => select({ kind: "report", id: entry.sessionId, owner: entry.owner })}
                 >
                   <span className="tl-bot-text">
@@ -254,6 +266,7 @@ export function JobsView({ pane, roster, notices, limit, setLimit, onShowJob, pr
                   </span>
                 </button>
               </div>
+              </React.Fragment>
             ))}
             {limit < INBOX_MAX && visible.some(name => (page(name)?.items.length ?? 0) >= limit) && (
               <button className="tl-inline-action tl-more" onClick={() => setLimit((n) => Math.min(INBOX_MAX, n + 50))}>
@@ -261,6 +274,7 @@ export function JobsView({ pane, roster, notices, limit, setLimit, onShowJob, pr
               </button>
             )}
           </div>
+          </NoticePanel>
         ) : (
         <div className="tl-list-body">
           <NewEntries>
@@ -305,7 +319,7 @@ export function JobsView({ pane, roster, notices, limit, setLimit, onShowJob, pr
         </div>
         )}
       </aside>
-      <section className="tl-chat">
+      {conversation ?? <section className="tl-chat">
         <div className="tl-chat-head">
           <button className="tl-back" onClick={() => select(null)}>
             <Icon name="caret-left" /> {pane === "inbox" ? t.inbox : t.schedules}
@@ -335,13 +349,13 @@ export function JobsView({ pane, roster, notices, limit, setLimit, onShowJob, pr
             <ReportDetail profile={report.owner}
               key={JSON.stringify([report.owner, report.sessionId])}
               entry={report}
-              busy={marking}
+              busy={marking || !listed}
               onMark={(read) => mark(report, read)}
               onJob={related && (() => onShowJob({ kind: "job", id: related.id, profile: related.profile }))}
               onOpen={() => onOpenRun(report.sessionId, report.owner)}
             />
           ) : pane === "inbox" ? (
-            <div className="tl-hint">{t.pickReport}</div>
+            <div className="tl-hint">{controls?.tab === "reports" ? t.pickReport : t.inbox}</div>
           ) : job ? (
             <JobDetail
               key={JSON.stringify([job.profile, job.id])}
@@ -356,7 +370,7 @@ export function JobsView({ pane, roster, notices, limit, setLimit, onShowJob, pr
             <div className="tl-hint">{t.pickJob}</div>
           )}
         </div>
-      </section>
+      </section>}
     </>
   );
 }
@@ -381,7 +395,7 @@ function ReportDetail({ profile, entry, busy, onMark, onOpen, onJob }: { profile
   // Only the first successful display consumes the notification. The reader can mark it unread again.
   const displayed = React.useRef(false);
   useEffect(() => {
-    if (displayed.current || !shown || entry.running || busy) return;
+    if (displayed.current || !body?.trim() || entry.running || busy) return;
     const read = () => {
       if (document.hidden || displayed.current) return;
       displayed.current = true;
@@ -391,7 +405,7 @@ function ReportDetail({ profile, entry, busy, onMark, onOpen, onJob }: { profile
     if (displayed.current) return;
     document.addEventListener("visibilitychange", read);
     return () => document.removeEventListener("visibilitychange", read);
-  }, [shown, entry.running, entry.unread, busy, onMark]);
+  }, [body, entry.running, entry.unread, busy, onMark]);
   return (
     <div className="tl-detail tl-report">
       <div className="tl-detail-actions">

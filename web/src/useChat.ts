@@ -250,10 +250,15 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
   const stopGuard = useRef({ paused: false, prompt: "" });
   stopGuard.current = { paused: composerPaused, prompt: requests[0]?.id ?? "" };
   /** Notes, for the notification panel, that the open chat was answered or asks something. Refs only: safe from any effect. */
-  const noteOpenChat = (kind: NoticeKind) => {
+  const noticeTarget = (): import("./Notices").NoticeTarget | undefined => {
     const own = ownRef.current ? botRef.current : null;
-    if (own) recordNotice({ kind, where: "bot", title: own, profile: own, id: own });
-    else if (storedId.current) recordNotice({ kind, where: "chat", title: titleRef.current ?? "", profile: chatProfile() ?? "default", id: storedId.current });
+    if (own) return { where: "bot", title: own, profile: own, id: own };
+    if (storedId.current) return { where: "chat", title: titleRef.current ?? "", profile: chatProfile() ?? "default", id: storedId.current };
+  };
+  const noteOpenChat = (kind: NoticeKind) => {
+    const target = noticeTarget();
+    if (target) recordNotice({ kind, ...target });
+    return target;
   };
   const announced = useRef(new Set<string>());
   const announceRequest = (request: ServerRequest) => {
@@ -262,10 +267,9 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     if (seen.has(key)) return;
     if (seen.size >= 100) seen.delete(seen.values().next().value!);
     seen.add(key);
-    if (credentialRequest(request.method)) notify(t.credentialsPending, "", "talaria-credential");
+    if (credentialRequest(request.method)) notify(t.credentialsPending, "", "talaria-credential", noticeTarget());
     else {
-      noteOpenChat("ask");
-      notify(t.notifyNeedsApproval, titleRef.current || "", `talaria-ask-${request.id}`);
+      notify(t.notifyNeedsApproval, titleRef.current || "", `talaria-ask-${request.id}`, noteOpenChat("ask"));
     }
   };
   /** Making or attaching the chat's session, shared by everything that needs one while it is under way. */
@@ -1567,9 +1571,8 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
           if (!replayed) {
             if (!notifiedEnd.current && (complete || runningRef.current) && p.status !== "interrupted") {
               notifiedEnd.current = true;
-              if (document.hidden) noteOpenChat("reply");
               const failed = !complete || p.status === "error";
-              notify(titleRef.current || t.notifyReplyDone, failed ? t.agent_failed : isString(p.text) ? p.text : t.notifyReplyDone, `talaria-chat-${event.session_id}`);
+              notify(titleRef.current || t.notifyReplyDone, failed ? t.agent_failed : isString(p.text) ? p.text : t.notifyReplyDone, `talaria-chat-${event.session_id}`, document.hidden ? noteOpenChat("reply") : undefined);
             }
             delete currentBox().steers;
             markRunning(false);

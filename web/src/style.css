@@ -5561,27 +5561,7 @@ button.tl-brand:focus-visible {
   box-shadow: 0 0 0 1px var(--tl-primary);
 }
 
-/* ---- Notification bell and panel (Notices.tsx) ------------------------------------------------ */
-.tl-bell {
-  position: relative;
-  flex: none;
-}
-.tl-bell.tl-bell-on {
-  background: var(--tl-primary-container);
-  color: var(--tl-on-primary-container) !important;
-}
-.tl-bell .tl-bell-count {
-  background: #a34312;
-  color: #fff;
-  position: absolute;
-  top: -4px;
-  right: -7px;
-  pointer-events: none;
-}
-.tl-bell .tl-bell-urgent {
-  background: #b91c1c;
-}
-.tl-bell:focus-visible,
+/* Inbox */
 .tl-nitem-open:focus-visible,
 .tl-nitem-mark:focus-visible {
   outline-offset: 1px;
@@ -5595,19 +5575,44 @@ button.tl-brand:focus-visible {
 }
 /* Over the list, under the header it was opened from; the conversation beside it stays in view. */
 .tl-notices {
-  position: fixed;
-  top: calc(var(--tl-signed-out, 0px) + 56px);
-  left: calc(var(--tl-rail-width) + 8px);
-  z-index: 45;
   display: flex;
+  flex: 1;
   flex-direction: column;
-  width: calc(var(--tl-list-width) - 16px);
-  max-height: calc(100vh - var(--tl-signed-out, 0px) - 68px);
-  border: 1px solid var(--tl-border);
-  border-radius: var(--tl-radius-lg);
-  background: var(--tl-field);
-  box-shadow: var(--tl-shadow);
-  outline: none;
+  min-height: 0;
+}
+.tl-inbox-tabs {
+  display: flex;
+  margin: 0 10px 8px;
+  border-bottom: 1px solid var(--tl-border);
+}
+.tl-inbox-tabs button {
+  flex: 1;
+  min-height: 44px;
+  padding: 10px 4px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: inherit;
+  font-size: var(--tl-text-14);
+}
+.tl-inbox-tabs button[aria-pressed="true"] {
+  border-color: var(--tl-notice);
+  font-weight: 600;
+}
+.tl-inbox-tabs button:hover { background: var(--tl-hover); }
+.tl-notices .tl-field { flex: 1; min-width: 0; }
+.tl-inbox-count {
+  position: absolute;
+  top: -6px;
+  right: -12px;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 10px;
+  background: var(--tl-notice);
+  color: white;
+  font-size: var(--tl-text-12);
+  line-height: 16px;
+  text-align: center;
 }
 .tl-notices-head {
   display: flex;
@@ -5683,12 +5688,6 @@ button.tl-brand:focus-visible {
   gap: 8px;
   padding: 8px 8px 2px;
 }
-.tl-notices-recent {
-  margin-top: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--tl-border);
-}
-.tl-notices-hint,
 .tl-notices-empty {
   padding: 0 8px 4px;
   font-size: var(--tl-text-12);
@@ -5839,29 +5838,10 @@ button.tl-brand:focus-visible {
     visibility: hidden;
   }
 }
-.tl-root .tl-notices-more {
-  display: block;
-  margin: 2px 8px 0 43px;
-}
 @media (max-width: 720px) {
-  /* A page of its own, with the way back. */
-  .tl-notices {
-    inset: var(--tl-signed-out, 0px) 0 0;
-    width: auto;
-    max-height: none;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-    background: var(--tl-bg);
-  }
   .tl-notices-head {
     height: 56px;
     padding: 0 16px;
-  }
-  .tl-notices-back {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
   }
   .tl-notices-title {
     font-size: var(--tl-text-16);
@@ -6500,8 +6480,6 @@ button.tl-brand:focus-visible {
   cursor: pointer;
 }
 .tl-return-bottom:hover { background: var(--tl-bg); }
-.tl-notice-kinds { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 0 12px 8px; }
-.tl-notice-kinds [aria-pressed="true"] { text-decoration: underline; }
 .tl-modal.tl-run-report { width: min(680px, calc(100vw - 32px)); }
 .tl-run-report .tl-report-body { overflow: auto; }
 

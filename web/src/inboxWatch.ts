@@ -2,7 +2,7 @@
 // screen's list, and a browser notification when a job delivers a report while the tab is hidden.
 // Hermes pushes `cron.changed` (no payload) whenever its job store changes, which is only a reason
 // to read the inbox again; inboxNews.ts decides what in it is new.
-import { useEffect, useRef, useState } from "./react";
+import { useEffect, useState } from "./react";
 import { listInbox, readReport, type InboxEntry, type InboxPage } from "./inbox";
 import { inboxNews, isSilence, type NewsState } from "./inboxNews";
 import { notify, willNotify } from "./notify";
@@ -37,7 +37,6 @@ let news: NewsState | null = null;
 let reading: Promise<void> | null = null;
 let again = false;
 let recheck: (() => void) | null = null;
-let opener: ((sessionId: string) => void) | null = null;
 const listeners = new Set<(state: InboxState) => void>();
 
 function set(next: InboxState) {
@@ -58,7 +57,7 @@ async function announce(item: InboxEntry, profile: string, show: () => boolean) 
   if (isSilence(text)) return;
   recordNotice({ kind: "report", where: "report", title: item.title, profile: profile || "default", id: item.sessionId });
   if (!willNotify() || !show()) return;
-  notify(item.title, reportPreview(text) || t.notifyReportDone, `talaria-report-${item.sessionId}`, () => opener?.(item.sessionId));
+  notify(item.title, reportPreview(text) || t.notifyReportDone, `talaria-report-${item.sessionId}`, { where: "report", id: item.sessionId, title: item.title, profile: profile || "default" });
 }
 
 async function readOnce() {
@@ -128,15 +127,11 @@ export function useInbox(want = INBOX_PAGE): InboxState {
 
 /**
  * Keeps the inbox current while the app is open, and announces reports as they arrive. Mounted once.
- * `onOpen` shows a report whose notification was clicked. Returns the unread count.
  */
-export function useInboxWatch(onOpen: (sessionId: string) => void): number {
+export function useInboxWatch(): number {
   const state = useInbox();
-  const open = useRef(onOpen);
-  open.current = onOpen;
 
   useEffect(() => {
-    opener = (id) => open.current(id);
     // The push needs the socket even where the list itself comes over REST.
     gateway.connect().catch(() => {});
     // The selected bot's reports can produce a browser notification, even when hidden.
@@ -154,7 +149,6 @@ export function useInboxWatch(onOpen: (sessionId: string) => void): number {
     const offState = gateway.onState((s, reconnected) => s === "open" && (reconnected || (!current.page && !reading)) && inbox.now());
     const timer = window.setInterval(() => news?.pending.length && inbox.now(), PENDING_EVERY_MS);
     return () => {
-      opener = null;
       recheck = null;
       off();
       offState();

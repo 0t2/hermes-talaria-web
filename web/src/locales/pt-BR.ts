@@ -3,6 +3,15 @@ import type { Strings } from "./en";
 // Brazilian Portuguese.
 const strings: Strings = {
   // List
+  inbox_overview: "Resumo",
+  inbox_reports: "Relatórios",
+  inbox_private: "Privado",
+  inbox_earlier: "Anteriores",
+  inbox_batch: "Marcar {count} lidos",
+  inbox_batch_confirm: "Marcar estes {count} itens como lidos? Os pedidos ficarão pendentes.",
+  inbox_clear_confirm: "Limpar o histórico local? Conversas e relatórios serão mantidos.",
+  inbox_open_confirm: "Abrir a mensagem? Mensagens de uso único são excluídas ao abrir.",
+  inbox_retention: "Neste dispositivo · 30 dias · Até 200 itens",
   feed_agents: "Agentes",
   feed_recent: "Recentes",
   feed_fixed: "Chat fixo",
@@ -905,7 +914,7 @@ const strings: Strings = {
   privateDelete: "Excluir a mensagem?",
   privateDraft: "Adicionar ao rascunho",
   privateWarn: "Copiar texto privado para um rascunho de conversa comum?",
-  noticesTitle:"Notificações",
+
   credentialsTitle: "Chaves e logins",
   credentialsSave: "Salvar login no Hermes",
   credentialsUnlock: "Desbloquear cofre",
@@ -919,15 +928,14 @@ const strings: Strings = {
   credentialsRemove: "Remover este login do Hermes?",
   credentialsHint: "Salvo no perfil Hermes deste bot. Confira o site antes de enviar.",
   credentialsEmpty: "Nenhum login salvo",
-  noticesUnread: "Notificações não lidas",
   noticesWaiting: "Aguardando você",
   noticesReview: "Revisar",
-  noticesRecent: "Recentes",
-  noticesRecentHint: "Vistas neste navegador enquanto a aba estava aberta",
+
+
   noticesEmpty: "Nada espera por você",
-  noticesMarkAll: "Marcar tudo como lido",
-  noticesMore: "Mais {count}",
-  noticesLess: "Mostrar menos",
+
+
+
   noticesClear: "Limpar",
   noticeAsk: "Aguarda sua resposta",
   backgroundProcess: "Processo em segundo plano",

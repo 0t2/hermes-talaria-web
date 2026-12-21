@@ -1,3 +1,11 @@
+import type { NoticeTarget } from "./Notices";
+
+let open: ((target: NoticeTarget) => void) | undefined;
+export function onNotification(listener: (target: NoticeTarget) => void) {
+  open = listener;
+  return () => { open = undefined; };
+}
+
 // Browser notifications while the tab is in the background: a reply finished, something needs the
 // user's answer, or a scheduled job delivered its report. Off until the user turns it on in the
 // System window.
@@ -37,16 +45,16 @@ export const willNotify = () => document.visibilityState !== "visible" && notify
 
 /**
  * Shows a notification only when the tab is hidden and the user asked for them. A click brings the
- * tab back, then runs `onClick` (to show what the notification was about).
+ * tab back, then opens the original target.
  */
-export function notify(title: string, body: string, tag: string, onClick?: () => void) {
+export function notify(title: string, body: string, tag: string, target?: NoticeTarget) {
   if (!willNotify()) return;
   try {
     const n = new Notification(title, { body: body.replace(/\s+/g, " ").slice(0, 160), tag, silent: false });
     n.onclick = () => {
       window.focus();
       n.close();
-      onClick?.();
+      if (target) open?.(target);
     };
   } catch {
     // Some browsers allow notifications only from a service worker.

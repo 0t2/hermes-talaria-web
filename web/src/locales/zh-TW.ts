@@ -2,6 +2,15 @@ import type { Strings } from "./en";
 
 // Traditional Chinese (Taiwan).
 const strings: Strings = {
+  inbox_overview: "總覽",
+  inbox_reports: "報告",
+  inbox_private: "私人",
+  inbox_earlier: "更早",
+  inbox_batch: "標記 {count} 筆已讀",
+  inbox_batch_confirm: "將這 {count} 筆標為已讀？待處理請求會保留。",
+  inbox_clear_confirm: "清除這台裝置的最近紀錄？原對話和報告都會保留。",
+  inbox_open_confirm: "開啟這則訊息？一次性訊息會在開啟後移除。",
+  inbox_retention: "本機紀錄 · 30 天內最多 200 筆",
   feed_agents: "Agents",
   feed_recent: "最近對話",
   feed_fixed: "固定對話",
@@ -896,7 +905,7 @@ const strings: Strings = {
   privateDelete: "刪除這則訊息？",
   privateDraft: "帶入草稿",
   privateWarn: "私人內容將複製到一般對話草稿，確定繼續？",
-  noticesTitle:"通知",
+
   credentialsTitle: "金鑰與網站登入",
   credentialsSave: "將登入資料儲存至 Hermes",
   credentialsUnlock: "解鎖保險箱",
@@ -910,15 +919,14 @@ const strings: Strings = {
   credentialsRemove: "要從 Hermes 移除此登入資料嗎？",
   credentialsHint: "登入資料會儲存在這個 Bot 的 Hermes 設定檔。送出前請核對網站。",
   credentialsEmpty: "尚未儲存網站登入資料",
-  noticesUnread: "未讀通知",
   noticesWaiting: "待處理",
   noticesReview: "處理",
-  noticesRecent: "最近",
-  noticesRecentHint: "分頁開著時這個瀏覽器看到的",
+
+
   noticesEmpty: "沒有等你處理的事",
-  noticesMarkAll: "全部標為已讀",
-  noticesMore: "還有 {count} 則",
-  noticesLess: "收合",
+
+
+
   noticesClear: "清除",
   noticeAsk: "等你回答",
   backgroundProcess: "背景程序",
