@@ -5,7 +5,7 @@ import { updateSession, joinPages, listSessions, LIST_PAGE, type SessionRow } fr
 import { RUNNING_STATUSES } from "./activeList";
 import { liveStateOf, type ChatListState, type LiveState } from "./ChatList";
 import { pickedProfile, type Notices } from "./noticeFeed";
-import { agentActivityTime, topicPreviewSize, topicTarget, matchTopic, recentTopics, sideChats, topicTime, type FeedFilter, type Topic } from "./feed";
+import { agentActivityTime, hiddenReplies, nextTopicOffset, topicPreviewSize, topicTarget, matchTopic, recentTopics, sideChats, topicTime, type FeedFilter, type Topic } from "./feed";
 
 import { useConnected } from "./connection";
 import React, { useEffect, useRef, useState } from "./react";
@@ -112,6 +112,7 @@ export function BotList({ phase, projects, roster, list, notices, readStamp, pen
     catch { return new Set<string>(); }
   });
   const [limits, setLimits] = useState<Map<string, number>>(new Map());
+  const [older, setOlder] = useState(new Map<string, SessionRow[]>());
   const [extra, setExtra] = useState<Map<string, SessionRow[]>>(new Map());
   const [cursors, setCursors] = useState<Map<string, number | null>>(new Map());
   const [busy, setBusy] = useState<string | null>(null);
@@ -138,6 +139,8 @@ export function BotList({ phase, projects, roster, list, notices, readStamp, pen
   useEffect(() => {
     if (!readStamp) return;
     const [profile, id] = JSON.parse(readStamp.key);
+    setOlder(prev => prev.has(profile) ? new Map(prev).set(profile, prev.get(profile)!.filter(row =>
+      row.id !== id || (row.last_active ?? 0) > readStamp.at)) : prev);
     setExtra(prev => prev.has(profile) ? new Map(prev).set(profile, prev.get(profile)!.map(row =>
       row.id === id && (row.last_active ?? 0) <= readStamp.at ? { ...row, unread: false, last_read_at: readStamp.at } : row)) : prev);
   }, [readStamp]);
@@ -159,6 +162,9 @@ export function BotList({ phase, projects, roster, list, notices, readStamp, pen
     };
   }, []);
 
+  // The first page can contain extra pins. Scan remaining windows in the
+  // background and retain only unread rows, never changing the visible list.
+  const scans: [string, number, number][] = [];
   const byAgent = bots.map(bot => {
     const name = botName(bot);
     const mine = bot.name === picked && list.view.kind === "own";
@@ -166,8 +172,9 @@ export function BotList({ phase, projects, roster, list, notices, readStamp, pen
     const more = extra.get(bot.name) ?? [];
     const all = joinPages([rows ?? [], more]);
     const total = mine ? list.total : notices.totals.get(bot.name) ?? all.length;
+    // Pins appended to a full page do not advance the next offset.
     const cursor = cursors.has(bot.name) ? cursors.get(bot.name) : !rows ? 0 :
-      rows.length >= LIST_PAGE && total > rows.length ? rows.length : null;
+      rows.length >= LIST_PAGE && total > rows.length ? nextTopicOffset(rows, LIST_PAGE) : null;
     const live = mine ? list.live : new Map<string, LiveState>();
     if (!mine) for (const entry of notices.otherActive.get(bot.name) ?? []) {
       if (!entry.session_key) continue;
@@ -188,10 +195,40 @@ export function BotList({ phase, projects, roster, list, notices, readStamp, pen
       return { bot, name, row, project: tags?.get(row.id), pinned: !!row.pinned, unread: !state && !!row.unread && !(onScreen && owner === bot.name && selected === row.id), state };
     }).filter(item => matchTopic(item, filter, ""));
     const entries = children.filter(t => !t.pinned);
+    let unseen = 0;
+    if (!recent && !searching && cursor != null && rows && all.length < total) {
+      scans.push([bot.name, cursor, total]);
+      const loaded = new Set(all.map(row => row.id));
+      unseen = sideChats(bot, older.get(bot.name) ?? []).filter(row =>
+        !loaded.has(row.id) && !liveStateOf(live, row) && !(onScreen && owner === bot.name && selected === row.id)).length;
+    }
     const count = side.length + (cursor == null ? 0 : Math.max(0, total - all.length));
-    return { bot, fixed, children, entries, count, activityAt: agentActivityTime(bot, side), matches: matchTopic(fixed, filter, ""),
+    return { bot, fixed, children, entries, count, unseen, activityAt: agentActivityTime(bot, side), matches: matchTopic(fixed, filter, ""),
       missing: !rows && !extra.has(bot.name), cursor };
   });
+
+  // Recheck older replies on a visible page, less often than the live list.
+  const scanKey = JSON.stringify(scans);
+  const scanWindow = Math.floor(now / 120);
+  useEffect(() => {
+    let cancelled = false;
+    if (!connected) return;
+    void (async () => {
+      for (const [name, start, total] of scans) {
+        const found: SessionRow[] = [];
+        try {
+          for (let offset = start; offset < total; offset += LIST_PAGE) {
+            if (cancelled) return;
+            const page = await listSessions({ kind: "own" }, offset, name);
+            found.push(...page.sessions.filter(row => row.unread && !row.pinned));
+            if (page.sessions.length < LIST_PAGE || offset + LIST_PAGE >= page.total) break;
+          }
+          if (!cancelled) setOlder(prev => new Map(prev).set(name, found));
+        } catch { /* Keep the previous count when the older pages are unavailable. */ }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [scanKey, picked, connected, scanWindow]);
 
   async function load(bot: Bot, offset: number) {
     if (busy) return;
@@ -282,13 +319,15 @@ export function BotList({ phase, projects, roster, list, notices, readStamp, pen
     );
   };
 
-  const renderAgent = ({ bot, fixed, children, entries, count, activityAt, missing, cursor }: typeof byAgent[number]) => {
+  const renderAgent = ({ bot, fixed, children, entries, count, unseen, activityAt, missing, cursor }: typeof byAgent[number]) => {
     const unfolded = !folded.has(bot.name) || searching;
     const name = botName(bot);
     const limit = Math.max(topicPreviewSize(entries, now), limits.get(bot.name) ?? 0);
     const show = unfolded ? entries.slice(0, searching ? undefined : limit) : [];
-    const urgent = [fixed, ...children].some(row => (row.state === "waiting" || row.state === "approval") && !show.includes(row));
-    const hiddenUnread = children.some(row => row.unread && !row.pinned && !show.includes(row));
+    const urgent = [fixed, ...entries.slice(show.length)].some(row => row.state === "waiting" || row.state === "approval");
+    const hiddenUnread = unseen + hiddenReplies(entries, show.length);
+    const badge = hiddenUnread > 0 && <span className="tl-topic-count">{hiddenUnread}</span>;
+    const unreadLabel = hiddenUnread ? " · " + t.unread + " " + hiddenUnread : "";
     const newLabel = t.newTopic + " · " + name;
     return (
       <div key={bot.name} className="tl-agent-block">
@@ -301,7 +340,7 @@ export function BotList({ phase, projects, roster, list, notices, readStamp, pen
                 <span className="tl-bot-name">{name}</span>
                 {pending(fixed) && <small>{pending(fixed)}</small>}
                 {urgent ? <span className="tl-dot tl-dot-waiting" aria-label={t.needsYou} role="img" /> :
-                  (fixed.unread || hiddenUnread) && <span className="tl-dot" aria-label={t.unread} role="img" />}
+                  fixed.unread && <span className="tl-dot" aria-label={t.unread} role="img" />}
               </span>
               <span className="tl-snippet">{fixed.state ? <span className={fixed.state === "running" ? "tl-running" : "tl-waiting"}>{statusLabel(fixed.state, selectedBot === bot.name ? phase : undefined)}</span> :
                 missing ? t.feed_fixed : t.chatCount.replace("{n}", String(count))}{activityAt > 0 && " · " + relativeTime(activityAt)}</span>
@@ -311,21 +350,21 @@ export function BotList({ phase, projects, roster, list, notices, readStamp, pen
           <button className="tl-head-icon tl-feed-trigger" aria-label={t.more + " · " + name} title={t.more}
             aria-haspopup="menu" aria-expanded={popup?.topic.bot.name === bot.name && !popup.topic.row}
             onClick={e => showMenu(e, fixed)}><Icon name="dots-three" /></button>
-          <button className="tl-head-icon" aria-expanded={unfolded} aria-label={t.feed_topics + " · " + name}
+          <button className="tl-head-icon" aria-expanded={unfolded} aria-label={t.feed_topics + " · " + name + (unfolded ? "" : unreadLabel)}
             title={t.feed_topics} disabled={searching} onClick={() => {
               const next = new Set(folded);
               if (unfolded) next.add(bot.name); else next.delete(bot.name);
               setFolded(next);
               try { localStorage.setItem("talaria:foldedAgents", JSON.stringify([...next])); } catch { /* session only */ }
               if (!unfolded && missing) void load(bot, 0);
-            }}><Icon name={unfolded ? "caret-down" : "caret-right"} /></button>
+            }}>{!unfolded && badge}<Icon name={unfolded ? "caret-down" : "caret-right"} /></button>
         </div>
         {show.map(row => renderTopic(row, true))}
         {unfolded && (missing || show.length < entries.length || cursor != null) &&
           <button className="tl-link tl-feed-more" disabled={!!busy} onClick={() => {
             if (show.length >= entries.length) void load(bot, cursor ?? 0);
             setLimits(new Map(limits).set(bot.name, limit + 10));
-          }}>{busy === bot.name ? t.searching : missing ? t.retry : t.loadMore}</button>}
+          }}>{busy === bot.name ? t.searching : missing ? t.retry : t.loadMore}{hiddenUnread > 0 && <span className="tl-topic-unread">{t.unread} {badge}</span>}</button>}
       </div>
     );
   };
