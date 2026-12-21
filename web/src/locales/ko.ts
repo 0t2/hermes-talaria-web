@@ -3,6 +3,15 @@ import type { Strings } from "./en";
 // Korean.
 const strings: Strings = {
   // List
+  inbox_overview: "개요",
+  inbox_reports: "보고서",
+  inbox_private: "비공개",
+  inbox_earlier: "이전",
+  inbox_batch: "{count}개 읽음 처리",
+  inbox_batch_confirm: "이 {count}개를 읽음으로 표시할까요? 대기 중인 요청은 남습니다.",
+  inbox_clear_confirm: "이 기기의 최근 기록을 지울까요? 대화와 보고서는 남습니다.",
+  inbox_open_confirm: "열까요? 일회용 메시지는 열면 삭제됩니다.",
+  inbox_retention: "이 기기 · 30일간 최대 200개",
   feed_agents: "에이전트",
   feed_recent: "최근 대화",
   feed_fixed: "고정 대화",
@@ -905,7 +914,7 @@ const strings: Strings = {
   privateDelete: "메시지를 삭제할까요?",
   privateDraft: "초안에 추가",
   privateWarn: "개인 내용을 일반 대화 초안에 복사할까요?",
-  noticesTitle:"알림",
+
   credentialsTitle: "키 및 사이트 로그인",
   credentialsSave: "Hermes에 로그인 정보 저장",
   credentialsUnlock: "보관함 잠금 해제",
@@ -919,15 +928,14 @@ const strings: Strings = {
   credentialsRemove: "Hermes에서 로그인 정보를 삭제할까요?",
   credentialsHint: "이 봇의 Hermes 프로필에 저장합니다. 제출 전에 사이트를 확인하세요.",
   credentialsEmpty: "저장된 로그인 없음",
-  noticesUnread: "읽지 않은 알림",
   noticesWaiting: "처리 필요",
   noticesReview: "확인",
-  noticesRecent: "최근",
-  noticesRecentHint: "탭이 열려 있는 동안 이 브라우저에서 확인한 항목",
+
+
   noticesEmpty: "기다리는 항목이 없습니다",
-  noticesMarkAll: "모두 읽음으로 표시",
-  noticesMore: "{count}개 더",
-  noticesLess: "간략히 보기",
+
+
+
   noticesClear: "지우기",
   noticeAsk: "답변 대기 중",
   backgroundProcess: "백그라운드 프로세스",

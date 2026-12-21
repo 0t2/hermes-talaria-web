@@ -59,7 +59,7 @@ export interface Notices {
   /** Whether "mark as read" means anything for `item`: not for something that waits for an answer. */
   canMark: (item: NoticeItem) => boolean;
   markRead: (item: NoticeItem) => Promise<void>;
-  markAll: () => Promise<void>;
+  markAll: (items: NoticeItem[]) => Promise<NoticeItem[]>;
   removeChat: (profile: string, id: string) => void;
   /** Reads again what is not pushed: the bots and the other bots' inboxes. */
   refresh: () => void;
@@ -452,7 +452,7 @@ export function useNotices({ inboxLimit, credential, list, roster, rooms, openCh
   const listedReports = unread.filter((item) => item.kind === "report").length;
   let countedReports = inboxUnread(inbox.page);
   for (const [name, page] of others) if (name !== picked && roster.bots?.some((bot) => bot.name === name)) countedReports += inboxUnread(page);
-  const total = unread.length + Math.max(0, countedReports - listedReports);
+  const total = unread.filter(item => item.kind !== "room").length + Math.max(0, countedReports - listedReports);
 
   const canMark = (item: NoticeItem) => item.kind !== "ask";
   // The clicked row may come from a later page or a history search.
@@ -496,17 +496,14 @@ export function useNotices({ inboxLimit, credential, list, roster, rooms, openCh
       afterReports([item]);
     }
   };
-  const markAll = async () => {
-    const items = unread.filter(canMark);
-    try {
-      let failed = 0;
-      for (const item of items) {
-        try { await markOne(item); } catch { failed++; }
-      }
-      if (failed) throw new Error(String(failed));
-    } finally {
-      afterReports(items);
+  const markAll = async (items: NoticeItem[]) => {
+    const failed: NoticeItem[] = [];
+    for (const item of items) {
+      if (!canMark(item) || item.kind === "room") continue;
+      try { await markOne(item); } catch { failed.push(item); }
     }
+    afterReports(items);
+    return failed;
   };
   const removeChat = (profile: string, id: string) => {
     sidebarRead.current++;

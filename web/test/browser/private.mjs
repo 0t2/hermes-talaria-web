@@ -29,7 +29,7 @@ async function mailbox(t, ok, content = sample, options = {}) {
 
 for (const ok of [true, false]) test("private inbox releases a one-time message only after deletion, delete=" + ok, async (t) => {
   const { page, writes, leaked } = await mailbox(t, ok);
-  await page.locator(".tl-bell:visible").first().click();
+  await page.locator('.tl-mode button[title="Inbox"]:visible').first().click();
   await page.locator(".tl-private-toggle").click();
   await page.getByText("Pair manually", { exact: true }).click();
   await page.getByPlaceholder("Pairing code").fill(code);
@@ -38,6 +38,8 @@ for (const ok of [true, false]) test("private inbox releases a one-time message 
   await inbox.getByText(/Encrypted message/).waitFor();
   assert.doesNotMatch(await inbox.innerText(), /你好|Demo/);
   await inbox.getByText(/Encrypted message/).click();
+  assert.deepEqual(writes, []);
+  await page.locator(".tl-question-dialog .tl-primary").click();
   if (ok) await inbox.getByText("你好").waitFor();
   else {
     await inbox.getByRole("alert").waitFor();

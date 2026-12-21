@@ -213,13 +213,15 @@ export function FocusMore({ onNewTopic, onStop }: { onNewTopic?: () => void; onS
 export function FocusSide({
   open,
   onClose,
-  onChats,
+  onChats, onInbox, count,
   onBoards,
   onSettings,
 }: {
   open: boolean;
   onClose: () => void;
   onChats: () => void;
+  onInbox: () => void;
+  count: number;
   onBoards: () => void;
   onSettings: () => void;
   /** Pinned to the panel's foot (the bot switcher). */
@@ -246,6 +248,7 @@ export function FocusSide({
           <Brand />
         </div>
         {item(t.allChats, "chats", onChats)}
+        {item(count ? t.inbox + " · " + count : t.inbox, "envelope", onInbox)}
         {item(t.viewBoards, "kanban", onBoards)}
         {item(t.system, "gear-six", onSettings)}
       </nav>

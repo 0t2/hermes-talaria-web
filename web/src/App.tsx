@@ -1,3 +1,4 @@
+import { onNotification } from "./notify";
 import { useChatDeletion } from "./ChatDeletion";
 import { useTheme } from "./theme";
 import { fontStyle, useFontChoice } from "./fontChoice";
@@ -29,12 +30,9 @@ import { t } from "./strings";
 import { nextGreeting } from "./greetings";
 import { credentialRequest } from "./credentials";
 import { gateway, useChat, useTabMessages } from "./useChat";
-import { readReport } from "./inbox";
-import { Markdown } from "./MarkdownView";
 import { useDocumentViewer } from "./DocumentViewer";
-import { useDialog } from "./dialog";
 import { INBOX_PAGE, useInboxWatch } from "./inboxWatch";
-import { NoticePanel, setBell, setBellToggle, type NoticeTarget } from "./Notices";
+import { type InboxTab, type NoticeTarget } from "./Notices";
 import { browserTitle } from "./noticeList";
 import { RUNNING_STATUSES } from "./activeList";
 import { pickedProfile, useNotices } from "./noticeFeed";
@@ -293,7 +291,8 @@ function Screens({ messages, initialSettings, onRestart }: {
   const [sideCollapsed, setSideCollapsed] = useSideCollapsed();
   const [sidePeek, onPeekOver] = useSidePeek(sideCollapsed);
   const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(readFocusTarget);
-  const [noticesOpen, setNoticesOpen] = useState(false);
+  const [inboxTab, setInboxTab] = useState<InboxTab>("overview");
+  const [inboxChat, setInboxChat] = useState(false);
   const roster = useRoster(gateway, true);
   const [filesProfile, setFilesProfile] = useState(pickedProfile);
   const [jobsProfile, setJobsProfile] = useState(pickedProfile);
@@ -326,7 +325,15 @@ function Screens({ messages, initialSettings, onRestart }: {
   const shown: Mode = focus ? away ?? "chats" : mode;
   const showTool = TOOLS.includes(shown);
   // A scheduled report whose notification was clicked: the Jobs screen opens on it.
-  const [openReport, setOpenReport] = useState<string | null>(null);
+  const [openReport, setOpenReport] = useState<NoticeTarget | null>(null);
+  const readingChat = shown === "inbox" && inboxChat;
+  const chatPane = !showTool || readingChat;
+  useEffect(() => {
+    if (shown !== "inbox") {
+      setInboxChat(false);
+      setInboxTab("overview");
+    }
+  }, [shown]);
 
   // The conversation focus mode shows: the last one chosen, or the bot in use when that one is gone.
   const fallbackBot: FocusTarget = { kind: "bot", profile: selectedProfile() ?? "default" };
@@ -463,20 +470,21 @@ function Screens({ messages, initialSettings, onRestart }: {
 
   // A chat on screen is read, including a reply that lands while it is open. Not while the tab is hidden.
   const pageVisible = usePageVisible();
-  const [foreignReport, setForeignReport] = useState<NoticeTarget | null>(null);
   const [failedRead, setFailedRead] = useState<string | null>(null);
   const [readStamp, setReadStamp] = useState<{ key: string; at: number } | null>(null);
   const [retryRead, setRetryRead] = useState(0);
   const positions = useRef(new Map<string, ReadingPlace>());
   const key = JSON.stringify([owner, chat.selected]);
-  useEffect(() => setPreviewTask(null), [key, shown, roomId, foreignReport]);
-  const visibleChat = !(shown === "history" && browsingHistory && window.matchMedia("(max-width: 720px)").matches) && !showTool && !roomId && !foreignReport && !keepUnread && pageVisible &&
+  useEffect(() => setPreviewTask(null), [key, shown, roomId]);
+  const visibleChat = !(shown === "history" && browsingHistory && window.matchMedia("(max-width: 720px)").matches) && chatPane && !roomId && !keepUnread && pageVisible &&
     chat.historyReady && !chat.loading && chat.itemCount > 0;
 
   // Scheduled reports: read for the whole app, so one arriving on any screen is counted and announced.
-  useInboxWatch((sessionId) => showReport(sessionId));
+  useInboxWatch();
+  const [notification, setNotification] = useState<NoticeTarget>();
+  useEffect(() => onNotification(setNotification), []);
 
-  const documentView = useDocumentViewer(JSON.stringify([key, shown, roomId, foreignReport?.id]), chat.preview, visibleChat);
+  const documentView = useDocumentViewer(JSON.stringify([key, shown, roomId]), chat.preview, visibleChat);
   const filesVisible = showingFiles && !documentView.docked;
 
   // The notification bell: what waits for the user, on any bot, and what this browser saw happen.
@@ -499,24 +507,13 @@ function Screens({ messages, initialSettings, onRestart }: {
     openBot: onScreen && !roomId ? chat.bot : null,
     otherProfile: chat.ofBot,
     openOther: onScreen && !roomId && chat.ofBot ? chat.selected : null,
-    openRoom: !showTool && pageVisible ? roomId : null,
+    openRoom: chatPane && pageVisible ? roomId : null,
     pageVisible,
   });
   const projects = useProjectTags(connected && (shown === "chats" || searchOpen), roster.bots ?? [], list, notices);
   useEffect(() => {
     if (shown === "chats" && list.view.kind !== "own") list.setView({ kind: "own" });
   }, [shown, list.view.kind, list.setView]);
-  setBellToggle(() => setNoticesOpen((open) => !open));
-  const hasRequests = notices.unread.some((item) => item.kind === "ask");
-  useEffect(() => setBell(notices.total, noticesOpen, hasRequests), [notices.total, noticesOpen, hasRequests]);
-  const showReport = (sessionId: string) => {
-    setOpenReport(sessionId);
-    // A terminal window stays open: leaving Files would close it and leave its shell running out
-    // of reach. The report opens when Inbox is next shown.
-    if (document.querySelector(".tl-terminal")) return;
-    if (focus) setAway("inbox");
-    else changeMode("inbox");
-  };
   const otherRow = notices.otherChats?.get(owner)?.find(r => r.id === chat.selected);
   const currentRow = row ?? otherRow;
   const waiting = chat.requests.length > 0 || (owner === pickedProfile()
@@ -548,51 +545,40 @@ function Screens({ messages, initialSettings, onRestart }: {
   }, [key, owner, chat.selected, visibleChat, needsRead, lastActive, retryRead]);
 
   const openNotice = (target: NoticeTarget) => {
-    setNoticesOpen(false);
     setSideOpen(false);
-    if (target.where === "chat" || target.where === "bot") setHeld(null);
-    if (credential && onScreen && target.profile === credential.profile &&
-        (target.where === "bot" ? credential.bot === target.id : target.where === "chat" && credential.id === target.id)) {
-      document.querySelector(".tl-credential")?.scrollIntoView({ block: "center" });
-      return;
-    }
-    const mine = target.profile === pickedProfile();
     if (target.where === "report") {
-      if (mine) return showReport(target.id);
-      setForeignReport(target);
+      setInboxChat(false);
+      setOpenReport(target);
       return;
     }
     if (target.where === "room") {
-      if (!rooms.rooms?.some((room) => room.room_id === target.id)) return;
-      if (focus) {
-        pickFocus({ kind: "room", id: target.id, name: target.title });
-        setAway(null);
-      } else {
-        changeMode("chats");
-        openRoom(target.id);
-      }
-      return;
+      if (!rooms.rooms?.some(room => room.room_id === target.id)) return;
+      openRoom(target.id);
+    } else {
+      const bot = roster.bots?.find(b => b.name === target.profile);
+      if (target.where === "bot" && !bot) return;
+      setHeld(null);
+      setRoomId(null);
+      if (target.where === "bot" && bot) chat.openBot(bot);
+      else chat.openChat(target.id, target.profile === pickedProfile() ? undefined : target.profile);
     }
-    if (target.where === "bot") {
-      const ofBot = roster.bots?.find((b) => b.name === target.profile);
-      if (!ofBot) return;
-      if (focus) {
-        pickFocus({ kind: "bot", profile: ofBot.name });
-        setAway(null);
-      } else {
-        changeMode("chats");
-        setRoomId(null);
-        chat.openBot(ofBot);
-      }
-      return;
-    }
-    if (focus) setAway("chats");
-    changeMode("chats");
-    setRoomId(null);
-    chat.openChat(target.id, mine ? undefined : target.profile);
+    setInboxChat(true);
+    setToolDetail(true);
   };
 
-  const caption = showTool ? null : roomId ? rooms.rooms?.find((room) => room.room_id === roomId)?.name
+  // Wait for the tab and its roster. A terminal must stay mounted until its owner leaves it.
+  useEffect(() => {
+    if (!notification || !pageVisible || document.querySelector(".tl-terminal")) return;
+    if (notification.where === "room" && !rooms.rooms || notification.where === "bot" && !roster.bots) return;
+    setNotification(undefined);
+    setInboxTab(notification.where === "report" ? "reports" : "overview");
+    setSideCollapsed(false);
+    if (focus) setAway("inbox");
+    else changeMode("inbox");
+    openNotice(notification);
+  });
+
+  const caption = !chatPane ? null : roomId ? rooms.rooms?.find((room) => room.room_id === roomId)?.name
     : chat.bot ? t.feed_fixed : chat.selected ? chat.title || row?.title || otherRow?.title : null;
   const tabTitle = useMemo(() => {
     const states = [...list.live.values()];
@@ -618,6 +604,7 @@ function Screens({ messages, initialSettings, onRestart }: {
     : chat.title || row?.title || row?.preview || (chat.selected ? "" : t.newChat);
 
   const activeTab = shown === "history" ? "chats" : shown;
+  const groupActivity = notices.unread.some(item => item.kind === "room");
   const switcher = useMemo(() => (
     <>
     {focus && away && (
@@ -637,21 +624,22 @@ function Screens({ messages, initialSettings, onRestart }: {
           ["settings", t.tabSettings, "gear-six", t.system],
         ] as const
       ).map(([kind, label, icon, name]) => {
-        // A tab says only that something in it is unread: the number is the bell's (style.css, "What waits for the reader").
-        const unread = (kind === "chats" && notices.tabUnread > 0) || (kind === "inbox" && notices.countedReports > 0);
+        const count = kind === "inbox" ? notices.total : 0;
+        const unread = kind === "chats" ? notices.tabUnread > 0 : kind === "inbox" && groupActivity;
         return (
           <button
             key={kind}
             role={kind === "settings" ? "button" : "tab"}
             aria-selected={kind === "settings" ? undefined : activeTab === kind}
-            aria-label={unread ? t.tabHasUnread.replace("{tab}", name) : name}
+            aria-label={count ? name + " · " + count : unread ? t.tabHasUnread.replace("{tab}", name) : name}
             className={activeTab === kind ? "tl-mode-on" : ""}
             title={name}
             onClick={() => kind === "settings" ? setSettings({ tab: "general" }) : focus ? setAway(kind) : changeMode(kind)}
           >
             <span className="tl-tab-icon">
               <Icon name={icon} />
-              {unread && <span className="tl-tab-dot" />}
+              {count > 0 ? <span className="tl-inbox-count">{count > 99 ? "99+" : count}</span>
+                : unread && <span className="tl-tab-dot" />}
             </span>
             <span className="tl-tab-label">{label}</span>
           </button>
@@ -659,7 +647,7 @@ function Screens({ messages, initialSettings, onRestart }: {
       })}
     </div>
     </>
-  ), [focus, away, activeTab, notices.tabUnread, notices.countedReports, changeMode]);
+  ), [focus, away, activeTab, notices.tabUnread, notices.total, groupActivity, changeMode]);
   const openFromList = useCallback((id: string, search?: string) => {
     setBrowsingHistory(false);
     setHeld(null);
@@ -696,6 +684,7 @@ function Screens({ messages, initialSettings, onRestart }: {
   };
   const jumpJob = (target: JobJump) => {
     if (target.kind === "job") setJobsProfile(target.profile ?? pickedProfile());
+    if (target.kind === "inbox") { setInboxTab("reports"); setInboxChat(false); }
     setJobJump(target);
     jumpTo(target.kind === "inbox" ? "inbox" : "jobs");
   };
@@ -763,24 +752,6 @@ function Screens({ messages, initialSettings, onRestart }: {
           ]}
         />
       )}
-      {foreignReport && <ReportOverlay target={foreignReport} mark={notices.markRead} close={() => setForeignReport(null)} />}
-      {noticesOpen && <NoticePanel notices={notices} roster={roster} onOpen={openNotice} onClose={() => setNoticesOpen(false)}
-        setup={(profile, text) => {
-          if (chat.hasNewDraft(profile)) return false;
-          setNoticesOpen(false);
-          setSideOpen(false);
-          setHeld(null);
-          if (focus) setAway("chats");
-          changeMode("chats");
-          setRoomId(null);
-          setComposing(true);
-          chat.newTopic(profile, text);
-          return true;
-        }}
-        insert={onScreen && !roomId ? (text) => {
-          chat.setDraft((old) => old ? old + "\n" + text : text);
-          setSideOpen(false);
-        } : undefined} />}
       <ConnectionBanner />
       {creatingBot && (
         <ScreenBoundary>
@@ -828,7 +799,7 @@ function Screens({ messages, initialSettings, onRestart }: {
         </React.Suspense>
         </ScreenBoundary>
       )}
-      {filesVisible && chat.selected && !showTool && !roomId && (
+      {filesVisible && chat.selected && chatPane && !roomId && (
         <ArtifactsPanel
           key={JSON.stringify([owner, chat.selected])}
           running={chat.running}
@@ -902,6 +873,8 @@ function Screens({ messages, initialSettings, onRestart }: {
     </>
   );
 
+  const closeInboxChat = () => { setInboxChat(false); setToolDetail(false); };
+
   /** The open conversation. `lead` replaces the way back and the title (focus mode's switcher). */
   const conversation = (lead: React.ReactNode | null) => (
     <>
@@ -914,7 +887,7 @@ function Screens({ messages, initialSettings, onRestart }: {
           roomId={roomId}
           caps={rooms.caps}
           roster={roster}
-          onBack={() => (setRoomId(null), changeMode("chats"))}
+          onBack={() => { if (readingChat) closeInboxChat(); else { setRoomId(null); changeMode("chats"); } }}
           onGone={() => rooms.refresh()}
           lead={lead ?? undefined}
         />
@@ -941,7 +914,7 @@ function Screens({ messages, initialSettings, onRestart }: {
         <div className="tl-chat-head">
           {lead ?? (
             <>
-              <button className="tl-back" onClick={() => (setComposing(false), chat.closeChat())}>
+              <button className="tl-back" onClick={() => readingChat ? closeInboxChat() : (setComposing(false), chat.closeChat())}>
                 <Icon name="caret-left" /> {t.back}
               </button>
               {bot && chat.bot ? (
@@ -1047,6 +1020,8 @@ function Screens({ messages, initialSettings, onRestart }: {
           open={sideOpen}
           onClose={() => setSideOpen(false)}
           onChats={() => setAway("chats")}
+          onInbox={() => { setSideCollapsed(false); setToolDetail(false); setAway("inbox"); }}
+          count={notices.total}
           onBoards={() => setAway("boards")}
           onSettings={() => setSettings({ tab: "general" })}
         />
@@ -1070,6 +1045,25 @@ function Screens({ messages, initialSettings, onRestart }: {
             onDetail={setToolDetail}
             jump={jobJump}
             onJumped={() => setJobJump(null)}
+            conversation={readingChat ? conversation(null) : null}
+            controls={shown !== "inbox" ? undefined : {
+              tab: inboxTab, switchTab: tab => { closeInboxChat(); setInboxTab(tab); },
+              onOpen: openNotice,
+              setup: (profile, text) => {
+                if (chat.hasNewDraft(profile)) return false;
+                setSideOpen(false);
+                setHeld(null);
+                jumpTo("chats");
+                setRoomId(null);
+                setComposing(true);
+                chat.newTopic(profile, text);
+                return true;
+              },
+              insert: chat.selected && !roomId ? text => {
+                chat.setDraft(old => old ? old + "\n" + text : text);
+                jumpTo("chats");
+              } : undefined,
+            }}
             openReport={shown === "inbox" ? openReport : null}
             onReportOpened={() => setOpenReport(null)}
             onOpenRun={(id, profile) => {
@@ -1215,42 +1209,4 @@ function RoomLoading() {
       <Skeleton kind="chat" />
     </section>
   );
-}
-
-/** Read the exact run without changing either the active chat profile or the page. */
-function ReportOverlay({ target, close, mark }: {
-  target: NoticeTarget;
-  close: () => void;
-  mark: ReturnType<typeof useNotices>["markRead"];
-}) {
-  const dialog = useDialog(close);
-  const [attempt, retry] = useState(0);
-  const [body, setBody] = useState<string>();
-  const [error, setError] = useState("");
-  const markRef = useRef(mark);
-  markRef.current = mark;
-  useEffect(() => {
-    let live = true;
-    setError("");
-    readReport(target.id, target.profile).then(text => {
-      if (!live) return;
-      if (text) setBody(text);
-      else setError(t.reportEmpty);
-    }).catch(() => { if (live) setError(t.failed); });
-    return () => { live = false; };
-  }, [target, attempt]);
-  useEffect(() => {
-    if (!body) return;
-    let live = true;
-    markRef.current({ ...target, kind: "report" }).catch(() => { if (live) setError(t.markFailed); });
-    return () => { live = false; };
-  }, [target, body, attempt]);
-  return <div className="tl-modal-back" onMouseDown={e => e.target === e.currentTarget && close()}>
-    <div ref={dialog} tabIndex={-1} className="tl-modal tl-run-report" role="dialog" aria-modal="true" aria-label={t.scheduledReport}>
-      <div className="tl-modal-title"><bdi>@{target.profile}</bdi> · {target.title || t.scheduledReport}</div>
-      {body ? <Markdown text={body} className="tl-report-body" /> : !error && t.loading}
-      {error && <div role="alert">{error} <button className="tl-link" onClick={() => retry(n => n + 1)}>{t.retry}</button></div>}
-      <div className="tl-modal-actions"><button className="tl-button" onClick={close}>{t.close}</button></div>
-    </div>
-  </div>;
 }

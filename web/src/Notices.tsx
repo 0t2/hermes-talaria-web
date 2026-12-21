@@ -1,6 +1,5 @@
-// The bell beside the name in every list's header, and the panel it opens: what waits for the
-// user now (requests and unread notices), and what this browser saw while the tab was open.
-// noticeFeed.ts gathers both; App.tsx opens what is clicked. Android: ui/notifications/.
+// The inbox combines live requests, unread conversations and reports with device-local history.
+import { askConfirm } from "./question";
 import React, { useEffect, useRef, useState } from "./react";
 import { Icon, type IconName } from "./Icon";
 import { botName, type Roster } from "./bots";
@@ -11,59 +10,6 @@ import type { Notices } from "./noticeFeed";
 import { t } from "./strings";
 import { relativeTime } from "./util";
 
-/** How many rows of a list show before "more". */
-const SHOWN = 5;
-
-// The bell is drawn inside every list header (BrandMark.tsx), wherever that header is built, so it
-// reads its count from here and not from props.
-let bell: { requests: boolean; count: number; open: boolean; toggle: () => void } = { requests: false, count: 0, open: false, toggle: () => {} };
-const bellListeners = new Set<() => void>();
-
-/** From an effect: it redraws the bells. */
-export function setBell(count: number, open: boolean, requests: boolean) {
-  if (bell.count === count && bell.open === open && bell.requests === requests) return;
-  bell = { ...bell, count, open, requests };
-  bellListeners.forEach((listener) => listener());
-}
-
-/** What a click on the bell does. Safe while rendering: nothing is redrawn. */
-export function setBellToggle(toggle: () => void) {
-  bell.toggle = toggle;
-}
-
-const countLabel = (count: number) => (count > 99 ? "99+" : String(count));
-
-export function NoticeBell() {
-  const [, bump] = useState(0);
-  useEffect(() => {
-    const listener = () => bump((n) => n + 1);
-    bellListeners.add(listener);
-    return () => void bellListeners.delete(listener);
-  }, []);
-  const { count, open } = bell;
-  const label = count > 0 ? `${t.noticesTitle}: ${count} ${t.unread}` : t.noticesTitle;
-  return (
-    <button
-      type="button"
-      className={`tl-head-icon tl-bell ${open ? "tl-bell-on" : ""}`}
-      title={t.noticesTitle}
-      aria-label={label}
-      aria-haspopup="dialog"
-      aria-expanded={open}
-      // Read when clicked: the header may have been drawn before App's latest render.
-      onClick={() => bell.toggle()}
-    >
-      <Icon name="bell" />
-      {count > 0 && (
-        <span className={`tl-count tl-bell-count ${bell.requests ? "tl-bell-urgent" : ""}`} aria-hidden>
-          {countLabel(count)}
-        </span>
-      )}
-    </button>
-  );
-}
-
-/** Where a row leads. */
 export interface NoticeTarget {
   where: NoticeWhere;
   profile: string;
@@ -75,67 +21,40 @@ const ICONS: Record<NoticeKind, IconName> = { ask: "hand-palm", report: "clock",
 const kindLabel = (kind: NoticeKind) =>
   kind === "ask" ? t.noticeAsk : kind === "report" ? t.noticeReport : kind === "reply" ? t.noticeReply : t.noticeRoom;
 
-export function NoticePanel({
-  insert,
-  setup,
-  notices,
-  roster,
-  onOpen,
-  onClose,
-}: {
+export type InboxTab = "overview" | "reports" | "recent";
+
+export function inboxDay(seconds?: number | null) {
+  const today = new Date();
+  const day = seconds && new Date(seconds * 1000).toDateString();
+  if (day === today.toDateString()) return t.today;
+  today.setDate(today.getDate() - 1);
+  return day === today.toDateString() ? t.yesterday : t.inbox_earlier;
+}
+
+export interface InboxControls {
+  tab: InboxTab;
+  switchTab: (tab: InboxTab) => void;
+  onOpen: (target: NoticeTarget) => void;
+  setup: (profile: string, text: string) => boolean;
   insert?: (text: string) => void;
-  setup?: (profile: string, text: string) => boolean;
+}
+
+export function NoticePanel({ controls, notices, roster, children }: {
+  controls: InboxControls;
   notices: Notices;
   roster: Roster;
-  onOpen: (target: NoticeTarget) => void;
-  onClose: () => void;
+  children: React.ReactNode;
 }) {
-  const panel = useRef<HTMLDivElement | null>(null);
+  const { tab, switchTab, onOpen, setup, insert } = controls;
   const [privateOpen, setPrivateOpen] = useState(false);
-  const [allUnread, setAllUnread] = useState(false);
-  const [allRecent, setAllRecent] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(0);
-  const [filter, setFilter] = useState<NoticeKind | null>(null);
-  const close = useRef(onClose);
-  close.current = onClose;
-
-  // Opened by keyboard or pointer, the panel takes focus; Escape gives it back to the bell.
-  useEffect(() => {
-    panel.current?.focus();
-    notices.refresh();
-    const onDown = (e: MouseEvent) => {
-      const target = e.target as Element | null;
-      if (panel.current?.contains(target) || target?.closest?.(".tl-bell")) return;
-      close.current();
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      close.current();
-      // Whichever header is on screen now.
-      Array.from(document.querySelectorAll<HTMLElement>(".tl-bell")).find((b) => b.offsetParent !== null)?.focus();
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey, true);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey, true);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const run = async (work: () => Promise<void>) => {
+  const [failed, setFailed] = useState<NoticeItem[]>([]);
+  const [filter, setFilter] = useState("");
+  const mark = async (items: NoticeItem[]) => {
     if (busy) return;
     setBusy(true);
-    setFailed(0);
-    try {
-      await work();
-    } catch (error) {
-      setFailed(error instanceof Error ? Number(error.message) || 1 : 1);
-    } finally {
-      setBusy(false);
-    }
+    try { setFailed(await notices.markAll(items)); }
+    finally { setBusy(false); }
   };
 
   const nameOf = (where: NoticeWhere, profile: string, title: string) => {
@@ -146,20 +65,17 @@ export function NoticePanel({
     return title || t.untitled;
   };
 
-  const filtered = filter && notices.unread.some(item => item.kind === filter)
-    ? notices.unread.filter(item => item.kind === filter) : notices.unread;
-  const counts = new Map<NoticeKind, number>();
-  for (const item of notices.unread) counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
-  const beyond = notices.total - notices.unread.length;
-  if (beyond > 0) counts.set("report", (counts.get("report") ?? 0) + beyond);
-  const items = filtered;
-  const groups = [true, false].map((ask) => items.filter((item) => (item.kind === "ask") === ask)).filter((group) => group.length);
-  const recent = allRecent ? notices.recent : notices.recent.slice(0, SHOWN);
-  const marks = notices.unread.some(notices.canMark);
-
+  const items = notices.unread.filter(item => !filter || item.profile === filter);
+  const requests = items.filter(item => item.kind === "ask");
+  const unread = items.filter(item => item.kind === "reply" || item.kind === "report")
+    .sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+  const groups = items.filter(item => item.kind === "room");
+  const readable = unread.filter(notices.canMark);
+  const names = [...new Set([...notices.unread.map(item => item.profile), filter].filter(Boolean))];
+  const sections = [[t.noticesWaiting, requests], [t.unread, unread], [t.groupChats, groups]] as const;
   const row = (key: string, kind: NoticeKind, target: NoticeTarget, detail: string | undefined, at: number | null | undefined, item: NoticeItem | null) => (
     <NoticeRow key={key} kind={kind} target={target} detail={detail} at={at} item={item}
-      busy={busy} onOpen={onOpen} mark={item && notices.canMark(item) ? () => run(() => notices.markRead(item)) : undefined} />
+      busy={busy} onOpen={onOpen} mark={item && notices.canMark(item) ? () => item.kind === "room" ? notices.markRead(item) : mark([item]) : undefined} />
   );
 
   const unreadRow = (item: NoticeItem) => {
@@ -172,67 +88,53 @@ export function NoticePanel({
     const title = nameOf(entry.where, entry.profile, entry.title);
     return row(`${entry.kind}:${targetKey(entry)}`, entry.kind, { where: entry.where, profile: entry.profile, id: entry.id, title }, undefined, entry.at / 1000, null);
   };
-  const more = (hidden: number, all: boolean, set: (all: boolean) => void) =>
-    hidden > 0 && (
-      <button type="button" className="tl-link tl-notices-more" aria-expanded={all} onClick={() => set(!all)}>
-        {all ? t.noticesLess : t.noticesMore.replace("{count}", String(hidden))}
-      </button>
-    );
-
-  const sections = groups.map((group) => {
-    const ask = group[0].kind === "ask";
-    const shown = allUnread ? group : group.slice(0, SHOWN);
-    return (
-      <section key={ask ? "requests" : "unread"}>
-        <div className="tl-notices-section">{ask ? t.noticesWaiting : t.noticesUnread} · {group.length}</div>
-        <ul className="tl-notices-list">{shown.map(unreadRow)}</ul>
-      </section>
-    );
-  });
-  const hidden = groups.reduce((n, group) => n + Math.max(0, group.length - SHOWN), 0);
   return (
-    <div ref={panel} className="tl-notices" role="dialog" aria-label={t.noticesTitle} tabIndex={-1}>
+    <div className="tl-notices" aria-label={t.inbox}>
       <div className="tl-notices-head">
-        {/* Narrow screens only: there the panel is a page of its own. */}
-        <button type="button" className="tl-back tl-notices-back" title={t.close} aria-label={t.close} onClick={onClose}>
-          <Icon name="caret-left" />
-        </button>
-        <span className="tl-notices-title">{t.noticesTitle}</span>
-        {!privateOpen && marks && (
-          <button type="button" className="tl-link" disabled={busy} onClick={() => run(notices.markAll)}>
-            {t.noticesMarkAll}
-          </button>
-        )}
+        <strong className="tl-notices-title">{t.inbox}</strong>
+        <button type="button" className="tl-link tl-private-toggle" aria-expanded={privateOpen} title={t.privateInbox}
+          onClick={() => setPrivateOpen(!privateOpen)}>{privateOpen ? "‹ " + t.inbox : "🔒 " + t.inbox_private}</button>
       </div>
-      <div className="tl-notices-body">
-        <button type="button" className="tl-link tl-private-toggle" aria-expanded={privateOpen} onClick={() => setPrivateOpen(!privateOpen)}>
-          {privateOpen ? "‹ " + t.noticesTitle : "🔒 " + t.privateInbox + " ›"}
-        </button>
-        {privateOpen ? <PrivateInbox close={onClose} insert={insert} setup={setup && { roster, open: setup }} /> : <>
-        <div className="tl-notice-kinds">
-          {[...counts].map(([kind, count]) => <button key={kind} className="tl-link" aria-pressed={filter === kind}
-            onClick={() => setFilter(filter === kind ? null : kind)}>{kindLabel(kind)} {count}</button>)}
+      {privateOpen ? <div className="tl-notices-body"><PrivateInbox close={() => setPrivateOpen(false)}
+        insert={insert} setup={{ roster, open: setup }} /></div> : <>
+        <div className="tl-inbox-tabs">
+          {(["overview", "reports", "recent"] as const).map(id =>
+            <button key={id} aria-pressed={tab === id} onClick={() => switchTab(id)}>{id === "overview" ? t.inbox_overview : id === "reports" ? t.inbox_reports : t.feed_recent}</button>)}
         </div>
-        {failed > 0 && <div role="alert" className="tl-note tl-error">{t.markFailed} ({failed})</div>}
-        {!!notices.stale.length && <button className="tl-link" onClick={notices.refresh}>{t.retry} · {notices.stale.join(", ")}</button>}
-        {sections}
-        {!items.length && <div className="tl-notices-empty">{t.noticesEmpty}</div>}
-        {more(hidden, allUnread, setAllUnread)}
-        {notices.recent.length > 0 && (
-          <>
-            <div className="tl-notices-section tl-notices-recent" title={t.noticesRecentHint}>
-              <span>{t.noticesRecent}</span>
-              <button type="button" className="tl-link" onClick={clearNotices}>
-                {t.noticesClear}
-              </button>
-            </div>
-            <div className="tl-notices-hint">{t.noticesRecentHint}</div>
-            <ul className="tl-notices-list">{recent.map(recentRow)}</ul>
-            {more(notices.recent.length - SHOWN, allRecent, setAllRecent)}
-          </>
-        )}
-        </>}
-      </div>
+        {tab === "reports" ? children : tab === "overview" ? <>
+          <div className="tl-section-bar">
+            <select className="tl-field" aria-label={t.switchBot} value={filter} onChange={e => setFilter(e.currentTarget.value)}>
+              <option value="">{t.allBots}</option>
+              {names.map(name => <option key={name} value={name}>@{name}</option>)}
+            </select>
+            {!!readable.length && <button className="tl-link tl-inbox-batch" disabled={busy} onClick={async () => {
+              if (await askConfirm(t.inbox_batch_confirm.replace("{count}", String(readable.length)))) void mark(readable);
+            }}>{t.inbox_batch.replace("{count}", String(readable.length))}</button>}
+          </div>
+          <div className="tl-notices-body">
+            {!!failed.length && <button className="tl-link" disabled={busy} onClick={() => mark(failed)}>{t.markFailed} ({failed.length}) · {t.retry}</button>}
+            {!!notices.stale.length && <button className="tl-link" onClick={notices.refresh}>{t.retry} · {notices.stale.join(", ")}</button>}
+            {!items.length && <div className="tl-notices-empty">{t.noticesEmpty}</div>}
+            {sections.map(([heading, rows]) => rows.length > 0 && <section key={heading}>
+              <div className="tl-notices-section">{heading} · {rows.length}</div>
+              <ul className="tl-notices-list">{rows.map(unreadRow)}</ul>
+            </section>)}
+          </div>
+        </> : <div className="tl-notices-body">
+          <div className="tl-notices-section">
+            <span>{t.inbox_retention}</span>
+            {!!notices.recent.length && <button className="tl-link" onClick={async () => {
+              if (await askConfirm(t.inbox_clear_confirm)) clearNotices();
+            }}>{t.noticesClear}</button>}
+          </div>
+          {!notices.recent.length && <div className="tl-notices-empty">{t.noticesEmpty}</div>}
+          {[t.today, t.yesterday, t.inbox_earlier].map(day => {
+            const rows = notices.recent.filter(row => inboxDay(row.at / 1000) === day);
+            return rows.length > 0 && <section key={day}><div className="tl-notices-section">{day}</div>
+              <ul className="tl-notices-list">{rows.map(recentRow)}</ul></section>;
+          })}
+        </div>}
+      </>}
     </div>
   );
 }
@@ -308,7 +210,7 @@ function NoticeRow({ kind, target, detail, at, item, busy, onOpen, mark }: {
         <span className="tl-nitem-text">
           <span className="tl-nitem-title">{target.title}</span>
           <span className="tl-nitem-detail">
-            {target.where === "report" && <><bdi>@{target.profile}</bdi> · </>}{detail || kindLabel(kind)}
+            {target.profile && target.where !== "room" && <><bdi>@{target.profile}</bdi> · </>}{detail || kindLabel(kind)}
           </span>
         </span>
         {item?.kind === "ask" && <span className="tl-nitem-review">{t.noticesReview} ›</span>}

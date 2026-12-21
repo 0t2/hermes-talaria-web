@@ -2,6 +2,15 @@
 // another language lacks shows in English. {name} marks text filled in where it is used.
 const en = {
   // List
+  inbox_overview: "Overview",
+  inbox_reports: "Reports",
+  inbox_private: "Private",
+  inbox_earlier: "Earlier",
+  inbox_batch: "Mark {count} as read",
+  inbox_batch_confirm: "Mark these {count} items as read? Requests will stay open.",
+  inbox_clear_confirm: "Clear recent notifications on this device? Chats and reports will be kept.",
+  inbox_open_confirm: "Open this message? One-time messages are removed when opened.",
+  inbox_retention: "This device · 30 days · Up to 200 items",
   feed_agents: "Agents",
   feed_recent: "Recent",
   feed_fixed: "Bot Chat",
@@ -904,7 +913,7 @@ const en = {
   privateDelete: "Delete this message?",
   privateDraft: "Add to draft",
   privateWarn: "This copies private text into a regular chat draft. Continue?",
-  noticesTitle:"Notifications",
+
   credentialsTitle: "Keys and website logins",
   credentialsSave: "Save login to Hermes",
   credentialsUnlock: "Unlock vault",
@@ -918,15 +927,14 @@ const en = {
   credentialsRemove: "Remove this login from Hermes?",
   credentialsHint: "Saved on this bot’s Hermes profile. Check the site before submitting.",
   credentialsEmpty: "No saved website logins",
-  noticesUnread: "Unread notifications",
   noticesWaiting: "Waiting for you",
   noticesReview: "Review",
-  noticesRecent: "Recent",
-  noticesRecentHint: "Seen in this browser while the tab was open",
+
+
   noticesEmpty: "Nothing waits for you",
-  noticesMarkAll: "Mark all as read",
-  noticesMore: "{count} more",
-  noticesLess: "Show fewer",
+
+
+
   noticesClear: "Clear",
   noticeAsk: "Needs your answer",
   backgroundProcess: "Background process",

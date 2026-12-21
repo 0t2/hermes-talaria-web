@@ -191,6 +191,7 @@ export function PrivateInbox({ close, insert, pick, setup }: {
                 if (alive.current) setChoice(next);
                 return;
               }
+              if (!await askConfirm(t.inbox_open_confirm) || !alive.current) return;
               const message = await box.open(row);
               if (alive.current) setOpened({ row, letter: message });
             })}>

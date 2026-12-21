@@ -3,6 +3,15 @@ import type { Strings } from "./en";
 // Simplified Chinese.
 const strings: Strings = {
   // List
+  inbox_overview: "总览",
+  inbox_reports: "报告",
+  inbox_private: "私人",
+  inbox_earlier: "更早",
+  inbox_batch: "标记 {count} 条已读",
+  inbox_batch_confirm: "将这 {count} 条标为已读？待处理请求会保留。",
+  inbox_clear_confirm: "清除此设备的最近记录？原对话和报告都会保留。",
+  inbox_open_confirm: "打开这条消息？一次性消息会在打开后移除。",
+  inbox_retention: "本机记录 · 30 天内最多 200 条",
   feed_agents: "Agents",
   feed_recent: "最近对话",
   feed_fixed: "固定对话",
@@ -905,7 +914,7 @@ const strings: Strings = {
   privateDelete: "删除这条消息？",
   privateDraft: "添加到草稿",
   privateWarn: "私人内容将复制到普通对话草稿，确定继续？",
-  noticesTitle:"通知",
+
   credentialsTitle: "密钥与网站登录",
   credentialsSave: "将登录信息保存到 Hermes",
   credentialsUnlock: "解锁保险库",
@@ -919,15 +928,14 @@ const strings: Strings = {
   credentialsRemove: "从 Hermes 移除此登录信息？",
   credentialsHint: "登录信息将保存在此 Bot 的 Hermes 配置文件中。提交前请核对网站。",
   credentialsEmpty: "没有保存的网站登录信息",
-  noticesUnread: "未读通知",
   noticesWaiting: "待处理",
   noticesReview: "处理",
-  noticesRecent: "最近",
-  noticesRecentHint: "标签页开着时这个浏览器看到的",
+
+
   noticesEmpty: "没有等你处理的事",
-  noticesMarkAll: "全部标为已读",
-  noticesMore: "还有 {count} 则",
-  noticesLess: "收起",
+
+
+
   noticesClear: "清除",
   noticeAsk: "等你回答",
   backgroundProcess: "后台进程",
