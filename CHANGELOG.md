@@ -6,6 +6,8 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-21
+
 ### Added
 
 - Open Inbox next to Chats to see pending requests, unread conversations, scheduled reports and recent activity. Filter by bot without switching the active chat. Reports show their source and link back to the schedule.
@@ -283,7 +285,8 @@ The first public release: a Talaria tab for the Hermes dashboard.
 - Light and dark themes that meet WCAG AA contrast, browser notifications and keyboard shortcuts.
 - Ten languages, the same as the Android app, picked from the browser's languages or in Settings.
 
-[Unreleased]: https://github.com/0t2/hermes-talaria-web/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/0t2/hermes-talaria-web/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/0t2/hermes-talaria-web/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/0t2/hermes-talaria-web/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/0t2/hermes-talaria-web/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/0t2/hermes-talaria-web/compare/v0.1.0...v0.2.0
