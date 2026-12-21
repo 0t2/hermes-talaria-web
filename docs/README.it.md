@@ -98,7 +98,7 @@ Pochi file statici e nessun server proprio: comunica con il gateway che usi già
 | **[Tailscale](#esempio-caddy-dietro-tailscale-serve)** | Caddy su loopback e una riga di `tailscale serve` per l’HTTPS. Nessun certificato da gestire, nessuna porta aperta. | L’host Hermes è in una tailnet e lo apri solo dai tuoi dispositivi. |
 | **Un solo computer** | Un nome come `http://talaria.localhost:8080`, senza HTTPS. | Vuoi provarlo sul computer su cui gira Hermes. |
 
-Talaria è la cartella `site/`: `index.html`, `app.js`, `inbox/` (scaricata quando apri la posta privata), `mermaid/`, da cui il browser scarica qualcosa solo quando una risposta contiene un diagramma, e `terminal/`, scaricata solo quando apri un terminale. Un reverse proxy serve la cartella sotto `/talaria/` e inoltra ogni altra richiesta, WebSocket compreso, al gateway di Hermes. Il browser vede così Talaria e Hermes a un unico indirizzo, quindi l’accesso di Hermes vale per entrambi.
+Talaria è la cartella `site/`: `index.html`, `app.js`, `inbox/` (scaricata quando apri la posta privata), `math/` (scaricata alla prima formula), `mermaid/`, da cui il browser scarica qualcosa solo quando una risposta contiene un diagramma, e `terminal/`, scaricata solo quando apri un terminale. Un reverse proxy serve la cartella sotto `/talaria/` e inoltra ogni altra richiesta, WebSocket compreso, al gateway di Hermes. Il browser vede così Talaria e Hermes a un unico indirizzo, quindi l’accesso di Hermes vale per entrambi.
 
 Ti servono:
 
@@ -331,7 +331,7 @@ npm test           # unit tests: bundles test/*.test.ts with esbuild and runs no
 npm run typecheck
 ```
 
-`site/` è inclusa nei commit, quindi ogni modifica comprende una build. `app.js` contiene l’app: React, tutte le lingue, il foglio di stile, KaTeX con i suoi font, highlight.js e le licenze mostrate in Impostazioni → Informazioni, comprese quelle di Mermaid. Mermaid viene compilato a parte in `mermaid/`, come moduli ES divisi per tipo di diagramma, perché pesa diversi megabyte e la maggior parte delle risposte non ha diagrammi; `app.js` lo carica solo quando una risposta ne contiene uno. xterm.js, che disegna il terminale sull’host di Hermes, viene compilato allo stesso modo in `terminal/`, con il suo foglio di stile, e caricato solo quando si apre un terminale.
+`site/` è inclusa nei commit, quindi ogni modifica comprende una build. `app.js` contiene l’app: React, tutte le lingue, il foglio di stile, highlight.js e le licenze mostrate in Impostazioni → Informazioni, comprese quelle di Mermaid. Mermaid viene compilato a parte in `mermaid/`, come moduli ES divisi per tipo di diagramma, perché pesa diversi megabyte e la maggior parte delle risposte non ha diagrammi; `app.js` lo carica solo quando una risposta ne contiene uno. xterm.js, che disegna il terminale sull’host di Hermes, viene compilato allo stesso modo in `terminal/`, con il suo foglio di stile, e caricato solo quando si apre un terminale. Alla prima formula in una risposta, il browser carica KaTeX e i caratteri incorporati da `math/math.js`.
 
 ## Stato
 

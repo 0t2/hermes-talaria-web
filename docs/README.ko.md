@@ -98,7 +98,7 @@
 | **[Tailscale](#예시-tailscale-serve-뒤의-caddy)** | 루프백에서 수신하는 Caddy와, HTTPS를 위한 `tailscale serve` 한 줄. 관리할 인증서도, 열어야 할 포트도 없습니다. | Hermes 호스트가 tailnet에 있고 내 기기에서만 열 때. |
 | **컴퓨터 한 대** | `http://talaria.localhost:8080` 같은 이름을 쓰고 HTTPS는 쓰지 않습니다. | Hermes가 실행 중인 컴퓨터에서 시험해 보고 싶을 때. |
 
-Talaria는 `site/` 폴더입니다. `index.html`, `app.js`, 개인 수신함을 열 때만 내려받는 `inbox/`, 답변에 다이어그램이 있을 때만 브라우저가 내려받는 `mermaid/`, 그리고 터미널을 열 때만 내려받는 `terminal/`이 들어 있습니다. 리버스 프록시가 이 폴더를 `/talaria/` 아래에서 제공하고, WebSocket을 포함한 나머지 요청은 모두 Hermes 게이트웨이로 넘깁니다. 그러면 브라우저에는 Talaria와 Hermes가 한 주소로 보이므로 Hermes의 로그인이 둘 다에 적용됩니다.
+Talaria는 `site/` 폴더입니다. `index.html`, `app.js`, 개인 수신함을 열 때만 내려받는 `inbox/`, 수식이 처음 나올 때 내려받는 `math/`, 답변에 다이어그램이 있을 때만 브라우저가 내려받는 `mermaid/`, 그리고 터미널을 열 때만 내려받는 `terminal/`이 들어 있습니다. 리버스 프록시가 이 폴더를 `/talaria/` 아래에서 제공하고, WebSocket을 포함한 나머지 요청은 모두 Hermes 게이트웨이로 넘깁니다. 그러면 브라우저에는 Talaria와 Hermes가 한 주소로 보이므로 Hermes의 로그인이 둘 다에 적용됩니다.
 
 필요한 것:
 
@@ -331,7 +331,7 @@ npm test           # unit tests: bundles test/*.test.ts with esbuild and runs no
 npm run typecheck
 ```
 
-`site/`는 커밋되므로 모든 변경에는 빌드가 포함됩니다. `app.js`에는 앱이 들어 있습니다. React, 모든 언어, 스타일시트, KaTeX와 그 글꼴, highlight.js, 그리고 설정 → 정보에 표시되는 라이선스(Mermaid 것 포함)입니다. Mermaid는 몇 MB나 되고 대부분의 답변에는 다이어그램이 없어서, 다이어그램 종류별로 나눈 ES 모듈로 `mermaid/`에 따로 빌드하고, 답변에 다이어그램이 있을 때만 `app.js`가 불러옵니다. Hermes 호스트의 터미널을 그리는 xterm.js도 같은 방식으로 스타일시트와 함께 `terminal/`에 빌드하고, 터미널을 열 때만 불러옵니다.
+`site/`는 커밋되므로 모든 변경에는 빌드가 포함됩니다. `app.js`에는 앱이 들어 있습니다. React, 모든 언어, 스타일시트, highlight.js, 그리고 설정 → 정보에 표시되는 라이선스(Mermaid 것 포함)입니다. Mermaid는 몇 MB나 되고 대부분의 답변에는 다이어그램이 없어서, 다이어그램 종류별로 나눈 ES 모듈로 `mermaid/`에 따로 빌드하고, 답변에 다이어그램이 있을 때만 `app.js`가 불러옵니다. Hermes 호스트의 터미널을 그리는 xterm.js도 같은 방식으로 스타일시트와 함께 `terminal/`에 빌드하고, 터미널을 열 때만 불러옵니다. 답변에 수식이 처음 나오면 브라우저가 `math/math.js`에서 KaTeX와 내장 글꼴을 함께 불러옵니다.
 
 ## 현재 상태
 

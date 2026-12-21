@@ -98,7 +98,7 @@ A few static files and no server of its own: it talks to the gateway you already
 | **[Tailscale](#example-caddy-behind-tailscale-serve)** | Caddy on loopback, and one `tailscale serve` line for HTTPS. No certificate to manage, no port opened. | The Hermes host is on a tailnet and you open it from your own devices only. |
 | **One computer** | A name such as `http://talaria.localhost:8080`, no HTTPS. | You want to try it on the computer Hermes runs on. |
 
-Talaria is the folder `site/`: `index.html`, `app.js`, `inbox/` (loaded when you open Private inbox), `mermaid/`, which the browser fetches from only when a reply has a diagram, and `terminal/`, fetched only when you open a terminal. A reverse proxy serves the folder under `/talaria/` and passes every other request, WebSocket included, to the Hermes gateway. The browser then sees Talaria and Hermes at one address, so Hermes's sign-in covers both.
+Talaria is the folder `site/`: `index.html`, `app.js`, `inbox/` (loaded when you open Private inbox), `math/` (loaded on the first formula), `mermaid/`, which the browser fetches from only when a reply has a diagram, and `terminal/`, fetched only when you open a terminal. A reverse proxy serves the folder under `/talaria/` and passes every other request, WebSocket included, to the Hermes gateway. The browser then sees Talaria and Hermes at one address, so Hermes's sign-in covers both.
 
 You need:
 
@@ -339,7 +339,7 @@ npm test           # unit tests: bundles test/*.test.ts with esbuild and runs no
 npm run typecheck
 ```
 
-`site/` is committed, so a build is part of every change. `app.js` holds the app: React, every language, the stylesheet, KaTeX with its fonts, highlight.js and the licences that Settings → About shows, Mermaid's included. Mermaid is built separately into `mermaid/`, as ES modules split per kind of diagram, because it is several megabytes and most replies have no diagram; `app.js` loads it only when a reply has one. xterm.js, which draws the terminal on the Hermes host, is built the same way into `terminal/`, with its stylesheet, and loaded only when a terminal opens.
+`site/` is committed, so a build is part of every change. `app.js` holds the app: React, every language, the stylesheet, highlight.js and the licences that Settings → About shows, Mermaid's included. Mermaid is built separately into `mermaid/`, as ES modules split per kind of diagram, because it is several megabytes and most replies have no diagram; `app.js` loads it only when a reply has one. xterm.js, which draws the terminal on the Hermes host, is built the same way into `terminal/`, with its stylesheet, and loaded only when a terminal opens. KaTeX and its embedded fonts load together from `math/math.js` when a reply first contains a formula.
 
 ## Status
 

@@ -6,6 +6,43 @@ const rows = (count, content) => Array.from({ length: count }, (_, i) => ({
   id: i + 1, role: "assistant", content: content(i), timestamp: 1_720_000_000 + i,
 }));
 
+test("ordinary replies leave the math module unloaded", async (t) => {
+  const { page } = await openSite(t, { lastChat: true, messages: rows(1, () => "Ordinary reply") });
+  await page.getByText("Ordinary reply", { exact: true }).first().waitFor();
+  assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").filter(
+    (entry) => new URL(entry.name).pathname.startsWith("/talaria/math/"),
+  ).length), 0);
+});
+
+test("inline and display formulas share one math download, stylesheet and embedded fonts", async (t) => {
+  let loads = 0;
+  const { page } = await openSite(t, {
+    lastChat: true,
+    messages: rows(2, (i) => i ? "$$\nx^2+y^2\n$$" : "Inline $z^2$"),
+    intercept(method, path) {
+      if (path !== "/talaria/math/math.js") return;
+      loads++;
+      return { path: "../site/math/math.js" };
+    },
+  });
+  await page.locator("span.tl-math .katex").first().waitFor();
+  await page.locator(".tl-math-block .katex-display").first().waitFor();
+  assert.equal(loads, 1);
+  assert.equal(await page.locator('style[data-talaria="katex"]').count(), 1);
+  assert.ok(await page.evaluate(async () => {
+    await document.fonts.ready;
+    return Array.from(document.fonts).some((font) => font.family.includes("KaTeX") && font.status === "loaded");
+  }));
+});
+
+test("a missing math module leaves the original formula readable", async (t) => {
+  const { page } = await openSite(t, { lastChat: true, messages: rows(1, () => "Inline $x^2$") });
+  await page.waitForFunction(() => performance.getEntriesByType("resource").some(
+    (entry) => new URL(entry.name).pathname === "/talaria/math/math.js",
+  ));
+  assert.equal(await page.locator(".tl-math").first().innerText(), "$x^2$");
+});
+
 test("a long chat reads pictures and HTML previews near the visible end, then follows the scroll", async (t) => {
   const reads = new Set();
   const html = "data:text/html;base64," + Buffer.from("<p>Preview</p>").toString("base64");

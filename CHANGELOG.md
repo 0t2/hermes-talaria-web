@@ -13,6 +13,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Changed
 
+- Load KaTeX and its fonts only when a reply contains a formula. This saves about 289 KiB on the first download with gzip.
 - Each agent’s unread dot now belongs to its own chat. Find unread counts for hidden chats beside Show more or the folded group’s arrow.
 
 ## [0.5.0] - 2026-12-21

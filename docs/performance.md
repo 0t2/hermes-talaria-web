@@ -35,6 +35,6 @@ The image cache holds at most 50 files and 30 million characters. The cache for 
 
 ## Initial download
 
-`check:size` measures `site/app.js` in bytes before and after gzip level 6. The limits are 2 MiB uncompressed and 772 KiB compressed. The compressed budget increased by 4 KiB for the main menu controls, reordering and translations in ten languages. The starting build measured 2,076,169 and 761,667 bytes respectively on Node 26. Compression output can vary slightly across Node versions. The budgets leave room for small changes. Check dependency imports, embedded fonts and generated assets if either limit is exceeded.
+`check:size` measures `site/app.js` in bytes before and after gzip level 6. The limits are 2 MiB uncompressed and 768 KiB compressed. Moving KaTeX and its fonts into `math/math.js` reduced those sizes from 2,084,773 to 1,514,933 bytes and from 785,868 to 490,182 bytes respectively on Node 26. Compression output can vary slightly across Node versions. The budgets leave room for small changes. Check dependency imports, embedded fonts and generated assets if either limit is exceeded.
 
-Mermaid and the terminal load on demand. The build checks that their packages stay out of the initial script.
+KaTeX, Mermaid and the terminal load on demand. The build checks that their packages stay out of the initial script.
