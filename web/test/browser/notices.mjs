@@ -483,6 +483,22 @@ test("batch read retries only failed rows of the selected bot", async t => {
   ]);
 });
 
+for (const hasTouch of [false, true]) {
+  test(`Inbox uses a compact header menu with a ${hasTouch ? "touch" : "mouse"} target`, async t => {
+    const { page } = await openSite(t, { hasTouch });
+    await page.locator('.tl-mode button[title="Inbox"]:visible').first().click();
+    const more = page.locator(".tl-inbox-more");
+    await more.waitFor();
+    const size = hasTouch ? 44 : 32;
+    const { width, height } = await more.boundingBox();
+    assert.deepEqual([width, height], [size, size]);
+    assert.equal(await more.evaluate(el => getComputedStyle(el).borderTopWidth), "0px");
+    if (hasTouch) await more.tap();
+    else await more.click();
+    await page.getByRole("menuitem", { name: "Mark all as read" }).waitFor();
+  });
+}
+
 test("Inbox menu discovers unread chats and reports beyond the first page before confirmation", async t => {
   const writes = [];
   const { page } = await openSite(t, {
