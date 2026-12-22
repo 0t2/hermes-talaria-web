@@ -364,7 +364,7 @@ test("preview.open is scoped to the active chat and opens only a host HTML file,
   assert.deepEqual(reads, ["/workspace/article 1.html"]);
   await page.setViewportSize({ width: 375, height: 780 });
   event("preview.open", "/phone.htm");
-  const chip = page.locator(".tl-file-preview").filter({ hasText: "phone.htm" });
+  const chip = page.locator(".tl-preview-link").filter({ hasText: "phone.htm" });
   await chip.waitFor();
   assert.equal(reads.length, 1);
   await chip.click();
@@ -440,12 +440,16 @@ test("a stored preview call reopens on demand after reload, without an event or 
       if (method === "session.resume") return { result: { session_id: "runtime", stored_session_id: "example" } };
     },
   });
-  const chip = page.locator(".tl-chat > .tl-file-preview");
+  const chip = page.locator(".tl-preview-link");
   for (const width of [1280, 375]) {
     await page.setViewportSize({ width, height: 770 });
     await page.reload();
     await chip.waitFor();
     assert.match(await chip.innerText(), /old page.html/);
+    const row = await page.locator(".tl-chat .tl-input-row").boundingBox();
+    const box = await chip.boundingBox();
+    assert.ok(Math.abs(box.x - row.x) < 1 && box.width < row.width && box.height >= 32);
+    assert.ok(box.y + box.height <= row.y);
     assert.equal(await page.locator("iframe").count(), 0);
     await chip.click();
     const article = page.frameLocator("iframe");
@@ -474,7 +478,7 @@ test("event-only previews survive reload without autorun, until the matching clo
     params: { type, session_id: "rt", payload: { url } } }));
   await page.setViewportSize({ width: 375, height: 750 });
   await page.getByText("Done", { exact: true }).waitFor();
-  const chip = page.locator(".tl-chat > .tl-file-preview");
+  const chip = page.locator(".tl-preview-link");
   event("preview.open", "/work/a.html");
   await chip.waitFor();
   await page.setViewportSize({ width: 1280, height: 770 });
@@ -510,7 +514,7 @@ test("website previews restore as links, stay outside file readers and require a
   });
   const event = (type, url) => state.socket.send(JSON.stringify({ jsonrpc: "2.0", method: "event",
     params: { type, session_id: "rt", payload: { url, label: "Live" } } }));
-  const offer = page.locator(".tl-website-offer .tl-file-preview");
+  const offer = page.locator(".tl-website-offer .tl-preview-link");
   await offer.waitFor();
   await page.reload();
   await offer.waitFor();
@@ -523,17 +527,39 @@ test("website previews restore as links, stay outside file readers and require a
   assert.equal(url, "https://preview.example/app");
   assert.match(features, /popup,noopener,noreferrer,.*left=/);
   assert.equal(await page.locator(".tl-website-offer .tl-head-icon").getAttribute("target"), "_blank");
+  await page.evaluate(() => {
+    window.opened = null;
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: text => { window.copied = text; } } });
+  });
+  const dialog = page.getByRole("dialog", { name: "Same device only" });
+  const local = "http://localhost:3000/app?q=demo#part";
+  event("preview.open", local);
+  await offer.filter({ hasText: "Same device only" }).waitFor();
+  assert.equal(await page.locator(".tl-website-offer a").count(), 0);
+  await offer.click();
+  await dialog.getByText(local, { exact: true }).waitFor();
+  await button(dialog, "Copy URL").click();
+  await button(dialog, "Copied").waitFor();
+  assert.equal(await page.evaluate(() => window.copied), local);
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
+  await offer.click();
+  await dialog.waitFor();
   await page.setViewportSize({ width: 375, height: 740 });
-  event("preview.open", "http://localhost:3000");
-  await offer.filter({ hasText: "localhost:3000" }).waitFor();
-  assert.equal(await offer.getAttribute("href"), "http://localhost:3000/");
-  assert.equal(await offer.getAttribute("rel"), "noopener noreferrer");
-  assert.match(await page.locator(".tl-website-offer").innerText(), /this device/);
-  event("preview.close", "https://preview.example/app");
+  const next = "http://127.0.0.1:3001/";
+  event("preview.open", next);
+  await dialog.waitFor({ state: "detached" });
+  assert.equal(await page.evaluate(() => window.opened), null);
+  event("preview.close", local);
   event("preview.open", "https://user:secret@example.org");
-  await page.waitForLoadState("networkidle");
-  assert.equal(await offer.getAttribute("href"), "http://localhost:3000/");
-  event("preview.close", "http://localhost:3000/");
+  await offer.click();
+  await dialog.getByText(next, { exact: true }).waitFor();
+  assert.equal(await page.locator(".tl-website-offer a").count(), 0);
+  assert.equal(await page.evaluate(() => window.opened), null);
+  await button(dialog, "Open on this device anyway").click();
+  assert.deepEqual(await page.evaluate(() => window.opened), [next, "_blank", "noopener,noreferrer"]);
+  await dialog.waitFor({ state: "detached" });
+  event("preview.close", next);
   await offer.waitFor({ state: "detached" });
   assert.deepEqual(reads, []);
 });
@@ -576,12 +602,16 @@ test("a bridged Desktop Preview has a separate local preview button live and in 
   );
   await page.setViewportSize({ width: 375, height: 760 });
   await page.reload();
-  await page.locator(".tl-chat > .tl-file-preview").waitFor();
+  const shortcut = page.locator(".tl-preview-link");
+  await shortcut.waitFor();
+  assert.match(await shortcut.innerText(), /Design 三語原型/);
+  assert.equal(await shortcut.getAttribute("title"), result.url);
   await page.locator(".tl-toolcard-head").click();
   await page.locator(".tl-toolcard-body").getByText(/"success": true/).waitFor();
   assert.equal(reads.length, 1);
   await chip.click();
   await page.frameLocator("iframe").getByText("Try the article").waitFor();
+  assert.equal(await shortcut.count(), 0);
   assert.equal(reads.length, 2);
   for (const read of reads) {
     assert.equal(read.path, result.url);

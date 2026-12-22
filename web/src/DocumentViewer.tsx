@@ -29,7 +29,10 @@ export function useDocumentViewer(scope: string, offer: (DocumentTarget & { rest
   }, [offer]);
   const close = () => setTarget(null);
   const docked = wide && !!target && !("kind" in target) && HTML.test(target.path);
-  return { docked, close, open: setTarget, showing: target === offer, viewer: !target ? null
+  // Opening the same file from its tool card creates a separate target object.
+  const showing = !!offer && !!target && !("kind" in target) && target.path === offer.path &&
+    target.sessionId === offer.sessionId && (target.profile ?? "") === (offer.profile ?? "");
+  return { docked, close, open: setTarget, showing, viewer: !target ? null
     : "kind" in target ? <VisualViewer target={target} close={close} />
     : <Reader key={JSON.stringify(target)} target={target} close={close} docked={docked} /> };
 }

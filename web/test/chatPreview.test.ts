@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { historyPreview, previewMemory, toolPreview } from "../src/chatPreview";
+import { historyPreview, localPreviewSite, previewMemory, toolPreview } from "../src/chatPreview";
 import { buildTranscript } from "../src/transcript";
 import { loadArtifacts } from "../src/chatFiles";
 
@@ -94,4 +94,14 @@ test("bridged preview calls restore the last open page and keep earlier files in
   assert.ok(historyPreview(buildTranscript([wrapper, closed]))?.closed);
   assert.equal(historyPreview(buildTranscript([call(1, "terminal", { calls: [open("wrong.html")] })])), undefined);
   assert.equal(historyPreview(buildTranscript([call(1, "desktop_preview", { calls: [open("here.html")] })]))?.path, "here.html");
+});
+
+test("preview sites recognize loopback after URL normalization without matching similar domains", () => {
+  for (const host of ["localhost", "dev.localhost.", "127.0.0.1", "127.1", "127.12.1.2", "2130706433",
+    "[::1]", "[::ffff:127.0.0.1]", "0.0.0.0", "[::]"]) {
+    assert.ok(localPreviewSite(new URL("http://" + host + ":3000/")), host);
+  }
+  for (const host of ["localhost.example", "notlocalhost", "127.0.0.1.example", "192.168.1.1", "[::ffff:192.168.1.1]"]) {
+    assert.equal(localPreviewSite(new URL("https://" + host + "/localhost")), false, host);
+  }
 });

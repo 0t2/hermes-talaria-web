@@ -6,6 +6,15 @@ import type { Item, ToolItem } from "./transcript";
 
 export interface PreviewMark { path: string; closed?: boolean; label?: string }
 
+// URL normalizes abbreviated IPv4, expanded IPv6 and IPv4-mapped addresses.
+// A browser opens loopback on its own device, even when Hermes runs elsewhere.
+export function localPreviewSite(site: URL): boolean {
+  const host = site.hostname.replace(/\.+$/, "");
+  return host === "localhost" || host.endsWith(".localhost") || /^127\.\d+\.\d+\.\d+$/.test(host) ||
+    host === "[::1]" || /^\[::ffff:7f[\da-f]{2}:[\da-f]{1,4}\]$/.test(host) ||
+    host === "0.0.0.0" || host === "[::]";
+}
+
 /** An explicit preview offer may point at a development server. Never feed it to a file route. */
 export function previewSite(value: string): URL | null {
   if (value.length > 4096 || !/^https?:\/\/[^/?#@]+(?:[/?#]|$)/i.test(value) || /[\\\x00-\x1f\x7f]/.test(value)) return null;
