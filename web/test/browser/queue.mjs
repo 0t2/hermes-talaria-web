@@ -424,3 +424,52 @@ test("a running resume shows an accepted steer before it reaches history without
   assert.equal(await extra.count(), 1);
   assert.deepEqual(calls, []);
 });
+
+test("a late history read cannot erase a completed queued turn", { timeout: 15000 }, async t => {
+  const pending = { admission_id: "next", status: "queued", text: "Queued question" };
+  const first = [{ id: 1, role: "user", content: "First question" },
+    { id: 2, role: "assistant", content: "First answer" }];
+  const complete = [...first, { id: 3, role: "user", content: pending.text },
+    { id: 4, role: "assistant", content: "Stored second answer" }];
+  const delayed = deferred(), release = deferred();
+  let phase = "initial";
+  const { page, state } = await openSite(t, {
+    lastChat: true,
+    rpc(method) {
+      if (method === "session.resume") return { result: {
+        session_id: "runtime", stored_session_id: "example", running: true, pending: [pending], queue_held: false,
+      } };
+    },
+    async intercept(method, path) {
+      if (path !== "/api/sessions/example/messages") return;
+      if (phase === "initial") return { json: { messages: first.slice(0, 1) } };
+      if (phase === "first") {
+        delayed.resolve();
+        await release.promise;
+        return { json: { messages: first } };
+      }
+      return { json: { messages: complete } };
+    },
+  });
+  await page.locator(".tl-queue-item").waitFor();
+  await page.waitForLoadState("networkidle");
+  const emit = (type, payload) => state.socket.send(JSON.stringify({
+    jsonrpc: "2.0", method: "event", params: { type, session_id: "runtime", payload },
+  }));
+  phase = "first";
+  emit("message.complete", { status: "complete", text: "First answer" });
+  await delayed.promise;
+  phase = "second";
+  emit("message.start", {});
+  emit("session.info", { running: true, pending: [{ ...pending, status: "started" }] });
+  emit("message.complete", { status: "complete", text: "Second answer" });
+  emit("session.info", { running: false, pending: [] });
+  await page.getByText("Stored second answer", { exact: true }).waitFor();
+  const late = page.waitForResponse(r => new URL(r.url()).pathname === "/api/sessions/example/messages");
+  release.resolve();
+  await (await late).finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.deepEqual(await page.locator(".tl-user").allTextContents(), ["First question", pending.text]);
+  assert.equal(await page.getByText("Stored second answer", { exact: true }).count(), 1);
+  assert.equal(await page.locator(".tl-queue-item").count(), 0);
+});
