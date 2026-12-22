@@ -71,11 +71,13 @@ export function useChatHistory(storedId: { current: string | null }, setError: (
   const older = useRef(false);
   const nextOffset = useRef(0);
   const controller = useRef<AbortController | null>(null);
+  const newestRead = useRef<Promise<boolean> | null>(null);
   const historySignal = useCallback(() => (controller.current ??= new AbortController()).signal, []);
 
   const discard = useCallback(() => {
     controller.current?.abort();
     controller.current = null;
+    newestRead.current = null;
     rows.current.clear();
     nextOffset.current = 0;
     historyRef.current = [];
@@ -98,20 +100,27 @@ export function useChatHistory(storedId: { current: string | null }, setError: (
     setHistory(historyRef.current);
   }, []);
 
-  const reloadNewest = useCallback(async (id: string) => {
+  const reloadNewest = useCallback((id: string) => {
     const signal = historySignal();
-    const page = await loadMessages(id, 0, signal).catch((error) => {
-      if (signal.aborted) return null;
+    // Queued turns can complete closer together than a history round trip. Only the
+    // newest read may replace rows. Earlier callers must settle against its result too.
+    const read: Promise<boolean> = loadMessages(id, 0, signal).then(page => {
+      if (signal.aborted) return false;
+      if (newestRead.current && newestRead.current !== read) return newestRead.current;
+      storedId.current = page.sessionId;
+      const more = mergeNewest(rows.current, page.messages);
+      nextOffset.current = rows.current.size;
+      if (more !== undefined) setHasOlder(more);
+      rebuild();
+      setHistoryReady(true);
+      return true;
+    }, error => {
+      if (signal.aborted) return false;
+      if (newestRead.current && newestRead.current !== read) return newestRead.current;
       throw error;
     });
-    if (!page || signal.aborted) return false;
-    storedId.current = page.sessionId;
-    const more = mergeNewest(rows.current, page.messages);
-    nextOffset.current = rows.current.size;
-    if (more !== undefined) setHasOlder(more);
-    rebuild();
-    setHistoryReady(true);
-    return true;
+    newestRead.current = read;
+    return read;
   }, [historySignal, rebuild, storedId]);
 
   const loadOlder = useCallback(async () => {
