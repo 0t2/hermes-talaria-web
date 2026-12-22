@@ -20,7 +20,7 @@ export function WebsiteOffer({ site, label }: { site: URL; label?: string }) {
   const icon = <><Icon name="eye" /><span>{t.preview}</span></>;
   if (localPreviewSite(site)) {
     return (
-      <div className="tl-preview-offer tl-website-offer">
+      <div className="tl-website-offer">
         <button type="button" className="tl-preview-link" aria-haspopup="dialog" onClick={() => setAsking(true)}>
           {icon}
           <bdi>{label || site.host}</bdi>
@@ -32,7 +32,7 @@ export function WebsiteOffer({ site, label }: { site: URL; label?: string }) {
   }
   const link = { href: site.href, target: "_blank", rel: "noopener noreferrer" };
   return (
-    <div className="tl-preview-offer tl-website-offer tl-viewer-actions">
+    <div className="tl-website-offer tl-viewer-actions">
       <a {...link} className="tl-preview-link"
         onClick={event => {
           if (!wide || event.metaKey || event.ctrlKey) return;

@@ -524,6 +524,7 @@ const strings: Strings = {
   defaultModel: "默认模型",
   zoomIn: "放大",
   zoomOut: "缩小",
+  previewDismiss: "收起预览",
   previewLocal: "仅限本机",
   previewLocalHint: "此网址会连接到你当前使用的设备。如果预览服务在其他设备上，可能无法打开，或连接到其他服务。",
   previewCopy: "复制网址",

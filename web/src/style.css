@@ -1051,6 +1051,8 @@
 }
 
 /* Files the agent names */
+.tl-website-offer { min-width: 0; }
+.tl-website-offer,
 .tl-preview-offer {
   display: flex;
   align-items: center;

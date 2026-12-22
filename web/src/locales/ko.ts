@@ -524,6 +524,7 @@ const strings: Strings = {
   defaultModel: "기본 모델",
   zoomIn: "확대",
   zoomOut: "축소",
+  previewDismiss: "미리보기 숨기기",
   previewLocal: "같은 기기에서만",
   previewLocalHint: "이 주소는 현재 사용 중인 기기에 연결됩니다. 미리보기 서버가 다른 기기에서 실행 중이면 열리지 않거나 다른 서비스에 연결될 수 있습니다.",
   previewCopy: "URL 복사",

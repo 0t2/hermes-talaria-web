@@ -452,6 +452,8 @@ test("a stored preview call reopens on demand after reload, without an event or 
     assert.ok(box.y + box.height <= row.y);
     assert.equal(await page.locator("iframe").count(), 0);
     await chip.click();
+    // Let Chrome hit-test the newly mounted frame before clicking its contents.
+    await page.locator("iframe").hover();
     const article = page.frameLocator("iframe");
     await article.getByText("Try the article").click();
     await article.getByText("Updated").waitFor();
@@ -481,6 +483,10 @@ test("event-only previews survive reload without autorun, until the matching clo
   const chip = page.locator(".tl-preview-link");
   event("preview.open", "/work/a.html");
   await chip.waitFor();
+  await button(page, "Dismiss preview").click();
+  await chip.waitFor({ state: "detached" });
+  event("preview.open", "/work/a.html");
+  await chip.waitFor();
   await page.setViewportSize({ width: 1280, height: 770 });
   await page.reload();
   await chip.waitFor();
@@ -494,6 +500,43 @@ test("event-only previews survive reload without autorun, until the matching clo
   await page.reload();
   await page.getByText("Done", { exact: true }).waitFor();
   assert.equal(await chip.count(), 0);
+});
+
+test("dismissing a shortcut survives reload without hiding the same address from a later call", async t => {
+  const messages = [];
+  function offer(id, url) {
+    messages.push({ id, role: "assistant", tool_calls: [{ id: "offer" + id, function: {
+      name: "desktop_preview", arguments: JSON.stringify({ action: "open", url, label: "Report" }),
+    } }] }, { id: id + 1, role: "tool", content: "ok", tool_call_id: "offer" + id },
+    { id: id + 2, role: "assistant", content: "Ready " + id });
+  }
+  const local = "http://127.0.0.1:3010/report?token=private#part";
+  offer(1, local);
+  const { page } = await openSite(t, { lastChat: true, messages, hasTouch: true });
+  await page.setViewportSize({ width: 375, height: 760 });
+  const dismiss = button(page, "Dismiss preview");
+  const shortcut = page.locator(".tl-preview-link");
+  await dismiss.waitFor();
+  assert.ok((await dismiss.boundingBox()).width >= 44);
+  await dismiss.click();
+  await shortcut.waitFor({ state: "detached" });
+  assert.equal(await page.locator(".tl-link-dialog").count(), 0);
+  assert.ok(!(await page.evaluate(() => localStorage.getItem("talaria:previews"))).includes("private"));
+  await page.reload();
+  await page.getByText("Ready 1", { exact: true }).waitFor();
+  assert.equal(await shortcut.count(), 0);
+  offer(4, local);
+  await page.reload();
+  await shortcut.filter({ hasText: "Same device only" }).waitFor();
+  await dismiss.click();
+  offer(7, "/work/report.html");
+  await page.reload();
+  await dismiss.click();
+  await page.reload();
+  await page.getByText("Ready 7", { exact: true }).waitFor();
+  assert.equal(await shortcut.count(), 0);
+  assert.equal(await page.locator(".tl-toolcard .tl-file-preview").count(), 1);
+  assert.equal(page.context().pages().length, 1);
 });
 
 test("website previews restore as links, stay outside file readers and require a click", async t => {
