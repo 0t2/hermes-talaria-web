@@ -8,6 +8,8 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Added
 
+- Expand a schedule card in chat to read its latest completed report without changing the inbox. Single wrapped schedule calls now show the same card as direct calls.
+
 - Dismiss a preview shortcut above the message box without removing the original file or message. Later previews can reuse the same address.
 - Open a local HTML preview from its tool card. Previews inside grouped tool calls also appear above the message box and in the chat’s files.
 - Reorder the main menu or move tabs into More in General settings. When Inbox is hidden, More carries its unread badge.

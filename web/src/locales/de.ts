@@ -901,6 +901,8 @@ const strings: Strings = {
 
   // Report cards in chats
   scheduledReport: "Geplanter Bericht",
+  latestReport: "Letzter Bericht",
+  latestReportEmpty: "Kein abgeschlossener Bericht verfügbar",
   reportMore: "Gesamten Bericht anzeigen",
   reportLess: "Bericht einklappen",
   // Notification panel

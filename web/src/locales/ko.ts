@@ -901,6 +901,8 @@ const strings: Strings = {
 
   // Report cards in chats
   scheduledReport: "예약 보고서",
+  latestReport: "최근 보고서",
+  latestReportEmpty: "완료된 보고서가 없습니다",
   reportMore: "보고서 전체 보기",
   reportLess: "보고서 접기",
   // Notification panel
