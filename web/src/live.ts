@@ -1,5 +1,6 @@
 // The live part of a reply, built from socket events and laid over the stored transcript until
 // the turn is written. Rules: hermes-talaria docs/api/02-chat-streaming.md, chat/LiveTranscript.kt.
+import { toolPreviews } from "./chatPreview";
 import type { GatewayEvent } from "./gateway";
 import type { AssistantItem, Item, SubagentItem, ToolItem, UserItem } from "./transcript";
 import { summarizeArgs, toolFailed, toolResult } from "./transcript";
@@ -192,6 +193,8 @@ export function applyEvent(state: LiveState, event: GatewayEvent): LiveState {
         args: p.args !== undefined ? prettyJson(p.args) : str(p.args_text),
         running: true,
       };
+      const previews = toolPreviews(card.name, p.args ?? p.args_text);
+      if (previews) card.previews = previews;
       const items = sealStreaming(state.items).filter((item) => item.key !== card.key);
       items.push(card);
       return { ...state, items, status: undefined };
@@ -216,6 +219,7 @@ export function applyEvent(state: LiveState, event: GatewayEvent): LiveState {
         ...card,
         name: str(p.name) ?? card.name,
         args: card.args ?? (p.args !== undefined ? prettyJson(p.args) : undefined),
+        previews: card.previews ?? toolPreviews(str(p.name) ?? card.name, p.args),
         result: resultText ? toolResult(str(p.name) ?? card.name, resultText) : card.result,
         duration: num(p.duration_s),
         diff: str(p.inline_diff),

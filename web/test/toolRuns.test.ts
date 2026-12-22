@@ -93,3 +93,16 @@ test("Kanban notifications need an unambiguous board and task ID", () => {
   for (const invalid of [header, body + "\n Board: default", body.replace("ops-2", "../ops"),
     body.replace("t_1234", "t_1/2"), "Quoted: " + body]) assert.equal(noticeTask(invalid), undefined);
 });
+
+test("a grouped local preview stays accessible between otherwise foldable steps", () => {
+  const preview = { ...tool("preview"), name: "tool_call", previews: [{ path: "/work/index.html" }] };
+  const groups = (item: ToolItem) => groupTools([run[0], item, run[1], answer], false);
+  const rows = groups(preview);
+  assert.ok(rows[1].kind === "tools" && !rows[1].foldable);
+  assert.deepEqual(rows[1].steps, [preview]);
+  for (const other of [{ ...preview, failed: true }, { ...preview, previews: [{ path: "/work/index.html", closed: true }] },
+    { ...preview, previews: [{ path: "https://example.org/" }] }, { ...preview, name: "write_file" }]) {
+    const [row] = groups(other);
+    assert.ok(row.kind === "tools" && row.foldable && row.count === 3);
+  }
+});

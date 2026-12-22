@@ -1,7 +1,8 @@
+import { localOffers } from "./chatPreview";
 import { toolReceipt } from "./toolReceipt";
 import type { AssistantItem, Item, ToolItem } from "./transcript";
 
-const inline = (item: ToolItem) => item.name === "clarify" || !!toolReceipt(item);
+const inline = (item: ToolItem) => item.name === "clarify" || !!toolReceipt(item) || !!localOffers(item).length;
 
 export interface ToolRun {
   kind: "tools";

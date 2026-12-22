@@ -75,3 +75,23 @@ test("an event with no stored tool is remembered only in its own profile and cha
     else Reflect.deleteProperty(globalThis, "localStorage");
   }
 });
+
+test("bridged preview calls restore the last open page and keep earlier files in the chat", async () => {
+  const open = (url: string) => ({ name: "desktop_preview", arguments: { action: "open", url, label: "Design 三語原型" } });
+  const wrapper = call(1, "tool_call", { calls: [
+    null, { name: "terminal", arguments: { url: "wrong.html" } }, open("a.html"),
+    { name: "desktop_preview", arguments: JSON.stringify(open("/work/review/site/index.html").arguments) },
+    { name: "desktop_preview", arguments: { action: "close", url: "a.html" } },
+    open("javascript:wrong.html"), open("file://other/page.html"), { name: "desktop_preview", arguments: "{" },
+  ] });
+  const items = buildTranscript([wrapper]);
+  assert.equal(historyPreview(items)?.path, "/work/review/site/index.html");
+  assert.equal(historyPreview(items)?.label, "Design 三語原型");
+  globalThis.fetch = async () => Response.json({ messages: [wrapper] });
+  const files = await loadArtifacts("chat", "studio", new AbortController().signal);
+  assert.deepEqual(files.items.map(i => i.path), ["/work/review/site/index.html", "a.html"]);
+  const closed = call(2, "tool_call", { calls: [{ name: "close_preview", arguments: {} }] });
+  assert.ok(historyPreview(buildTranscript([wrapper, closed]))?.closed);
+  assert.equal(historyPreview(buildTranscript([call(1, "terminal", { calls: [open("wrong.html")] })])), undefined);
+  assert.equal(historyPreview(buildTranscript([call(1, "desktop_preview", { calls: [open("here.html")] })]))?.path, "here.html");
+});

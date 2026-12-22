@@ -3,6 +3,7 @@ import { ChatEnvironment } from "./ChatEnvironment";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./react";
 import { Icon } from "./Icon";
 import { useConnected } from "./connection";
+import { localOffers } from "./chatPreview";
 import { reportPreview } from "./reports";
 import { OpenReceipt, ReceiptCard } from "./ReceiptCard";
 import { noticeTask, toolReceipt } from "./toolReceipt";
@@ -328,7 +329,7 @@ const ItemView = React.memo(function ItemView({ item, skippable, ...actions }: I
     case "assistant":
       return <AssistantView item={item} cls={cls} {...actions} />;
     case "tool":
-      return <ToolView item={item} cls={cls} />;
+      return <ToolView item={item} cls={cls} sessionId={actions.sessionId} />;
     case "notice":
       if (item.background) return <BackgroundNotice item={item} info={item.background} cls={cls} stick={actions.stickToBottom} />;
       return <div className={`tl-notice${cls}`} title={item.time ? fullTime(item.time) : undefined}>{item.text}</div>;
@@ -649,15 +650,24 @@ function BackgroundNotice({ item, info, cls, stick }: {
   );
 }
 
-function ToolView({ item, cls }: { item: ToolItem; cls: string }) {
+function ToolView({ item, cls, sessionId }: { item: ToolItem; cls: string; sessionId?: string }) {
   const [open, setOpen] = useState(false);
   const responses = item.name === "clarify" && item.result && !item.running && !item.failed
     ? clarifyResponses(item.result) : undefined;
   const card = toolReceipt(item);
-  const title = responses || card ? t.details : item.label || item.name;
+  const pages = localOffers(item);
+  const title = responses || card || pages.length ? t.details : item.label || item.name;
   return (
     <div className={`tl-toolcard ${item.running ? "tl-toolcard-running" : ""} ${item.failed ? "tl-toolcard-failed" : ""}${cls}`}>
       {card && <ReceiptCard card={card} />}
+      {pages.length > 0 && <div className="tl-tool-previews">
+        {pages.map(({ path, label }, index) => (
+          <button key={index} type="button" className="tl-file-chip tl-file-download tl-file-preview" title={path}
+            onClick={event => openDocument(event.currentTarget, path, sessionId)}>
+            <span>{label || path.split("/").pop()}</span><span>{t.preview}</span>
+          </button>
+        ))}
+      </div>}
       {responses?.map(({ question, status, user_response }, i) => (
         <dl className="tl-qa" key={i}>
           <dt>{responses.length > 1 && (i + 1) + ". "}{question}</dt>
@@ -672,7 +682,7 @@ function ToolView({ item, cls }: { item: ToolItem; cls: string }) {
       <button className="tl-toolcard-head" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className={`tl-tool-state ${item.running ? "tl-pulse" : ""}`} />
         <span className="tl-tool-name">{title}</span>
-        {!card && !responses && item.summary && <span className="tl-tool-summary">{item.summary}</span>}
+        {!card && !responses && !pages.length && item.summary && <span className="tl-tool-summary">{item.summary}</span>}
         {item.progress && <span className="tl-tool-progress">{item.progress}</span>}
         {item.duration !== undefined && <span className="tl-tool-duration">{item.duration.toFixed(1)}s</span>}
         <span className="tl-chevron"><Icon name={open ? "caret-down" : "caret-right"} /></span>

@@ -369,6 +369,7 @@ function mergeTool(stored: ToolItem, live: ToolItem): ToolItem {
     label: stored.label ?? live.label,
     summary: stored.summary ?? live.summary,
     args: stored.args ?? live.args,
+    previews: stored.previews ?? live.previews,
     result: live.result ?? stored.result,
     duration: live.duration ?? stored.duration,
     diff: live.diff ?? stored.diff,

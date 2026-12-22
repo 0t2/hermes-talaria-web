@@ -537,3 +537,55 @@ test("website previews restore as links, stay outside file readers and require a
   await offer.waitFor({ state: "detached" });
   assert.deepEqual(reads, []);
 });
+
+test("a bridged Desktop Preview has a separate local preview button live and in history", async t => {
+  const args = { calls: [{ name: "desktop_preview", arguments: {
+    action: "open", url: "/work/review/site/index.html", label: "Design 三語原型",
+  } }] };
+  const result = { success: true, url: args.calls[0].arguments.url, label: args.calls[0].arguments.label };
+  const messages = rows(1, () => "Review the design");
+  const reads = [];
+  const { page, state } = await openSite(t, {
+    lastChat: true, profile: "studio", messages,
+    rpc(method) {
+      if (method === "session.resume") return { result: { session_id: "rt", stored_session_id: "example" } };
+    },
+    intercept(method, path, params) {
+      if (path === "/api/fs/read-text") {
+        reads.push(Object.fromEntries(params));
+        return { json: htmlFile() };
+      }
+    },
+  });
+  await page.getByText("Review the design", { exact: true }).waitFor();
+  const event = (type, payload) => state.socket.send(JSON.stringify({ jsonrpc: "2.0", method: "event",
+    params: { type, session_id: "rt", payload: { tool_id: "p", name: "tool_call", ...payload } } }));
+  const chip = page.locator(".tl-toolcard .tl-file-preview");
+  event("tool.start", { args });
+  await page.locator(".tl-toolcard-running").waitFor();
+  assert.equal(await chip.count(), 0);
+  event("tool.complete", { result });
+  await chip.waitFor();
+  assert.match(await chip.innerText(), /Design 三語原型/);
+  assert.equal(reads.length, 0);
+  await chip.click();
+  await page.locator(".tl-html-pane").frameLocator("iframe").getByText("Try the article").waitFor();
+  messages.push(
+    { id: 2, role: "assistant", tool_calls: [{ id: "p", function: { name: "tool_call", arguments: JSON.stringify(args) } }] },
+    { id: 3, role: "tool", content: JSON.stringify(result), tool_call_id: "p" },
+  );
+  await page.setViewportSize({ width: 375, height: 760 });
+  await page.reload();
+  await page.locator(".tl-chat > .tl-file-preview").waitFor();
+  await page.locator(".tl-toolcard-head").click();
+  await page.locator(".tl-toolcard-body").getByText(/"success": true/).waitFor();
+  assert.equal(reads.length, 1);
+  await chip.click();
+  await page.frameLocator("iframe").getByText("Try the article").waitFor();
+  assert.equal(reads.length, 2);
+  for (const read of reads) {
+    assert.equal(read.path, result.url);
+    assert.equal(read.session_id, "example");
+    assert.equal(read.profile, "studio");
+  }
+});

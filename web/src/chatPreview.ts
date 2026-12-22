@@ -2,7 +2,7 @@
 // remember the target for an event with no transcript row. Never store the HTML.
 import { previewPath } from "./fileText";
 import { chatLink } from "./trustedLinks";
-import type { Item } from "./transcript";
+import type { Item, ToolItem } from "./transcript";
 
 export interface PreviewMark { path: string; closed?: boolean; label?: string }
 
@@ -16,7 +16,7 @@ export function previewTarget(raw: unknown, label?: unknown): PreviewMark | unde
   if (typeof raw !== "string") return;
   const value = raw.trim().replace(/^`|`$/g, "");
   const path = previewPath(value);
-  if (path) return { path };
+  if (path) return typeof label === "string" ? { path, label: label.trim().slice(0, 160) } : { path };
   const site = previewSite(value);
   if (site) return { path: site.href, label: typeof label === "string" ? label.trim().slice(0, 160) : "" };
 }
@@ -38,12 +38,42 @@ export function toolPreview(name: string, args: unknown): PreviewMark | undefine
   return mark;
 }
 
+function argumentsOf(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  try { return JSON.parse(value); } catch { return; }
+}
+
+// Hermes can bridge several named calls in one tool_call. Keep their order so a close
+// applies to the right page. Only inspect the wrapper itself, never arbitrary nested data.
+export function toolPreviews(name: string, args: unknown): PreviewMark[] | undefined {
+  const input = argumentsOf(args);
+  if (!input || typeof input !== "object") return;
+  const calls = "calls" in input && input.calls;
+  if ((name === "tool_call" || name === "desktop_preview") && Array.isArray(calls)) {
+    const marks: PreviewMark[] = [];
+    for (const call of calls) {
+      if (call?.name !== "desktop_preview" && call?.name !== "open_preview" && call?.name !== "close_preview") continue;
+      const mark = toolPreview(call.name, argumentsOf(call.arguments));
+      if (mark) marks.push(mark);
+    }
+    return marks.length ? marks : undefined;
+  }
+  const mark = toolPreview(name, input);
+  return mark && [mark];
+}
+
+export function localOffers(item: ToolItem): PreviewMark[] {
+  if (item.running || item.failed || item.name === "write_file" || item.name === "patch") return [];
+  return item.previews?.filter(mark => !mark.closed && previewPath(mark.path)) ?? [];
+}
+
 export function historyPreview(items: readonly Item[]): PreviewMark | undefined {
   let last: PreviewMark | undefined;
   for (const item of items) {
-    if (item.kind === "tool" && item.preview) {
-      const mark = item.preview;
-      if (!mark.closed || !mark.path || !last || last.path === mark.path) last = mark;
+    if (item.kind === "tool" && item.previews && !item.failed) {
+      for (const mark of item.previews) {
+        if (!mark.closed || !mark.path || !last || last.path === mark.path) last = mark;
+      }
     } else if (item.kind === "assistant" && item.text.includes("::preview")) {
       for (const match of item.text.matchAll(/(?:^|\s)::preview\{[^{}]*?\bfile\s*=\s*(["'])(.*?)\1[^{}]*\}/g)) {
         const path = previewPath(match[2]);

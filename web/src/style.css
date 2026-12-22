@@ -2150,6 +2150,13 @@
   background: transparent;
   text-align: left;
 }
+.tl-tool-previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--tl-border);
+}
 .tl-toolcard-head:hover {
   background: var(--tl-hover);
   border-radius: var(--tl-radius-md);
