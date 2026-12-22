@@ -8,6 +8,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Added
 
+- Dismiss a preview shortcut above the message box without removing the original file or message. Later previews can reuse the same address.
 - Open a local HTML preview from its tool card. Previews inside grouped tool calls also appear above the message box and in the chat’s files.
 - Reorder the main menu or move tabs into More in General settings. When Inbox is hidden, More carries its unread badge.
 - Open website previews above the message box in a separate window or tab. Reopening a chat restores the latest preview from its tool calls.

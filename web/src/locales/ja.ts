@@ -524,6 +524,7 @@ const strings: Strings = {
   defaultModel: "デフォルトモデル",
   zoomIn: "拡大",
   zoomOut: "縮小",
+  previewDismiss: "プレビューを非表示",
   previewLocal: "同じ端末のみ",
   previewLocalHint: "このアドレスは今お使いの端末に接続します。プレビューサーバーが別の端末で動作している場合、開けないか、別のサービスに接続することがあります。",
   previewCopy: "URL をコピー",

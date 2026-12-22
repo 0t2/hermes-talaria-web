@@ -523,6 +523,7 @@ const en = {
   defaultModel: "Default model",
   zoomIn: "Zoom in",
   zoomOut: "Zoom out",
+  previewDismiss: "Dismiss preview",
   previewLocal: "Same device only",
   previewLocalHint: "This address opens on the device you’re using. If the preview server runs on another device, you may reach a different service or nothing at all.",
   previewCopy: "Copy URL",

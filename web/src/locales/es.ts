@@ -524,6 +524,7 @@ const strings: Strings = {
   defaultModel: "Modelo predeterminado",
   zoomIn: "Acercar",
   zoomOut: "Alejar",
+  previewDismiss: "Ocultar vista previa",
   previewLocal: "Solo en el mismo dispositivo",
   previewLocalHint: "Esta dirección apunta al dispositivo que estás usando. Si la vista previa se ejecuta en otro dispositivo, podría abrirse otro servicio o fallar la conexión.",
   previewCopy: "Copiar URL",

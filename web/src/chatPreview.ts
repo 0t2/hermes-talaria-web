@@ -4,7 +4,7 @@ import { previewPath } from "./fileText";
 import { chatLink } from "./trustedLinks";
 import type { Item, ToolItem } from "./transcript";
 
-export interface PreviewMark { path: string; closed?: boolean; label?: string }
+export interface PreviewMark { path: string; closed?: boolean; label?: string; rowId?: number }
 
 // URL normalizes abbreviated IPv4, expanded IPv6 and IPv4-mapped addresses.
 // A browser opens loopback on its own device, even when Hermes runs elsewhere.
@@ -86,7 +86,7 @@ export function historyPreview(items: readonly Item[]): PreviewMark | undefined 
     } else if (item.kind === "assistant" && item.text.includes("::preview")) {
       for (const match of item.text.matchAll(/(?:^|\s)::preview\{[^{}]*?\bfile\s*=\s*(["'])(.*?)\1[^{}]*\}/g)) {
         const path = previewPath(match[2]);
-        if (path) last = { path };
+        if (path) last = { path, rowId: item.rowId };
       }
     }
   }
@@ -104,9 +104,13 @@ export function previewMemory(profile: string, id: string, update?: PreviewMark)
       const next = entries.filter(([k]) => k !== chat).slice(0, 79);
       // Leave signed links in the transcript only.
       if (previewPath(update.path) || (site && !site.search && !site.hash)) next.unshift([chat, update]);
+      else if (site && update.closed && update.rowId != null) {
+        next.unshift([chat, { path: "", closed: true, rowId: update.rowId }]);
+      }
       localStorage.setItem(key, JSON.stringify(next));
     }
     const mark = entries.find(([k]) => k === chat)?.[1];
-    if (mark && (previewPath(mark.path) || previewSite(mark.path))) return mark;
+    if (mark && (previewPath(mark.path) || previewSite(mark.path) ||
+        (mark.closed && mark.path === "" && Number.isInteger(mark.rowId)))) return mark;
   } catch { /* The stored transcript still works without local storage. */ }
 }

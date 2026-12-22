@@ -143,6 +143,7 @@ type EditableSend = Unsent & { id: string; admitted?: boolean; generation?: numb
 export function useChat(onListChanged: () => void, { drafts, boxes }: ReturnType<typeof useTabMessages>) {
   const { hasNewDraft, current: composer, selected, setSelected: selectDraft, draft, pending, setDraft, setPending, input, draftIds } = useDrafts(drafts);
   const [livePreview, setPreview] = useState<PreviewMark & { sessionId: string; profile: string; restored?: boolean } | null>();
+  const [dismissed, setDismissed] = useState<PreviewMark>();
   const offered = useRef<string | undefined>(undefined);
   const [live, setLive] = useState<LiveState>(emptyLive);
   const [extras, setExtras] = useState<Extra[]>([]);
@@ -704,6 +705,7 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
     setPendingBranch(null);
     offered.current = undefined;
     setPreview(undefined);
+    setDismissed(undefined);
     setAnswering(0);
     setSettling(false);
     startRef.current = null;
@@ -1580,6 +1582,11 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
           const sessionId = storedId.current;
           if (mark && sessionId) {
             const profile = chatProfile() ?? "";
+            if (replayed) {
+              const saved = previewMemory(profile, sessionId);
+              if (saved?.closed && (!saved.path || saved.path === mark.path)) return;
+            }
+            setDismissed(undefined);
             offered.current = mark.path;
             previewMemory(profile, sessionId, mark);
             setPreview({ ...mark, sessionId, profile, restored: !!replayed });
@@ -2071,14 +2078,27 @@ const { catalog, listChanged, listChangedSoon, loadCatalog } = useChatUpdates(ga
   const storedPreview = useMemo(() => historyPreview(history), [history]);
   const cached = useMemo(() => selected ? previewMemory(profile, selected) : undefined, [profile, selected, openToken.current]);
   const last = storedPreview ?? cached;
-  const path = last && !last.closed && !(cached?.closed && cached.path === last.path) ? last.path : undefined;
+  // Closing a shortcut applies only to that occurrence. A later row may reuse the URL.
+  const closed = dismissed ?? cached;
+  const hidden = closed?.closed && (closed.rowId != null ? closed.rowId === last?.rowId : closed.path === last?.path);
+  const path = last && !last.closed && !hidden ? last.path : undefined;
   const preview = useMemo(() => livePreview !== undefined ? livePreview :
     selected && path && historyReady ? { path, label: last?.label, sessionId: selected, profile, restored: true } : null,
     [livePreview, selected, path, last?.label, profile, historyReady]);
   offered.current = preview?.path;
   const site = preview && previewSite(preview.path);
+  const dismissPreview = () => {
+    if (!preview) return;
+    const mark = { path: preview.path, closed: true, rowId: storedPreview?.path === preview.path ? storedPreview.rowId : undefined };
+    previewMemory(preview.profile, preview.sessionId, mark);
+    offered.current = undefined;
+    // Do not uncover an older history shortcut underneath a dismissed live event.
+    setDismissed(last ? { path: last.path, closed: true, rowId: last.rowId } : mark);
+    setPreview(undefined);
+  };
 
   return {
+    dismissPreview,
     preview: site ? null : preview,
     website: site && { site, label: preview?.label },
     selected,

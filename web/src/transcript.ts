@@ -320,7 +320,7 @@ export function buildTranscript(rows: MessageRow[]): Item[] {
           time,
         };
         const previews = toolPreviews(card.name, args);
-        if (previews) card.previews = previews;
+        if (previews) card.previews = previews.map(mark => ({ ...mark, rowId: row.id }));
         cards.set(call.id, card);
         items.push(card);
       }

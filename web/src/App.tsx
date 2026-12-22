@@ -960,14 +960,20 @@ function Screens({ messages, initialSettings, onRestart }: {
             />
           </div>
         )}
-        {chat.website && <WebsiteOffer key={JSON.stringify([chat.selected, chat.website.site.href])} {...chat.website} />}
-        {chat.preview && !documentView.showing && (
+        {(chat.website || (chat.preview && !documentView.showing)) && (
           <div className="tl-preview-offer">
-            <button type="button" className="tl-preview-link" title={chat.preview.path}
-              onClick={() => documentView.open(chat.preview)}>
-              <Icon name="eye" />
-              <span>{t.preview}</span>
-              <bdi>{chat.preview.label || chat.preview.path.split("/").pop()}</bdi>
+            {chat.website && <WebsiteOffer key={JSON.stringify([chat.selected, chat.website.site.href])} {...chat.website} />}
+            {chat.preview && (
+              <button type="button" className="tl-preview-link" title={chat.preview.path}
+                onClick={() => documentView.open(chat.preview)}>
+                <Icon name="eye" />
+                <span>{t.preview}</span>
+                <bdi>{chat.preview.label || chat.preview.path.split("/").pop()}</bdi>
+              </button>
+            )}
+            <button type="button" className="tl-head-icon tl-preview-dismiss" aria-label={t.previewDismiss}
+              title={t.previewDismiss} onClick={chat.dismissPreview}>
+              <Icon name="x" />
             </button>
           </div>
         )}

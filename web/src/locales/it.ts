@@ -524,6 +524,7 @@ const strings: Strings = {
   defaultModel: "Modello predefinito",
   zoomIn: "Ingrandisci",
   zoomOut: "Riduci",
+  previewDismiss: "Nascondi anteprima",
   previewLocal: "Solo sullo stesso dispositivo",
   previewLocalHint: "Questo indirizzo punta al dispositivo in uso. Se il server di anteprima è su un altro dispositivo, potrebbe aprirsi un altro servizio o la connessione potrebbe non riuscire.",
   previewCopy: "Copia URL",
