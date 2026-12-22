@@ -14,6 +14,8 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Changed
 
+- Preview shortcuts align with the message box. The HTML shortcut shows the page title and hides while that page is open.
+- Local website previews now explain which device will open the address and let you copy it or continue.
 - Load KaTeX and its fonts only when a reply contains a formula. This saves about 289 KiB on the first download with gzip.
 - Each agent’s unread dot now belongs to its own chat. Find unread counts for hidden chats beside Show more or the folded group’s arrow.
 

@@ -960,12 +960,16 @@ function Screens({ messages, initialSettings, onRestart }: {
             />
           </div>
         )}
-        {chat.website && <WebsiteOffer {...chat.website} />}
+        {chat.website && <WebsiteOffer key={JSON.stringify([chat.selected, chat.website.site.href])} {...chat.website} />}
         {chat.preview && !documentView.showing && (
-          <button type="button" className="tl-file-chip tl-file-download tl-file-preview" title={chat.preview.path}
-            onClick={() => documentView.open(chat.preview)}>
-            <span>{chat.preview.path.split("/").pop()}</span><span>{t.preview}</span>
-          </button>
+          <div className="tl-preview-offer">
+            <button type="button" className="tl-preview-link" title={chat.preview.path}
+              onClick={() => documentView.open(chat.preview)}>
+              <Icon name="eye" />
+              <span>{t.preview}</span>
+              <bdi>{chat.preview.label || chat.preview.path.split("/").pop()}</bdi>
+            </button>
+          </div>
         )}
         {!(lead && target.kind === "bot" && targetBot && !botHasChat && !chat.bot && !chat.selected && chat.itemCount === 0) && <Composer chat={chat} />}
         {dragging && <div className="tl-drop">{t.dropHere}</div>}

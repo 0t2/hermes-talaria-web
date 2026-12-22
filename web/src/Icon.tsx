@@ -22,6 +22,7 @@ import caretRight from "@phosphor-icons/core/assets/regular/caret-right.svg";
 import x from "@phosphor-icons/core/assets/regular/x.svg";
 import arrowSquareOut from "@phosphor-icons/core/assets/regular/arrow-square-out.svg";
 import image from "@phosphor-icons/core/assets/regular/image.svg";
+import eye from "@phosphor-icons/core/assets/regular/eye.svg";
 import fileText from "@phosphor-icons/core/assets/regular/file-text.svg";
 import arrowsIn from "@phosphor-icons/core/assets/regular/arrows-in.svg";
 import arrowsOut from "@phosphor-icons/core/assets/regular/arrows-out.svg";
@@ -81,6 +82,7 @@ const ICONS = {
   "x": x,
   "arrow-square-out": arrowSquareOut,
   "image": image,
+  "eye": eye,
   "file-text": fileText,
   "arrows-in": arrowsIn,
   "arrows-out": arrowsOut,
