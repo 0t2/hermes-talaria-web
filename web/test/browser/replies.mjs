@@ -561,6 +561,37 @@ test("a live clarify becomes a card only after the tool returns a complete answe
   assert.ok(await card.evaluate(node => node.scrollWidth <= node.clientWidth));
 });
 
+test("message times retain yesterday off the divider and advance on return after midnight", async t => {
+  const stamp = days => new Date(2026, 0, 2 - days, 10, 42).getTime() / 1000;
+  const {page} = await openSite(t, {
+    lastChat: true, locale: "zh-TW", messages: [
+      {id: 1, role: "user", content: "Older", timestamp: stamp(3)},
+      {id: 2, role: "assistant", content: "Previous", timestamp: stamp(1)},
+      {id: 3, role: "user", content: "Also previous", timestamp: stamp(1)},
+      {id: 4, role: "assistant", content: "Today", timestamp: stamp(0)},
+    ],
+    rpc(method) { if (method === "session.resume") return resume("example"); },
+  });
+  await page.setViewportSize({width: 360, height: 720});
+  const times = page.locator(".tl-thread .tl-time");
+  await times.nth(3).waitFor();
+  const show = async day => {
+    await page.clock.setFixedTime(new Date(2026, 0, day, 11));
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  };
+  await show(2);
+  await page.locator(".tl-time").filter({hasText: "昨天"}).first().waitFor();
+  const labels = await times.allTextContents();
+  assert.match(labels[0], /2025.*10:42/);
+  assert.match(labels[1], /^昨天 .*10:42/);
+  assert.equal(labels[1], labels[2]);
+  assert.equal(labels[1], "昨天 " + labels[3]);
+  assert.ok(await times.evaluateAll(nodes => nodes.every(node => node.getBoundingClientRect().right <= innerWidth)));
+  await show(3);
+  await times.nth(3).filter({hasText: "昨天"}).waitFor();
+  assert.doesNotMatch(await times.nth(1).innerText(), /昨天/);
+});
+
 const recordedWrite = (name, args, result) => [
   { id: 1, role: "assistant", content: "", tool_calls: [
     {id: "write", function: {name, arguments: JSON.stringify(args)}},

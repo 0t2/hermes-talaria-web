@@ -70,13 +70,23 @@ export function dayKey(seconds: number): string {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
 
-export function dayLabel(seconds: number): string {
+function isYesterday(date: Date, today: Date) {
+  // Compare calendar days even across a short or long daylight-saving day.
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  return date.toDateString() === yesterday.toDateString();
+}
+
+export function messageTime(seconds: number, today: Date): string {
   const date = new Date(seconds * 1000);
-  const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return clockFormat.format(date);
+  if (isYesterday(date, today)) return t.yesterday + " " + clockFormat.format(date);
+  return (today.getFullYear() === date.getFullYear() ? shortFormat : shortYearFormat).format(date);
+}
+
+export function dayLabel(seconds: number, today = new Date()): string {
+  const date = new Date(seconds * 1000);
   if (date.toDateString() === today.toDateString()) return t.today;
-  if (date.toDateString() === yesterday.toDateString()) return t.yesterday;
+  if (isYesterday(date, today)) return t.yesterday;
   return (date.getFullYear() === today.getFullYear() ? dayFormat : dayYearFormat).format(date);
 }
 
