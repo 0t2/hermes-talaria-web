@@ -15,6 +15,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Changed
 
+- The Inbox menu uses the smaller, borderless header button and keeps a larger touch target.
 - Preview shortcuts align with the message box. The HTML shortcut shows the page title and hides while that page is open.
 - Local website previews now explain which device will open the address and let you copy it or continue.
 - Load KaTeX and its fonts only when a reply contains a formula. This saves about 289 KiB on the first download with gzip.

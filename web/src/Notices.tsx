@@ -125,7 +125,7 @@ export function NoticePanel({ controls, notices, roster, reportFilter, children 
         <strong className="tl-notices-title">{t.inbox}</strong>
         <button type="button" className="tl-link tl-private-toggle" aria-expanded={privateOpen} title={t.privateInbox}
           onClick={() => setPrivateOpen(!privateOpen)}>{privateOpen ? "‹ " + t.inbox : "🔒 " + t.inbox_private}</button>
-        {!privateOpen && <button className="tl-icon-button tl-inbox-more" title={t.more} aria-label={t.more}
+        {!privateOpen && <button className="tl-head-icon tl-inbox-more" title={t.more} aria-label={t.more}
           aria-haspopup="menu" aria-expanded={!!menu} disabled={busy} onClick={e => setMenu(rowAnchor(e))}><Icon name="dots-three" /></button>}
         {menu && <ActionMenu anchor={menu} close={() => setMenu(null)}>
           {tab !== "recent" && <>
