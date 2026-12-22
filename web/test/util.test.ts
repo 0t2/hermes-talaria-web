@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clockTime, dayLabel, shortDateTime } from "../src/util";
+import { clockTime, dayLabel, messageTime, shortDateTime } from "../src/util";
 
 // The formatters are made once; they must give the same words as the per-call toLocale* forms.
 const now = Date.now() / 1000;
@@ -23,6 +23,25 @@ test("dayLabel matches toLocaleDateString, with the year only for other years", 
       weekday: "short",
     });
     assert.equal(dayLabel(s), expected);
+  }
+});
+
+test("chat times follow local midnight, including New Year and leap day", () => {
+  const today = new Date(2026, 0, 1, 0, 5);
+  const seconds = (d: Date) => d.getTime() / 1000;
+  assert.equal(messageTime(seconds(today), today), clockTime(seconds(today)));
+  for (const [day, previous] of [
+    [today, new Date(2025, 11, 31, 23, 58)],
+    [new Date(2024, 2, 1, 23, 50), new Date(2024, 1, 29, 0, 1)],
+  ]) {
+    assert.equal(messageTime(seconds(previous), day), "Yesterday " + clockTime(seconds(previous)));
+  }
+  for (const previous of [new Date(2025, 11, 30, 10, 42), new Date(2026, 0, 2, 10, 42)]) {
+    const day = new Date(2026, 0, 4);
+    assert.equal(messageTime(seconds(previous), day), previous.toLocaleString([], {
+      ...(previous.getFullYear() !== day.getFullYear() && {year: "numeric"}),
+      month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
+    }));
   }
 });
 

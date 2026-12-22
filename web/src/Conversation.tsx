@@ -23,7 +23,7 @@ import type { AssistantItem, Attachment, Item, NoticeItem, OutputItem, ReportIte
 import { clarifyResponses, choiceLabel, choiceAnswer, pickChoice } from "./choices";
 import { groupTools, type ToolRun } from "./toolRuns";
 import type { Chat } from "./useChat";
-import { clockTime, dayKey, dayLabel, fullTime } from "./util";
+import { messageTime, dayKey, dayLabel, fullTime } from "./util";
 import { ReadAloudButton, useReadAloud } from "./VoiceControls";
 
 const REACTIONS = ["👍", "👎", "❤️", "😂", "🎉", "🤔"];
@@ -191,10 +191,10 @@ export function Conversation({ chat, welcome, onOpenFolder, positions, readingKe
   const read = useReadAloud(setNotice);
 
   const { running, branch, quote, react, canEdit, editMessage: edit } = chat;
-  const actions = { stickToBottom: following, scroller, running, branch: chat.branchPending ? null : branch, quote, react, canEdit, edit, sessionId, onPath, read, catalog: chat.catalog, onCommand };
-  const today = dayKey(Date.now() / 1000);
-  const stored = useMemo(() => groupRows(storedItems, "", running), [storedItems, today, running]);
-  const live = useMemo(() => groupRows(tail, stored.lastDay, running), [tail, stored.lastDay, today, running]);
+  const today = useMessageDay();
+  const actions = { today, stickToBottom: following, scroller, running, branch: chat.branchPending ? null : branch, quote, react, canEdit, edit, sessionId, onPath, read, catalog: chat.catalog, onCommand };
+  const stored = useMemo(() => groupRows(storedItems, "", running, today), [storedItems, today, running]);
+  const live = useMemo(() => groupRows(tail, stored.lastDay, running, today), [tail, stored.lastDay, today, running]);
 
   return (
     <div className="tl-reading">
@@ -260,7 +260,29 @@ export function Conversation({ chat, welcome, onOpenFolder, positions, readingKe
   );
 }
 
-function groupRows(items: Item[], lastDay: string, running: boolean) {
+// One clock for the whole transcript, including memoised rows and day dividers.
+function useMessageDay() {
+  const [today, setToday] = useState(() => new Date());
+  useEffect(() => {
+    let timer: number;
+    const update = () => {
+      window.clearTimeout(timer);
+      const now = new Date();
+      setToday(prev => prev.toDateString() === now.toDateString() ? prev : now);
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = window.setTimeout(update, midnight.getTime() - now.getTime());
+    };
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+  return today;
+}
+
+function groupRows(items: Item[], lastDay: string, running: boolean, today: Date) {
   let active = false;
   const rows = groupTools(items, running).map((item) => {
     const time = "time" in item ? item.time : undefined;
@@ -268,7 +290,7 @@ function groupRows(items: Item[], lastDay: string, running: boolean) {
     if (time) {
       const key = dayKey(time);
       if (key !== lastDay) {
-        day = { key, label: dayLabel(time) };
+        day = { key, label: dayLabel(time, today) };
         lastDay = key;
       }
     }
@@ -297,6 +319,7 @@ const MessageRows = React.memo(function MessageRows({
 
 /** What a row needs from the chat: stable callbacks, so a row is redrawn only when its item changes. */
 interface RowActions {
+  today: Date;
   stickToBottom: { current: boolean };
   scroller: { current: HTMLDivElement | null };
   running: boolean;
@@ -331,19 +354,19 @@ const ItemView = React.memo(function ItemView({ item, skippable, ...actions }: I
     case "tool":
       return <ToolView item={item} cls={cls} sessionId={actions.sessionId} />;
     case "notice":
-      if (item.background) return <BackgroundNotice item={item} info={item.background} cls={cls} stick={actions.stickToBottom} />;
+      if (item.background) return <BackgroundNotice today={actions.today} item={item} info={item.background} cls={cls} stick={actions.stickToBottom} />;
       return <div className={`tl-notice${cls}`} title={item.time ? fullTime(item.time) : undefined}>{item.text}</div>;
     case "output":
       return <OutputView item={item} cls={cls} />;
     case "subagent":
       return <SubagentView item={item} cls={cls} />;
     case "report":
-      return <ReportCard item={item} cls={cls} />;
+      return <ReportCard today={actions.today} item={item} cls={cls} />;
   }
 });
 
 /** A scheduled job's report delivered into the chat: a few lines, the rest on demand. */
-function ReportCard({ item, cls }: { item: ReportItem; cls: string }) {
+function ReportCard({ item, cls, today }: { item: ReportItem; cls: string; today: Date }) {
   const [open, setOpen] = useState(false);
   const preview = useMemo(() => reportPreview(item.body), [item.body]);
   return (
@@ -353,7 +376,7 @@ function ReportCard({ item, cls }: { item: ReportItem; cls: string }) {
         <span className="tl-report-card-job">{item.job}</span>
         {item.time && (
           <span className="tl-row-meta" title={fullTime(item.time)}>
-            {clockTime(item.time)}
+            {messageTime(item.time, today)}
           </span>
         )}
       </div>
@@ -395,7 +418,7 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-function UserView({ item, cls, running, branch, sessionId, canEdit, edit }: { item: UserItem; cls: string } & RowActions) {
+function UserView({ item, cls, today, running, branch, sessionId, canEdit, edit }: { item: UserItem; cls: string } & RowActions) {
   const { blocks, body } = splitQuotes(item.text);
   return (
     <div data-turn={item.key} className={`tl-turn tl-turn-user ${item.tag ? `tl-tag-${item.tag}` : ""}${cls}`}>
@@ -425,7 +448,7 @@ function UserView({ item, cls, running, branch, sessionId, canEdit, edit }: { it
             {running ? t.branchAfter : t.branch}
           </button>
         )}
-        {item.time && <span className="tl-time">{clockTime(item.time)}</span>}
+        {item.time && <span className="tl-time">{messageTime(item.time, today)}</span>}
       </Actions>
     </div>
   );
@@ -455,7 +478,7 @@ function AttachmentView({ attachment, sessionId }: { attachment: Attachment; ses
   return <span className="tl-file-chip">{name}</span>;
 }
 
-function AssistantView({ item, cls, running, branch, quote, react, sessionId, onPath, read, catalog, onCommand }: { item: AssistantItem; cls: string } & RowActions) {
+function AssistantView({ item, cls, today, running, branch, quote, react, sessionId, onPath, read, catalog, onCommand }: { item: AssistantItem; cls: string } & RowActions) {
   const [picking, setPicking] = useState(false);
   if (!item.text && !item.reasoning && !item.failed) return null;
   const mine = item.reactions?.find((r) => r.author === "user")?.emoji;
@@ -535,7 +558,7 @@ function AssistantView({ item, cls, running, branch, quote, react, sessionId, on
               )}
             </>
           )}
-          {item.time && <span className="tl-time">{clockTime(item.time)}</span>}
+          {item.time && <span className="tl-time">{messageTime(item.time, today)}</span>}
         </Actions>
       )}
     </div>
@@ -596,8 +619,8 @@ function ToolRunView({ run, stick, scroller, children }: {
   );
 }
 
-function BackgroundNotice({ item, info, cls, stick }: {
-  item: NoticeItem; info: NonNullable<NoticeItem["background"]>; cls: string; stick: RowActions["stickToBottom"];
+function BackgroundNotice({ item, info, cls, stick, today }: {
+  today: Date; item: NoticeItem; info: NonNullable<NoticeItem["background"]>; cls: string; stick: RowActions["stickToBottom"];
 }) {
   const notification = info.source === "internal";
   const [open, setOpen] = useState(notification);
@@ -627,7 +650,7 @@ function BackgroundNotice({ item, info, cls, stick }: {
         title={item.time ? fullTime(item.time) : undefined}>
         {code === undefined ? <Icon name="bell" /> : <span className="tl-tool-state" />}
         <span className="tl-background-label">{label}{status && " · " + status}</span>
-        {item.time != null && <span className="tl-tool-duration">{clockTime(item.time)}</span>}
+        {item.time != null && <span className="tl-tool-duration">{messageTime(item.time, today)}</span>}
         <span className="tl-chevron"><Icon name={open ? "caret-down" : "caret-right"} /></span>
       </button>
       {open && (notification ? (

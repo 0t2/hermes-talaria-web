@@ -2021,6 +2021,7 @@
 }
 .tl-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
   min-height: 24px;
@@ -2050,6 +2051,7 @@
   color: var(--tl-fg) !important;
 }
 .tl-time {
+  white-space: nowrap;
   margin-left: 4px;
   font-size: var(--tl-text-12);
   color: var(--tl-faint);

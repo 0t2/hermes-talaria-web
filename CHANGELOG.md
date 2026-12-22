@@ -17,6 +17,8 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Changed
 
+- Chat message times now include “Yesterday” or the date for older messages, even when the day divider is off screen.
+
 - The Inbox menu uses the smaller, borderless header button and keeps a larger touch target.
 - Preview shortcuts align with the message box. The HTML shortcut shows the page title and hides while that page is open.
 - Local website previews now explain which device will open the address and let you copy it or continue.
