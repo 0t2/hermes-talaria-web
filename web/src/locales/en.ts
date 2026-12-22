@@ -900,6 +900,8 @@ const en = {
 
   // Report cards in chats
   scheduledReport: "Scheduled report",
+  latestReport: "Latest report",
+  latestReportEmpty: "No completed report available",
   reportMore: "Show the whole report",
   reportLess: "Collapse the report",
   // Notification panel

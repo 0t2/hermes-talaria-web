@@ -15,7 +15,7 @@ import { readLastChat, saveLastChat } from "./lastChat";
 import { canCreateRoom, NewRoomDialog, RoomsSection } from "./RoomsList";
 import { ModelMenu, UsageMenu } from "./ChatHeader";
 import { Composer, useAddFiles } from "./Composer";
-import { OpenReceipt } from "./ReceiptCard";
+import { OpenReceipt, ReceiptProfile } from "./ReceiptCard";
 import { Conversation, type ReadingPlace } from "./Conversation";
 import { sideChats } from "./feed";
 import { GlobalSearch } from "./GlobalSearch";
@@ -940,13 +940,15 @@ function Screens({ messages, initialSettings, onRestart }: {
         ) : (
           // One message that cannot be drawn must not take the whole tab down with it.
           <ScreenBoundary resetKey={chat.selected} note={t.chatShowFailed}>
-            <OpenReceipt.Provider value={card => {
-              if (card.kind === "job") jumpJob({ kind: "job", id: card.id, profile: activeOwner });
-              if (card.kind === "task") setPreviewTask({ board: card.board, id: card.id });
-            }}>
-              <Conversation chat={chat} positions={positions.current} readingKey={key} unread={!!currentRow?.unread} onOpenFolder={showFolder}
-                welcome={<ChatWelcome key={chat.openKey} profile={chat.ofBot ?? selectedProfile()} roster={roster} />} />
-            </OpenReceipt.Provider>
+            <ReceiptProfile.Provider value={activeOwner}>
+              <OpenReceipt.Provider value={card => {
+                if (card.kind === "job") jumpJob({ kind: "job", id: card.id, profile: activeOwner });
+                if (card.kind === "task") setPreviewTask({ board: card.board, id: card.id });
+              }}>
+                <Conversation chat={chat} positions={positions.current} readingKey={key} unread={!!currentRow?.unread} onOpenFolder={showFolder}
+                  welcome={<ChatWelcome key={chat.openKey} profile={chat.ofBot ?? selectedProfile()} roster={roster} />} />
+              </OpenReceipt.Provider>
+            </ReceiptProfile.Provider>
           </ScreenBoundary>
         )}
         {!lead && !chat.selected && !chat.bot && chat.itemCount === 0 && (

@@ -20,9 +20,14 @@ export function noticeTask(text: string): Receipt | undefined {
 // Only recognized writes become transcript rows. List calls, partial results and errors keep their tool view.
 export function toolReceipt(item: ToolItem): Receipt | undefined {
   if (item.running || item.failed || !item.result || !item.args ||
-      !["cronjob_manage", "kanban_create", "memory"].includes(item.name)) return;
+      !["cronjob_manage", "kanban_create", "memory", "tool_call"].includes(item.name)) return;
   try {
-    const args = JSON.parse(item.args);
+    let args = JSON.parse(item.args);
+    // Hermes also stores a single wrapped call with the raw job result.
+    if (item.name === "tool_call") {
+      if (!Array.isArray(args?.calls) || args.calls.length !== 1 || args.calls[0]?.name !== "cronjob_manage") return;
+      args = args.calls[0].arguments;
+    }
     const data = JSON.parse(item.result);
     if (!args || !data || data.error != null) return;
     if (item.name === "kanban_create") {
@@ -51,7 +56,8 @@ export function toolReceipt(item: ToolItem): Receipt | undefined {
     const removed = action === "remove";
     const job = removed ? data.removed_job : data.job;
     const id = field(removed ? job?.id : job?.job_id);
-    if (!valid(id)) return;
+    if (!valid(id) || (data.job_id != null && data.job_id !== id) ||
+        (args.job_id != null && args.job_id !== id)) return;
     const paused = action === "pause" || job.enabled === false || job.state === "paused";
     const targets: unknown[] = Array.isArray(job.deliver) ? job.deliver : [job.deliver];
     return { kind: "job", action, id, name: field(job.name) ?? id, schedule: field(job.schedule),

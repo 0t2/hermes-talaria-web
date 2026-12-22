@@ -269,6 +269,8 @@ export const jobIsRunning = (job: Pick<CronJob, "state" | "live_execution">) =>
   job.state === "running" || !!job.live_execution;
 
 export interface CronRun {
+  cron_job_id?: string;
+  scheduler_owned?: boolean;
   id: string;
   title?: string | null;
   preview?: string | null;

@@ -901,6 +901,8 @@ const strings: Strings = {
 
   // Report cards in chats
   scheduledReport: "定期レポート",
+  latestReport: "最新のレポート",
+  latestReportEmpty: "完了したレポートはありません",
   reportMore: "レポート全体を表示",
   reportLess: "レポートを折りたたむ",
   // Notification panel

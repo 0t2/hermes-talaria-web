@@ -569,6 +569,48 @@ const recordedWrite = (name, args, result) => [
   { id: 3, role: "assistant", content: "Done" },
 ];
 
+test("a wrapped schedule shows only its own latest completed report on demand", async t => {
+  const job = {job_id: "daily", name: "Digest", deliver: "inbox"};
+  const calls = [{name: "cronjob_manage", arguments: {action: "create"}}];
+  const run = {id: "right", source: "cron", cron_job_id: "daily", profile: "writer", ended_at: 1700000000};
+  const reads = [];
+  let deleted = false;
+  const {page} = await openSite(t, {
+    lastChat: true, profile: "writer", messages: recordedWrite("tool_call", {calls}, {success: true, job}),
+    rpc(method) { if (method === "session.resume") return resume("example"); },
+    intercept(method, path, params) {
+      if (path === "/api/cron/jobs" && params.get("profile") === "writer")
+        return {json: [{id: "other", profile: "writer", name: "Digest"},
+          ...deleted ? [] : [{id: "daily", profile: "writer", name: "Renamed job"}]]};
+      if (path === "/api/cron/jobs/daily/runs") {
+        reads.push([method, path, params.get("profile")]);
+        return {json: {runs: [
+          {...run, id: "wrong", profile: "another"}, {...run, id: "wrong", cron_job_id: "other"},
+          {...run, id: "wrong", ended_at: null}, {...run, id: "wrong", scheduler_owned: true},
+          {...run, id: "wrong", source: "cron_output"}, run, {...run, id: "older"},
+        ]}};
+      }
+      if (/^\/api\/sessions\/(right|wrong|older)\/messages$/.test(path)) {
+        reads.push([method, path, params.get("profile")]);
+        return {json: {messages: [{role: "assistant", content: "Delivered report"}]}};
+      }
+    },
+  });
+  const card = page.locator(".tl-receipt");
+  await card.waitFor();
+  assert.deepEqual(reads, []);
+  await button(card, "Latest report").click();
+  await card.getByText("Delivered report").waitFor();
+  assert.match(await card.innerText(), /Renamed job/);
+  assert.deepEqual(reads, [["GET", "/api/cron/jobs/daily/runs", "writer"], ["GET", "/api/sessions/right/messages", "writer"]]);
+  await button(card, "Collapse the report").click();
+  deleted = true;
+  await button(card, "Latest report").click();
+  await card.getByText("No completed report available").waitFor();
+  assert.doesNotMatch(await card.innerText(), /Delivered report/);
+  assert.equal(reads.length, 2);
+});
+
 test("a schedule receipt opens its own job in the chat profile", async t => {
   const job = {job_id: "daily", name: "Digest", schedule: "0 8 * * *", deliver: "local"};
   const {page} = await openSite(t, {

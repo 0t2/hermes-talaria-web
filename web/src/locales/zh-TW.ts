@@ -892,6 +892,8 @@ const strings: Strings = {
 
   // Report cards in chats
   scheduledReport: "排程回報",
+  latestReport: "最近回報",
+  latestReportEmpty: "目前沒有已完成的回報",
   reportMore: "顯示完整回報",
   reportLess: "收合回報",
   // Notification panel

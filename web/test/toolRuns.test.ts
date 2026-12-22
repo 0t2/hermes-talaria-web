@@ -77,6 +77,13 @@ test("only recognized writes break up tool runs and a successful staging is not 
     assert.equal(card.next, action === "pause" ? undefined : job.next_run_at);
     assert.deepEqual(card.delivery, job.deliver);
   }
+  const call = {name: "cronjob_manage", arguments: {action: "create"}};
+  const wrapped = write("tool_call", {calls: [call]}, {success: true, job});
+  const receipt = toolReceipt(wrapped);
+  assert.ok(receipt?.kind === "job" && receipt.id === "daily");
+  assert.equal(toolReceipt(write("tool_call", {calls: [call, call]}, {success: true, job})), undefined);
+  assert.equal(toolReceipt(write("tool_call", {calls: [call]}, {success: true, job, job_id: "other"})), undefined);
+  assert.equal(toolReceipt(write("cronjob_manage", {action: "update", job_id: "other"}, {success: true, job})), undefined);
   const task = write("kanban_create", {title: "Digest", board: "ops"}, {ok: true, task_id: "t_23", gated: true, gated_by: "t_13"});
   const card = toolReceipt(task);
   assert.ok(card?.kind === "task" && card.parent === "t_13" && card.board === "ops");
