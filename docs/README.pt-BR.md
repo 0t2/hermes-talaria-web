@@ -102,7 +102,7 @@ O Talaria é a pasta `site/`: `index.html`, `app.js`, `inbox/` (baixada ao abrir
 
 Você precisa de:
 
-- O Talaria é compatível com o Hermes 0.23.6 e 1.0.0 e é testado nas duas versões. Ative o Webapp do gateway com `hermes config set webapp.enabled true`. “Parar” encerra a resposta; as mensagens na fila são enviadas em seguida, da fila do gateway ou, nos servidores sem fila, da página.
+- O Talaria requer o Hermes 1.0.0 ou posterior. Ative o Webapp do gateway com `hermes config set webapp.enabled true`. “Parar” encerra a resposta; as mensagens na fila são enviadas em seguida, da fila do gateway ou, nos servidores sem fila, da página.
 - Um provedor de login para o Hermes. O Talaria não tem login próprio e manda você para a página de login do Hermes. Veja [Authentication](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard#authentication-gated-mode) na documentação do Hermes.
 - Um proxy reverso que você mesmo mantém, no host do Hermes ou ao lado dele, como nginx ou Caddy.
 
@@ -262,7 +262,7 @@ below. Ask me before anything that changes this machine outside Hermes, and befo
 restart the gateway: a restart interrupts the chats that are running, this one included.
 
 1. Check, and tell me what you found:
-   - your Hermes version (Talaria is tested on 0.23.6 and 1.0.0), and `webapp.enabled`,
+   - your Hermes version (Talaria is tested on 1.0.0), and `webapp.enabled`,
      `webapp.host`, `webapp.port` and `webapp.public_url` as they are now;
    - whether a sign-in provider is set up for Hermes. Talaria has no sign-in of its own;
    - whether you run on the host or inside a Docker container;

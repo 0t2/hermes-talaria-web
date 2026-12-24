@@ -102,7 +102,7 @@ Talaria is the folder `site/`: `index.html`, `app.js`, `inbox/` (loaded when you
 
 You need:
 
-- Talaria supports and is tested on Hermes 0.23.6 and 1.0.0. Enable the gateway Webapp with `hermes config set webapp.enabled true`. Stop ends the reply; queued messages are sent next, from Hermes's gateway queue or, on servers without one, from the page.
+- Talaria requires Hermes 1.0.0 or later. Enable the gateway Webapp with `hermes config set webapp.enabled true`. Stop ends the reply; queued messages are sent next, from Hermes's gateway queue or, on servers without one, from the page.
 - A sign-in provider for Hermes. Talaria has no sign-in of its own and sends you to Hermes's sign-in page. See [Authentication](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard#authentication-gated-mode) in the Hermes documentation.
 - A reverse proxy you run on the Hermes host or next to it, such as nginx or Caddy.
 
@@ -270,7 +270,7 @@ below. Ask me before anything that changes this machine outside Hermes, and befo
 restart the gateway: a restart interrupts the chats that are running, this one included.
 
 1. Check, and tell me what you found:
-   - your Hermes version (Talaria is tested on 0.23.6 and 1.0.0), and `webapp.enabled`,
+   - your Hermes version (Talaria is tested on 1.0.0), and `webapp.enabled`,
      `webapp.host`, `webapp.port` and `webapp.public_url` as they are now;
    - whether a sign-in provider is set up for Hermes. Talaria has no sign-in of its own;
    - whether you run on the host or inside a Docker container;
