@@ -102,7 +102,7 @@ Talaria は `site/` フォルダです。中身は `index.html`、`app.js`、プ
 
 必要なもの：
 
-- Talaria は Hermes 0.23.6 と 1.0.0 に対応しており、両方のバージョンでテストしています。`hermes config set webapp.enabled true` でゲートウェイの Webapp を有効にしてください。「停止」は返信を終わらせ、キュー内のメッセージはそのまま次に送信されます（ゲートウェイのキュー、またはキューのないサーバーではページから）。
+- Talaria には Hermes 1.0.0 以降が必要です。`hermes config set webapp.enabled true` でゲートウェイの Webapp を有効にしてください。「停止」は返信を終わらせ、キュー内のメッセージはそのまま次に送信されます（ゲートウェイのキュー、またはキューのないサーバーではページから）。
 - Hermes のログインプロバイダ。Talaria 自体にログイン機能はなく、Hermes のログインページに移動します。Hermes のドキュメントの [Authentication](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard#authentication-gated-mode) を参照してください。
 - Hermes ホスト上、またはその隣で自分で動かすリバースプロキシ（nginx や Caddy など）。
 
@@ -262,7 +262,7 @@ below. Ask me before anything that changes this machine outside Hermes, and befo
 restart the gateway: a restart interrupts the chats that are running, this one included.
 
 1. Check, and tell me what you found:
-   - your Hermes version (Talaria is tested on 0.23.6 and 1.0.0), and `webapp.enabled`,
+   - your Hermes version (Talaria is tested on 1.0.0), and `webapp.enabled`,
      `webapp.host`, `webapp.port` and `webapp.public_url` as they are now;
    - whether a sign-in provider is set up for Hermes. Talaria has no sign-in of its own;
    - whether you run on the host or inside a Docker container;

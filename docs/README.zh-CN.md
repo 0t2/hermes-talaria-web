@@ -102,7 +102,7 @@ Talaria 就是 `site/` 文件夹：`index.html`、`app.js`、打开私人收件�
 
 你需要：
 
-- Talaria 支持 Hermes 0.23.6 和 1.0.0，并在这两个版本上测试。用 `hermes config set webapp.enabled true` 启用网关的 Webapp。「停止」只结束当前回复，排队的消息会接着发送（来自网关队列；服务器没有队列时来自页面）。
+- Talaria 需要 Hermes 1.0.0 或更高版本。用 `hermes config set webapp.enabled true` 启用网关的 Webapp。「停止」只结束当前回复，排队的消息会接着发送（来自网关队列；服务器没有队列时来自页面）。
 - 为 Hermes 配置好登录提供方。Talaria 没有自己的登录，会把你带到 Hermes 的登录页面。参见 Hermes 文档中的 [Authentication](https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard#authentication-gated-mode)。
 - 一个由你在 Hermes 主机上或它旁边运行的反向代理，例如 nginx 或 Caddy。
 
@@ -262,7 +262,7 @@ below. Ask me before anything that changes this machine outside Hermes, and befo
 restart the gateway: a restart interrupts the chats that are running, this one included.
 
 1. Check, and tell me what you found:
-   - your Hermes version (Talaria is tested on 0.23.6 and 1.0.0), and `webapp.enabled`,
+   - your Hermes version (Talaria is tested on 1.0.0), and `webapp.enabled`,
      `webapp.host`, `webapp.port` and `webapp.public_url` as they are now;
    - whether a sign-in provider is set up for Hermes. Talaria has no sign-in of its own;
    - whether you run on the host or inside a Docker container;

@@ -19,6 +19,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Changed
 
+- Require Hermes 1.0.0 or later.
 - Chat message times now include “Yesterday” or the date for older messages, even when the day divider is off screen.
 
 - The Inbox menu uses the smaller, borderless header button and keeps a larger touch target.
