@@ -1011,6 +1011,7 @@ const strings: Strings = {
   recent_sum_text: "請整理我的工作近況：最近完成了什麼、卡在哪裡、哪一件最該先處理。簡短列點就好。下面的清單是目前的狀態，需要細節時再查。",
   recent_sum_more: "還有 {n} 件",
   recent_issue: "在 Multica 開啟 {issue}",
+  recent_link: "開啟 {link}",
   recent_timeline: "進度時間軸",
   recent_partial: "有一部分讀不到。",
   recent_dated: "Multica 的部分是 {time} 的資料。",

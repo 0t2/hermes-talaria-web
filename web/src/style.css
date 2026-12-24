@@ -6927,6 +6927,39 @@ a.tl-recent-code {
   border-color: color-mix(in srgb, currentColor 35%, transparent);
   color: var(--tl-on-primary-container);
 }
+.tl-recent-links {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+.tl-recent-result {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--tl-primary);
+}
+.tl-recent-result > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Above the button that takes the whole row, with room for a finger. */
+.tl-recent-links .tl-recent-result {
+  position: relative;
+  z-index: 1;
+  line-height: 24px;
+}
+.tl-recent-links .tl-recent-result::after {
+  content: "";
+  position: absolute;
+  inset: -3px -4px -10px;
+}
+/* The pull request keeps its number; the page's address gives way. */
+.tl-recent-links .tl-recent-result + .tl-recent-result {
+  flex: none;
+}
+.tl-recent-links .tl-recent-result:hover {
+  background: var(--tl-hover);
+}
 .tl-recent-codes {
   display: flex;
   flex-wrap: wrap;

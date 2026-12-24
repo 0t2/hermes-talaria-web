@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { BoardData, BoardMeta, Task, TaskDetail } from "../src/ops";
 import {
-  askAllText, askText, cardState, cardSteps, countOf, FOCUS_BOARD, groupDays, isLong, isNews, isStale, KEEP_DONE, look, markOf, mergeSteps, parseSeen, questionIn, readable, readIssues, RecentReader, safeLink, titleCodes, withoutCodes, type Matter, type Seen, type Step,
+  askAllText, askText, buildMatters, cardState, cardSteps, countOf, FOCUS_BOARD, groupDays, isLong, isNews, isStale, KEEP_DONE, look, markOf, mergeSteps, parseSeen, questionIn, readable, readIssues, RecentReader, resultLinks, rowLinks, safeLink, titleCodes, withoutCodes, type Matter, type Seen, type Step,
 } from "../src/recent";
 
 const NOW = 1_766_570_400; // 2025-12-24 10:00 UTC
@@ -398,4 +398,18 @@ test("the message that sums up lists each state, what is finished only for a day
   assert.match(many, /^Sum up\.\n\nDoing \(18\)\n/);
   assert.equal(many.match(/^- Work/gm)!.length, 15);
   assert.ok(many.endsWith("\n- and 3 more\n"));
+});
+
+test("a row offers the newest page and pull request that its steps name", () => {
+  const text = "Look at https://preview.example/shop. Code: https://git.example/a/b/pulls/12/files, order https://multica.example/w/issues/LAB-1";
+  const steps = [{ at: NOW - 60, kind: "said", by: "A", text: "Old https://old.example/x" }, { at: NOW - 30, kind: "stuck", by: "A", text }];
+  const links = (more: Record<string, unknown>) =>
+    buildMatters([], new Map(), readIssues([page(0, [issue("1", "stuck", NOW - 30, { steps, ...more })])]).issues, NOW)[0].links;
+  const found = links({});
+  assert.deepEqual(found.map((l) => l.url), ["https://preview.example/shop", "https://git.example/a/b/pulls/12", "https://old.example/x"]);
+  assert.deepEqual(rowLinks(found).map((l) => l.label), ["preview.example", "PR #12"]);
+  // What Focus tells counts instead of the shortened steps, also when it is nothing.
+  assert.deepEqual(links({ links: [{ at: NOW, url: "https://end.example" }, { at: 1, url: "javascript:x" }, { url: "https://no.example" }, null] }).map((l) => l.url), ["https://end.example/"]);
+  assert.deepEqual(links({ links: [] }), []);
+  assert.deepEqual(resultLinks([{ at: 1, url: "http://localhost:3000" }, { at: 1, url: "https://u:p@x.example" }], []), []);
 });

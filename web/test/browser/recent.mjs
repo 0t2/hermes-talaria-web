@@ -24,6 +24,7 @@ async function openBoards(t, { focus = true, board, broken = false, ...options }
         id: "i1", code: "LAB-12", title: "<b>Issue</b> title", url: "https://multica.example/LAB-12", state: "doing", at: now - 60,
         card: null, chat: { profile: "default", chat_id: "example" },
         steps: [{ at: now - 60, kind: "said", by: "Agent", text: "Halfway" }],
+        links: [{ at: now - 60, url: "https://preview.example/shop" }, { at: now - 60, url: "https://git.example/a/b/pulls/12" }],
       }],
     }) })],
   };
@@ -77,6 +78,9 @@ test("Recent opens first: one row per matter, finished ones folded, the course b
   assert.deepEqual(await page.locator(".tl-recent-filter button").allInnerTexts(), ["All", "Stuck 1", "Doing 2", "Done 2"]);
   assert.doesNotMatch(await page.locator(".tl-recent").innerText(), /t_data|Main board|"kind"/);
   assert.equal(await page.locator(".tl-recent-row .tl-recent-code").first().innerText(), "LAB-12");
+  const results = page.locator(".tl-recent-row .tl-recent-result");
+  assert.deepEqual((await results.allInnerTexts()).map((text) => text.trim()), ["preview.example", "PR #12"]);
+  assert.equal(await results.nth(1).getAttribute("href"), "https://git.example/a/b/pulls/12");
   // The badge opens the issue, and the row around it does not open with it.
   const badge = page.locator(".tl-recent-row a.tl-recent-code").first();
   assert.equal(await badge.getAttribute("href"), "https://multica.example/LAB-12");

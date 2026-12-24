@@ -1020,6 +1020,7 @@ const strings: Strings = {
   recent_sum_text: "제 작업 현황을 정리해 주세요. 최근에 끝난 일, 막힌 일, 먼저 처리할 일을 짧은 목록으로 알려 주세요. 아래 목록은 현재 상태이니 자세한 내용이 필요할 때만 조회하세요.",
   recent_sum_more: "외 {n}건",
   recent_issue: "Multica에서 {issue} 열기",
+  recent_link: "{link} 열기",
   recent_timeline: "진행 과정",
   recent_partial: "일부를 읽지 못했습니다.",
   recent_dated: "Multica 내용은 {time} 기준입니다.",

@@ -19,11 +19,13 @@ import {
   isStale,
   look,
   parseSeen,
+  rowLinks,
   RecentReader,
   safeLink,
   type Filter,
   type Matter,
   type MatterState,
+  type ResultLink,
   type Seen,
   type Snapshot,
   type Step,
@@ -212,6 +214,7 @@ const NewDot = () => <span className="tl-recent-new" role="img" aria-label={t.re
 function Row({ matter, news, open, onOpen }: { matter: Matter; news: boolean; open: boolean; onOpen: () => void }) {
   const issues = matter.issues.filter((issue) => issue.code);
   const line = useId();
+  const links = rowLinks(matter.links);
   return (
     <div className={`tl-recent-row ${open ? "tl-row-selected" : ""}`} data-state={matter.state}>
       <time dateTime={new Date(matter.at * 1000).toISOString()}>{clockTime(matter.at)}</time>
@@ -223,8 +226,19 @@ function Row({ matter, news, open, onOpen }: { matter: Matter; news: boolean; op
           {issues.length > 1 && <span className="tl-recent-more">+{issues.length - 1}</span>}
           <span id={line} className="tl-recent-now">{lineText(matter)}</span>
         </div>
+        {links.length > 0 && <div className="tl-recent-links">{links.map((link) => <Result key={link.url} {...link} />)}</div>}
       </div>
     </div>
+  );
+}
+
+/** @param whole the address instead of only where it is */
+function Result({ url, label, pull, whole }: ResultLink & { whole?: boolean }) {
+  return (
+    <a className="tl-recent-code tl-recent-result" href={url} target="_blank" rel="noreferrer noopener" title={url} aria-label={t.recent_link.replace("{link}", label)}>
+      <Icon name="arrow-square-out" />
+      <span>{whole && !pull ? url.replace(/^https:\/\/|\/$/g, "") : label}</span>
+    </a>
   );
 }
 
@@ -302,6 +316,7 @@ function MatterPanel({ matter, read, onClose, onOpenCard, onOpenChat, onAsk }: {
             {matter.issues.map((issue, i) => <Badge key={i} {...issue} icon />)}
           </div>
         )}
+        {matter.links.length > 0 && <div className="tl-recent-codes">{matter.links.map((link) => <Result key={link.url} {...link} whole />)}</div>}
         <div className="tl-recent-actions">
           <button className="tl-button tl-recent-chat" onClick={() => onAsk(askText(matter, t.recent_ask_text))}>
             <Icon name="chat-plus" /> {t.recent_ask}
