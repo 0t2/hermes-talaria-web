@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { BoardData, BoardMeta, Task, TaskDetail } from "../src/ops";
 import {
-  askText, cardState, cardSteps, countOf, FOCUS_BOARD, groupDays, isLong, isStale, KEEP_DONE, markOf, mergeSteps, questionIn, readable,
-  readIssues, RecentReader, safeLink, titleCodes, withoutCodes, type Step,
+  askAllText, askText, cardState, cardSteps, countOf, FOCUS_BOARD, groupDays, isLong, isNews, isStale, KEEP_DONE, look, markOf, mergeSteps, parseSeen, questionIn, readable, readIssues, RecentReader, safeLink, titleCodes, withoutCodes, type Matter, type Seen, type Step,
 } from "../src/recent";
 
 const NOW = 1_766_570_400; // 2025-12-24 10:00 UTC
@@ -363,4 +362,40 @@ test("the message for Hermes names the work, each issue with its address, and th
   assert.equal(askText({ title: "New login", issues, card: { board: "main", boardName: "Main board", id: "t_1" } }, "How is it going?"),
     "How is it going?\n\nNew login\nMultica LAB-1 https://multica.example/w/issues/LAB-1 (multica issue get LAB-1)\nMultica LAB-2 (multica issue get LAB-2)\nKanban t_1 (hermes kanban --board main show t_1)\n");
   assert.equal(askText({ title: "Alone", issues: [], card: null }, "How?"), "How?\n\nAlone\n");
+});
+
+test("what moved since the last visit is news, and stays so for the whole visit", () => {
+  const at = (key: string, state: "stuck" | "doing" | "done", when: number) => ({ key, state, at: when }) as Matter;
+  const news = (seen: Seen | null, matters: Matter[]) => matters.filter((m) => isNews(seen, m)).map((m) => m.key);
+  const first = [at("a", "doing", 10), at("b", "doing", 10), at("c", "stuck", 10)];
+  const visit = look(null, { matters: first, partial: false }, 1000);
+  assert.deepEqual(news(visit, first), []);
+  const later = [at("a", "doing", 20), at("b", "done", 10), at("c", "stuck", 10), at("d", "doing", 5)];
+  // During the same visit, and after a short way off, what the visit began with still counts.
+  assert.deepEqual(news(look(visit, { matters: later, partial: false }, 1030), later), ["a", "b", "d"]);
+  const next = look(parseSeen(JSON.stringify(visit)), { matters: later, partial: false }, 9000);
+  assert.deepEqual(news(next, later), ["a", "b", "d"]);
+  assert.deepEqual(news(look(next, { matters: later, partial: false }, 9200), later), ["a", "b", "d"]);
+  assert.deepEqual(news(look(next, { matters: later, partial: false }, 9900), later), []);
+  // What a broken read left out does not come back as news.
+  const broken = look(next, { matters: [at("a", "doing", 20)], partial: true }, 9900);
+  assert.deepEqual(news(look(broken, { matters: later, partial: false }, 19900), later), []);
+  assert.equal(look(null, { matters: [], partial: true }, 1), null);
+  assert.equal(parseSeen("{broken"), null);
+  assert.equal(parseSeen('{"at":1}'), null);
+});
+
+test("the message that sums up lists each state, what is finished only for a day, and says what it left out", () => {
+  const matter = (i: number, state: "stuck" | "doing" | "done", at = NOW - HOUR, more = {}) =>
+    ({ key: `k${i}`, title: `Work ${i}`, state, at, issues: [], card: { board: "main", boardName: "Main", id: `t_${i}` }, ...more }) as unknown as Matter;
+  const words = { ask: "Sum up.", more: "and {n} more", stuck: "Stuck", doing: "Doing", done: "Done" };
+  const text = askAllText([
+    matter(1, "stuck", NOW, { issues: [{ code: "LAB-1", url: "https://multica.example/LAB-1" }] }),
+    matter(2, "done"), matter(3, "done", NOW - 30 * HOUR),
+  ], words, (m) => (m.key === "k1" ? "Ship it after LAB-2?" : "x".repeat(200)), NOW);
+  assert.equal(text, `Sum up.\n\nStuck (1)\n- Work 1 · LAB-1 (multica issue get LAB-1) · Ship it after LAB\u20112?\n\nDone (1)\n- Work 2 · t_2 (hermes kanban --board main show t_2) · ${"x".repeat(119)}…\n`);
+  const many = askAllText(Array.from({ length: 18 }, (_, i) => matter(i, "doing")), words, () => "", NOW);
+  assert.match(many, /^Sum up\.\n\nDoing \(18\)\n/);
+  assert.equal(many.match(/^- Work/gm)!.length, 15);
+  assert.ok(many.endsWith("\n- and 3 more\n"));
 });

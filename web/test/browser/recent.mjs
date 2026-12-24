@@ -143,6 +143,38 @@ test("Ask Hermes starts a new chat with the work in the composer, below what was
   assert.equal(await composer.inputValue(), `My own words\n\n${text}`);
 });
 
+test("Recent marks what changed since the last visit, shows only that, and sums up in a new chat", { timeout: 30_000 }, async (t) => {
+  const { page } = await openBoards(t);
+  const rows = page.locator(".tl-recent-row"), news = page.locator(".tl-recent-news"), tab = (name) => page.locator(`.tl-mode button[title="${name}"]`).first();
+  await rows.first().waitFor();
+  assert.equal(await news.count(), 0);
+  // An hour ago one matter had another state and a finished one was not there.
+  await tab("Files").click();
+  await page.evaluate(() => {
+    const seen = JSON.parse(localStorage.getItem("talaria:recent-seen"));
+    seen.at -= 3600;
+    seen.last["default/t_stuck"][0] = "doing";
+    delete seen.last["default/t_one"];
+    localStorage.setItem("talaria:recent-seen", JSON.stringify(seen));
+  });
+  await tab("Boards").click();
+  await news.waitFor();
+  assert.equal((await news.innerText()).trim(), "2 changed");
+  assert.equal(await page.locator(".tl-recent-row .tl-recent-new").count(), 1);
+  assert.equal(await page.locator(".tl-recent-fold .tl-recent-new").count(), 1);
+  assert.notEqual(await page.locator(".tl-recent-row .tl-recent-new").evaluate((dot) => getComputedStyle(dot).backgroundColor), "rgba(0, 0, 0, 0)");
+  await news.click();
+  assert.deepEqual((await page.locator(".tl-recent-title").allInnerTexts()).sort(), ["Card t_one", "Card t_stuck"]);
+  await news.click();
+  assert.equal(await rows.count(), 3);
+  await page.getByRole("button", { name: "Sum up" }).click();
+  const composer = page.locator(".tl-composer textarea");
+  await composer.waitFor();
+  const text = await composer.inputValue();
+  assert.match(text, /^Please sum up my work.*\n\nStuck \(1\)\n- Card t_stuck · t_stuck \(hermes kanban --board default show t_stuck\) · Ship it\?\n\nDoing \(2\)\n/);
+  assert.match(text, /LAB-12 \(multica issue get LAB-12\) · Halfway/);
+});
+
 test("Recent opens whatever board was stored, until the reader picks one", { timeout: 30_000 }, async (t) => {
   const { page } = await openBoards(t, { board: "default" });
   const recent = page.locator(".tl-recent-row").first(), tab = (name) => page.locator(`.tl-mode button[title="${name}"]`).first();
