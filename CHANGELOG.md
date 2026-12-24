@@ -8,6 +8,8 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Added
 
+- See what changed on the Recent page since your last look: a dot marks those matters, and a button above the list shows only them. This browser remembers what you saw.
+- Sum up the Recent page with Hermes. The button starts a new chat with a short request and the list of what is stuck, under way and finished in the last day already in the message field.
 - Ask Hermes about a matter on the Recent page. The button starts a new chat with a short request and the matter’s title, numbers and addresses already in the message field. Send it as it is or add your question.
 - See what is stuck, under way and finished lately on one page: Recent, the first row in Boards. It has one row per matter by day, folds each day’s finished ones into a line, and shows the course of the one you open as a timeline, with a way back to the chat it was ordered in when that is known. With the optional Focus plugin, Multica issues are in the same list. A small badge shows the number of a matter’s Multica issue.
 - Switch the on/off settings that an enabled plugin declares, under its row in Settings → Advanced → Plugins. Plugins you installed now come first in that list. A plugin that stays loaded after it is switched off says that the change takes effect after a gateway restart.

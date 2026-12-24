@@ -482,6 +482,73 @@ export function askText({ title, issues, card }: Pick<Matter, "title" | "issues"
   return `${words}\n\n${[title, ...where].join("\n")}\n`;
 }
 
+const ASK_ROWS = 15;
+const ASK_DONE = 86400;
+
+/** A number in passing, with a hyphen that Focus does not read as an issue's. */
+const mention = (text: string) => text.replace(/([A-Za-z])-(?=\d)/g, "$1\u2011");
+
+/**
+ * The message "Sum up" puts in the composer: `ask`, then what is stuck, under way and finished in the last day.
+ * As in askText, every issue on a row stands there twice.
+ * Together with `mention` that keeps Focus from taking the message for an answer.
+ */
+export function askAllText(matters: readonly Matter[], words: { ask: string; more: string } & Record<MatterState, string>, line: (matter: Matter) => string, now: number): string {
+  const parts = (["stuck", "doing", "done"] as const).flatMap((state) => {
+    const rows = matters.filter((matter) => matter.state === state && (state !== "done" || matter.at > now - ASK_DONE));
+    if (!rows.length) return [];
+    const list = rows.slice(0, ASK_ROWS).map((matter) => {
+      const { issues, card } = matter;
+      const where = issues.filter((issue) => issue.code).map(({ code }) => `${code} (multica issue get ${code})`);
+      if (card && !where.length) where.push(`${card.id} (hermes kanban --board ${card.board} show ${card.id})`);
+      const said = [...mention(line(matter))];
+      return `- ${[mention(matter.title), ...where, said.length > 120 ? `${said.slice(0, 119).join("")}…` : said.join("")].filter(Boolean).join(" · ")}`;
+    });
+    if (rows.length > ASK_ROWS) list.push(`- ${words.more.replace("{n}", String(rows.length - ASK_ROWS))}`);
+    return [`${words[state]} (${rows.length})\n${list.join("\n")}`];
+  });
+  return `${[words.ask, ...parts].join("\n\n")}\n`;
+}
+
+// ---- What changed since the last visit ------------------------------------------------------------
+
+/** Away for longer than this, the next look is a new visit. */
+const AWAY = 5 * 60;
+
+type Marks = Record<string, [state: MatterState, at: number]>;
+
+/** What the reader saw: `last` by now, `base` when the visit before this one ended. */
+export interface Seen {
+  at: number;
+  base: Marks;
+  last: Marks;
+}
+
+/** Notes that the reader looks at `matters` now. The first look of all has nothing to compare with. */
+export function look(seen: Seen | null, { matters, partial }: Pick<Snapshot, "matters" | "partial">, now: number): Seen | null {
+  // What could not be read this time is not gone, and must not come back as news.
+  if (partial && !seen) return null;
+  const last: Marks = partial ? { ...seen!.last } : {};
+  for (const { key, state, at } of matters) last[key] = [state, partial ? Math.max(at, last[key]?.[1] ?? 0) : at];
+  if (!seen) return { at: now, base: last, last };
+  return { at: now, base: now - seen.at > AWAY ? seen.last : seen.base, last };
+}
+
+export function isNews(seen: Seen | null, { key, state, at }: Pick<Matter, "key" | "state" | "at">): boolean {
+  if (!seen) return false;
+  const was = seen.base[key];
+  return !was || was[0] !== state || at > was[1];
+}
+
+export function parseSeen(raw: string | null): Seen | null {
+  try {
+    const seen = JSON.parse(raw ?? "null");
+    return seen && typeof seen.at === "number" && seen.base && seen.last ? seen : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface Day {
   key: string;
   at: number;
@@ -492,14 +559,15 @@ export interface Day {
 
 export const countOf = (matters: readonly Matter[], state: MatterState) => matters.filter((matter) => matter.state === state).length;
 
-export function groupDays(matters: readonly Matter[], filter: Filter): Day[] {
+/** @param fold finished matters go under one line, unless they are what was asked for */
+export function groupDays(matters: readonly Matter[], filter: Filter, fold = filter === "all"): Day[] {
   const days: Day[] = [];
   for (const matter of matters) {
     if (filter !== "all" && matter.state !== filter) continue;
     const key = dayKey(matter.at);
     if (days[days.length - 1]?.key !== key) days.push({ key, at: matter.at, rows: [], finished: [] });
     const day = days[days.length - 1];
-    (filter === "all" && matter.state === "done" ? day.finished : day.rows).push(matter);
+    (fold && matter.state === "done" ? day.finished : day.rows).push(matter);
   }
   return days;
 }

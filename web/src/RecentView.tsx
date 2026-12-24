@@ -10,16 +10,21 @@ import { getBoard, getTask, listBoards } from "./ops";
 import { sameJson, usePoll } from "./poll";
 import React, { useCallback, useEffect, useId, useRef, useState } from "./react";
 import {
-  countOf,
+  askAllText,
   askText,
+  countOf,
   groupDays,
+  isNews,
   isLong,
   isStale,
+  look,
+  parseSeen,
   RecentReader,
   safeLink,
   type Filter,
   type Matter,
   type MatterState,
+  type Seen,
   type Snapshot,
   type Step,
   type StepKind,
@@ -29,6 +34,7 @@ import { t } from "./strings";
 import { clockTime, dayKey, dayLabel, errorText, messageTime, shortDateTime } from "./util";
 
 const EVERY = 30_000;
+const SEEN_KEY = "talaria:recent-seen";
 const FILTERS: Filter[] = ["all", "stuck", "doing", "done"];
 const STATE_ICON: Record<MatterState, IconName> = { stuck: "hand-palm", doing: "play", done: "check" };
 const STEP_ICON: Record<StepKind, IconName> = {
@@ -51,6 +57,23 @@ function lineText({ line }: Matter): string {
   return said || [stepWord(line), line.by].filter(Boolean).join(" · ");
 }
 
+/** Notes the look for the next visit, and returns what this one is compared with. */
+function noteLook(next: Snapshot, before: Seen | null): Seen | null {
+  let stored = before;
+  try {
+    stored = parseSeen(localStorage.getItem(SEEN_KEY)) ?? before;
+  } catch {
+    // Without storage the marks last as long as the page.
+  }
+  const seen = look(stored, next, Date.now() / 1000);
+  try {
+    if (seen) localStorage.setItem(SEEN_KEY, JSON.stringify(seen));
+  } catch {
+    // As above.
+  }
+  return seen;
+}
+
 export function RecentView({ changes, onOpenCard, onOpenChat, onAsk }: {
   /** Goes up after a task was changed over this page. */
   changes: number;
@@ -66,6 +89,8 @@ export function RecentView({ changes, onOpenCard, onOpenChat, onAsk }: {
   const [filter, setFilter] = useState<Filter>("all");
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   const [open, setOpen] = useState<Matter | null>(null);
+  const [seen, setSeen] = useState<Seen | null>(null);
+  const [onlyNews, setOnlyNews] = useState(false);
   const connected = useConnected();
 
   const show = useCallback((next: Snapshot) => setSnapshot((prev) => (sameJson(prev, next) ? prev : next)), []);
@@ -74,6 +99,8 @@ export function RecentView({ changes, onOpenCard, onOpenChat, onAsk }: {
     load,
     (next) => {
       show(next);
+      // A hidden page is not being looked at.
+      if (document.visibilityState === "visible") setSeen((before) => noteLook(next, before));
       setNow(Date.now() / 1000);
       setError(null);
     },
@@ -87,7 +114,9 @@ export function RecentView({ changes, onOpenCard, onOpenChat, onAsk }: {
   }, [changes]);
 
   const matters = snapshot?.matters ?? [];
-  const days = groupDays(matters, filter);
+  const news = matters.filter((matter) => isNews(seen, matter));
+  const narrowed = onlyNews && news.length > 0;
+  const days = groupDays(narrowed ? news : matters, filter, filter === "all" && !narrowed);
   // A matter that left the list while it is being read stays open as it was.
   const shown = open && (matters.find((matter) => matter.key === open.key) ?? open);
   const toggleDay = (key: string) =>
@@ -96,7 +125,7 @@ export function RecentView({ changes, onOpenCard, onOpenChat, onAsk }: {
       if (!next.delete(key)) next.add(key);
       return next;
     });
-  const row = (matter: Matter) => <Row key={matter.key} matter={matter} open={shown?.key === matter.key} onOpen={() => setOpen(matter)} />;
+  const row = (matter: Matter) => <Row key={matter.key} matter={matter} news={news.includes(matter)} open={shown?.key === matter.key} onOpen={() => setOpen(matter)} />;
 
   return (
     <>
@@ -110,6 +139,20 @@ export function RecentView({ changes, onOpenCard, onOpenChat, onAsk }: {
               </button>
             ))}
           </div>
+          {matters.length > 0 && (
+            <div className="tl-recent-tools">
+              {news.length > 0 && (
+                <button className={`tl-button tl-recent-news ${narrowed ? "tl-recent-news-on" : ""}`} aria-pressed={narrowed} title={t.recent_new} onClick={() => setOnlyNews(!narrowed)}>
+                  <span className="tl-recent-new" aria-hidden="true" /> {t.recent_news.replace("{n}", String(news.length))}
+                </button>
+              )}
+              <button className="tl-button tl-recent-chat" onClick={() => onAsk(askAllText(matters, {
+                ask: t.recent_sum_text, more: t.recent_sum_more, stuck: t.recent_stuck, doing: t.recent_doing, done: t.recent_done,
+              }, lineText, Date.now() / 1000))}>
+                <Icon name="chat-plus" /> {t.recent_sum}
+              </button>
+            </div>
+          )}
           {snapshot && (snapshot.partial || (connected && error)) && (
             <div className="tl-note" role="status">
               {t.recent_partial}
@@ -139,7 +182,7 @@ export function RecentView({ changes, onOpenCard, onOpenChat, onAsk }: {
               {day.finished.length > 0 && (
                 <button className="tl-recent-fold" aria-expanded={unfolded.has(day.key)} onClick={() => toggleDay(day.key)}>
                   <Icon name="check" />
-                  <span>{t.recent_finished.replace("{n}", String(day.finished.length))}</span>
+                  <span>{t.recent_finished.replace("{n}", String(day.finished.length))}{day.finished.some((matter) => news.includes(matter)) && <NewDot />}</span>
                   <Icon name={unfolded.has(day.key) ? "caret-down" : "caret-right"} className="tl-recent-caret" />
                 </button>
               )}
@@ -163,8 +206,10 @@ export function RecentView({ changes, onOpenCard, onOpenChat, onAsk }: {
   );
 }
 
+const NewDot = () => <span className="tl-recent-new" role="img" aria-label={t.recent_new} title={t.recent_new} />;
+
 /** The whole row opens the matter, through the button's area; a badge on top of it opens its issue. */
-function Row({ matter, open, onOpen }: { matter: Matter; open: boolean; onOpen: () => void }) {
+function Row({ matter, news, open, onOpen }: { matter: Matter; news: boolean; open: boolean; onOpen: () => void }) {
   const issues = matter.issues.filter((issue) => issue.code);
   const line = useId();
   return (
@@ -172,7 +217,7 @@ function Row({ matter, open, onOpen }: { matter: Matter; open: boolean; onOpen: 
       <time dateTime={new Date(matter.at * 1000).toISOString()}>{clockTime(matter.at)}</time>
       <span className="tl-recent-dot"><Icon name={STATE_ICON[matter.state]} label={stateWord(matter.state)} /></span>
       <div className="tl-recent-text">
-        <button className="tl-recent-title" aria-current={open ? "true" : undefined} aria-describedby={line} onClick={onOpen}>{matter.title}</button>
+        <button className="tl-recent-title" aria-current={open ? "true" : undefined} aria-describedby={line} onClick={onOpen}>{news && <NewDot />}{matter.title}</button>
         <div className="tl-recent-line">
           {issues.length > 0 && <Badge {...issues[0]} />}
           {issues.length > 1 && <span className="tl-recent-more">+{issues.length - 1}</span>}

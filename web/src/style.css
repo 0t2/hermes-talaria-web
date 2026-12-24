@@ -6734,6 +6734,33 @@ button.tl-brand:focus-visible {
   align-self: flex-start;
   max-width: 100%;
 }
+.tl-recent-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.tl-recent-news {
+  display: inline-flex;
+  align-items: center;
+}
+.tl-recent-news-on {
+  background: var(--tl-hover);
+  border-color: var(--tl-primary);
+}
+.tl-recent-new {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: var(--tl-primary);
+  vertical-align: middle;
+}
+.tl-recent-fold .tl-recent-new {
+  margin-inline: 6px 0;
+}
 .tl-recent-day {
   margin-top: 12px;
 }
