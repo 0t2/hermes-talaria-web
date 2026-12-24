@@ -1012,6 +1012,8 @@ const en = {
   recent_done: "Done",
   recent_finished: "{n} finished",
   recent_chat: "Original chat",
+  recent_ask: "Ask Hermes",
+  recent_ask_text: "Please look up this work and its latest progress, and tell me briefly where it stands.",
   recent_issue: "Open {issue} in Multica",
   recent_timeline: "Timeline",
   recent_partial: "Some of this could not be read.",

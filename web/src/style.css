@@ -6944,6 +6944,11 @@ a.tl-recent-code {
 .tl-recent-state[data-state="done"] {
   color: var(--tl-ok);
 }
+.tl-recent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .tl-recent-chat {
   align-self: flex-start;
   display: inline-flex;

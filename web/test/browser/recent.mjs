@@ -125,6 +125,24 @@ test("a step's long text opens, the card's own detail lies over it, and the chat
   await page.getByText("Please send the letter").waitFor();
 });
 
+test("Ask Hermes starts a new chat with the work in the composer, below what was typed there", { timeout: 30_000 }, async (t) => {
+  const { page } = await openBoards(t);
+  const row = page.locator(".tl-recent-row").filter({ hasText: "Issue" }), composer = page.locator(".tl-composer textarea");
+  const ask = page.locator(".tl-recent-panel").getByRole("button", { name: "Ask Hermes" });
+  await row.click();
+  await ask.click();
+  await composer.waitFor();
+  const text = await composer.inputValue();
+  assert.match(text, /^Please look up this work.*\n\n<b>Issue<\/b> title\nMultica LAB-12 https:\/\/multica\.example\/LAB-12 \(multica issue get LAB-12\)\n/);
+  assert.ok(await composer.evaluate((node) => document.activeElement === node));
+  await composer.fill("My own words");
+  await page.locator('.tl-mode button[title="Boards"]').first().click();
+  await row.click();
+  await ask.click();
+  await composer.waitFor();
+  assert.equal(await composer.inputValue(), `My own words\n\n${text}`);
+});
+
 test("Recent opens whatever board was stored, until the reader picks one", { timeout: 30_000 }, async (t) => {
   const { page } = await openBoards(t, { board: "default" });
   const recent = page.locator(".tl-recent-row").first(), tab = (name) => page.locator(`.tl-mode button[title="${name}"]`).first();

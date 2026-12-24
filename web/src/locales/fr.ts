@@ -1012,6 +1012,8 @@ const strings: Strings = {
   recent_done: "Terminé",
   recent_finished: "Terminé : {n}",
   recent_chat: "Discussion d’origine",
+  recent_ask: "Demander à Hermes",
+  recent_ask_text: "Consulte ce travail et ses dernières avancées, puis dis-moi brièvement où il en est.",
   recent_issue: "Ouvrir {issue} dans Multica",
   recent_timeline: "Chronologie",
   recent_partial: "Une partie n’a pas pu être lue.",

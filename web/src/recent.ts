@@ -472,6 +472,16 @@ export function buildMatters(cards: readonly Card[], details: ReadonlyMap<string
 
 export type Filter = "all" | MatterState;
 
+/**
+ * The message "Ask Hermes" puts in the composer: `words`, then what the assistant needs to find the work.
+ * The number of an issue stands there twice, the second time in the command that looks it up: so Focus never takes the message for an answer to it.
+ */
+export function askText({ title, issues, card }: Pick<Matter, "title" | "issues" | "card">, words: string): string {
+  const where = issues.map(({ code, url }) => ["Multica", code, url, `(multica issue get ${code})`].filter(Boolean).join(" "));
+  if (card) where.push(`Kanban ${card.id} (hermes kanban --board ${card.board} show ${card.id})`);
+  return `${words}\n\n${[title, ...where].join("\n")}\n`;
+}
+
 export interface Day {
   key: string;
   at: number;

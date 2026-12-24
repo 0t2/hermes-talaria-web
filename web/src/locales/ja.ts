@@ -1012,6 +1012,8 @@ const strings: Strings = {
   recent_done: "完了",
   recent_finished: "完了 {n} 件",
   recent_chat: "元のチャット",
+  recent_ask: "Hermes に聞く",
+  recent_ask_text: "この作業の内容と最新の進み具合を確認して、今の状況を手短に教えてください。",
   recent_issue: "{issue} を Multica で開く",
   recent_timeline: "これまでの流れ",
   recent_partial: "一部を読み込めませんでした。",
