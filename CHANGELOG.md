@@ -8,6 +8,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Added
 
+- See what is stuck, under way and finished lately on one page: Recent, the first row in Boards. It has one row per matter by day, folds each day’s finished ones into a line, and shows the course of the one you open as a timeline, with a way back to the chat it was ordered in when that is known. With the optional Focus plugin, Multica issues are in the same list. A small badge shows the number of a matter’s Multica issue.
 - Switch the on/off settings that an enabled plugin declares, under its row in Settings → Advanced → Plugins. Plugins you installed now come first in that list. A plugin that stays loaded after it is switched off says that the change takes effect after a gateway restart.
 - Expand a schedule card in chat to read its latest completed report without changing the inbox. Single wrapped schedule calls now show the same card as direct calls.
 
