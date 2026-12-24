@@ -764,6 +764,7 @@ const strings: Strings = {
   pluginEnabled: "Activado",
   pluginDisabled: "Desactivado",
   pluginInactive: "No cargado",
+  pluginRestart: "Se aplicará cuando se reinicie la pasarela.",
   notifications: "Notificaciones del navegador",
   notifyHint: "Cuando esta pestaña esté en segundo plano, avisarme cuando una respuesta termine, algo necesite mi aprobación o una tarea programada entregue su informe.",
   notifyDenied: "Este navegador bloquea las notificaciones de este sitio. Permítelas antes en los ajustes del sitio.",

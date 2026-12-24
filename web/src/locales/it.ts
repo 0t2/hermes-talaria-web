@@ -764,6 +764,7 @@ const strings: Strings = {
   pluginEnabled: "Attivo",
   pluginDisabled: "Disattivato",
   pluginInactive: "Non caricato",
+  pluginRestart: "Ha effetto dopo il riavvio del gateway.",
   notifications: "Notifiche del browser",
   notifyHint: "Quando questa scheda è in background, avvisami quando una risposta termina, qualcosa richiede la mia approvazione o un’attività pianificata consegna il suo rapporto.",
   notifyDenied: "Questo browser blocca le notifiche per questo sito. Consentile prima nelle impostazioni del sito.",

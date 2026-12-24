@@ -764,6 +764,7 @@ const strings: Strings = {
   pluginEnabled: "有効",
   pluginDisabled: "無効",
   pluginInactive: "未読み込み",
+  pluginRestart: "ゲートウェイの再起動後に反映されます。",
   notifications: "ブラウザ通知",
   notifyHint: "このタブがバックグラウンドにあるとき、返信が終わったり、承認が必要になったり、定期ジョブの結果が届いたりしたら通知します。",
   notifyDenied: "このブラウザはこのサイトの通知をブロックしています。先にサイトの設定で許可してください。",

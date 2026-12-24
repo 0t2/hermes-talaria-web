@@ -763,6 +763,7 @@ const en = {
   pluginEnabled: "Enabled",
   pluginDisabled: "Disabled",
   pluginInactive: "Not loaded",
+  pluginRestart: "Takes effect after the gateway restarts.",
   notifications: "Browser notifications",
   notifyHint: "When this tab is in the background, tell me when a reply finishes, something needs my approval, or a scheduled job delivers its report.",
   notifyDenied: "This browser blocks notifications for this site. Allow them in the site settings first.",

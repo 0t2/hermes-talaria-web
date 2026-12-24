@@ -764,6 +764,7 @@ const strings: Strings = {
   pluginEnabled: "사용",
   pluginDisabled: "사용 안 함",
   pluginInactive: "로드되지 않음",
+  pluginRestart: "게이트웨이를 재시작한 후 적용됩니다.",
   notifications: "브라우저 알림",
   notifyHint: "이 탭이 백그라운드에 있을 때 답변이 끝나거나, 승인이 필요하거나, 예약 작업의 결과가 도착하면 알려 주세요.",
   notifyDenied: "이 브라우저에서 이 사이트의 알림이 차단되어 있습니다. 먼저 사이트 설정에서 알림을 허용하세요.",

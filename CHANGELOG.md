@@ -8,6 +8,7 @@ Every change a user would notice is listed here, newest first. The format follow
 
 ### Added
 
+- Switch the on/off settings that an enabled plugin declares, under its row in Settings → Advanced → Plugins. Plugins you installed now come first in that list. A plugin that stays loaded after it is switched off says that the change takes effect after a gateway restart.
 - Expand a schedule card in chat to read its latest completed report without changing the inbox. Single wrapped schedule calls now show the same card as direct calls.
 
 - Dismiss a preview shortcut above the message box without removing the original file or message. Later previews can reuse the same address.

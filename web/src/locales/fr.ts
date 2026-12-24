@@ -764,6 +764,7 @@ const strings: Strings = {
   pluginEnabled: "Activée",
   pluginDisabled: "Désactivée",
   pluginInactive: "Non chargée",
+  pluginRestart: "Prend effet après le redémarrage de la passerelle.",
   notifications: "Notifications du navigateur",
   notifyHint: "Quand cet onglet est en arrière-plan, me prévenir lorsqu’une réponse se termine, que quelque chose attend mon approbation ou qu’une tâche planifiée remet son rapport.",
   notifyDenied: "Ce navigateur bloque les notifications pour ce site. Autorisez-les d’abord dans les paramètres du site.",

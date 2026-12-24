@@ -41,6 +41,7 @@ import { t } from "./strings";
 import { errorText, formatTokens } from "./util";
 import { DefaultProjectRow } from "./startFolder";
 import { useDialog } from "./dialog";
+import { gateway } from "./useChat";
 
 const RANGES = [7, 30, 90];
 
@@ -391,10 +392,22 @@ function PluginsPanel({ roster }: { roster: Roster }) {
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [rows, setRows] = useState<m.PluginRow[]>([]);
+  const saves = useRef(0);
 
   const load = useCallback(() => {
     m.plugins()
-      .then((r) => (setList(r), setError(null)))
+      .then(async (r) => {
+        setList(r);
+        setError(null);
+        let before: number, read: m.PluginRow[];
+        // A list read while a setting was saved may still hold its old value.
+        do {
+          before = saves.current;
+          read = await m.pluginRows(gateway);
+        } while (before !== saves.current);
+        setRows(read);
+      })
       .catch((e) => setError(errorText(e)));
   }, []);
   useEffect(load, [load]);
@@ -404,8 +417,8 @@ function PluginsPanel({ roster }: { roster: Roster }) {
     if (enabled && !await askConfirm(t.enablePluginConfirm.replace("{name}", plugin.name))) return;
     setBusy(plugin.name);
     try {
-      await m.setPluginEnabled(plugin.name, enabled);
-      setNotes((n) => ({ ...n, [plugin.name]: enabled ? t.pluginEnabled : t.pluginDisabled }));
+      const reply = await m.setPluginEnabled(plugin.name, enabled);
+      setNotes((n) => ({ ...n, [plugin.name]: m.pluginNote(enabled, reply) }));
     } catch (e) {
       setNotes((n) => ({ ...n, [plugin.name]: errorText(e) }));
     } finally {
@@ -441,10 +454,43 @@ function PluginsPanel({ roster }: { roster: Roster }) {
                 onChange={(on) => toggle(plugin, on)}
               />
             </div>
+            {m.pluginSwitches(plugin, rows).map((setting) => (
+              <PluginSetting
+                key={setting.key}
+                setting={setting}
+                onSaved={(saved) => {
+                  saves.current++;
+                  setRows((r) => m.withPluginSwitch(r, saved));
+                }}
+              />
+            ))}
           </div>
         ))}
       </div>
     </section>
+  );
+}
+
+function PluginSetting({ setting, onSaved }: { setting: m.PluginSwitch; onSaved: (saved: m.PluginSwitch) => void }) {
+  const [writing, setWriting] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="tl-mgmt-row tl-plugin-setting">
+      <div className="tl-mgmt-main">
+        <span className="tl-mgmt-name">{setting.label}</span>
+        {setting.description && <span className="tl-mgmt-sub">{setting.description}</span>}
+        {error && <span className="tl-mgmt-hint" role="alert">{error}</span>}
+      </div>
+      <Switch
+        on={writing ?? setting.on}
+        disabled={writing !== null}
+        label={setting.label}
+        onChange={(on) => {
+          setError(null);
+          m.setPluginSwitch(gateway, setting, on, setWriting, onSaved).catch((e) => setError(errorText(e)));
+        }}
+      />
+    </div>
   );
 }
 

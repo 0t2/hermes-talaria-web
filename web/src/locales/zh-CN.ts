@@ -764,6 +764,7 @@ const strings: Strings = {
   pluginEnabled: "已启用",
   pluginDisabled: "已停用",
   pluginInactive: "未加载",
+  pluginRestart: "重启 Gateway 后生效。",
   notifications: "浏览器通知",
   notifyHint: "这个标签页在后台时，回复完成、需要我审批或定时任务送达结果就通知我。",
   notifyDenied: "浏览器阻止了这个网站的通知。请先在网站设置中允许。",

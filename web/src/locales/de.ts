@@ -764,6 +764,7 @@ const strings: Strings = {
   pluginEnabled: "Aktiviert",
   pluginDisabled: "Deaktiviert",
   pluginInactive: "Nicht geladen",
+  pluginRestart: "Wird erst nach einem Neustart des Gateways wirksam.",
   notifications: "Browserbenachrichtigungen",
   notifyHint: "Wenn dieser Tab im Hintergrund ist, benachrichtigen, sobald eine Antwort fertig ist, etwas meine Freigabe braucht oder ein geplanter Auftrag seinen Bericht liefert.",
   notifyDenied: "Dieser Browser blockiert Benachrichtigungen für diese Website. Erlauben Sie sie zuerst in den Website-Einstellungen.",
