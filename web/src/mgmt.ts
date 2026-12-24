@@ -5,8 +5,10 @@
 // no /api/config/raw, and preview fields are not used. /api/config is read only by agentDefaults
 // and terminalUploadSettings, which keep the fields they need and drop the rest at once, as the Android
 // settings do.
+import { RpcError, type Gateway } from "./gateway";
 import { readIssues, type ConfigIssue } from "./problemText";
 import { sdk } from "./sdk";
+import { t } from "./strings";
 import { httpStatus } from "./util";
 import { forgetVoiceOffers } from "./voice";
 
@@ -693,17 +695,95 @@ export interface Plugin {
   version?: string;
   description?: string;
   source?: string;
+  path?: string;
   runtime_status?: "enabled" | "disabled" | "inactive" | string | null;
   user_hidden?: boolean;
 }
 
-/** The plugins of the profile the gateway itself runs as: no profile, because switching takes none. */
-export const plugins = () =>
-  sdk.fetchJSON<{ plugins: Plugin[] }>("/api/dashboard/plugins/hub").then((r) => (r.plugins ?? []).filter((p) => !p.user_hidden));
+const bundled = (plugin: Plugin) => Number(plugin.source === "bundled");
 
-/** Enabling loads the plugin's code into the running server at once. */
+/**
+ * The plugins of the profile the gateway itself runs as: no profile, because switching takes none.
+ * Installed ones first: Hermes lists them after the fifty or so that it comes with.
+ */
+export const plugins = () =>
+  sdk.fetchJSON<{ plugins: Plugin[] }>("/api/dashboard/plugins/hub")
+    .then((r) => (r.plugins ?? []).filter((p) => !p.user_hidden).sort((a, b) => bundled(a) - bundled(b)));
+
+/** Enabling loads the plugin's code into the running server at once; disabling can wait for a restart. */
 export const setPluginEnabled = (name: string, enabled: boolean) =>
-  sdk.fetchJSON(`/api/dashboard/agent-plugins/${name.split("/").map(enc).join("/")}/${enabled ? "enable" : "disable"}`, json("POST", {}));
+  sdk.fetchJSON<{ restart_required?: boolean }>(`/api/dashboard/agent-plugins/${name.split("/").map(enc).join("/")}/${enabled ? "enable" : "disable"}`, json("POST", {}));
+
+type Rpc = Pick<Gateway, "call">;
+
+/** A plugin as `plugins.manage` lists it, with the settings its manifest declares. */
+export interface PluginRow {
+  key: string;
+  install_dir?: string;
+  settings_schema?: { key: string; type: string; label?: string; description?: string; value?: unknown; default?: unknown }[] | null;
+}
+
+/** An on/off setting of a plugin. */
+export interface PluginSwitch {
+  plugin: string;
+  key: string;
+  label: string;
+  description?: string;
+  on: boolean;
+}
+
+/** Of the same profile as `plugins`, so none is named here either. Empty on a Hermes without the method. */
+export async function pluginRows(rpc: Rpc): Promise<PluginRow[]> {
+  try {
+    return (await rpc.call<{ plugins?: PluginRow[] }>("plugins.manage", { action: "list" })).plugins ?? [];
+  } catch (e) {
+    if (e instanceof RpcError && e.code === -32601) return [];
+    throw e;
+  }
+}
+
+const switchesOf = (row?: PluginRow | null): PluginSwitch[] =>
+  (row?.settings_schema ?? [])
+    .filter((field) => field.type === "boolean")
+    .map((field) => ({
+      plugin: row!.key,
+      key: field.key,
+      label: field.label || field.key,
+      description: field.description,
+      on: (field.value ?? field.default) === true,
+    }));
+
+/** The switches under an enabled plugin. REST rows have no key and two plugins can share a name, so the folder tells which row it is. */
+export const pluginSwitches = (plugin: Plugin, rows: PluginRow[]): PluginSwitch[] =>
+  plugin.runtime_status === "enabled"
+    ? switchesOf(rows.find((row) => (plugin.path ? row.install_dir === plugin.path : row.key === plugin.name)))
+    : [];
+
+/** Only this setting changes: an answer can be older than another setting's write. */
+export const withPluginSwitch = (rows: PluginRow[], saved: PluginSwitch): PluginRow[] =>
+  rows.map((row) => row.key !== saved.plugin ? row : {
+    ...row,
+    settings_schema: row.settings_schema?.map((field) => (field.key === saved.key ? { ...field, value: saved.on } : field)),
+  });
+
+/** `show` gets the new value while the write runs and null after it; `saved` gets what Hermes kept, and nothing when it failed. */
+export async function setPluginSwitch(
+  rpc: Rpc, setting: PluginSwitch, on: boolean, show: (on: boolean | null) => void, saved: (setting: PluginSwitch) => void,
+) {
+  show(on);
+  try {
+    const reply = await rpc.call<{ plugin?: PluginRow | null }>("plugins.manage", {
+      action: "settings", key: setting.plugin, values: { [setting.key]: on },
+    });
+    saved(switchesOf(reply.plugin).find((field) => field.key === setting.key) ?? { ...setting, on });
+  } finally {
+    show(null);
+  }
+}
+
+/** What a plugin's row says after it was switched. */
+export const pluginNote = (enabled: boolean, reply: { restart_required?: boolean } | null) =>
+  reply?.restart_required ? t.pluginRestart : enabled ? t.pluginEnabled : t.pluginDisabled;
 
 /** A browser (PKCE) sign-in: the code or callback URL the provider showed. Errors may echo it, so only the status is passed on. */
 export async function submitSignIn(profile: string, id: string, session: string, code: string) {

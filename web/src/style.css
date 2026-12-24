@@ -4076,6 +4076,11 @@ button.tl-link:hover {
   gap: 12px;
   padding: 10px 12px;
 }
+/* A setting of the plugin above it. */
+.tl-plugin-setting {
+  min-height: var(--tl-target, 32px);
+  padding: 4px 12px 8px 28px;
+}
 button.tl-mgmt-row,
 button.tl-mgmt-main {
   border: 0;

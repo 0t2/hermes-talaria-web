@@ -755,6 +755,7 @@ const strings: Strings = {
   pluginEnabled: "已啟用",
   pluginDisabled: "已停用",
   pluginInactive: "未載入",
+  pluginRestart: "重新啟動 Gateway 後生效。",
   notifications: "瀏覽器通知",
   notifyHint: "這個分頁在背景時，回覆完成、需要我核准或排程工作送達執行結果就通知我。",
   notifyDenied: "瀏覽器封鎖了這個網站的通知，請先到網站設定中允許。",
