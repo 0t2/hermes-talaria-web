@@ -41,6 +41,8 @@ export interface Issue {
   card: string | null;
   chat: { profile: string; id: string } | null;
   steps: Step[];
+  /** The addresses its agents wrote; null when Focus does not tell. */
+  links: Found[] | null;
 }
 
 export interface Matter {
@@ -58,6 +60,7 @@ export interface Matter {
   card: { board: string; boardName: string; id: string } | null;
   /** Its Multica issues, for the badges. The address is empty when nothing tells where the issue is. */
   issues: { code: string; url: string }[];
+  links: ResultLink[];
   /** The chat it was ordered in, when Focus is certain of it. */
   chat: { profile: string; id: string } | null;
   /** The chat Hermes stored with the card. It names no profile, only who made the card. */
@@ -124,6 +127,39 @@ export function safeLink(url: string | null | undefined): URL | null {
   }
 }
 
+/** An address in the work that may be its result: a page to look at, or a pull request. */
+export interface ResultLink {
+  url: string;
+  label: string;
+  pull: boolean;
+}
+
+type Found = { at: number; url: string };
+
+/** One that the text cuts off is of no use. */
+const ADDRESS = /https:\/\/[^\s<>"'`()[\]{}|*\\，。；：、！？（）【】「」《》…]+(?!…)(?=[\s<>"'`()[\]{}|*\\，。；：、！？（）【】「」《》]|$)/g;
+
+const addressesIn = (steps: readonly Step[]): Found[] =>
+  steps.flatMap(({ at, text }) => (text.match(ADDRESS) ?? []).map((url) => ({ at, url: url.replace(/[.,;:!?]+$/, "") })));
+
+/** The newest first, each once. Issues, and what lies beside them in Multica, are no results. */
+export function resultLinks(found: readonly Found[], issues: readonly { url: string }[]): ResultLink[] {
+  const own = new Set(issues.map((issue) => safeLink(issue.url)?.host));
+  const links = new Map<string, ResultLink>();
+  for (const { url } of [...found].sort((a, b) => b.at - a.at)) {
+    const link = safeLink(url);
+    if (!link || link.protocol !== "https:" || own.has(link.host) || /\/issues\//.test(link.pathname)) continue;
+    const pull = /^.*\/(?:pulls?|merge_requests)\/(\d+)(?=\/|$)/.exec(link.pathname);
+    const to = pull ? link.origin + pull[0] : link.href;
+    if (!links.has(to)) links.set(to, { url: to, label: pull ? `PR #${pull[1]}` : link.host.replace(/^www\./, ""), pull: !!pull });
+  }
+  return [...links.values()].slice(0, 5);
+}
+
+/** What a row has room for: the newest page and the newest pull request. */
+export const rowLinks = (links: readonly ResultLink[]) =>
+  [links.find((link) => !link.pull), links.find((link) => link.pull)].filter((link) => !!link);
+
 // ---- Focus's data cards --------------------------------------------------------------------------
 
 const STATES: readonly string[] = ["stuck", "doing", "done"];
@@ -150,6 +186,7 @@ function readIssue(raw: unknown): Issue | null {
     card: str(row.card) || null,
     chat: chat && str(chat.chat_id) ? { profile: str(chat.profile) || "default", id: str(chat.chat_id) } : null,
     steps,
+    links: Array.isArray(row.links) ? row.links.filter((link): link is Found => isTime(link?.at) && typeof link.url === "string") : null,
   };
 }
 
@@ -429,15 +466,18 @@ export function buildMatters(cards: readonly Card[], details: ReadonlyMap<string
   const matters: Matter[] = [];
   for (const [key, { card, issues }] of groups) {
     const steps: Step[] = [];
+    const found: Found[] = [];
     const parts: Part[] = [];
     if (card) {
       const detail = details.get(key)?.detail;
       steps.push(...(detail ? cardSteps(detail) : roughSteps(card.task)));
+      found.push(...addressesIn(steps));
       const part = cardPart(card, detail, steps);
       if (part) parts.push(part);
     }
     for (const issue of issues) {
       steps.push(...issue.steps);
+      found.push(...(issue.links ?? addressesIn(issue.steps)));
       parts.push({ state: issue.state, at: issue.at, line: lineOf(issue.state, issue.steps, { at: issue.at, kind: issue.state === "stuck" ? "stuck" : issue.state === "done" ? "done" : "started", by: "", text: "" }) });
     }
     if (!parts.length) continue;
@@ -461,6 +501,7 @@ export function buildMatters(cards: readonly Card[], details: ReadonlyMap<string
       full: !card || details.get(key)?.mark === markOf(card.task),
       card: card ? { board: card.board, boardName: card.boardName, id: card.task.id } : null,
       issues: badges,
+      links: resultLinks(found, badges),
       chat: issues.find((issue) => issue.chat)?.chat ?? null,
       session: task?.session_id ? { id: task.session_id, by: task.created_by ?? "" } : null,
     });

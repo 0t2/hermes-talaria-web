@@ -1020,6 +1020,7 @@ const strings: Strings = {
   recent_sum_text: "仕事の近況をまとめてください。最近終わったこと、止まっていること、最初に対応すべきことを短い箇条書きでお願いします。下の一覧は現在の状態です。詳細が必要なときだけ調べてください。",
   recent_sum_more: "ほか {n} 件",
   recent_issue: "{issue} を Multica で開く",
+  recent_link: "{link} を開く",
   recent_timeline: "これまでの流れ",
   recent_partial: "一部を読み込めませんでした。",
   recent_dated: "Multica の内容は {time} 時点のものです。",

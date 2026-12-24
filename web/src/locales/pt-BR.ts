@@ -1020,6 +1020,7 @@ const strings: Strings = {
   recent_sum_text: "Resuma meu trabalho: o que terminou há pouco, o que está travado e o que devo resolver primeiro. Bastam alguns pontos curtos. A lista abaixo está atualizada; consulte apenas quando precisar de detalhes.",
   recent_sum_more: "e mais {n}",
   recent_issue: "Abrir {issue} no Multica",
+  recent_link: "Abrir {link}",
   recent_timeline: "Linha do tempo",
   recent_partial: "Não foi possível ler uma parte.",
   recent_dated: "A parte do Multica é de: {time}.",

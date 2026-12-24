@@ -1020,6 +1020,7 @@ const en = {
   recent_sum_text: "Please sum up my work: what was finished lately, what is stuck, and what I should handle first. A few short points are enough. The list below is current; look things up only where you need details.",
   recent_sum_more: "and {n} more",
   recent_issue: "Open {issue} in Multica",
+  recent_link: "Open {link}",
   recent_timeline: "Timeline",
   recent_partial: "Some of this could not be read.",
   recent_dated: "The Multica part is from {time}.",
