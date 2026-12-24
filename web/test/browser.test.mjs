@@ -9,3 +9,4 @@ import "./browser/models.mjs";
 import "./browser/agents.mjs";
 import "./browser/queue.mjs";
 import "./browser/replies.mjs";
+import "./browser/recent.mjs";

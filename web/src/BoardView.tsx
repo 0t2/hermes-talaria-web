@@ -28,6 +28,8 @@ import {
   type Workflow,
 } from "./ops";
 import { sameJson, usePoll } from "./poll";
+import { FOCUS_BOARD } from "./recent";
+import { RecentView } from "./RecentView";
 import { Skeleton } from "./Skeleton";
 import { t } from "./strings";
 import { errorText, relativeTime, shortDateTime } from "./util";
@@ -37,6 +39,7 @@ interface Props {
   onJumped?: () => void;
   head: React.ReactNode;
   onDetail: (open: boolean) => void;
+  onOpenChat: (id: string, profile?: string) => void;
 }
 
 const STATUS_LABEL = (status: string) => (t as Record<string, string>)[`status_${status}`] ?? status;
@@ -56,16 +59,36 @@ async function moveExtras(status: string): Promise<TaskPatch | null | undefined>
   return null;
 }
 
-export function BoardView({ head, onDetail, jump, onJumped }: Props) {
+/** Which the reader picked last, the Recent page ("recent") or a board ("board"): written on a real pick only. */
+const VIEW = "talaria:board-view";
+
+function stored(key: string): string {
+  try {
+    return window.localStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function store(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Not remembered.
+  }
+}
+
+export function BoardView({ head, onDetail, onOpenChat, jump, onJumped }: Props) {
   const [boards, setBoards] = useState<BoardMeta[] | null>(null);
-  const [board, setBoard] = useState<string>(() => {
-    if (jump) return jump.board ?? "";
-    try {
-      return window.localStorage.getItem("talaria:board") ?? "";
-    } catch {
-      return "";
-    }
-  });
+  const [board, setBoard] = useState<string>(() => (jump ? jump.board ?? "" : stored("talaria:board")));
+  /** The Recent page is open. `board` is then the one a new task goes to, or the one of the task shown over it. */
+  const [recent, setRecent] = useState(() => !jump && stored(VIEW) !== "board");
+  const pickView = (view: "recent" | "board") => {
+    setRecent(view === "recent");
+    store(VIEW, view);
+  };
+  /** Counts the changes made in a task's panel, so that the Recent page looks again. */
+  const [changes, setChanges] = useState(0);
   const [workflow, setWorkflow] = useState<Workflow | null>(null);
   const [data, setData] = useState<BoardData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +99,7 @@ export function BoardView({ head, onDetail, jump, onJumped }: Props) {
   const linkedBoard = useRef(jump?.board);
   useEffect(() => {
     if (jump) {
+      store(VIEW, "board");
       onDetail(true);
       onJumped?.();
     }
@@ -97,7 +121,7 @@ export function BoardView({ head, onDetail, jump, onJumped }: Props) {
           if (!boardRef.current) setError(null);
           // Never look up a linked task in an unrelated board if its board has since been archived.
           if (!boardRef.current || (boardRef.current !== linkedBoard.current &&
-              !reply.boards.some((b) => b.slug === boardRef.current))) setBoard(reply.current);
+              !reply.boards.some((b) => b.slug === boardRef.current))) setBoard(reply.current === FOCUS_BOARD ? DEFAULT_BOARD : reply.current);
         })
         .catch((e) => setError(errorText(e))),
     [],
@@ -113,8 +137,10 @@ export function BoardView({ head, onDetail, jump, onJumped }: Props) {
   // Polled every 5 s, backing off to 30 s while nothing changes; a user action looks at once.
   // usePoll drops a slow reply for the board just left (or the other archive setting).
   const loadBoard = useCallback(() => getBoard(board, archived), [board, archived]);
+  // Over the Recent page a board is read only for the names its forms offer.
+  const reading = !!board && (!recent || creating || !!openTask);
   const refresh = usePoll(
-    board ? loadBoard : null,
+    reading ? loadBoard : null,
     (reply) => {
       // An unchanged board keeps its object, so nothing re-renders.
       setData((prev) => (sameJson(prev, reply) ? prev : reply));
@@ -124,20 +150,16 @@ export function BoardView({ head, onDetail, jump, onJumped }: Props) {
   );
   useOnRecovery(() => {
     void loadBoards();
-    if (board) refresh();
+    if (reading) refresh();
     if (!workflow) void getWorkflow().then(setWorkflow).catch(() => {});
   });
 
   useEffect(() => {
-    if (!board) return;
-    try {
-      window.localStorage.setItem("talaria:board", board);
-    } catch {
-      // not remembered
-    }
-    // Another board starts blank; the archived toggle keeps the old cards until its view arrives.
-    setData(null);
-  }, [board]);
+    // Not the board of a task that is only shown over the Recent page, nor the one that carries data.
+    if (board && !recent && board !== FOCUS_BOARD) store("talaria:board", board);
+  }, [board, recent]);
+  // Another board starts blank; the archived toggle keeps the old cards until its view arrives.
+  useEffect(() => setData(null), [board]);
 
   useEffect(() => {
     if (!notice) return;
@@ -198,7 +220,7 @@ export function BoardView({ head, onDetail, jump, onJumped }: Props) {
     .map((c) => ({ ...c, tasks: assignee ? c.tasks.filter((x) => (assignee === "-" ? !x.assignee : x.assignee === assignee)) : c.tasks }));
   const meta = boards?.find((b) => b.slug === board);
   // No task in any column Hermes sent (the archive too, when it is shown): empty columns alone say nothing.
-  const emptyBoard = !!board && !!data && data.columns.every((c) => c.tasks.length === 0);
+  const emptyBoard = !recent && !!board && !!data && data.columns.every((c) => c.tasks.length === 0);
 
   return (
     <>
@@ -209,13 +231,19 @@ export function BoardView({ head, onDetail, jump, onJumped }: Props) {
             <NewEntry label={t.newTask} onClick={() => setCreating(true)} disabled={!board} />
             <NewEntry label={t.newBoard} onClick={() => setBoardForm({ meta: null })} disabled={!boards} />
           </NewEntries>
+          <div className={`tl-row-wrap ${recent ? "tl-row-selected" : ""}`}>
+            <button className="tl-row tl-bot-row" aria-current={recent ? "true" : undefined} onClick={() => (pickView("recent"), select(null), onDetail(true))}>
+              <Icon name="clock" />
+              <span className="tl-row-title">{t.recent_title}</span>
+            </button>
+          </div>
           <div className="tl-group">{t.boards}</div>
-          {(boards ?? []).map((b) => (
-            <div key={b.slug} className={`tl-row-wrap ${b.slug === board ? "tl-row-selected" : ""}`}>
+          {(boards ?? []).filter((b) => b.slug !== FOCUS_BOARD).map((b) => (
+            <div key={b.slug} className={`tl-row-wrap ${!recent && b.slug === board ? "tl-row-selected" : ""}`}>
               <button
                 className="tl-row tl-bot-row"
-                aria-current={b.slug === board ? "true" : undefined}
-                onClick={() => (setBoard(b.slug), select(null), onDetail(true))}
+                aria-current={!recent && b.slug === board ? "true" : undefined}
+                onClick={() => (setBoard(b.slug), pickView("board"), select(null), onDetail(true))}
               >
                 <span className="tl-bot-text">
                   <span className="tl-row-title">
@@ -230,8 +258,8 @@ export function BoardView({ head, onDetail, jump, onJumped }: Props) {
               </button>
             </div>
           ))}
-          <div className="tl-group">{t.filter}</div>
-          <div className="tl-filter">
+          {!recent && <div className="tl-group">{t.filter}</div>}
+          {!recent && <div className="tl-filter">
             <select className="tl-field" aria-label={t.assignee} value={assignee} onChange={(e) => setAssignee(e.target.value)}>
               <option value="">{t.everyone}</option>
               <option value="-">{t.unassigned}</option>
@@ -245,7 +273,7 @@ export function BoardView({ head, onDetail, jump, onJumped }: Props) {
               <span>{t.showArchived}</span>
               <input type="checkbox" className="tl-switch" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
             </label>
-          </div>
+          </div>}
         </div>
       </aside>
       <section className="tl-chat tl-board-pane">
@@ -253,8 +281,8 @@ export function BoardView({ head, onDetail, jump, onJumped }: Props) {
           <button className="tl-back" onClick={() => onDetail(false)}>
             <Icon name="caret-left" /> {t.boards}
           </button>
-          <span className="tl-chat-title">{meta?.name ?? t.boards}</span>
-          {meta && (
+          <span className="tl-chat-title" role="heading" aria-level={1}>{recent ? t.recent_title : meta?.name ?? t.boards}</span>
+          {!recent && meta && (
             <div className="tl-head-controls">
               <button className="tl-chip" onClick={() => setBoardForm({ meta })}>
                 {t.edit}
@@ -272,7 +300,17 @@ export function BoardView({ head, onDetail, jump, onJumped }: Props) {
             {notice}
           </div>
         )}
-        {connected && error && <div className="tl-note tl-error tl-board-error">{error}</div>}
+        {connected && error && !recent && <div className="tl-note tl-error tl-board-error">{error}</div>}
+        {recent && (
+          <RecentView
+            changes={changes}
+            onOpenChat={onOpenChat}
+            onOpenCard={(slug, id) => {
+              setBoard(slug);
+              select(id);
+            }}
+          />
+        )}
         {emptyBoard && (
           <div className="tl-empty">
             <Icon name="kanban" className="tl-empty-icon" />
@@ -283,7 +321,7 @@ export function BoardView({ head, onDetail, jump, onJumped }: Props) {
             </button>
           </div>
         )}
-        <div className="tl-board" hidden={emptyBoard}>
+        <div className="tl-board" hidden={emptyBoard || recent}>
           {columns.map((column) => {
             const droppable = !!dragging && allowed(dragging.status, column.key);
             return (
@@ -345,14 +383,17 @@ export function BoardView({ head, onDetail, jump, onJumped }: Props) {
         </div>
         {board && openTask && (
           <TaskPanel
-            key={openTask}
+            key={board + "/" + openTask}
             board={board}
             id={openTask}
             workflow={workflow}
             assignees={data?.assignees ?? []}
             allowed={allowed}
             onClose={() => select(null)}
-            onChanged={refresh}
+            onChanged={() => {
+              refresh();
+              setChanges((n) => n + 1);
+            }}
           />
         )}
         {creating && (
@@ -364,6 +405,7 @@ export function BoardView({ head, onDetail, jump, onJumped }: Props) {
               setCreating(false);
               if (warning) setNotice(warning);
               refresh();
+              setChanges((n) => n + 1);
               if (id) select(id);
             }}
           />
@@ -375,7 +417,8 @@ export function BoardView({ head, onDetail, jump, onJumped }: Props) {
             onClose={() => setBoardForm(null)}
             onSaved={(slug) => {
               setBoardForm(null);
-              if (slug !== board) {
+              if (recent || slug !== board) {
+                pickView("board");
                 boardRef.current = slug;
                 setBoard(slug);
                 select(null);

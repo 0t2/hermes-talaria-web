@@ -652,6 +652,13 @@ function Screens({ messages, initialSettings, onRestart }: {
     if (focus) setAway(next);
     else changeMode(next);
   };
+  /** Opens a stored chat from another tab, a run's or the one a task was ordered in. */
+  const openStored = (id: string, profile?: string) => {
+    if (focus) setAway("chats");
+    changeMode("chats");
+    setRoomId(null);
+    void chat.openChat(id, profile && profile !== (selectedProfile() ?? "default") ? profile : undefined);
+  };
   const jumpJob = (target: JobJump) => {
     if (target.kind === "job") setJobsProfile(target.profile ?? pickedProfile());
     if (target.kind === "inbox") { setInboxTab("reports"); setInboxChat(false); }
@@ -1048,15 +1055,10 @@ function Screens({ messages, initialSettings, onRestart }: {
             }}
             openReport={shown === "inbox" ? openReport : null}
             onReportOpened={() => setOpenReport(null)}
-            onOpenRun={(id, profile) => {
-              if (focus) setAway("chats");
-              changeMode("chats");
-              setRoomId(null);
-              chat.openChat(id, profile && profile !== (selectedProfile() ?? "default") ? profile : undefined);
-            }}
+            onOpenRun={openStored}
           />
         )}
-        {shown === "boards" && <BoardView head={toolHead} onDetail={setToolDetail} jump={taskJump} onJumped={() => setTaskJump(null)} />}
+        {shown === "boards" && <BoardView head={toolHead} onOpenChat={openStored} onDetail={setToolDetail} jump={taskJump} onJumped={() => setTaskJump(null)} />}
         </React.Suspense>
         </ScreenBoundary>
         {dialogs}

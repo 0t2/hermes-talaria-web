@@ -338,6 +338,14 @@ export interface Task {
   link_counts?: { parents: number; children: number };
   current_run_id?: number | null;
   warnings?: { count: number; highest_severity: string } | null;
+  consecutive_failures?: number;
+  block_kind?: string | null;
+  block_recurrences?: number;
+  idempotency_key?: string | null;
+  /** Who made the card: a profile's name when an agent did. */
+  created_by?: string | null;
+  /** The chat whose agent made the card. Empty for cards made over HTTP or the CLI. */
+  session_id?: string | null;
 }
 
 export interface BoardMeta {
@@ -365,7 +373,7 @@ export interface Workflow {
 export interface TaskDetail {
   task: Task;
   comments: { id: number; author: string; body: string; created_at: number }[];
-  events: { id: number; kind: string; payload: Record<string, unknown> | null; created_at: number }[];
+  events: { id: number; kind: string; payload: Record<string, unknown> | null; created_at: number; run_id?: number | null }[];
   links: { parents: string[]; children: string[] };
   link_tasks: { id: string; title: string; status: string }[];
   runs: { id: number; profile: string; status: string; started_at: number; ended_at: number | null; outcome: string | null; summary: string | null; error: string | null }[];

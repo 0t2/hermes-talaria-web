@@ -6707,3 +6707,346 @@ button.tl-brand:focus-visible {
   position: absolute; bottom: max(16px, env(safe-area-inset-bottom)); display: flex; background: #222c; border-radius: 24px;
 }
 .tl-root .tl-draft-zoom button { background: transparent; }
+
+/* ---- Recent -------------------------------------------------------------------------------------
+   The Boards tab's first page (RecentView.tsx): one list by day, and beside it the course of one
+   matter. Rows are told apart by the hairline alone; the colour is in the state's round icon. */
+.tl-recent {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 16px 32px;
+}
+.tl-recent-inner {
+  max-width: 720px;
+  min-height: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+/* The open matter lies beside the list where there is room for both. */
+@media (min-width: 1190px) {
+  .tl-recent:has(~ .tl-drawer) {
+    margin-right: 440px;
+  }
+}
+.tl-recent-filter {
+  align-self: flex-start;
+  max-width: 100%;
+}
+.tl-recent-day {
+  margin-top: 12px;
+}
+.tl-recent-row,
+.tl-recent-fold {
+  display: grid;
+  grid-template-columns: 5em 24px minmax(0, 1fr);
+  gap: 0 10px;
+  width: 100%;
+  min-height: var(--tl-target, 32px);
+  padding: 10px;
+  border: 0;
+  border-top: 1px solid var(--tl-border);
+  background: transparent;
+  text-align: left;
+}
+.tl-group + .tl-recent-row,
+.tl-group + .tl-recent-fold {
+  border-top-color: transparent;
+}
+.tl-recent-row:hover,
+.tl-recent-fold:hover {
+  background: var(--tl-hover);
+}
+.tl-recent-row.tl-row-selected {
+  background: var(--tl-selected);
+}
+.tl-recent-row:hover,
+.tl-recent-fold:hover,
+.tl-recent-row.tl-row-selected {
+  border-radius: var(--tl-radius-sm);
+  border-top-color: transparent;
+}
+.tl-recent-row time,
+.tl-timeline-step time {
+  font-size: var(--tl-text-12);
+  line-height: 24px;
+  color: var(--tl-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tl-recent-row.tl-row-selected time,
+.tl-recent-row.tl-row-selected .tl-recent-line {
+  color: var(--tl-on-primary-container);
+}
+.tl-recent-dot {
+  --tl-tone: var(--tl-muted);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tl-tone) 13%, var(--tl-bg));
+  color: var(--tl-tone);
+  font-size: var(--tl-text-14);
+}
+[data-state="doing"] > .tl-recent-dot,
+[data-kind="started"] .tl-recent-dot,
+[data-kind="resumed"] .tl-recent-dot,
+[data-kind="handed"] .tl-recent-dot {
+  --tl-tone: var(--tl-primary);
+}
+[data-state="stuck"] > .tl-recent-dot,
+[data-kind="stuck"] .tl-recent-dot {
+  --tl-tone: var(--tl-notice);
+}
+[data-kind="failed"] .tl-recent-dot {
+  --tl-tone: var(--tl-danger);
+}
+[data-state="done"] > .tl-recent-dot,
+[data-kind="done"] .tl-recent-dot {
+  --tl-tone: var(--tl-ok);
+}
+.tl-recent-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tl-recent-title {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font-size: var(--tl-text-15);
+  font-weight: 500;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+/* The title's button takes the whole row; only a badge with a link lies above it. */
+.tl-recent-row {
+  position: relative;
+  cursor: pointer;
+}
+.tl-recent-title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--tl-radius-sm);
+}
+.tl-recent-title:focus-visible {
+  outline: none;
+}
+.tl-recent-title:focus-visible::after {
+  outline: 2px solid var(--tl-primary);
+  outline-offset: -2px;
+}
+.tl-recent-more {
+  flex: none;
+  font-size: var(--tl-text-12);
+}
+a.tl-recent-code {
+  text-decoration: none;
+}
+.tl-recent-line a.tl-recent-code {
+  position: relative;
+  z-index: 1;
+  color: var(--tl-primary);
+}
+/* Room for a finger, to the row's edge and not over the title. */
+.tl-recent-line a.tl-recent-code::after {
+  content: "";
+  position: absolute;
+  inset: -3px -6px -11px;
+}
+.tl-recent-line a.tl-recent-code:hover {
+  background: var(--tl-hover);
+}
+.tl-row-selected .tl-recent-line a.tl-recent-code {
+  color: var(--tl-on-primary-container);
+}
+.tl-recent-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--tl-text-13);
+  color: var(--tl-muted);
+}
+.tl-recent-now {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* A Multica issue's number. It stays grey: the state's icon has the colour. */
+.tl-recent-code {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--tl-border);
+  border-radius: 6px;
+  font-size: var(--tl-text-12);
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--tl-muted);
+}
+.tl-row-selected .tl-recent-code {
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
+  color: var(--tl-on-primary-container);
+}
+.tl-recent-codes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+.tl-recent-codes .tl-recent-code {
+  min-height: var(--tl-target, 32px);
+  padding: 0 10px;
+  border-radius: var(--tl-radius-sm);
+  color: var(--tl-fg);
+  text-decoration: none;
+}
+.tl-recent-codes a.tl-recent-code:hover {
+  background: var(--tl-hover);
+}
+.tl-recent-fold {
+  grid-template-columns: 5em 24px auto minmax(0, 1fr);
+  align-items: center;
+  font-size: var(--tl-text-14);
+  color: var(--tl-muted);
+}
+.tl-recent-fold > .tl-icon:first-child {
+  grid-column: 2;
+  justify-self: center;
+  color: var(--tl-ok);
+}
+.tl-recent-caret {
+  font-size: var(--tl-text-12);
+}
+.tl-recent-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--tl-text-13);
+  font-weight: 500;
+  color: var(--tl-primary);
+}
+.tl-recent-state[data-state="stuck"] {
+  color: var(--tl-notice);
+}
+.tl-recent-state[data-state="done"] {
+  color: var(--tl-ok);
+}
+.tl-recent-chat {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tl-recent-print {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--tl-border);
+  font-size: var(--tl-text-12);
+  color: var(--tl-muted);
+}
+.tl-recent-print .tl-inline-action,
+.tl-timeline-text .tl-inline-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: var(--tl-target, 32px);
+  min-height: var(--tl-target, 32px);
+  margin: 0;
+  font-size: var(--tl-text-12);
+  color: var(--tl-primary);
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.tl-timeline ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tl-timeline-day {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 6px;
+  font-size: var(--tl-text-12);
+  color: var(--tl-muted);
+}
+.tl-timeline-day::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--tl-border);
+}
+.tl-timeline-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 5em 24px minmax(0, 1fr);
+  gap: 0 10px;
+  padding: 0 0 14px;
+}
+/* The line that ties the steps of a day, behind their icons. */
+.tl-timeline-step::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: -12px;
+  left: calc(5em + 21px);
+  width: 2px;
+  background: var(--tl-border);
+}
+.tl-timeline li:last-child .tl-timeline-step::before,
+.tl-timeline li:has(+ li > .tl-timeline-day) .tl-timeline-step::before {
+  display: none;
+}
+.tl-timeline-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tl-timeline-title {
+  font-size: var(--tl-text-14);
+  font-weight: 500;
+  line-height: 24px;
+}
+.tl-timeline-title span {
+  font-size: var(--tl-text-13);
+  font-weight: 400;
+  color: var(--tl-muted);
+}
+.tl-timeline-words {
+  font-size: var(--tl-text-13-5);
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+.tl-timeline-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+@media (max-width: 720px) {
+  .tl-recent-row,
+  .tl-timeline-step {
+    grid-template-columns: 4em 24px minmax(0, 1fr);
+  }
+  .tl-recent-fold {
+    grid-template-columns: 4em 24px auto minmax(0, 1fr);
+  }
+  .tl-timeline-step::before {
+    left: calc(4em + 21px);
+  }
+}
