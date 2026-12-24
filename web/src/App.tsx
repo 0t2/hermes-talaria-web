@@ -659,6 +659,14 @@ function Screens({ messages, initialSettings, onRestart }: {
     setRoomId(null);
     void chat.openChat(id, profile && profile !== (selectedProfile() ?? "default") ? profile : undefined);
   };
+  /** A new chat about something on another tab. What was already typed for a new chat stays, above the text. */
+  const ask = (text: string) => {
+    if (focus) setAway("chats");
+    changeMode("chats");
+    setSideOpen(false);
+    newFromList();
+    chat.setDraft((old) => (old.trim() ? `${old.trimEnd()}\n\n${text}` : text));
+  };
   const jumpJob = (target: JobJump) => {
     if (target.kind === "job") setJobsProfile(target.profile ?? pickedProfile());
     if (target.kind === "inbox") { setInboxTab("reports"); setInboxChat(false); }
@@ -1058,7 +1066,7 @@ function Screens({ messages, initialSettings, onRestart }: {
             onOpenRun={openStored}
           />
         )}
-        {shown === "boards" && <BoardView head={toolHead} onOpenChat={openStored} onDetail={setToolDetail} jump={taskJump} onJumped={() => setTaskJump(null)} />}
+        {shown === "boards" && <BoardView head={toolHead} onOpenChat={openStored} onAsk={ask} onDetail={setToolDetail} jump={taskJump} onJumped={() => setTaskJump(null)} />}
         </React.Suspense>
         </ScreenBoundary>
         {dialogs}

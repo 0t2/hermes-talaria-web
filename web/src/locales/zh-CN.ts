@@ -1012,6 +1012,8 @@ const strings: Strings = {
   recent_done: "完成",
   recent_finished: "完成 {n} 件",
   recent_chat: "原来的对话",
+  recent_ask: "问 Hermes",
+  recent_ask_text: "请查看这项工作的内容和最新进度，简短告诉我现在的情况。",
   recent_issue: "在 Multica 打开 {issue}",
   recent_timeline: "进度时间线",
   recent_partial: "有一部分读不到。",

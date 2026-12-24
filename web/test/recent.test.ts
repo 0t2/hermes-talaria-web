@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { BoardData, BoardMeta, Task, TaskDetail } from "../src/ops";
 import {
-  cardState, cardSteps, countOf, FOCUS_BOARD, groupDays, isLong, isStale, KEEP_DONE, markOf, mergeSteps, questionIn, readable,
+  askText, cardState, cardSteps, countOf, FOCUS_BOARD, groupDays, isLong, isStale, KEEP_DONE, markOf, mergeSteps, questionIn, readable,
   readIssues, RecentReader, safeLink, titleCodes, withoutCodes, type Step,
 } from "../src/recent";
 
@@ -356,4 +356,11 @@ test("a number without an address of its own gets one from an issue of the same 
   const of = (key: string) => matters.find((m) => m.key === key)!.issues;
   assert.deepEqual(of("main/t_a"), [{ code: "LAB-7", url: "https://multica.example/w/issues/LAB-7" }]);
   assert.deepEqual(of("main/t_b"), [{ code: "OPS-3", url: "" }]);
+});
+
+test("the message for Hermes names the work, each issue with its address, and the card", () => {
+  const issues = [{ code: "LAB-1", url: "https://multica.example/w/issues/LAB-1" }, { code: "LAB-2", url: "" }];
+  assert.equal(askText({ title: "New login", issues, card: { board: "main", boardName: "Main board", id: "t_1" } }, "How is it going?"),
+    "How is it going?\n\nNew login\nMultica LAB-1 https://multica.example/w/issues/LAB-1 (multica issue get LAB-1)\nMultica LAB-2 (multica issue get LAB-2)\nKanban t_1 (hermes kanban --board main show t_1)\n");
+  assert.equal(askText({ title: "Alone", issues: [], card: null }, "How?"), "How?\n\nAlone\n");
 });

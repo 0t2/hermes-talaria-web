@@ -40,6 +40,8 @@ interface Props {
   head: React.ReactNode;
   onDetail: (open: boolean) => void;
   onOpenChat: (id: string, profile?: string) => void;
+  /** Starts a chat with this text in the composer. */
+  onAsk: (text: string) => void;
 }
 
 const STATUS_LABEL = (status: string) => (t as Record<string, string>)[`status_${status}`] ?? status;
@@ -78,7 +80,7 @@ function store(key: string, value: string) {
   }
 }
 
-export function BoardView({ head, onDetail, onOpenChat, jump, onJumped }: Props) {
+export function BoardView({ head, onDetail, onOpenChat, onAsk, jump, onJumped }: Props) {
   const [boards, setBoards] = useState<BoardMeta[] | null>(null);
   const [board, setBoard] = useState<string>(() => (jump ? jump.board ?? "" : stored("talaria:board")));
   /** The Recent page is open. `board` is then the one a new task goes to, or the one of the task shown over it. */
@@ -305,6 +307,7 @@ export function BoardView({ head, onDetail, onOpenChat, jump, onJumped }: Props)
           <RecentView
             changes={changes}
             onOpenChat={onOpenChat}
+            onAsk={onAsk}
             onOpenCard={(slug, id) => {
               setBoard(slug);
               select(id);

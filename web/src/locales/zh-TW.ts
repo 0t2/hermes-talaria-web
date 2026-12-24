@@ -1003,6 +1003,8 @@ const strings: Strings = {
   recent_done: "完成",
   recent_finished: "完成 {n} 件",
   recent_chat: "原本的對話",
+  recent_ask: "問 Hermes",
+  recent_ask_text: "請查看這件工作的內容和最新進度，簡短告訴我現在的狀況。",
   recent_issue: "在 Multica 開啟 {issue}",
   recent_timeline: "進度時間軸",
   recent_partial: "有一部分讀不到。",

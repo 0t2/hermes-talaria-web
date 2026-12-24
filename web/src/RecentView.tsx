@@ -11,6 +11,7 @@ import { sameJson, usePoll } from "./poll";
 import React, { useCallback, useEffect, useId, useRef, useState } from "./react";
 import {
   countOf,
+  askText,
   groupDays,
   isLong,
   isStale,
@@ -50,11 +51,13 @@ function lineText({ line }: Matter): string {
   return said || [stepWord(line), line.by].filter(Boolean).join(" · ");
 }
 
-export function RecentView({ changes, onOpenCard, onOpenChat }: {
+export function RecentView({ changes, onOpenCard, onOpenChat, onAsk }: {
   /** Goes up after a task was changed over this page. */
   changes: number;
   onOpenCard: (board: string, id: string) => void;
   onOpenChat: (id: string, profile?: string) => void;
+  /** Starts a chat with this text in the composer. */
+  onAsk: (text: string) => void;
 }) {
   const [reader] = useState(() => new RecentReader({ listBoards, getBoard, getTask }));
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -153,6 +156,7 @@ export function RecentView({ changes, onOpenCard, onOpenChat }: {
           onClose={() => setOpen(null)}
           onOpenCard={onOpenCard}
           onOpenChat={onOpenChat}
+          onAsk={onAsk}
         />
       )}
     </>
@@ -204,13 +208,15 @@ async function findChat(session: { id: string; by: string }): Promise<{ id: stri
   return null;
 }
 
-function MatterPanel({ matter, read, onClose, onOpenCard, onOpenChat }: {
+function MatterPanel({ matter, read, onClose, onOpenCard, onOpenChat, onAsk }: {
   matter: Matter;
   /** Reads the matter's whole course, which then arrives with `matter`. */
   read: () => Promise<void>;
   onClose: () => void;
   onOpenCard: (board: string, id: string) => void;
   onOpenChat: (id: string, profile?: string) => void;
+  /** Starts a chat with this text in the composer. */
+  onAsk: (text: string) => void;
 }) {
   const [failed, setFailed] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -251,11 +257,16 @@ function MatterPanel({ matter, read, onClose, onOpenCard, onOpenChat }: {
             {matter.issues.map((issue, i) => <Badge key={i} {...issue} icon />)}
           </div>
         )}
-        {chat && (
-          <button className="tl-button tl-recent-chat" onClick={() => onOpenChat(chat.id, chat.profile)}>
-            <Icon name="chat-circle" /> {t.recent_chat}
+        <div className="tl-recent-actions">
+          <button className="tl-button tl-recent-chat" onClick={() => onAsk(askText(matter, t.recent_ask_text))}>
+            <Icon name="chat-plus" /> {t.recent_ask}
           </button>
-        )}
+          {chat && (
+            <button className="tl-button tl-recent-chat" onClick={() => onOpenChat(chat.id, chat.profile)}>
+              <Icon name="chat-circle" /> {t.recent_chat}
+            </button>
+          )}
+        </div>
         {failed && (
           <div className="tl-note tl-error" role="alert">
             {failed}

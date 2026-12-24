@@ -1012,6 +1012,8 @@ const strings: Strings = {
   recent_done: "완료",
   recent_finished: "완료 {n}건",
   recent_chat: "원래 채팅",
+  recent_ask: "Hermes에게 묻기",
+  recent_ask_text: "이 작업의 내용과 최신 진행 상황을 확인하고 지금 상태를 짧게 알려 주세요.",
   recent_issue: "Multica에서 {issue} 열기",
   recent_timeline: "진행 과정",
   recent_partial: "일부를 읽지 못했습니다.",
